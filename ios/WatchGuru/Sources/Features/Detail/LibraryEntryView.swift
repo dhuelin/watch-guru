@@ -13,7 +13,9 @@ import WatchGuruAPI
 struct LibraryEntryView: View {
 
     let title: TitleResponse
-    let isMarking: Bool
+    /// Whether an add is on its way: nothing to change yet, since the server
+    /// gives the entry the id a status or a rating is written to.
+    let adding: TitleDetailModel.Adding
     let add: () -> Void
     let setStatus: (Int64, UpdateWatchlistItem.Status) -> Void
     let setRating: (Int64, Int?) -> Void
@@ -32,7 +34,6 @@ struct LibraryEntryView: View {
                     }
                 }
                 .pickerStyle(.menu)
-                .disabled(isMarking)
 
                 rating(entry)
 
@@ -44,7 +45,6 @@ struct LibraryEntryView: View {
                     .buttonStyle(.borderless)
                     .font(.subheadline)
                     .padding(.top, 8)
-                    .disabled(isMarking)
                     .confirmationDialog(
                         String(localized: "Remove \(title.primaryTitle) from your library?"),
                         isPresented: $confirmingRemoval,
@@ -55,13 +55,21 @@ struct LibraryEntryView: View {
                     } message: {
                         Text("Its status and your rating go with it. Your viewing history is kept.")
                     }
+            } else if adding != .no {
+                // Where a plain add goes, said with the tap (#414).
+                Label("Watchlist", systemImage: "checkmark")
+                    .font(.subheadline.weight(.semibold))
+                if adding == .waiting {
+                    Text("Saved. It will be sent when you are back online.")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                }
             } else {
                 Text("You are not tracking this yet.")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                 Button("Add to library", action: add)
                     .prominentAction()
-                    .disabled(isMarking)
             }
         }
     }
@@ -101,7 +109,6 @@ struct LibraryEntryView: View {
             }
             .pickerStyle(.menu)
             .labelsHidden()
-            .disabled(isMarking)
             .accessibilityLabel("Your rating out of ten")
         }
     }

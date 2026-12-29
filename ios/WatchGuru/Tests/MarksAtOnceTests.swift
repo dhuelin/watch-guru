@@ -1,0 +1,312 @@
+import Foundation
+import Testing
+import WatchGuruAPI
+@testable import WatchGuru
+
+/// Marks on the title screen, on Up Next and in the Library around the
+/// moment they are made (#413, #414): on screen with the tap, kept while they
+/// wait for a connection, and taken back with a word when the server refuses.
+@MainActor
+@Suite(.timeLimit(.minutes(1)))
+struct MarksAtOnceTests {
+
+    private let server = StubServer()
+    private let queue = MutationQueue(store: InMemoryOfflineStore())
+    private let client: WatchGuruClient
+    private let offline: OfflineClient
+    private let undo = UndoCenter()
+
+    init() {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "marks-tests-\(UUID().uuidString)")
+        client = WatchGuruClient(
+            baseURL: server.baseURL,
+            tokens: InMemoryTokenStore(tokens: Tokens(
+                accessToken: "access", refreshToken: "refresh", expiresIn: 900)),
+            requests: StubRequests())
+        offline = OfflineClient(
+            client: client,
+            cache: SnapshotCache(store: InMemoryOfflineStore()),
+            queue: queue,
+            feed: WidgetFeedStore(directory: folder),
+            comingUpFeed: ComingUpFeedStore(directory: folder),
+            artwork: WidgetArtwork(directory: folder.appending(path: "art")))
+    }
+
+    /// The title screen, loaded.
+    private func screen(_ series: SeriesOnServer) async -> TitleDetailModel {
+        server.answers { series.answer($0) }
+        let model = TitleDetailModel(client: client, offline: offline, titleId: SeriesOnServer.titleId)
+        model.undo = undo
+        await model.load()
+        return model
+    }
+
+    private func row(_ id: Int64, on model: TitleDetailModel) throws -> EpisodeResponse {
+        try #require(model.episode(id: id))
+    }
+
+    // MARK: The title screen
+
+    @Test("a tick shows before the server has answered")
+    func tickAtOnce() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        let gate = Gate()
+        server.answers { request in
+            if request.method != "GET" { await gate.pass() }
+            return series.answer(request)
+        }
+
+        let episode = try row(102, on: model)
+        let tick = Task { await model.toggleEpisode(episode) }
+        await gate.reached()
+        #expect(model.seasons.ticked == [101, 102])
+        #expect(model.progress?.watchedEpisodes == 2)
+        #expect(model.progress?.nextEpisodeId == 103)
+        #expect(series.watched == [101])
+
+        gate.open()
+        await tick.value
+        await model.settled()
+        #expect(series.watched == [101, 102])
+        #expect(model.seasons.ticked == [101, 102])
+        #expect(undo.current?.isError == false)
+    }
+
+    @Test("ticks made in a row all count, and are read back once")
+    func ticksInARow() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        let gate = Gate()
+        server.answers { request in
+            if request.method != "GET" { await gate.pass() }
+            return series.answer(request)
+        }
+        let before = server.requests.count
+
+        let first = try row(102, on: model)
+        let one = Task { await model.toggleEpisode(first) }
+        await gate.reached()
+        let second = try row(103, on: model)
+        let two = Task { await model.toggleEpisode(second) }
+        while await offline.waitingForTurn() == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(model.seasons.ticked == [101, 102, 103])
+
+        gate.open()
+        await one.value
+        await two.value
+        await model.settled()
+        #expect(model.seasons.ticked == [101, 102, 103])
+        let lines = server.requests.dropFirst(before).map(\.line)
+        #expect(lines.prefix(2) == [StubServer.Path.mark, StubServer.Path.mark])
+        #expect(lines.filter { $0 == SeriesOnServer.Path.seasons }.count == 1)
+    }
+
+    @Test("a list asked for before a tick does not take the tick away")
+    func olderListLandsLater() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        let gate = Gate()
+        let held = Once()
+        server.answers { request in
+            let answer = series.answer(request)
+            if request.line == SeriesOnServer.Path.seasons, held.first() { await gate.pass() }
+            return answer
+        }
+        let reload = Task { await model.load() }
+        await gate.reached()
+
+        let episode = try row(102, on: model)
+        await model.toggleEpisode(episode)
+        gate.open()
+        await reload.value
+        await model.settled()
+        #expect(model.seasons.ticked == [101, 102])
+    }
+
+    @Test("changes made offline show, and a reload that fails leaves them")
+    func offlineStays() async throws {
+        let model = await screen(SeriesOnServer())
+        server.answers { _ in .unreachable }
+
+        let episode = try row(102, on: model)
+        await model.toggleEpisode(episode)
+        await model.setStatus(itemId: SeriesOnServer.itemId, status: .onHold)
+        #expect(queue.pending().count == 2)
+        await model.load()
+
+        #expect(model.seasons.ticked == [101, 102])
+        #expect(model.state.value?.library?.status == .onHold)
+        #expect(model.progress?.watchedEpisodes == 2)
+        #expect(undo.current?.isError == false)
+    }
+
+    @Test("a screen opened while a mark waits shows the mark")
+    func waitingMarkOnOpening() async {
+        queue.enqueue {
+            .markEpisodeWatched(
+                id: $0, episodeId: 102, titleId: SeriesOnServer.titleId, watchedAt: .now, clientRef: "r")
+        }
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        #expect(series.watched == [101])
+        #expect(model.seasons.ticked == [101, 102])
+        #expect(model.progress?.nextEpisodeId == 103)
+    }
+
+    @Test("a refused tick goes back and says so, and Retry makes it again")
+    func refusedTick() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        server.answers { $0.line == StubServer.Path.mark ? .status(422) : series.answer($0) }
+
+        let episode = try row(102, on: model)
+        await model.toggleEpisode(episode)
+        await model.settled()
+        #expect(model.seasons.ticked == [101])
+        #expect(model.progress?.nextEpisodeId == 102)
+        #expect(model.catchUpOffer == nil)
+        let offer = try #require(undo.current)
+        #expect(offer.isError)
+        #expect(offer.message == UndoMessages.refused("S01E02"))
+
+        server.answers { series.answer($0) }
+        let retry = try #require(offer.retry)
+        await retry()
+        await model.settled()
+        #expect(model.seasons.ticked == [101, 102])
+    }
+
+    @Test("a refused removal puts the entry back")
+    func refusedRemoval() async {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        server.answers { $0.line == SeriesOnServer.Path.remove ? .status(422) : series.answer($0) }
+
+        await model.removeFromLibrary(itemId: SeriesOnServer.itemId)
+        #expect(model.state.value?.library?.status == .watching)
+        #expect(undo.current?.isError == true)
+    }
+
+    @Test("a title added offline says that it waits")
+    func addedOffline() async throws {
+        // A film: a series would ask for notifications next.
+        let model = await screen(SeriesOnServer(watched: [], status: nil, type: .movie))
+        server.answers { _ in .unreachable }
+        let title = try #require(model.state.value)
+        await model.addToLibrary(title)
+        #expect(model.adding == .waiting)
+        #expect(model.state.value?.library == nil)
+    }
+
+    @Test("the big button moves on with the tap, and a second tap does not log another")
+    func bigButton() async {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        let gate = Gate()
+        server.answers { request in
+            if request.line == StubServer.Path.mark { await gate.pass() }
+            return series.answer(request)
+        }
+        let mark = Task { await model.markNextEpisodeWatched() }
+        await gate.reached()
+        #expect(model.isMarking)
+        #expect(model.progress?.nextEpisodeCode == "S01E03")
+        await model.markNextEpisodeWatched()
+
+        gate.open()
+        await mark.value
+        await model.settled()
+        #expect(server.changes == [StubServer.Path.mark])
+        #expect(!model.isMarking)
+        #expect(model.loggedEpisode?.episodeId == 102)
+        #expect(model.loggedEpisode?.next?.code == "S01E03")
+    }
+
+    // MARK: Up Next
+
+    private nonisolated static func card(_ episode: Int64) -> UpNextResponse {
+        UpNextResponse(
+            airedEpisodes: 10, nextEpisodeCode: "S01E0\(episode)", nextEpisodeId: episode,
+            primaryTitle: "Severance", titleId: 9, watchedEpisodes: Int(episode) - 1)
+    }
+
+    @Test("a card stays marked until the next episode is there")
+    func cardStaysMarked() async {
+        server.answers { $0.line == StubServer.Path.upNext ? .json([Self.card(2)]) : StubServer.usual($0) }
+        let home = HomeModel(client: client, offline: offline)
+        await home.load()
+
+        let gate = Gate()
+        server.answers { request in
+            guard request.line == StubServer.Path.upNext else { return StubServer.usual(request) }
+            await gate.pass()
+            return .json([Self.card(3)])
+        }
+        let mark = Task { await home.markWatched(Self.card(2)) }
+        // Marked on the server, and the new list on its way.
+        await gate.reached()
+        #expect(home.marking == [2])
+        #expect(home.state.value?.first?.nextEpisodeId == 2)
+
+        // A second load takes over from the first: still marked.
+        let another = Task { await home.load() }
+        await gate.reached(2)
+        #expect(home.marking == [2])
+
+        gate.open()
+        await mark.value
+        await another.value
+        #expect(home.marking.isEmpty)
+        #expect(home.state.value?.first?.nextEpisodeId == 3)
+    }
+
+    @Test("a refused mark on Up Next says so")
+    func refusedCard() async {
+        server.answers {
+            switch $0.line {
+            case StubServer.Path.upNext: .json([Self.card(2)])
+            case StubServer.Path.mark: .status(422)
+            default: StubServer.usual($0)
+            }
+        }
+        let home = HomeModel(client: client, offline: offline)
+        home.undo = undo
+        await home.load()
+        await home.markWatched(Self.card(2))
+        #expect(home.marking.isEmpty)
+        #expect(undo.current?.message == UndoMessages.refused("S01E02"))
+        #expect(home.state.value?.first?.nextEpisodeId == 2)
+    }
+
+    // MARK: The Library
+
+    private nonisolated static func item(_ id: Int64, _ status: WatchlistItemResponse.Status) -> WatchlistItemResponse {
+        WatchlistItemResponse(
+            addedAt: Date(timeIntervalSince1970: 1_800_000_000), favorite: false, id: id, priority: 0,
+            status: status, title: SeriesOnServer.title(nil), userRating: 5)
+    }
+
+    @Test("the Library shows the removals, statuses and ratings that wait")
+    func libraryWithWaiting() async throws {
+        server.answers {
+            $0.path == "/api/v1/me/watchlist"
+                ? .json([Self.item(1, .watching), Self.item(2, .watching), Self.item(3, .watching)]) : .done
+        }
+        queue.enqueue { .removeFromLibrary(id: $0, itemId: 1) }
+        queue.enqueue { .updateLibraryItem(id: $0, itemId: 2, status: "ON_HOLD", rating: 9, clearRating: nil) }
+
+        let all = try await offline.library()
+        #expect(all.map(\.id) == [2, 3])
+        #expect(all.first?.status == .onHold)
+        #expect(all.first?.userRating == 9)
+        // Under a filter, one that has left it is left out.
+        let watching = try await offline.library(status: .watching)
+        #expect(watching.map(\.id) == [3])
+
+        // From the last copy as well, without a connection.
+        server.answers { _ in .unreachable }
+        let cached = try await offline.library()
+        #expect(cached.map(\.id) == [2, 3])
+    }
+}

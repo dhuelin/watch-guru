@@ -289,7 +289,7 @@ struct HomeView: View {
                     if sizeClass == .regular {
                         UpNextRow(
                             entry: entry,
-                            busy: model.marking.contains(entry.titleId),
+                            done: model.marking.contains(entry.nextEpisodeId),
                             isSelected: entry.titleId == shown,
                             select: { chosen = entry.titleId }
                         ) {
@@ -299,7 +299,7 @@ struct HomeView: View {
                         NavigationLink(value: entry.titleId) {
                             UpNextRow(
                                 entry: entry,
-                                busy: model.marking.contains(entry.titleId)
+                                done: model.marking.contains(entry.nextEpisodeId)
                             ) {
                                 Task { await model.markWatched(entry) }
                             }
@@ -312,7 +312,7 @@ struct HomeView: View {
                 // on the title screen's episodes, where the leading one
                 // belongs to going back: one direction to learn for marking.
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                    if !model.marking.contains(entry.titleId) {
+                    if !model.marking.contains(entry.nextEpisodeId) {
                         Button {
                             Task { await model.markWatched(entry, source: .swipe) }
                         } label: {
@@ -363,7 +363,8 @@ enum HomeSection: String {
 
 private struct UpNextRow: View {
     let entry: UpNextResponse
-    let busy: Bool
+    /// Marked, and the next episode is not here yet.
+    let done: Bool
     /// Whether this is the series shown beside the list.
     var isSelected = false
     /// At regular width, chooses this series for the detail column. A real
@@ -374,6 +375,9 @@ private struct UpNextRow: View {
     let markWatched: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// With the one just marked, which the server has not counted here yet.
+    private var watched: Int { entry.watched(with: done) }
 
     var body: some View {
         // At accessibility sizes the poster goes above the text rather than
@@ -404,13 +408,13 @@ private struct UpNextRow: View {
                         // Always laid out, hidden when there is nothing to
                         // count, so every queue row is the same height.
                         ProgressView(
-                            value: Double(entry.watchedEpisodes),
+                            value: Double(watched),
                             total: Double(max(entry.airedEpisodes, 1))
                         )
                         .opacity(entry.airedEpisodes > 0 ? 1 : 0)
                         .accessibilityHidden(entry.airedEpisodes == 0)
                         .accessibilityLabel(
-                            "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
+                            "\(watched) of \(entry.airedEpisodes) episodes watched"
                         )
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -419,15 +423,21 @@ private struct UpNextRow: View {
                 Button(action: markWatched) {
                     // A check, as on the title screen: this records the
                     // episode, and play is the WATCHING status's symbol.
-                    Label("Mark watched", systemImage: "checkmark.circle")
+                    if done {
+                        Label("Watched", systemImage: "checkmark.circle.fill")
+                    } else {
+                        Label("Mark watched", systemImage: "checkmark.circle")
+                    }
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
-                .disabled(busy)
+                .disabled(done)
                 // Names the episode and the series, so VoiceOver says which one
                 // is about to be marked rather than just "button".
                 .accessibilityLabel("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) of \(entry.primaryTitle) watched")
-                .sensoryFeedback(.success, trigger: entry.watchedEpisodes)
+                .accessibilityValue(done ? Text("Watched") : Text(verbatim: ""))
+                // With the tap, not with the server's answer.
+                .sensoryFeedback(.success, trigger: done) { _, now in now }
             }
         }
         .padding(.vertical, 4)
@@ -485,6 +495,8 @@ private struct UpNextRow: View {
 /// a scroll view is not a thing, and the button was always the way people
 /// found the action anyway.
 private struct UpNextShelves<Header: View>: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     let entries: [UpNextResponse]
     let model: HomeModel
     /// The Up Next / Coming Up switcher, scrolled with the shelves.
@@ -512,7 +524,7 @@ private struct UpNextShelves<Header: View>: View {
                         ForEach(hero, id: \.titleId) { entry in
                             UpNextHeroCard(
                                 entry: entry,
-                                busy: model.marking.contains(entry.titleId)
+                                done: model.marking.contains(entry.nextEpisodeId)
                             ) {
                                 Task { await model.markWatched(entry) }
                             }
@@ -542,7 +554,7 @@ private struct UpNextShelves<Header: View>: View {
                         ForEach(queue, id: \.titleId) { entry in
                             UpNextQueueRow(
                                 entry: entry,
-                                busy: model.marking.contains(entry.titleId)
+                                done: model.marking.contains(entry.nextEpisodeId)
                             ) {
                                 Task { await model.markWatched(entry) }
                             }
@@ -558,6 +570,9 @@ private struct UpNextShelves<Header: View>: View {
                 }
             }
             .padding(.vertical, 8)
+            // The next episode takes the place of the one just marked, and a
+            // card that moves is seen to move (#414).
+            .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy, value: entries.map(\.nextEpisodeId))
         }
         .background(Color.screenBackground)
     }
@@ -568,10 +583,14 @@ private struct UpNextShelves<Header: View>: View {
 /// bottom, and the button that records the episode.
 private struct UpNextHeroCard: View {
     let entry: UpNextResponse
-    let busy: Bool
+    /// Marked, and the next episode is not here yet.
+    let done: Bool
     let markWatched: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// With the one just marked, which the server has not counted here yet.
+    private var watched: Int { entry.watched(with: done) }
 
     var body: some View {
         // At accessibility sizes the words go under the picture rather than
@@ -581,46 +600,53 @@ private struct UpNextHeroCard: View {
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomTrailing) {
                 NavigationLink(value: entry.titleId) {
-                    // Scrim and words as overlays on the still, so they take
-                    // its size: as ZStack siblings inside two scroll views the
-                    // gradient got no height and shrank to a thin band.
-                    StillView(
-                        url: entry.nextEpisodeStillUrl.flatMap(URL.init(string:)),
-                        fallbackURL: entry.posterUrl.flatMap(URL.init(string:)),
-                        title: entry.primaryTitle
-                    )
-                    .overlay {
-                        if !textBelow {
-                            LinearGradient(
-                                stops: [
-                                    .init(color: .clear, location: 0.35),
-                                    .init(color: .black.opacity(0.85), location: 1),
-                                ],
-                                startPoint: .top,
-                                endPoint: .bottom
-                            )
+                    ZStack {
+                        // Scrim and words as overlays on the still, so they take
+                        // its size: as ZStack siblings inside two scroll views the
+                        // gradient got no height and shrank to a thin band.
+                        StillView(
+                            url: entry.nextEpisodeStillUrl.flatMap(URL.init(string:)),
+                            fallbackURL: entry.posterUrl.flatMap(URL.init(string:)),
+                            title: entry.primaryTitle
+                        )
+                        .overlay {
+                            if !textBelow {
+                                LinearGradient(
+                                    stops: [
+                                        .init(color: .clear, location: 0.35),
+                                        .init(color: .black.opacity(0.85), location: 1),
+                                    ],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                )
+                            }
                         }
-                    }
-                    .overlay(alignment: .bottomLeading) {
-                        if !textBelow {
-                            labels
+                        .overlay(alignment: .bottomLeading) {
+                            if !textBelow {
+                                labels
+                                    .foregroundStyle(.white)
+                                    .padding(.leading, 14)
+                                    .padding(.trailing, 68)
+                                    .padding(.bottom, 14)
+                            }
+                        }
+                        .overlay(alignment: .topLeading) {
+                            Text(EpisodePlace.short(entry.nextEpisodeCode))
+                                .font(.caption.weight(.bold))
                                 .foregroundStyle(.white)
-                                .padding(.leading, 14)
-                                .padding(.trailing, 68)
-                                .padding(.bottom, 14)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 4)
+                                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+                                .padding(12)
+                                .accessibilityHidden(true)
                         }
+                        .contentShape(Rectangle())
+                        // A new picture with new words, faded in over the old
+                        // ones rather than swapped piece by piece. Inside the
+                        // link, which stays the same one for VoiceOver.
+                        .id(entry.nextEpisodeId)
+                        .transition(.opacity)
                     }
-                    .overlay(alignment: .topLeading) {
-                        Text(EpisodePlace.short(entry.nextEpisodeCode))
-                            .font(.caption.weight(.bold))
-                            .foregroundStyle(.white)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 4)
-                            .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
-                            .padding(12)
-                            .accessibilityHidden(true)
-                    }
-                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityElement(children: .ignore)
@@ -629,17 +655,16 @@ private struct UpNextHeroCard: View {
 
                 CheckCircleButton(
                     style: .filled,
-                    busy: busy,
+                    done: done,
                     accessibilityLabel: Text("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) of \(entry.primaryTitle) watched")
                 ) {
                     markWatched()
                 }
                 .padding(12)
-                .sensoryFeedback(.success, trigger: entry.watchedEpisodes)
             }
 
             if entry.airedEpisodes > 0 {
-                ProgressStrip(fraction: Double(entry.watchedEpisodes) / Double(entry.airedEpisodes))
+                ProgressStrip(fraction: Double(watched) / Double(entry.airedEpisodes))
             }
 
             if textBelow {
@@ -678,7 +703,7 @@ private struct UpNextHeroCard: View {
         var text = Text(entry.primaryTitle) + Text(verbatim: ", ") + Text(episodeLine)
         if entry.airedEpisodes > 0 {
             text = text + Text(verbatim: ", ")
-                + Text("\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched")
+                + Text("\(watched) of \(entry.airedEpisodes) episodes watched")
         }
         return text
     }
@@ -688,10 +713,14 @@ private struct UpNextHeroCard: View {
 /// how far in, and the same Mark watched button, outlined.
 private struct UpNextQueueRow: View {
     let entry: UpNextResponse
-    let busy: Bool
+    /// Marked, and the next episode is not here yet.
+    let done: Bool
     let markWatched: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// With the one just marked, which the server has not counted here yet.
+    private var watched: Int { entry.watched(with: done) }
 
     /// The episode's place, read short or heard in full (#381), and its name.
     private func line(_ place: (String) -> String) -> String {
@@ -717,13 +746,13 @@ private struct UpNextQueueRow: View {
                         // Always laid out, hidden when there is nothing to
                         // count, so every queue row is the same height.
                         ProgressView(
-                            value: Double(entry.watchedEpisodes),
+                            value: Double(watched),
                             total: Double(max(entry.airedEpisodes, 1))
                         )
                         .opacity(entry.airedEpisodes > 0 ? 1 : 0)
                         .accessibilityHidden(entry.airedEpisodes == 0)
                         .accessibilityLabel(
-                            "\(entry.watchedEpisodes) of \(entry.airedEpisodes) episodes watched"
+                            "\(watched) of \(entry.airedEpisodes) episodes watched"
                         )
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -734,15 +763,22 @@ private struct UpNextQueueRow: View {
 
             CheckCircleButton(
                 style: .outlined,
-                busy: busy,
+                done: done,
                 accessibilityLabel: Text("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) of \(entry.primaryTitle) watched")
             ) {
                 markWatched()
             }
-            .sensoryFeedback(.success, trigger: entry.watchedEpisodes)
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+    }
+}
+
+private extension UpNextResponse {
+
+    /// How many episodes are watched, counting the one just marked.
+    func watched(with done: Bool) -> Int {
+        done ? min(watchedEpisodes + 1, max(airedEpisodes, watchedEpisodes)) : watchedEpisodes
     }
 }
 
@@ -758,7 +794,7 @@ private extension View {
                 Label("Mark \(EpisodePlace.short(entry.nextEpisodeCode)) watched", systemImage: "checkmark.circle")
                     .accessibilityLabel(Text("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) watched"))
             }
-            .disabled(model.marking.contains(entry.titleId))
+            .disabled(model.marking.contains(entry.nextEpisodeId))
         }
     }
 }

@@ -18,7 +18,6 @@ struct SeasonEpisodes: View {
     /// The episode the big button would mark, for its badge here.
     let nextEpisodeId: Int64?
     let fallbackStillURL: URL?
-    let isMarking: Bool
     let select: (Int) -> Void
     let markWatched: (EpisodeResponse) -> Void
     let markUpTo: (EpisodeResponse) -> Void
@@ -68,7 +67,7 @@ struct SeasonEpisodes: View {
             }
 
             if let season {
-                SeasonSummary(season: season, isMarking: isMarking) { markSeason(season) }
+                SeasonSummary(season: season) { markSeason(season) }
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
 
                 // Only above a season with an episode the gestures work on.
@@ -82,8 +81,7 @@ struct SeasonEpisodes: View {
                     EpisodeRow(
                         episode: episode,
                         isNext: episode.id == nextEpisodeId,
-                        fallbackStillURL: fallbackStillURL,
-                        isMarking: isMarking
+                        fallbackStillURL: fallbackStillURL
                     ) {
                         markWatched(episode)
                     } markUpTo: {
@@ -125,7 +123,6 @@ struct SeasonEpisodes: View {
 /// the episode ticks.
 private struct SeasonSummary: View {
     let season: SeasonResponse
-    let isMarking: Bool
     let markSeason: () -> Void
 
     var body: some View {
@@ -142,7 +139,6 @@ private struct SeasonSummary: View {
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.borderless)
-                .disabled(isMarking)
             }
         }
     }
@@ -173,7 +169,6 @@ private struct EpisodeRow: View {
     let episode: EpisodeResponse
     let isNext: Bool
     let fallbackStillURL: URL?
-    let isMarking: Bool
     let markWatched: () -> Void
     let markUpTo: () -> Void
     let open: () -> Void
@@ -237,7 +232,7 @@ private struct EpisodeRow: View {
         // since iOS 26 a rightward swipe anywhere on a pushed screen goes
         // back, before a row's actions ever see it.
         .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-            if episode.aired && !isMarking {
+            if episode.aired {
                 Button {
                     Self.gestureUsed()
                     markWatched()
@@ -275,14 +270,12 @@ private struct EpisodeRow: View {
                         Label("Mark watched", systemImage: "checkmark.circle")
                     }
                 }
-                .disabled(isMarking)
                 Button {
                     Self.gestureUsed()
                     markUpTo()
                 } label: {
                     Label("Mark all up to here", systemImage: "checkmark.circle.badge.checkmark")
                 }
-                .disabled(isMarking)
             }
         }
     }
@@ -351,7 +344,7 @@ private struct EpisodeRow: View {
                 .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
-        .disabled(!episode.aired || isMarking)
+        .disabled(!episode.aired)
         .opacity(episode.aired ? 1 : 0.4)
         .accessibilityLabel(
             episode.watched
@@ -388,7 +381,6 @@ private struct EpisodeRow: View {
 /// VoiceOver is on, though, where reaching it can take longer than that.
 struct CatchUpBanner: View {
     let offer: TitleDetailModel.CatchUpOffer
-    let isMarking: Bool
     let accept: () -> Void
     let dismiss: () -> Void
 
@@ -414,7 +406,6 @@ struct CatchUpBanner: View {
                 Button("Mark", action: accept)
                     .prominentAction()
                     .controlSize(.small)
-                    .disabled(isMarking)
 
                 Button(action: dismiss) {
                     Image(systemName: "xmark")

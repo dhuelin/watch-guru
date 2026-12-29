@@ -168,6 +168,9 @@ class TitleDetailViewModel @Inject constructor(
      */
     private var reading: Job? = null
 
+    /** What [reading] reads. */
+    private var inHand = Read.NOTHING
+
     /** How much has to be read again; kept until a read has worked. */
     private var owed = Read.NOTHING
 
@@ -202,12 +205,19 @@ class TitleDetailViewModel @Inject constructor(
      * answer from before one of them would only have to be read again.
      */
     private fun read(what: Read) {
-        owed = maxOf(owed, what)
-        if (underway.isNotEmpty()) return
+        if (underway.isNotEmpty()) {
+            owed = maxOf(owed, what)
+            return
+        }
         reading?.cancel()
+        // With what the cancelled one was reading, if it had not finished.
+        val now = maxOf(owed, what, inHand)
+        inHand = now
+        owed = Read.NOTHING
         reading = viewModelScope.launch {
-            val done = if (said == null) readFirst() else readAgain(owed == Read.EVERYTHING)
-            if (done) owed = Read.NOTHING
+            val done = if (said == null) readFirst() else readAgain(now == Read.EVERYTHING)
+            if (!done) owed = maxOf(owed, now)
+            inHand = Read.NOTHING
         }
     }
 
@@ -368,12 +378,13 @@ class TitleDetailViewModel @Inject constructor(
         val title = _title.value.contentOrNull() ?: return
         if (!title.isSeries) return
 
-        _notifyNewEpisodes.value = when (val result = repository.notificationSettings()) {
+        // One that fails leaves it as it was: still no switch, or the last
+        // position known.
+        repository.notificationSettings().valueOrNull()?.let { settings ->
             // Absent means un-muted, which is the default: the server keeps a
             // row only for a series the user has turned off.
-            is ApiResult.Success ->
-                result.value.series.firstOrNull { it.titleId == titleId }?.newEpisodes ?: true
-            is ApiResult.Failure -> null
+            _notifyNewEpisodes.value =
+                settings.series.firstOrNull { it.titleId == titleId }?.newEpisodes ?: true
         }
     }
 

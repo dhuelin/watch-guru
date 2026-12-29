@@ -23,8 +23,10 @@ final class UndoCenter {
         let message: String
         /// False for a note: no button, nothing to take back.
         var undoable = true
-        /// The note that an undo failed, drawn as an error.
+        /// A note that something did not work, drawn as an error.
         var isError = false
+        /// Does again what was refused; nil for no such button.
+        var retry: (@MainActor () async -> Void)?
 
         static func == (a: Offer, b: Offer) -> Bool { a.id == b.id }
     }
@@ -85,6 +87,22 @@ final class UndoCenter {
     func notify(_ message: String) {
         AccessibilityNotification.Announcement(message).post()
         show(Offer(message: message, undoable: false))
+    }
+
+    /// Says that the server would not take a change (#414), and offers to
+    /// make it again. The screen has gone back to what it was, which without
+    /// a word looks like a tap that never happened.
+    func refused(_ message: String, retry: @escaping @MainActor () async -> Void) {
+        AccessibilityNotification.Announcement(message).post()
+        UINotificationFeedbackGenerator().notificationOccurred(.error)
+        show(Offer(message: message, undoable: false, isError: true, retry: retry))
+    }
+
+    /// The banner's Retry.
+    func retryFromBanner(_ offer: Offer) {
+        hide(offer.id)
+        guard let retry = offer.retry else { return }
+        Task { await retry() }
     }
 
     /// The banner's Undo: through the undo manager when this is its newest
@@ -206,6 +224,12 @@ private struct UndoBanner: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             } else {
+                if offer.retry != nil {
+                    Button("Retry") { center.retryFromBanner(offer) }
+                        .font(.subheadline.weight(.semibold))
+                        .frame(minWidth: 44, minHeight: 44)
+                        .contentShape(Rectangle())
+                }
                 Button {
                     center.hide(offer.id)
                 } label: {
@@ -252,5 +276,12 @@ enum UndoMessages {
         title.isEmpty
             ? String(localized: "Marked \(count) episodes watched")
             : String(localized: "Marked \(count) episodes of \(title) watched")
+    }
+
+    /// "S2 E3 couldn't be saved.", or without an episode "Your change
+    /// couldn't be saved."
+    static func refused(_ code: String?) -> String {
+        guard let code else { return String(localized: "Your change couldn't be saved.") }
+        return String(localized: "\(EpisodePlace.short(code)) couldn't be saved.")
     }
 }

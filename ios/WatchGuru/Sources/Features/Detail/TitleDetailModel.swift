@@ -9,7 +9,14 @@ final class TitleDetailModel {
     private(set) var state: ViewState<TitleResponse> = .loading
     /// Nil for films, and for series with no aired episodes.
     private(set) var progress: TitleProgress?
+    /// Whether the next episode or a film is being logged: the two where a
+    /// second tap would record a second viewing. Nothing else on the screen
+    /// waits for it (#414).
     private(set) var isMarking = false
+    /// Marks made on this screen, for the haptic that goes with the tap.
+    private(set) var marksMade = 0
+    /// Whether the title is on its way into the library, without an entry yet.
+    private(set) var adding = Adding.no
     /// Nil for films, which have no seasons.
     private(set) var seasons: SeasonsResponse?
     /// Which season's episodes are shown. Defaults to the one holding the
@@ -58,10 +65,44 @@ final class TitleDetailModel {
     private let client: WatchGuruClient
     private let offline: OfflineClient
     private let titleId: Int64
-    /// Called after a mark the server accepted, so other screens can catch up.
-    var onWatched: (() -> Void)?
-    /// Where a mark offers its undo (#224). Nil in previews.
+    /// Called after a change that was sent or kept for later, so that Up Next
+    /// and the Library can catch up.
+    var onChanged: (() -> Void)?
+    /// Where a mark offers its undo (#224), and a refused change says so.
+    /// Nil in previews.
     var undo: UndoCenter?
+
+    // What is on screen is always these three, in this order (#413, #414):
+    // what the server said last, the changes made since that it does not
+    // reflect, and the changes on their way. So a change shows with the tap,
+    // one that is refused takes only itself back, and one that has to wait
+    // for a connection stays.
+
+    /// What the server said last; nil until it has said anything.
+    @ObservationIgnored private var said: TitlePage?
+    /// Changes sent or kept for later since `said` was asked for.
+    @ObservationIgnored private var kept: [TitleChange] = []
+    /// Changes made and not settled yet, in the order they were made.
+    @ObservationIgnored private var underway: [TitleChange] = []
+    /// Whether something shown here waits in the queue.
+    @ObservationIgnored private var waits = false
+
+    /// The read in flight, so that a newer one can cancel it: the older
+    /// answer could land last and put back, say, the offers of the country
+    /// the user has just left.
+    @ObservationIgnored private var reading: Task<Void, Never>?
+    /// What `reading` reads.
+    @ObservationIgnored private var inHand = Read.nothing
+    /// How much has to be read again; kept until a read has worked.
+    @ObservationIgnored private var owed = Read.nothing
+
+    private enum Read: Int {
+        case nothing, watched, everything
+
+        static func most(_ reads: Read...) -> Read {
+            reads.max { $0.rawValue < $1.rawValue } ?? .nothing
+        }
+    }
 
     init(client: WatchGuruClient, offline: OfflineClient, titleId: Int64) {
         self.client = client
@@ -69,22 +110,207 @@ final class TitleDetailModel {
         self.titleId = titleId
     }
 
+    /// Reads the title and everything about it.
     func load() async {
-        do {
-            // Hoisted rather than inlined into the case. Inline, the region
-            // based isolation checker gives up with "pattern that the ...
-            // checker does not understand how to check. Please file a bug" --
-            // a compiler limitation rather than a fault here, and a local is
-            // the standard way around it. HomeModel and LibraryModel already
-            // did this, which is why they compiled.
-            let title = try await client.title(titleId)
-            state = .content(title)
-        } catch {
-            state = .failed(error)
+        await read(.everything)?.value
+    }
+
+    /// Re-reads progress and episodes after something changed elsewhere: a
+    /// mark on the Up Next card beside this screen on an iPad, an undo, or
+    /// the queue that has been sent.
+    func refreshWatched() async {
+        // A status or a rating may have been among what waited.
+        await read(waits ? .everything : .watched)?.value
+    }
+
+    /// Returns once nothing is being read any more. For tests, which have no
+    /// other way to know that the screen has caught up.
+    func settled() async {
+        while let current = reading {
+            await current.value
+            if reading == current { return }
         }
-        await refreshProgress()
-        await refreshSeasons()
+    }
+
+    /// Reads what the server has, once every change made here is settled: an
+    /// answer from before one of them would only have to be read again.
+    ///
+    /// Not cancelled with its caller: the screen going away for a moment
+    /// (#298) must not leave an error page behind.
+    ///
+    /// - Returns: the read, or nil while a change is on its way; the last
+    ///   one to settle then starts it.
+    @discardableResult
+    private func read(_ what: Read) -> Task<Void, Never>? {
+        guard underway.isEmpty else {
+            owed = Read.most(owed, what)
+            return nil
+        }
+        reading?.cancel()
+        // With what the cancelled one was reading, if it had not finished.
+        let now = Read.most(owed, what, inHand)
+        inHand = now
+        owed = .nothing
+        let task = Task {
+            let done = said == nil ? await readFirst() : await readAgain(everything: now == .everything)
+            guard !Task.isCancelled else { return }
+            if !done { owed = Read.most(owed, now) }
+            inHand = .nothing
+        }
+        reading = task
+        return task
+    }
+
+    /// The first read, shown piece by piece as it arrives.
+    private func readFirst() async -> Bool {
+        let waiting = await offline.waiting()
+        let title: TitleResponse
+        do {
+            title = try await client.title(titleId)
+        } catch {
+            guard !Task.isCancelled else { return false }
+            state = .failed(error)
+            return false
+        }
+        guard await take(TitlePage(title: title), waiting: waiting, made: 0) else { return false }
+        // A film has neither episodes nor a next one to be told about.
+        guard title.titleType == .tvSeries else { return true }
+        let progress = try? await client.progress(titleId: titleId)
+        guard await take(TitlePage(title: title, progress: progress), waiting: waiting, made: 0) else { return false }
+        let seasons = try? await client.seasons(titleId: titleId)
+        guard await take(TitlePage(title: title, progress: progress, seasons: seasons), waiting: waiting, made: 0)
+        else { return false }
         await refreshNotification()
+        return true
+    }
+
+    /// Reads the screen again, all of it at once or not at all.
+    ///
+    /// A read that fails leaves the screen as it is (#413): what is on it is
+    /// the best anybody has, and an error page in its place took away the
+    /// very change the user had just made.
+    ///
+    /// - Parameter everything: also the title itself, with its offers.
+    ///   Otherwise that only when the episodes may have moved the library
+    ///   entry (#407): the server moves a series between Watchlist, Watching
+    ///   and Watched as episodes are ticked, and adds it to the library with
+    ///   its first mark (#487).
+    private func readAgain(everything: Bool) async -> Bool {
+        guard let before = said else { return false }
+        // Before the queue is looked at: a change settled in between is then
+        // kept, which costs nothing, rather than taken for known.
+        let made = kept.count
+        let waiting = await offline.waiting()
+        var title = before.title
+        if everything {
+            guard let fresh = try? await client.title(titleId) else { return false }
+            title = fresh
+        }
+        guard title.titleType == .tvSeries else {
+            return await take(TitlePage(title: title), waiting: waiting, made: made)
+        }
+        guard let progress = try? await client.progress(titleId: titleId),
+              let seasons = try? await client.seasons(titleId: titleId) else { return false }
+        if !everything, Self.entryMayHaveMoved(status: title.library?.status, progress: progress),
+           let fresh = try? await client.title(titleId) {
+            title = fresh
+        }
+        guard await take(TitlePage(title: title, progress: progress, seasons: seasons), waiting: waiting, made: made)
+        else { return false }
+        if everything { await refreshNotification() }
+        return true
+    }
+
+    /// Takes over what the server said.
+    ///
+    /// - Parameters:
+    ///   - waiting: what the queue held when it was asked. It may have been
+    ///     sent meanwhile, too late for this answer.
+    ///   - made: how many of `kept` had been settled when it was asked: the
+    ///     answer knows those, unless they wait in the queue.
+    /// - Returns: false if a newer read has taken over; nothing is changed.
+    private func take(_ page: TitlePage, waiting: [PendingMutation], made: Int) async -> Bool {
+        let still = await offline.waiting()
+        guard !Task.isCancelled else { return false }
+        // By what they say, not by id: the queue uses an id again once it
+        // has been empty.
+        let queued = page.changes(in: waiting + still.filter { !waiting.contains($0) })
+        waits = !page.changes(in: still).isEmpty
+        said = page
+        kept = queued + kept.dropFirst(made)
+        show()
+        // The sheet offers the episode after its own; the server decides
+        // which one that is.
+        if loggedEpisode != nil { loggedEpisode?.next = nextOnSheet }
+        return true
+    }
+
+    private var nextOnSheet: LoggedEpisode.Next? {
+        progress.flatMap { progress in
+            progress.nextEpisodeCode.map { LoggedEpisode.Next(code: $0, name: progress.nextEpisodeName) }
+        }
+    }
+
+    /// Puts what is known on screen.
+    private func show() {
+        guard let page = said?.with(kept).with(underway) else { return }
+        state = .content(page.title)
+        progress = page.progress
+        seasons = page.seasons
+        adding = page.added ? (waits ? .waiting : .sending) : .no
+        if selectedSeason == nil, let seasons {
+            // Open the season holding the next episode, so the thing the user
+            // came to do is already on screen.
+            let next = progress?.nextEpisodeId
+            selectedSeason = seasons.seasons
+                .first { season in season.episodes.contains { $0.id == next } }?.seasonNumber
+                ?? seasons.seasons.first { $0.seasonNumber > 0 }?.seasonNumber
+        }
+    }
+
+    /// Makes a change: on screen with the tap, then on the server.
+    ///
+    /// Changes may overlap, so a run of episodes can be ticked as fast as
+    /// somebody can tap (#414); ``OfflineClient`` sends them one at a time,
+    /// in the order they were made.
+    ///
+    /// - Parameters:
+    ///   - episode: the code of the episode it is about, for the message if
+    ///     it is refused.
+    ///   - owes: what to read once the server has it.
+    ///   - retry: does the same again.
+    private func make(
+        _ change: TitleChange,
+        owes: Read,
+        episode: String? = nil,
+        retry: @escaping @MainActor () async -> Void,
+        write: @MainActor () async -> OfflineClient.Written
+    ) async -> OfflineClient.Written {
+        underway.append(change)
+        show()
+        let written = await write()
+        // The first, which is this one: they are settled in order.
+        if let index = underway.firstIndex(of: change) { underway.remove(at: index) }
+        switch written {
+        case .sent:
+            kept.append(change)
+        case .queued:
+            kept.append(change)
+            waits = true
+        case .failed:
+            undo?.refused(UndoMessages.refused(episode), retry: retry)
+        }
+        show()
+        if case .failed = written {} else { onChanged?() }
+        // After a refusal too: a server that failed half-way may have taken
+        // the change all the same. Not for one that waits: it is read once
+        // the queue has been sent.
+        if written != .queued {
+            read(owes)
+        } else if owed != .nothing {
+            read(owed)
+        }
+        return written
     }
 
     /// Re-reads what iOS allows, on coming back from the Settings app.
@@ -108,7 +334,7 @@ final class TitleDetailModel {
             // a row only for a series the user has turned off.
             notifyNewEpisodes = Self.setting(for: titleId, in: settings)
         } catch {
-            notifyNewEpisodes = nil
+            // As it was: still no switch, or the last position known.
         }
     }
 
@@ -148,14 +374,17 @@ final class TitleDetailModel {
     /// Mutes or un-mutes new-episode notifications for this series.
     func setNotifyNewEpisodes(_ on: Bool) async {
         let previous = notifyNewEpisodes
+        notifyNewEpisodes = on
         do {
             let settings = try await client.setSeriesNotification(
                 titleId: titleId, newEpisodes: on)
             notifyNewEpisodes = Self.setting(for: titleId, in: settings)
         } catch {
             // Put it back rather than leaving a switch that says something
-            // the server does not.
+            // the server does not, and say so: a switch that moves back by
+            // itself looks broken.
             notifyNewEpisodes = previous
+            undo?.refused(UndoMessages.refused(nil)) { [weak self] in await self?.setNotifyNewEpisodes(on) }
         }
     }
 
@@ -177,39 +406,29 @@ final class TitleDetailModel {
     /// - Parameter offerCatchUp: false from the episode sheet, where the
     ///   banner would sit hidden behind it.
     func toggleEpisode(_ episode: EpisodeResponse, offerCatchUp: Bool = true) async {
-        guard episode.aired, !isMarking else { return }
-
-        isMarking = true
-        defer { isMarking = false }
-
-        let succeeded: Bool
-        var offer: CatchUpOffer?
+        guard episode.aired else { return }
         catchUpOffer = nil
-        if episode.watched {
-            let written = await offline.unmarkEpisode(episodeId: episode.id)
-            succeeded = written == .sent
-            if case .failed = written {} else { UsageAnalytics.log(.episodeUnwatched) }
-        } else {
-            // Counted before the write, from the list the user is looking at:
-            // a queued mark has no fresh list to count from afterwards.
-            let earlier = Self.earlierUnwatched(before: episode, in: seasons?.seasons ?? [])
-            let written = await offline.markEpisodeWatched(episodeId: episode.id, titleId: titleId, source: .details)
-            succeeded = written == .sent
-            if case .failed = written {} else {
-                offerUndo(UndoMessages.marked(episode.code, of: titleName), unmarking: [episode.id])
-                if earlier > 0 { offer = CatchUpOffer(episode: episode, earlier: earlier) }
-            }
+        let watched = !episode.watched
+        // Counted before the write, from the list the user is looking at.
+        let earlier = watched ? Self.earlierUnwatched(before: episode, in: seasons?.seasons ?? []) : 0
+        if watched { marksMade += 1 }
+        let written = await make(
+            .episode(id: episode.id, watched: watched),
+            owes: .watched,
+            episode: episode.code,
+            retry: { [weak self] in await self?.toggleEpisode(episode, offerCatchUp: offerCatchUp) }
+        ) {
+            watched
+                ? await offline.markEpisodeWatched(episodeId: episode.id, titleId: titleId, source: .details)
+                : await offline.unmarkEpisode(episodeId: episode.id)
         }
-
-        if succeeded {
-            onWatched?()
-            await refreshProgress()
-            await refreshSeasons()
-            await refreshEntry()
+        if case .failed = written { return }
+        guard watched else {
+            UsageAnalytics.log(.episodeUnwatched)
+            return
         }
-        // Only now, with the write finished, so the offer never shows while
-        // its button would be disabled.
-        if !episode.watched && offerCatchUp { catchUpOffer = offer }
+        offerUndo(UndoMessages.marked(episode.code, of: titleName), unmarking: [episode.id])
+        if earlier > 0, offerCatchUp { catchUpOffer = CatchUpOffer(episode: episode, earlier: earlier) }
     }
 
     /// Marks everything up to and including one episode.
@@ -217,25 +436,22 @@ final class TitleDetailModel {
     /// What people reach for when logging a series they finished years ago.
     /// One request, idempotent on the server, so a mis-tap costs nothing.
     func markUpTo(_ episode: EpisodeResponse) async {
-        guard episode.aired, !isMarking else { return }
+        guard episode.aired else { return }
         // Whatever gap the offer was about, this fills it or moves it.
         catchUpOffer = nil
-
-        isMarking = true
-        defer { isMarking = false }
-
         // What this will tick, read before the write, so an undo unticks
         // exactly these and leaves what was watched before alone.
         let ticking = Self.unwatchedUpTo(episode, in: seasons?.seasons ?? [])
-        let written = await offline.markWatchedUpTo(episodeId: episode.id, titleId: titleId)
+        marksMade += 1
+        let written = await make(
+            .upTo(episodeId: episode.id),
+            owes: .watched,
+            retry: { [weak self] in await self?.markUpTo(episode) }
+        ) {
+            await offline.markWatchedUpTo(episodeId: episode.id, titleId: titleId)
+        }
         if case .failed = written { return }
         offerUndo(UndoMessages.marked(count: ticking.count, of: titleName), unmarking: ticking)
-        if written == .sent {
-            onWatched?()
-            await refreshProgress()
-            await refreshSeasons()
-            await refreshEntry()
-        }
     }
 
     /// Marks every aired episode of one season, and no other season.
@@ -245,28 +461,23 @@ final class TitleDetailModel {
     /// same offer as after ticking one episode follows, counted from the
     /// season's first episode.
     func markSeason(_ season: SeasonResponse) async {
-        guard !isMarking, Self.canMarkSeason(season) else { return }
-
-        isMarking = true
-        defer { isMarking = false }
+        guard Self.canMarkSeason(season) else { return }
         catchUpOffer = nil
 
         let first = season.episodes.filter(\.aired).min { $0.episodeNumber < $1.episodeNumber }
         let earlier = first.map { Self.earlierUnwatched(before: $0, in: seasons?.seasons ?? []) } ?? 0
         let ticking = season.episodes.filter { $0.aired && !$0.watched }.map(\.id)
-        let written = await offline.markSeasonWatched(titleId: titleId, seasonNumber: season.seasonNumber)
-        if case .failed = written {} else {
-            offerUndo(UndoMessages.marked(count: ticking.count, of: titleName), unmarking: ticking)
+        marksMade += 1
+        let written = await make(
+            .season(season.seasonNumber),
+            owes: .watched,
+            retry: { [weak self] in await self?.markSeason(season) }
+        ) {
+            await offline.markSeasonWatched(titleId: titleId, seasonNumber: season.seasonNumber)
         }
-        if written == .sent {
-            onWatched?()
-            await refreshProgress()
-            await refreshSeasons()
-            await refreshEntry()
-        }
-        if case .failed = written {} else if let first, earlier > 0 {
-            catchUpOffer = CatchUpOffer(episode: first, earlier: earlier)
-        }
+        if case .failed = written { return }
+        offerUndo(UndoMessages.marked(count: ticking.count, of: titleName), unmarking: ticking)
+        if let first, earlier > 0 { catchUpOffer = CatchUpOffer(episode: first, earlier: earlier) }
     }
 
     /// The series' name for an undo message, empty until it has loaded.
@@ -282,11 +493,34 @@ final class TitleDetailModel {
     ) {
         guard !ids.isEmpty, let undo else { return }
         let offline = offline
-        undo.offer(message) {
-            let worked = await offline.unmark(ids)
+        undo.offer(message) { [weak self] in
+            let worked: Bool
+            if let self {
+                worked = await self.unmark(ids)
+            } else {
+                // The title screen has gone meanwhile; the undo has not.
+                worked = await offline.unmark(ids)
+            }
             if worked { then?() }
             return worked
         }
+    }
+
+    /// Unticks for an undo, on screen with the tap like every change. The
+    /// undo centre says so if it did not work, and has every screen read
+    /// again either way.
+    private func unmark(_ ids: [Int64]) async -> Bool {
+        let changes = ids.map { TitleChange.episode(id: $0, watched: false) }
+        underway += changes
+        show()
+        let worked = await offline.unmark(ids)
+        for change in changes {
+            if let index = underway.firstIndex(of: change) { underway.remove(at: index) }
+        }
+        if worked { kept += changes }
+        show()
+        read(.watched)
+        return worked
     }
 
     /// The aired, unwatched episodes of the main run up to and including one
@@ -359,8 +593,8 @@ final class TitleDetailModel {
         switch await offline.logFilmWatched(titleId: titleId, watchedAt: watchedAt) {
         case .sent:
             filmLog = .logged(day)
-            onWatched?()
-            // The server moved the library entry to Completed with this
+            onChanged?()
+            // The server moved the library entry to Watched with this
             // viewing; re-read it so the status row says so now, not on the
             // next visit.
             await load()
@@ -371,27 +605,31 @@ final class TitleDetailModel {
 
     /// Adds this title to the library.
     ///
-    /// Reloads afterwards rather than guessing the entry: the server assigns
-    /// the item id everything else on this screen writes to, and inventing one
-    /// locally would give the rating control something to change that does not
-    /// exist.
+    /// Says so at once, and reads the entry afterwards rather than guessing
+    /// it: the server assigns the item id everything else on this screen
+    /// writes to, and inventing one locally would give the rating control
+    /// something to change that does not exist.
     func addToLibrary(_ title: TitleResponse) async {
-        guard !isMarking else { return }
-
-        isMarking = true
-        defer { isMarking = false }
-
+        // Added already, and the button has not gone yet.
+        guard adding == .no else { return }
         let request = AddToWatchlist(
             providerId: title.providerId,
             titleType: AddToWatchlist.TitleType(rawValue: title.titleType.rawValue) ?? .movie
         )
-        if case .failed = await offline.addToLibrary(request, source: .details) { return }
-        await load()
+        let written = await make(
+            .added,
+            owes: .everything,
+            retry: { [weak self] in await self?.addToLibrary(title) }
+        ) {
+            await offline.addToLibrary(request, source: .details)
+        }
+        if case .failed = written { return }
         await askForNotificationsIfNeverAsked()
     }
 
     func setStatus(itemId: Int64, status: UpdateWatchlistItem.Status) async {
-        await updateEntry(itemId: itemId, UpdateWatchlistItem(status: status))
+        guard let shown = LibraryEntry.Status(rawValue: status.rawValue) else { return }
+        await updateEntry(itemId: itemId, UpdateWatchlistItem(status: status), showing: .status(shown))
     }
 
     /// Records what the user thought of it, out of ten.
@@ -402,7 +640,7 @@ final class TitleDetailModel {
     ///
     /// - Parameter rating: 1 to 10, or nil to remove the rating.
     func setRating(itemId: Int64, rating: Int?) async {
-        await updateEntry(itemId: itemId, Self.ratingUpdate(rating))
+        await updateEntry(itemId: itemId, Self.ratingUpdate(rating), showing: .rating(rating))
     }
 
     /// Nil becomes `clearRating` rather than a nil rating: the generated client
@@ -413,30 +651,30 @@ final class TitleDetailModel {
     }
 
     func removeFromLibrary(itemId: Int64) async {
-        guard !isMarking else { return }
-
-        isMarking = true
-        defer { isMarking = false }
-
-        let shown = state.value
-        if case .failed = await offline.removeFromLibrary(
-            itemId: itemId,
-            mediaType: UsageAnalytics.MediaType(raw: shown?.titleType.rawValue ?? ""),
-            wasOnWatchlist: shown?.library?.status == .watchlist
-        ) { return }
-        await load()
+        // Removed already, and the button has not gone yet.
+        guard let shown = state.value, let entry = shown.library else { return }
+        _ = await make(
+            .removed,
+            owes: .everything,
+            retry: { [weak self] in await self?.removeFromLibrary(itemId: itemId) }
+        ) {
+            await offline.removeFromLibrary(
+                itemId: itemId,
+                mediaType: UsageAnalytics.MediaType(raw: shown.titleType.rawValue),
+                wasOnWatchlist: entry.status == .watchlist
+            )
+        }
     }
 
-    private func updateEntry(itemId: Int64, _ update: UpdateWatchlistItem) async {
-        guard !isMarking else { return }
-
-        isMarking = true
-        defer { isMarking = false }
-
+    private func updateEntry(itemId: Int64, _ update: UpdateWatchlistItem, showing change: TitleChange) async {
         let type = state.value.map { UsageAnalytics.MediaType(raw: $0.titleType.rawValue) }
-        if case .failed = await offline.updateLibraryItem(
-            itemId: itemId, update, mediaType: type, source: .details) { return }
-        await load()
+        _ = await make(
+            change,
+            owes: .everything,
+            retry: { [weak self] in await self?.updateEntry(itemId: itemId, update, showing: change) }
+        ) {
+            await offline.updateLibraryItem(itemId: itemId, update, mediaType: type, source: .details)
+        }
     }
 
     /// Dismisses the confirmation, so it does not outlive the moment.
@@ -457,81 +695,62 @@ final class TitleDetailModel {
             of: day) ?? day
     }
 
-    private func refreshSeasons() async {
-        seasons = try? await client.seasons(titleId: titleId)
-
-        if selectedSeason == nil, let seasons {
-            // Open the season holding the next episode, so the thing the user
-            // came to do is already on screen.
-            let next = progress?.nextEpisodeId
-            selectedSeason = seasons.seasons
-                .first { season in season.episodes.contains { $0.id == next } }?.seasonNumber
-                ?? seasons.seasons.first { $0.seasonNumber > 0 }?.seasonNumber
-        }
-    }
-
     /// Records the next unwatched episode as watched.
     ///
     /// This is the interaction the product is judged on, so it has to feel
-    /// certain: the button reports itself busy immediately, and progress is
-    /// re-read from the server rather than guessed at — the server owns what
-    /// "next" means, and the two must not disagree.
+    /// certain: the count and the button move on with the tap, and the sheet
+    /// opens as soon as the mark is in. Progress is read again afterwards,
+    /// because the server owns what "next" means.
     func markNextEpisodeWatched() async {
         guard let progress, let next = progress.nextEpisodeId, !isMarking else { return }
         catchUpOffer = nil
 
+        // Busy until the mark is in: a double tap would log two episodes.
+        // The rating on the sheet has its own busy state, so it answers
+        // throughout.
         isMarking = true
-        // Read before the mark: afterwards progress points at the episode
+        // Read before the mark: with it progress moves on to the episode
         // after this one.
         let code = progress.nextEpisodeCode
         let name = progress.nextEpisodeName
-        let outcome = await offline.markEpisodeWatched(episodeId: next, titleId: titleId, source: .details)
-        // Busy until progress has moved on: before that the big button still
-        // names the episode just logged, and a second tap would log it twice.
-        // The rating on the sheet has its own busy state, so it answers
-        // throughout.
-        if case .failed = outcome { isMarking = false; return }
+        marksMade += 1
+        let written = await make(
+            .episode(id: next, watched: true),
+            owes: .watched,
+            episode: code,
+            // The button names this episode again after a refusal.
+            retry: { [weak self] in await self?.markNextEpisodeWatched() }
+        ) {
+            await offline.markEpisodeWatched(episodeId: next, titleId: titleId, source: .details)
+        }
+        isMarking = false
+        if case .failed = written { return }
         if let code {
             // Undoing closes the log sheet for this episode: a rating or note
             // saved afterwards would describe a viewing that no longer exists.
-            offerUndo(UndoMessages.marked(code, of: state.value?.primaryTitle ?? ""), unmarking: [next]) { [weak self] in
+            offerUndo(UndoMessages.marked(code, of: titleName), unmarking: [next]) { [weak self] in
                 if self?.loggedEpisode?.episodeId == next { self?.loggedEpisode = nil }
             }
         }
 
-        // The sheet opens as soon as the mark is in, and holds its own copy
-        // of the title's name and rating: the screen behind it reloads after
-        // a rating, and a reload that fails offline must not empty the sheet.
-        // From the sheet's last copy when one is open, so a failed reload in
-        // between cannot blank it on Next either.
+        // The sheet holds its own copy of the title's name; from the sheet's
+        // last copy when one is open.
         let previous = loggedEpisode
-        let title = state.value
-        let sent = outcome == .sent
         loggedEpisode = LoggedEpisode(
             episodeId: next,
             code: code,
             name: name,
-            titleName: previous?.titleName ?? title?.primaryTitle ?? "",
+            titleName: previous?.titleName ?? titleName,
             watchedAt: .now,
-            queued: !sent,
+            queued: written == .queued,
+            next: nextOnSheet,
             // Kept until the new figure arrives, so the line does not blink.
             streak: previous?.streak)
         // What was said about the episode before this one goes to the server
         // in the background: Next must not wait on it.
         if let previous { saveReview(previous) }
 
-        guard sent else { isMarking = false; return }
-        onWatched?()
-        // The episode list as well: its row and its season's "5 of 6"
-        // went stale otherwise, beside a progress bar that had moved on.
-        await refreshProgress()
-        loggedEpisode?.next = self.progress.flatMap { progress in
-            progress.nextEpisodeCode.map { LoggedEpisode.Next(code: $0, name: progress.nextEpisodeName) }
-        }
-        isMarking = false
-        await refreshSeasons()
-        // Before the streak: the status row should not wait on statistics.
-        await refreshEntry()
+        guard written == .sent else { return }
         if let streak = await streak() { loggedEpisode?.streak = streak }
     }
 
@@ -615,32 +834,6 @@ final class TitleDetailModel {
         return LoggedEpisode.Streak(current: stats.currentStreakDays, longest: stats.longestStreakDays)
     }
 
-    /// Re-reads progress and episodes after a mark made somewhere else, such
-    /// as the Up Next card beside this screen on an iPad.
-    func refreshWatched() async {
-        await refreshProgress()
-        await refreshSeasons()
-        await refreshEntry()
-    }
-
-    /// Re-reads the title for its library entry after episodes were marked
-    /// (#407). The server moves a series between Watchlist, Watching and
-    /// Watched as episodes are ticked, and from #487 adds it to the library
-    /// with its first mark; without this the screen went on saying "You are
-    /// not tracking this yet." above "1 of 10 episodes".
-    ///
-    /// Quiet: a read that fails leaves the screen as it is. And only if
-    /// nothing else wrote the title meanwhile: a status change, a rating or
-    /// a removal made while this was in flight reloads the title itself, and
-    /// this answer would be the older of the two.
-    private func refreshEntry() async {
-        guard let shown = state.value,
-              Self.entryMayHaveMoved(status: shown.library?.status, progress: progress),
-              let title = try? await client.title(titleId),
-              state.value == shown else { return }
-        state = .content(title)
-    }
-
     /// Whether marking episodes can have changed the library entry. Not for
     /// a series being watched with episodes both ticked and left: that is
     /// Watching before and after, and ticking through a season should not
@@ -652,15 +845,18 @@ final class TitleDetailModel {
         guard status == .watching, let progress else { return true }
         return progress.nextEpisodeId == nil || progress.watchedEpisodes == 0
     }
-
-    private func refreshProgress() async {
-        // A film has no episode progress, and the endpoint says so with a 404
-        // rather than an error worth showing anyone.
-        progress = try? await client.progress(titleId: titleId)
-    }
 }
 
 extension TitleDetailModel {
+
+    /// Whether the title is on its way into the library.
+    enum Adding: Equatable {
+        case no
+        /// With the server; its entry is a moment away.
+        case sending
+        /// Kept on the device until there is a connection.
+        case waiting
+    }
 
     /// The outcome of logging a film, as it actually went.
     enum FilmLog: Equatable {
