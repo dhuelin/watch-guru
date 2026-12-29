@@ -120,6 +120,12 @@ half of the tables have no entity, so a clean start proves little). So:
   transaction. If it fails, drop the half-built index and delete its row
   (`DELETE FROM flyway_schema_history WHERE NOT success;`), or the next deploy
   is refused.
+- **Every migration has a version of its own, above everything on dev.** Two
+  pull requests that each add the next number are both green on their own and
+  break dev together (#553, #560). Backend CI runs
+  `python3 tools/check-migrations.py`; right before merging, fetch dev and run
+  `python3 tools/check-migrations.py --base origin/dev`, because the check on
+  the pull request knows nothing of what merged after it ran.
 
 ### Going back
 
