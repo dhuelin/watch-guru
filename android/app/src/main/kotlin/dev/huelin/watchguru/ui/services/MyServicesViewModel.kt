@@ -8,6 +8,7 @@ import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.MyServices
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.pickableServices
+import dev.huelin.watchguru.data.servicesWithChosen
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.UsageEvent
@@ -50,7 +51,16 @@ class MyServicesViewModel @Inject constructor(
         viewModelScope.launch {
             _all.value = when (val result = repository.streamingServices()) {
                 is ApiResult.Success -> {
-                    val pickable = pickableServices(result.value)
+                    var pickable = pickableServices(result.value)
+                    val chosen = services.selected.value
+                    if (!pickable.map { it.id }.containsAll(chosen)) {
+                        // Only when a chosen service is missing, and never
+                        // fatal: the list itself loaded, and is worth showing.
+                        val every = repository.everyStreamingService()
+                        if (every is ApiResult.Success) {
+                            pickable = servicesWithChosen(pickable, chosen, every.value)
+                        }
+                    }
                     if (pickable.isEmpty()) UiState.Empty else UiState.Content(pickable)
                 }
                 is ApiResult.Failure -> UiState.Error(result)

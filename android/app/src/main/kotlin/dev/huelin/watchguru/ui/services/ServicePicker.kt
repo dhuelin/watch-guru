@@ -6,6 +6,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
@@ -31,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
@@ -98,8 +101,6 @@ fun ServicePickerSheet(
     onPick: (Long?) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    var query by rememberSaveable { mutableStateOf("") }
-    val hits = matchingServices(services, query)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         // Straight to full height, as the recommend sheet opens: a list with
@@ -109,29 +110,48 @@ fun ServicePickerSheet(
             enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
         ),
     ) {
-        Column(modifier = Modifier.fillMaxWidth()) {
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.padding(horizontal = 16.dp),
-            )
-            ServiceSearchField(
-                query = query,
-                onQuery = { query = it },
-                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            )
-            if (hits.isEmpty() && query.isNotBlank()) {
-                NoServiceMatches(query)
+        ServicePickerContent(title, noneLabel, services, selected, onPick)
+    }
+}
+
+/**
+ * The picker itself, for a sheet that is already open: the History editor
+ * shows it in place of its own content rather than stacking a second sheet
+ * on top of the first.
+ */
+@Composable
+fun ServicePickerContent(
+    title: String,
+    noneLabel: String?,
+    services: List<StreamingServiceResponse>,
+    selected: Long?,
+    onPick: (Long?) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var query by rememberSaveable { mutableStateOf("") }
+    val hits = matchingServices(services, query)
+    Column(modifier = modifier.fillMaxWidth()) {
+        Text(
+            text = title,
+            style = MaterialTheme.typography.titleMedium,
+            modifier = Modifier.padding(horizontal = 16.dp).semantics { heading() },
+        )
+        ServiceSearchField(
+            query = query,
+            onQuery = { query = it },
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
+        if (hits.isEmpty() && query.isNotBlank()) {
+            NoServiceMatches(query)
+        }
+        LazyColumn(modifier = Modifier.selectableGroup()) {
+            if (noneLabel != null && query.isBlank()) {
+                item(key = "none") {
+                    ServiceChoice(label = noneLabel, chosen = selected == null) { onPick(null) }
+                }
             }
-            LazyColumn {
-                if (noneLabel != null && query.isBlank()) {
-                    item(key = "none") {
-                        ServiceChoice(label = noneLabel, chosen = selected == null) { onPick(null) }
-                    }
-                }
-                items(hits, key = { it.id }) { service ->
-                    ServiceChoice(label = service.name, chosen = selected == service.id) { onPick(service.id) }
-                }
+            items(hits, key = { it.id }) { service ->
+                ServiceChoice(label = service.name, chosen = selected == service.id) { onPick(service.id) }
             }
         }
     }

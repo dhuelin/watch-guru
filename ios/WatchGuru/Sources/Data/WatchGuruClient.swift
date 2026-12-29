@@ -614,9 +614,15 @@ actor WatchGuruClient {
                 try await StreamingControllerAPI.listMyStreamingServices(apiConfiguration: $0)
             }
         } catch .notFound {
-            return try await run {
-                try await StreamingControllerAPI.listStreamingServices(apiConfiguration: $0)
-            }
+            return try await everyStreamingService()
+        }
+    }
+
+    /// Every service the server knows, in no useful order: for the names of
+    /// services the user chose that their country's list no longer has.
+    func everyStreamingService() async throws(APIFailure) -> [StreamingServiceResponse] {
+        try await run {
+            try await StreamingControllerAPI.listStreamingServices(apiConfiguration: $0)
         }
     }
 

@@ -104,38 +104,40 @@ fun MyServicesScreen(
                 val popular = popularServices(current.value)
                 val all = alphabeticalServices(current.value)
                 val hits = matchingServices(all, query)
-                LazyColumn(modifier = Modifier.padding(padding)) {
-                    item(key = "search") {
-                        ServiceSearchField(
-                            query = query,
-                            onQuery = { query = it },
-                            modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
-                        )
-                    }
-                    if (query.isBlank()) {
-                        item(key = "explainer") {
-                            Text(
-                                text = stringResource(R.string.my_services_explainer),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                            )
-                        }
-                        if (popular.isNotEmpty()) {
-                            item(key = "popular-header") { SectionHeader(stringResource(R.string.services_popular)) }
-                            items(popular, key = { "popular-${it.id}" }) { service ->
+                // The field above the list rather than its first row, so it
+                // stays in reach after scrolling.
+                Column(modifier = Modifier.padding(padding)) {
+                    ServiceSearchField(
+                        query = query,
+                        onQuery = { query = it },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                    LazyColumn(modifier = Modifier.weight(1f)) {
+                        if (query.isBlank()) {
+                            item(key = "explainer") {
+                                Text(
+                                    text = stringResource(R.string.my_services_explainer),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                )
+                            }
+                            if (popular.isNotEmpty()) {
+                                item(key = "popular-header") { SectionHeader(stringResource(R.string.services_popular)) }
+                                items(popular, key = { "popular-${it.id}" }) { service ->
+                                    ServiceRow(service, service.id in selected) { viewModel.toggle(service.id) }
+                                }
+                            }
+                            item(key = "all-header") { SectionHeader(stringResource(R.string.services_all)) }
+                            items(all, key = { it.id }) { service ->
                                 ServiceRow(service, service.id in selected) { viewModel.toggle(service.id) }
                             }
-                        }
-                        item(key = "all-header") { SectionHeader(stringResource(R.string.services_all)) }
-                        items(all, key = { it.id }) { service ->
-                            ServiceRow(service, service.id in selected) { viewModel.toggle(service.id) }
-                        }
-                    } else if (hits.isEmpty()) {
-                        item(key = "no-match") { NoServiceMatches(query) }
-                    } else {
-                        items(hits, key = { it.id }) { service ->
-                            ServiceRow(service, service.id in selected) { viewModel.toggle(service.id) }
+                        } else if (hits.isEmpty()) {
+                            item(key = "no-match") { NoServiceMatches(query) }
+                        } else {
+                            items(hits, key = { it.id }) { service ->
+                                ServiceRow(service, service.id in selected) { viewModel.toggle(service.id) }
+                            }
                         }
                     }
                 }

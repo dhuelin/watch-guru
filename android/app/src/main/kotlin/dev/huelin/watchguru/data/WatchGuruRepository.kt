@@ -302,9 +302,16 @@ class WatchGuruRepository(
      */
     suspend fun streamingServices(): ApiResult<List<StreamingServiceResponse>> =
         when (val mine = call { streaming.listMyStreamingServices() }) {
-            ApiResult.Failure.NotFound -> call { streaming.listStreamingServices() }
+            ApiResult.Failure.NotFound -> everyStreamingService()
             else -> mine
         }
+
+    /**
+     * Every service the server knows, in no useful order: for the names of
+     * services the user chose that their country's list no longer has.
+     */
+    suspend fun everyStreamingService(): ApiResult<List<StreamingServiceResponse>> =
+        call { streaming.listStreamingServices() }
 
     /** Whether a media server is connected, and what it has sent lately. */
     suspend fun mediaServerStatus(service: String): ApiResult<MediaServerStatusResponse> =

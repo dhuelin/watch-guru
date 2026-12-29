@@ -126,16 +126,41 @@ fun alphabeticalServices(services: List<StreamingServiceResponse>): List<Streami
 
 /**
  * The services whose name contains what was typed, ignoring case and accents,
- * so "disney" finds "Disney Plus" and "series" finds "Canal+ Séries".
+ * so "disney" finds "Disney Plus" and "series" finds "Canal+ Séries". "+" and
+ * "plus" are one, because TMDB writes both: "disney+" finds "Disney Plus" and
+ * "amc plus" finds "AMC+".
  */
 fun matchingServices(services: List<StreamingServiceResponse>, query: String): List<StreamingServiceResponse> {
-    val needle = foldForSearch(query.trim())
+    val needle = searchKey(query)
     if (needle.isEmpty()) return services
-    return services.filter { foldForSearch(it.name).contains(needle) }
+    return services.filter { searchKey(it.name).contains(needle) }
+}
+
+/**
+ * The services to show: the country's list, and any service the user chose
+ * that the list no longer has (a channel, another country's service, a choice
+ * made before #537). Without them a ticked service would keep ordering "Where
+ * to watch" with no way to see or untick it.
+ */
+fun servicesWithChosen(
+    pickable: List<StreamingServiceResponse>,
+    chosen: Set<Long>,
+    every: List<StreamingServiceResponse>,
+): List<StreamingServiceResponse> {
+    val shown = pickable.map { it.id }.toSet()
+    return pickable + every.filter { it.id in chosen && it.id !in shown }
 }
 
 private val CombiningMarks = Regex("\\p{Mn}+")
+private val Spaces = Regex("\\s+")
 
-private fun foldForSearch(text: String): String =
+/**
+ * A name or a query as search compares it: lower case, no accents, "+" read
+ * as "plus", and spaces left out, so "Disney+" and "disney plus" are the same
+ * text.
+ */
+private fun searchKey(text: String): String =
     CombiningMarks.replace(java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD), "")
         .lowercase(java.util.Locale.ROOT)
+        .replace("+", "plus")
+        .replace(Spaces, "")

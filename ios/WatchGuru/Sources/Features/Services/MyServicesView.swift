@@ -46,6 +46,8 @@ struct MyServicesView: View {
     }
 
     private func list(_ services: [StreamingServiceResponse]) -> some View {
+        // Chosen services the country lacks come after its list, so never
+        // reach the head.
         let popular = MyServices.popular(services)
         let all = MyServices.alphabetical(services)
         let hits = MyServices.matching(all, query)
@@ -67,7 +69,7 @@ struct MyServicesView: View {
                 ForEach(hits, id: \.id, content: row)
             }
         }
-        .searchable(text: $query, prompt: "Search services")
+        .searchable(text: $query, placement: .navigationBarDrawer(displayMode: .always), prompt: "Search services")
         .overlay {
             if !query.isEmpty && hits.isEmpty {
                 ContentUnavailableView.search(text: query)
@@ -101,9 +103,16 @@ struct MyServicesView: View {
     private func load() async {
         if case .content = state { return }
         do {
-            let services = try await session.client.streamingServices()
-            let sorted = MyServices.pickable(services)
-            state = sorted.isEmpty ? .empty : .content(sorted)
+            var pickable = MyServices.pickable(try await session.client.streamingServices())
+            let chosen = session.myServices.selected
+            if !chosen.isSubset(of: Set(pickable.map(\.id))) {
+                // Only when a chosen service is missing, and never fatal: the
+                // list itself loaded, and is worth showing on its own.
+                if let every = try? await session.client.everyStreamingService() {
+                    pickable = MyServices.withChosen(pickable, chosen: chosen, every: every)
+                }
+            }
+            state = pickable.isEmpty ? .empty : .content(pickable)
         } catch {
             state = .failed(error)
         }

@@ -64,13 +64,37 @@ final class MyServices {
     }
 
     /// The services whose name contains what was typed, ignoring case and
-    /// accents, so "disney" finds "Disney Plus" and "ard" finds "ARD Mediathek".
+    /// accents, so "disney" finds "Disney Plus" and "series" finds "Canal+
+    /// Séries". "+" and "plus" are one, because TMDB writes both: "disney+"
+    /// finds "Disney Plus" and "amc plus" finds "AMC+".
     nonisolated static func matching(
         _ services: [StreamingServiceResponse], _ query: String
     ) -> [StreamingServiceResponse] {
-        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return services }
-        return services.filter { $0.name.localizedStandardContains(trimmed) }
+        let needle = searchKey(query)
+        guard !needle.isEmpty else { return services }
+        return services.filter { searchKey($0.name).contains(needle) }
+    }
+
+    /// A name or a query as search compares it: lower case, no accents, "+"
+    /// read as "plus", and spaces left out, so "Disney+" and "disney plus"
+    /// are the same text.
+    nonisolated static func searchKey(_ text: String) -> String {
+        text.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)
+            .replacingOccurrences(of: "+", with: "plus")
+            .filter { !$0.isWhitespace }
+    }
+
+    /// The services to show: the country's list, and any service the user
+    /// chose that the list no longer has (a channel, another country's
+    /// service, a choice made before #537). Without them a ticked service
+    /// would keep ordering "Where to watch" with no way to see or untick it.
+    nonisolated static func withChosen(
+        _ pickable: [StreamingServiceResponse],
+        chosen: Set<Int64>,
+        every: [StreamingServiceResponse]
+    ) -> [StreamingServiceResponse] {
+        let shown = Set(pickable.map(\.id))
+        return pickable + every.filter { chosen.contains($0.id) && !shown.contains($0.id) }
     }
 
     private let store: OfflineStore

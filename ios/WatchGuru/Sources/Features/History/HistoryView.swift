@@ -328,7 +328,7 @@ private struct EditEventView: View {
                 Section {
                     ServicePickerLink(
                         title: "Watched where", noneLabel: "Not recorded",
-                        services: choices, selection: $serviceId)
+                        services: choices, offersNone: false, selection: $serviceId)
                 }
             }
         }

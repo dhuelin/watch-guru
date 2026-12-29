@@ -130,4 +130,22 @@ class MyServicesTest {
         assertEquals(listOf("ARD Mediathek"), matchingServices(services, "  ard ").map { it.name })
         assertEquals(4, matchingServices(services, " ").size)
     }
+
+    @Test
+    fun `plus and + are the same to search, as TMDB writes both`() {
+        val services = named(listOf("Disney Plus", "AMC+", "Netflix"))
+
+        assertEquals(listOf("Disney Plus"), matchingServices(services, "disney+").map { it.name })
+        assertEquals(listOf("AMC+"), matchingServices(services, "amc plus").map { it.name })
+    }
+
+    @Test
+    fun `a chosen service the country's list lacks is still shown, once`() {
+        val listed = named(listOf("Netflix", "Disney Plus"))
+        val channel = StreamingServiceResponse(id = 40, name = "Shudder Amazon Channel", slug = "shudder", supportsSync = false)
+        val every = listed + channel
+
+        assertEquals(listOf(1L, 2L, 40L), servicesWithChosen(listed, setOf(1L, 40L), every).map { it.id })
+        assertEquals(listOf(1L, 2L), servicesWithChosen(listed, setOf(1L), every).map { it.id })
+    }
 }

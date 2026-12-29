@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.history
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -39,6 +40,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.EpisodePlace
+import dev.huelin.watchguru.ui.services.ServicePickerContent
 import dev.huelin.watchguru.ui.services.ServicePickerSheet
 import java.time.Instant
 import java.time.LocalDate
@@ -253,85 +255,87 @@ fun EditEventSheet(
     val choices = remember(event.id, services) { servicesWithCurrent(event, services) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Text(text = event.primaryTitle, style = MaterialTheme.typography.titleMedium)
-            event.episodeCode?.let {
-                // Read short, heard in full (#381).
-                val heard = listOfNotNull(EpisodePlace.spoken(it, LocalResources.current), event.episodeName).joinToString(" · ")
-                Text(
-                    text = listOfNotNull(EpisodePlace.short(it, LocalResources.current), event.episodeName).joinToString(" · "),
-                    modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.history_watched_on),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(top = 16.dp),
+        if (pickingService) {
+            // In place of the editor, not a second sheet on top of it (#537).
+            BackHandler { pickingService = false }
+            ServicePickerContent(
+                title = stringResource(R.string.history_watched_where),
+                // No "not recorded" row: an edit sends only what changed, and
+                // a missing service means "leave it as it is" to the server.
+                noneLabel = null,
+                services = choices,
+                selected = service,
+                onPick = {
+                    service = it
+                    pickingService = false
+                },
+                modifier = Modifier.padding(bottom = 24.dp),
             )
-            AssistChip(
-                onClick = { pickingDate = true },
-                label = { Text(date.format(EditDayFormat)) },
-                modifier = Modifier.padding(top = 4.dp),
-            )
+        } else {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                Text(text = event.primaryTitle, style = MaterialTheme.typography.titleMedium)
+                event.episodeCode?.let {
+                    // Read short, heard in full (#381).
+                    val heard = listOfNotNull(EpisodePlace.spoken(it, LocalResources.current), event.episodeName).joinToString(" · ")
+                    Text(
+                        text = listOfNotNull(EpisodePlace.short(it, LocalResources.current), event.episodeName).joinToString(" · "),
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
-            if (choices.isNotEmpty()) {
                 Text(
-                    text = stringResource(R.string.history_watched_where),
+                    text = stringResource(R.string.history_watched_on),
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(top = 16.dp),
                 )
-                // A chip that opens a searchable list (#537), as the date
-                // chip above opens a calendar.
                 AssistChip(
-                    onClick = { pickingService = true },
-                    label = {
-                        Text(choices.firstOrNull { it.id == service }?.name
-                            ?: stringResource(R.string.history_not_recorded))
-                    },
-                    trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+                    onClick = { pickingDate = true },
+                    label = { Text(date.format(EditDayFormat)) },
                     modifier = Modifier.padding(top = 4.dp),
                 )
-            }
 
-            Row(modifier = Modifier.padding(top = 24.dp)) {
-                Button(
-                    onClick = {
-                        // Only what changed is sent: null leaves a field alone
-                        // server-side, so an untouched service is not resent
-                        // and cannot be got wrong on the way.
-                        val movedTo = if (date == originalDate) null
-                        else date.atTime(originalTime).atZone(zone).toInstant()
-                        val movedService = if (service == event.streamingServiceId) null else service
-                        onSave(movedTo, movedService)
-                    },
-                    enabled = date != originalDate || service != event.streamingServiceId,
-                ) {
-                    Text(stringResource(R.string.action_save))
+                if (choices.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.history_watched_where),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    // A chip that opens a searchable list (#537), as the date
+                    // chip above opens a calendar.
+                    AssistChip(
+                        onClick = { pickingService = true },
+                        label = {
+                            Text(choices.firstOrNull { it.id == service }?.name
+                                ?: stringResource(R.string.history_not_recorded))
+                        },
+                        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.padding(start = 8.dp)) {
-                    Text(stringResource(R.string.action_cancel))
+
+                Row(modifier = Modifier.padding(top = 24.dp)) {
+                    Button(
+                        onClick = {
+                            // Only what changed is sent: null leaves a field alone
+                            // server-side, so an untouched service is not resent
+                            // and cannot be got wrong on the way.
+                            val movedTo = if (date == originalDate) null
+                            else date.atTime(originalTime).atZone(zone).toInstant()
+                            val movedService = if (service == event.streamingServiceId) null else service
+                            onSave(movedTo, movedService)
+                        },
+                        enabled = date != originalDate || service != event.streamingServiceId,
+                    ) {
+                        Text(stringResource(R.string.action_save))
+                    }
+                    TextButton(onClick = onDismiss, modifier = Modifier.padding(start = 8.dp)) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
                 }
             }
         }
-    }
-
-    if (pickingService) {
-        ServicePickerSheet(
-            title = stringResource(R.string.history_watched_where),
-            // No "not recorded" row: an edit sends only what changed, and
-            // a missing service means "leave it as it is" to the server.
-            noneLabel = null,
-            services = choices,
-            selected = service,
-            onPick = {
-                service = it
-                pickingService = false
-            },
-            onDismiss = { pickingService = false },
-        )
     }
 
     if (pickingDate) {

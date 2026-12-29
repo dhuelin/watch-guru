@@ -113,4 +113,24 @@ struct MyServicesTests {
         #expect(MyServices.matching(services, "  ard ").map(\.name) == ["ARD Mediathek"])
         #expect(MyServices.matching(services, " ").count == 4)
     }
+
+    @Test("plus and + are the same to search, as TMDB writes both")
+    func searchReadsPlusAsPlus() {
+        let services = named(["Disney Plus", "AMC+", "Netflix"])
+
+        #expect(MyServices.matching(services, "disney+").map(\.name) == ["Disney Plus"])
+        #expect(MyServices.matching(services, "amc plus").map(\.name) == ["AMC+"])
+    }
+
+    @Test("a chosen service the country's list lacks is still shown, once")
+    func chosenServicesStayVisible() {
+        let listed = named(["Netflix", "Disney Plus"])
+        let channel = StreamingServiceResponse(id: 40, name: "Shudder Amazon Channel", slug: "shudder-amazon-channel", supportsSync: false)
+        let every = listed + [channel]
+
+        let shown = MyServices.withChosen(listed, chosen: [1, 40], every: every)
+
+        #expect(shown.map(\.id) == [1, 2, 40])
+        #expect(MyServices.withChosen(listed, chosen: [1], every: every).map(\.id) == [1, 2])
+    }
 }

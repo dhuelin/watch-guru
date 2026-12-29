@@ -174,16 +174,27 @@ public class TmdbMetadataProvider implements MetadataProvider {
         requireToken();
         String resolvedRegion = region(region);
 
-        // The movie and TV provider lists overlap heavily but are not identical,
-        // so both are merged and de-duplicated by provider id.
-        Map<Long, ProviderWatchService> merged = new java.util.LinkedHashMap<>();
+        List<TmdbResponses.WatchProviderList> lists = new ArrayList<>();
         for (String type : List.of("movie", "tv")) {
-            TmdbResponses.WatchProviderList response = get(uriBuilder -> uriBuilder
+            lists.add(get(uriBuilder -> uriBuilder
                             .path("/watch/providers/{type}")
                             .queryParam("watch_region", resolvedRegion)
                             .build(type),
                     TmdbResponses.WatchProviderList.class,
-                    "watch provider list");
+                    "watch provider list"));
+        }
+        return mergeWatchServices(lists, resolvedRegion);
+    }
+
+    /**
+     * The film and series provider lists as one: they overlap heavily but are
+     * not identical, so they are merged by provider id, and a service listed
+     * in both keeps the more prominent of its two places.
+     */
+    static List<ProviderWatchService> mergeWatchServices(
+            List<TmdbResponses.WatchProviderList> lists, String region) {
+        Map<Long, ProviderWatchService> merged = new java.util.LinkedHashMap<>();
+        for (TmdbResponses.WatchProviderList response : lists) {
             if (response == null || response.results() == null) {
                 continue;
             }
@@ -191,12 +202,9 @@ public class TmdbMetadataProvider implements MetadataProvider {
                 if (provider.providerId() == null) {
                     continue;
                 }
-                Integer priority = priorityIn(provider, resolvedRegion);
                 merged.merge(provider.providerId(),
                         new ProviderWatchService(provider.providerId(), provider.providerName(),
-                                provider.logoPath(), priority),
-                        // Listed for both films and series: the more prominent
-                        // of its two places is the one it has.
+                                provider.logoPath(), priorityIn(provider, region)),
                         (first, second) -> second.displayPriority() != null
                                 && (first.displayPriority() == null
                                         || second.displayPriority() < first.displayPriority())

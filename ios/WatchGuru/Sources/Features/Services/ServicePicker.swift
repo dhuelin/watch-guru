@@ -6,13 +6,16 @@ import WatchGuruAPI
 /// menu of sixty services is a scroll nobody finishes, and a row of them as
 /// chips is worse.
 ///
-/// The first row is the "none" choice ("Any service", "Not recorded"), and it
-/// is hidden while searching: it is not a service anybody types the name of.
+/// The first row, when `offersNone`, is the "none" choice ("Any service"), and
+/// it is hidden while searching: it is not a service anybody types the name
+/// of. The History editor has no such row, because an edit sends only what
+/// changed and "no service" reads as "leave it as it is".
 struct ServicePicker: View {
 
     let title: LocalizedStringKey
     let noneLabel: LocalizedStringKey
     let services: [StreamingServiceResponse]
+    var offersNone = true
     @Binding var selection: Int64?
 
     @Environment(\.dismiss) private var dismiss
@@ -21,7 +24,7 @@ struct ServicePicker: View {
     var body: some View {
         let hits = MyServices.matching(services, query)
         List {
-            if query.isEmpty {
+            if offersNone && query.isEmpty {
                 choice(id: nil) { Text(noneLabel) }
             }
             ForEach(hits, id: \.id) { service in
@@ -68,11 +71,14 @@ struct ServicePickerLink: View {
     let title: LocalizedStringKey
     let noneLabel: LocalizedStringKey
     let services: [StreamingServiceResponse]
+    var offersNone = true
     @Binding var selection: Int64?
 
     var body: some View {
         NavigationLink {
-            ServicePicker(title: title, noneLabel: noneLabel, services: services, selection: $selection)
+            ServicePicker(
+                title: title, noneLabel: noneLabel, services: services,
+                offersNone: offersNone, selection: $selection)
         } label: {
             LabeledContent {
                 if let name = services.first(where: { $0.id == selection })?.name {

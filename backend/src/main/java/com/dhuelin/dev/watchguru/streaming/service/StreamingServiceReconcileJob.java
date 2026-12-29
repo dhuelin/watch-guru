@@ -1,10 +1,15 @@
 package com.dhuelin.dev.watchguru.streaming.service;
 
+import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
+
+import java.util.LinkedHashSet;
+import java.util.Locale;
+import java.util.Set;
 
 /**
  * Refreshes the streaming-service table from the provider on a schedule.
@@ -25,18 +30,28 @@ public class StreamingServiceReconcileJob {
 
     private final AvailabilityService availability;
     private final AppUserRepository users;
+    private final TmdbProperties tmdbProperties;
 
-    public StreamingServiceReconcileJob(AvailabilityService availability, AppUserRepository users) {
+    public StreamingServiceReconcileJob(AvailabilityService availability,
+                                        AppUserRepository users,
+                                        TmdbProperties tmdbProperties) {
         this.availability = availability;
         this.users = users;
+        this.tmdbProperties = tmdbProperties;
     }
 
     @Scheduled(cron = "${watch-guru.streaming.reconcile-cron:0 40 3 * * MON}")
     public void run() {
-        reconcile(null);
+        // Each country once, the default among them: it is usually also a
+        // country users are in.
+        Set<String> regions = new LinkedHashSet<>();
+        regions.add(tmdbProperties.defaultRegion().toUpperCase(Locale.ROOT));
         for (String region : users.findDistinctRegions()) {
-            reconcile(region);
+            if (region != null && !region.isBlank()) {
+                regions.add(region.toUpperCase(Locale.ROOT));
+            }
         }
+        regions.forEach(this::reconcile);
     }
 
     private void reconcile(String region) {

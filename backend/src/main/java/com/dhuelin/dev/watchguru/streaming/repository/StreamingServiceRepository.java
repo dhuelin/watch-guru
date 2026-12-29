@@ -55,6 +55,29 @@ public interface StreamingServiceRepository extends JpaRepository<StreamingServi
                       @Param("priority") Integer priority,
                       @Param("refreshedAt") Instant refreshedAt);
 
+    /**
+     * Takes the lock every refresh of the table writes under, until the
+     * transaction ends. One for all countries, because two countries can
+     * bring the same new service.
+     */
+    @Query(value = "SELECT 1 FROM (SELECT pg_advisory_xact_lock(537001)) AS locked", nativeQuery = true)
+    Integer lockForReconcile();
+
+    /**
+     * Every service, most prominent anywhere first: the order for a country
+     * whose own list could not be fetched, so the head of the picker is still
+     * the big names rather than whatever starts with A.
+     */
+    @Query(value = """
+            SELECT s.*
+            FROM streaming_service s
+            LEFT JOIN (SELECT streaming_service_id, MIN(display_priority) AS best
+                       FROM streaming_service_region
+                       GROUP BY streaming_service_id) r ON r.streaming_service_id = s.id
+            ORDER BY r.best ASC NULLS LAST, s.name
+            """, nativeQuery = true)
+    List<StreamingService> findAllRanked();
+
     /** Drops what a country's latest refresh no longer lists. */
     @Modifying
     @Query(value = "DELETE FROM streaming_service_region WHERE region = :region AND refreshed_at < :before",
