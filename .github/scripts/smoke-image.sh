@@ -9,16 +9,43 @@
 # translation the real deployment depends on runs here too. The secrets are
 # throwaway values of the right shape: the service refuses to start without
 # them.
+#
+# First it runs the image the way Fly's release command does: once, with the
+# option from backend/fly.toml, expecting it to migrate and exit with 0. An
+# image that ignored the option would start serving and never exit, and every
+# deploy would fail on Fly after ten minutes.
 set -euo pipefail
 image="$1"
+fly_toml="$(dirname "$0")/../../backend/fly.toml"
 
-docker run -d --name api --network host \
-  -e DATABASE_URL='postgres://watchguru:watchguru@localhost:5432/watchguru?sslmode=disable' \
-  -e WATCH_GURU_AUTH_AUDIENCES='smoke-test-client' \
-  -e WATCH_GURU_AUTH_SESSION_SECRET="$(openssl rand -base64 48)" \
-  -e WATCH_GURU_CREDENTIALS_SECRET="$(openssl rand -base64 32)" \
-  -e JDK_JAVA_OPTIONS='-XX:AOTMode=on' \
-  "$image" > /dev/null
+settings=(
+  --network host
+  -e DATABASE_URL='postgres://watchguru:watchguru@localhost:5432/watchguru?sslmode=disable'
+  -e WATCH_GURU_AUTH_AUDIENCES='smoke-test-client'
+  -e WATCH_GURU_AUTH_SESSION_SECRET="$(openssl rand -base64 48)"
+  -e WATCH_GURU_CREDENTIALS_SECRET="$(openssl rand -base64 32)"
+  -e JDK_JAVA_OPTIONS='-XX:AOTMode=on'
+)
+
+release_command="$(sed -n 's/^ *release_command *= *"\(.*\)" *$/\1/p' "$fly_toml")"
+if [ -z "$release_command" ]; then
+  echo "::error::No release_command found in backend/fly.toml."
+  exit 1
+fi
+echo "::group::Release command: $release_command"
+released=0
+# Unquoted on purpose: Fly splits it into words too.
+# shellcheck disable=SC2086
+timeout --kill-after=10s 180s docker run --name release "${settings[@]}" "$image" $release_command || released=$?
+docker rm -f release > /dev/null 2>&1 || true
+echo "::endgroup::"
+if [ "$released" -ne 0 ]; then
+  echo "::error::The release command ended with $released (124: it did not exit within three minutes)."
+  exit 1
+fi
+echo "The release command migrated the database and exited."
+
+docker run -d --name api "${settings[@]}" "$image" > /dev/null
 
 status=1
 for i in $(seq 1 60); do

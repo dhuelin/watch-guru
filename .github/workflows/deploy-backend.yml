@@ -13,6 +13,11 @@ on:
       - '.github/workflows/deploy-backend.yml'
       - '.github/scripts/smoke-image.sh'
   workflow_dispatch:
+    inputs:
+      image_digest:
+        description: "Roll back: the digest (sha256:…) of an image deployed before. Empty: build and deploy main."
+        required: false
+        default: ''
 
 concurrency:
   # Never cancel a deploy in progress: a half-finished rollout is worse than a
@@ -36,7 +41,10 @@ jobs:
     name: Test
     # dev is the default branch, so "Run workflow" starts on it. Only main
     # and release tags ever ship; a manual run from any other ref stops here.
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    # A rollback deploys an image that went through all of this before.
+    if: >-
+      (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v'))
+      && !inputs.image_digest
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -168,7 +176,17 @@ jobs:
   deploy:
     name: Deploy
     needs: [publish, smoke]
+    # Either everything before it passed, or it is a rollback from main, where
+    # the jobs before it are skipped.
+    if: >-
+      !cancelled()
+      && (needs.smoke.result == 'success'
+          || (github.ref == 'refs/heads/main' && inputs.image_digest != ''))
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # To check where the image of a rollback comes from.
+      attestations: read
     # A GitHub environment, so the deploy can require an approval and hold the
     # runtime secrets rather than the repository holding them.
     environment:
@@ -194,6 +212,22 @@ jobs:
             echo "one-time Fly setup, which ends with: flyctl tokens create deploy"
           fi
 
+      # Only an image this workflow built and signed on main or for a release
+      # tag, whatever was typed into the form.
+      - name: Check the image to roll back to
+        if: inputs.image_digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DIGEST: ${{ inputs.image_digest }}
+        run: |
+          if ! [[ "$DIGEST" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+            echo "::error::The digest has the form sha256: and 64 characters. Earlier deploys name theirs in their summary."
+            exit 1
+          fi
+          gh attestation verify "oci://$REGISTRY/$IMAGE_NAME@$DIGEST" \
+            --repo "$GITHUB_REPOSITORY" \
+            --signer-workflow "$GITHUB_REPOSITORY/.github/workflows/deploy-backend.yml"
+
       - name: Install flyctl
         if: steps.fly.outputs.configured == 'true'
         uses: superfly/flyctl-actions/setup-flyctl@ed8efb33836e8b2096c7fd3ba1c8afe303ebbff1 # 1.6
@@ -207,13 +241,40 @@ jobs:
       # public, and this one has to be switched over once by hand -- see
       # docs/DEPLOYMENT.md. The symptom otherwise is flyctl failing on an
       # unauthorized pull, which reads like a Fly problem and is not one.
+      #
+      # What ran before goes into the run's summary first: it is what a
+      # rollback needs, and it has to be there when the deploy goes wrong.
+      - name: Note what is running now
+        if: steps.fly.outputs.configured == 'true'
+        env:
+          FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
+          DIGEST: ${{ inputs.image_digest || needs.publish.outputs.digest }}
+        run: |
+          before="$(flyctl machine list --config backend/fly.toml --json \
+            | jq -r '[.[].config.image | capture("(?<d>sha256:[0-9a-f]{64})").d] | unique | join(", ")')" || before=""
+          {
+            echo "| | Image |"
+            echo "|---|---|"
+            echo "| Running before | \`${before:-unknown, see flyctl releases --image}\` |"
+            echo "| This deploy | \`$DIGEST\` |"
+            echo
+            echo "To go back: Run workflow, branch \`main\`, with the digest that ran before (docs/DEPLOYMENT.md, \"Going back\")."
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Roll out
         if: steps.fly.outputs.configured == 'true'
         env:
           FLY_API_TOKEN: ${{ secrets.FLY_API_TOKEN }}
-          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ needs.publish.outputs.digest }}
+          IMAGE: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}@${{ inputs.image_digest || needs.publish.outputs.digest }}
+          ROLLBACK: ${{ inputs.image_digest != '' }}
         run: |
           echo "Deploying $IMAGE"
+          # An older image has nothing to migrate, and one from before the
+          # release command existed would ignore it and start serving.
+          skip=()
+          if [ "$ROLLBACK" = true ]; then
+            skip=(--skip-release-command)
+          fi
           # --ha=false stops flyctl creating a standby machine when it first
           # creates the app's machines. The Trakt sync, the new-episode scan
           # and the IMDb import run on cron inside the process, so a second
@@ -224,6 +285,7 @@ jobs:
             --config backend/fly.toml \
             --image "$IMAGE" \
             --strategy rolling \
+            "${skip[@]}" \
             --ha=false \
             --wait-timeout 10m
 

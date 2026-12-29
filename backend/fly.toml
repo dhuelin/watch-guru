@@ -21,6 +21,24 @@ primary_region = "fra"
   # budgets for callers without a token are kept per that address.
   WATCH_GURU_RATE_LIMIT_CLIENT_HEADER = "Fly-Client-IP"
 
+# Before the running machine is touched, Fly starts the new image once beside
+# it, in a temporary machine of the same size and with the same secrets, and
+# waits for it to exit. The option makes the app do everything a start does up
+# to serving requests (migrate the database, check the schema against the
+# mappings, build every bean) and then stop: no port, no scheduled jobs.
+# Anything but exit code 0 ends the deploy there, with the old version still
+# serving (#434).
+#
+# The value is a JVM option, not a command: Fly puts it in the place of the
+# image's CMD and the entrypoint hands it to java (see backend/Dockerfile).
+# smoke-image.sh reads it from here and runs it in CI.
+#
+# It also means the old version runs against the new schema for a minute,
+# which is why migrations only ever add (docs/DEPLOYMENT.md, "Migrations").
+[deploy]
+  release_command = "-Dspring.context.exit=onRefresh"
+  release_command_timeout = "10m"
+
 [http_service]
   internal_port = 8080
   force_https = true

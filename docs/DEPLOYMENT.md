@@ -81,6 +81,59 @@ manual approval and the runtime secrets live on the environment rather than on
 the repository. Until `FLY_API_TOKEN` is set there, the job reports what is
 missing and succeeds, rather than turning every push to main red.
 
+### What happens in a deploy
+
+1. The tests run, the image is built, and it is started once in CI against an
+   empty database.
+2. Fly starts the new image beside the running one, in a temporary machine
+   (`release_command` in `backend/fly.toml`). It migrates the production
+   database, builds the whole application and exits. **If that fails, the
+   deploy ends there and the old version keeps serving**: a migration that
+   does not fit the rows in production, a missing secret, a bean that cannot
+   start. A migration that fails leaves nothing behind, since Postgres takes
+   the whole file back; the ones before it in the same deploy stay.
+3. The machine is replaced. There is only one, so the API is away while the
+   new one starts (about 36 seconds on 24 December 2026). Keep deploys out of
+   the evening.
+
+### Migrations
+
+Between step 2 and step 3, and after any rollback, an older version runs
+against the newer schema. It checks its mappings when it starts and refuses a
+schema that lacks something. So:
+
+- **A migration only adds.** New tables, new columns that may be null or have
+  a default, new indexes.
+- **Dropping, renaming or tightening waits one release.** First a release whose
+  code no longer uses the old column (or fills the new one); the drop, the
+  `NOT NULL` or the new type comes with the release after it has proven itself.
+- A new unique index or constraint needs the rows that break it dealt with in
+  the same file, before it.
+- An index on a big table locks it against writes while it is built, and the
+  old version is still serving: use `CREATE INDEX CONCURRENTLY` in a migration
+  of its own. That one runs outside a transaction, so if it fails, drop the
+  half-built index by hand.
+
+### Going back
+
+A deploy that went through and still turned out bad, from a phone or a
+computer:
+
+1. Open the last good run of **Deploy backend**, or the bad one: its summary
+   names the image that ran before (`sha256:…`). Copy it.
+2. **Run workflow**, branch `main` (the form offers `dev` first), paste it as
+   the digest. It takes only images this workflow built. Tests and build are
+   skipped, so it is quick.
+3. Put `main` right with a pull request. The next deploy from `main` brings
+   back whatever is on it.
+
+The database stays as it is. That works because migrations only add; it does
+not undo data the newer version wrote. If data has to go back too, that is a
+restore from the nightly backup (see [Backups](#backups)).
+
+Deploys from before the summary existed: `flyctl releases -a watch-guru-api
+--image` lists their images.
+
 ### Why the machine never sleeps
 
 `fly.toml` sets `auto_stop_machines = false` and `min_machines_running = 1`,
@@ -334,10 +387,8 @@ after 2 failures in a row, and another when the check passes again.
 
 - **`watchguru-api`** (Fly health): `flyctl status -a watch-guru-api` and
   `flyctl logs -a watch-guru-api`. A machine that stopped: `flyctl machine
-  start <id> -a watch-guru-api`. A failed release: redeploy the last good image
-  (`flyctl releases -a watch-guru-api`, then `flyctl deploy -a watch-guru-api
-  --image <previous image>`). Startup takes up to about 6 minutes, so wait one
-  more round before acting twice.
+  start <id> -a watch-guru-api`. A bad release: see [Going back](#going-back). A
+  start takes about half a minute, so wait one more round before acting twice.
 - **`watchguru-web`** alone (API fine): the Worker. `cd website && npx wrangler
   tail` shows its errors; rerun **Website** from `main` to redeploy. A 502 page
   with a healthy API points at the `WEB_KEY` / rate limit or the API URL.
@@ -629,9 +680,11 @@ Verified:
 
 - The backend, Android and iOS workflows run on every pull request and pass.
   Both apps compile and their unit tests run.
-- `deploy-backend.yml` builds and publishes the image to GHCR on every merge
-  to `main` that touches `backend/`; only the Fly roll-out is skipped while
-  `FLY_API_TOKEN` is unset.
+- `deploy-backend.yml` builds the image on every merge to `main` that touches
+  `backend/` and rolls it out on Fly (seventeen releases by 29 December 2026).
+- Starting once and exiting, as the release command does: tried by hand
+  against an empty database, a migrated one, and one whose rows a migration
+  does not fit (exit 0, 0 and 1). CI repeats the first for every image.
 - `release-android.yml` builds a bundle signed with the upload key on every
   merge to `main` that touches `android/`, which means the keystore, the API
   URL and the Google web client id are all set on `android-release`.
@@ -642,9 +695,10 @@ Verified:
 
 Not verified, and worth knowing before trusting any of it:
 
-- **Nothing has ever been deployed to Fly.** The flyctl invocation, the digest
-  hand-off from the publish job, and the health check's grace period are all
-  first-run-untested.
+- **The release command has not run on Fly yet**, and **no rollback has been
+  rehearsed** ([Going back](#going-back)). The first deploy after #434 shows
+  the one; the other takes one try at a quiet hour: roll back to the image
+  before, check the app, deploy `main` again, and write the date here.
 - **No release tag has been pushed**, so the tag-only steps (creating the
   release with its bundle, the Play upload) have never run.
 - **Neither app has signed in against real Apple or Google accounts** or a
