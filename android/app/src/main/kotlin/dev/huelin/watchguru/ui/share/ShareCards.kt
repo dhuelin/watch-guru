@@ -41,11 +41,18 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 
 /** Which card was shared, for the `share_card` event. Never which title or whose profile. */
-enum class ShareCardKind(val analyticsType: UsageEvent.CardType) {
-    STATS(UsageEvent.CardType.STATS),
-    FAVOURITES(UsageEvent.CardType.FAVOURITES),
-    LOG(UsageEvent.CardType.LOG),
-    MONTHLY_WRAP(UsageEvent.CardType.MONTHLY_WRAP),
+enum class ShareCardKind(
+    val analyticsType: UsageEvent.CardType,
+    /** Where the link stood, one of the sources website/src/get.js counts (#428). */
+    private val source: String,
+) {
+    STATS(UsageEvent.CardType.STATS, "card_stats"),
+    FAVOURITES(UsageEvent.CardType.FAVOURITES, "card_favourites"),
+    LOG(UsageEvent.CardType.LOG, "card_log"),
+    MONTHLY_WRAP(UsageEvent.CardType.MONTHLY_WRAP, "card_wrap");
+
+    /** Where to get the app, after the card's text (#301): one link for any phone, counted. */
+    val appLink: String get() = "https://$APP_ADDRESS?src=$source"
 }
 
 /**
@@ -126,7 +133,7 @@ class ShareCardSharer internal constructor(
                 val send = Intent(Intent.ACTION_SEND).apply {
                     type = "image/png"
                     putExtra(Intent.EXTRA_STREAM, uri)
-                    putExtra(Intent.EXTRA_TEXT, "$message $APP_LINK")
+                    putExtra(Intent.EXTRA_TEXT, "$message ${card.kind.appLink}")
                     // The chooser previews the image from the clip, and the
                     // grant reaches whichever app is picked.
                     clipData = ClipData.newRawUri(null, uri)
@@ -260,7 +267,7 @@ internal fun countedShareChooser(context: Context, send: Intent, content: UsageE
 class ShareCardFileProvider : FileProvider()
 
 /**
- * Where to get the app, after every card's text (#301): the landing page with
- * the store buttons (website/), so one link works on any phone.
+ * Where to get the app, as drawn on every card and short enough to type: the
+ * website sends each phone to its store (website/src/get.js).
  */
-private const val APP_LINK = "https://watchguru.moonwiselabs.com"
+internal const val APP_ADDRESS = "watchguru.moonwiselabs.com/get"
