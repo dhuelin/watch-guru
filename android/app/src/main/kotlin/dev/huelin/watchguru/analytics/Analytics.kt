@@ -43,6 +43,9 @@ class Analytics @Inject constructor(
     /** What the last [applyConsent] decided. */
     private var allowed = false
 
+    /** Whether that was a person's answer, or the word that none is needed. */
+    private var answered = false
+
     /** Whether usage statistics are being collected now, for Diagnostics (#323). */
     val isCollecting: Boolean get() = synchronized(lock) { allowed }
 
@@ -106,6 +109,7 @@ class Analytics @Inject constructor(
             consent.consentStatus == ConsentInformation.ConsentStatus.UNKNOWN
         val (settled, known) = synchronized(lock) {
             this.allowed = allowed
+            answered = !unanswered
             val settled = if (!allowed && unanswered) emptyList() else waiting.toList().also { waiting.clear() }
             settled to properties.toMap()
         }
@@ -139,11 +143,12 @@ class Analytics @Inject constructor(
      * Logs now if consent already allows it, or holds the event until this
      * launch's consent step answers. For a sign-in: on a fresh install the
      * consent step only runs after it, so logged at once it would land while
-     * collection is still off and never be counted.
+     * collection is still off and never be counted. After a no it is dropped,
+     * not kept for a change of mind later in the same launch.
      */
     fun logOnceConsented(event: UsageEvent) {
         if (firebase == null) return
-        val now = synchronized(lock) { allowed.also { if (!it) waiting += event } }
+        val now = synchronized(lock) { allowed.also { if (!it && !answered) waiting += event } }
         if (now) log(event)
     }
 
@@ -191,6 +196,8 @@ class Analytics @Inject constructor(
         analytics.resetAnalyticsData()
         // The next person shares only the app's language with the last one.
         val language = synchronized(lock) {
+            // Nor does the next person's answer speak for the last one.
+            waiting.clear()
             properties.keys.retainAll(setOf(UsageEvent.UserProperty.APP_LANGUAGE))
             properties[UsageEvent.UserProperty.APP_LANGUAGE]
         }

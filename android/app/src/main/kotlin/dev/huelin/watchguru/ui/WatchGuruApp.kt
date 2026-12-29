@@ -54,7 +54,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.huelin.watchguru.BuildConfig
@@ -64,6 +63,7 @@ import dev.huelin.watchguru.ads.AdsViewModel
 import dev.huelin.watchguru.analytics.AnalyticsViewModel
 import dev.huelin.watchguru.ui.navigation.TopLevelDestination
 import dev.huelin.watchguru.ui.navigation.WatchGuruNavHost
+import dev.huelin.watchguru.ui.navigation.openTab
 import dev.huelin.watchguru.ui.signin.AuthState
 import dev.huelin.watchguru.ui.social.FriendsBadgeViewModel
 import dev.huelin.watchguru.ui.signin.EmailSignInDialog
@@ -150,11 +150,6 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     val adsState by ads.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // Consent is asked here, once signed in, rather than at launch: a consent
-    // form in front of the sign-in screen would be the first thing a new user
-    // ever sees of the app. Only the first call in a process does anything.
-    LaunchedEffect(Unit) { ads.gather(context.findActivity()) }
-
     // The number on the Friends tab: requests and recommendations waiting.
     val friendsBadge: FriendsBadgeViewModel = hiltViewModel()
     val friendsWaiting by friendsBadge.count.collectAsStateWithLifecycle()
@@ -181,6 +176,20 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     val taste: TasteViewModel = hiltViewModel()
     val tasteOpen by taste.open.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { taste.checkOnboarding() }
+
+    // Consent is asked here, once signed in, rather than at launch: a consent
+    // form in front of the sign-in screen would be the first thing a new user
+    // ever sees of the app. And after the taste setup, not over it (#418):
+    // the app shows something of itself before it asks. The status alone is
+    // read at once, without a form. Only the first call in a process does
+    // anything.
+    val tasteChecked by taste.checked.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { ads.prepare(context.findActivity()) }
+    LaunchedEffect(tasteChecked, tasteOpen) {
+        // Read now, not as they were when this was drawn: the next person to
+        // sign in is looked up from the start.
+        if (taste.checked.value && !taste.open.value) ads.gather(context.findActivity())
+    }
 
     val navController = rememberNavController()
     // MainActivity is singleTop: a watchguru:// link (a shared list, #295)
@@ -245,16 +254,7 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
                                         // is the opposite of what the tap asks for.
                                         navController.popBackStack(destination.rootRoute, inclusive = false)
                                     } else {
-                                        navController.navigate(destination.route) {
-                                            // Standard bottom-bar behaviour: switching
-                                            // tabs keeps each tab's own stack, and does
-                                            // not grow one long back stack across them.
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+                                        navController.openTab(destination)
                                     }
                                 },
                                 icon = {

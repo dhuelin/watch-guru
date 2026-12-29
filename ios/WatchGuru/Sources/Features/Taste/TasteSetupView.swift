@@ -40,7 +40,11 @@ struct TasteSetupView: View {
                     }
                 case .deck:
                     TasteDeckStep(model: model) {
-                        Task { await model.finish() }
+                        Task {
+                            await model.drain()
+                            session.watchRevision += 1
+                            await model.finish()
+                        }
                         go(.summary)
                     }
                 case .summary:
@@ -57,8 +61,9 @@ struct TasteSetupView: View {
         .task {
             if model == nil {
                 let created = TasteSetupModel(client: session.client)
+                created.onLibraryChanged = { [session] in session.watchRevision += 1 }
                 model = created
-                UsageAnalytics.log(.tasteSetupStarted)
+                UsageAnalytics.logOnceConsented(.tasteSetupStarted)
                 await created.start()
             }
         }
@@ -72,15 +77,30 @@ struct TasteSetupView: View {
     /// afterwards: waiting for them first left the screen stuck on a slow or
     /// failing connection, with no other way out (#216).
     private func close(skipped: Bool) {
-        UsageAnalytics.log(skipped ? .tasteSetupSkipped : .tasteSetupFinished)
+        UsageAnalytics.logOnceConsented(skipped ? .tasteSetupSkipped : .tasteSetupFinished)
         onClose()
         guard let model else { return }
+        session.libraryFilling = true
         Task { [session] in
+            // Not for long: without a connection every answer takes its three
+            // tries, and Home would be a skeleton with nothing to press.
+            let patience = Task {
+                try await Task.sleep(for: .seconds(5))
+                await Self.reloadHome(session)
+            }
             await model.drain()
-            // Home lists what is in the library; the deck just changed it.
-            session.watchRevision += 1
+            patience.cancel()
+            await Self.reloadHome(session)
             await model.finish()
         }
+    }
+
+    private static func reloadHome(_ session: Session) async {
+        // Home lists what is in the library; the deck just changed it.
+        session.watchRevision += 1
+        // Lets Home start, so that it goes from waiting to loading.
+        await Task.yield()
+        session.libraryFilling = false
     }
 }
 
@@ -348,6 +368,10 @@ private struct TasteSummaryStep: View {
     let keepSwiping: () -> Void
     let done: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Grows with the text under it, as the cast's photos do.
+    @ScaledMetric(relativeTo: .footnote) private var scaledPoster: CGFloat = 96
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
@@ -366,6 +390,12 @@ private struct TasteSummaryStep: View {
                         Text(verbatim: line)
                             .foregroundStyle(.secondary)
                             .padding(.top, 8)
+                    }
+
+                    stillWatching
+                    // A tick above may be one of them.
+                    if model.unsaved > 0 {
+                        TasteUnsavedLine().padding(.top, 12)
                     }
 
                     if let profile = model.profile {
@@ -426,12 +456,68 @@ private struct TasteSummaryStep: View {
         .frame(maxWidth: 560)
     }
 
+    /// The series marked as watched, to pick the ones still being watched
+    /// (#416): those go to Up Next, which would otherwise be empty after the
+    /// setup.
+    @ViewBuilder
+    private var stillWatching: some View {
+        let series = model.history.filter(\.isWatchedSeries)
+        if !series.isEmpty {
+            Text("Still watching any of these?")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 26)
+            Text("Tap the ones you're in the middle of and they go to Up Next. Open one there to mark how far you are.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(series) { swiped in
+                        Button {
+                            model.setStillWatching(swiped.id, !swiped.stillWatching)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                PosterView(url: swiped.card.posterUrl.flatMap(URL.init(string:)),
+                                           title: swiped.card.title)
+                                    .overlay(alignment: .topTrailing) {
+                                        SelectionMark(isSelected: swiped.stillWatching, onArtwork: true)
+                                            .padding(6)
+                                    }
+                                    .accessibilityHidden(true)
+                                Text(verbatim: swiped.card.title)
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .frame(width: min(scaledPoster, 144))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(swiped.stillWatching ? .isSelected : [])
+                        .sensoryFeedback(.selection, trigger: swiped.stillWatching)
+                    }
+                }
+            }
+            .padding(.top, 12)
+        }
+    }
+
     /// "You like crime, sci-fi and comedy."
     private var tasteLine: String? {
         let names = (model.profile?.topGenres ?? []).prefix(3).map { TasteGenreName.label($0.genre.rawValue) }
         guard !names.isEmpty else { return nil }
         let list = names.formatted(.list(type: .and))
         return String(localized: "You like \(list).")
+    }
+}
+
+/// Some answers did not reach the server, also after trying again.
+struct TasteUnsavedLine: View {
+    var body: some View {
+        Label("Some answers could not be saved. Check your connection.", systemImage: "wifi.exclamationmark")
+            .font(.footnote)
+            .foregroundStyle(Color.caution)
     }
 }
 

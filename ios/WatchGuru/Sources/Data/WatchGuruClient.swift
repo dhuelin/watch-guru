@@ -243,7 +243,7 @@ actor WatchGuruClient {
     func recordTasteSwipe(_ swipe: TasteSwipe) async throws(APIFailure) -> TasteSwipeResponse {
         let response = try await run { try await TasteControllerAPI.recordTasteSwipe(tasteSwipe: swipe, apiConfiguration: $0) }
         // "Still watching?" sends the same swipe again with a flag: one swipe.
-        if swipe.stillWatching != true { UsageAnalytics.log(.tasteSwipe(swipe.verdict)) }
+        if swipe.stillWatching == nil { UsageAnalytics.log(.tasteSwipe(swipe.verdict)) }
         return response
     }
 

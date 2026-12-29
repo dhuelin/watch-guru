@@ -56,6 +56,7 @@ import dev.huelin.watchguru.api.models.DayBucket
 import dev.huelin.watchguru.api.models.WatchStats
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.StatsSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
@@ -77,6 +78,7 @@ import java.util.Locale
 @Composable
 fun StatsScreen(
     onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.stats.collectAsStateWithLifecycle()
@@ -106,11 +108,16 @@ fun StatsScreen(
             else -> {
                 val stats = current.contentOrNull()
                 if (stats == null) {
-                    FullScreenMessage(
-                        icon = Icons.Outlined.BarChart,
-                        message = stringResource(R.string.empty_stats),
-                        modifier = Modifier.padding(padding),
-                    )
+                    Box(Modifier.padding(padding)) {
+                        PullScrollable {
+                            FullScreenMessage(
+                                icon = Icons.Outlined.BarChart,
+                                message = stringResource(R.string.empty_stats),
+                                actionLabel = stringResource(R.string.action_find_something),
+                                onAction = onOpenSearch,
+                            )
+                        }
+                    }
                 } else {
                     StatsContent(
                         stats = stats,

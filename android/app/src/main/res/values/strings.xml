@@ -40,10 +40,18 @@
     <string name="action_ok">OK</string>
 
     <string name="empty_up_next">Nothing on the go. Start a series and it will show up here.</string>
+    <string name="action_find_something">Find something to watch</string>
+    <string name="start_from_watchlist">Start something from your Watchlist</string>
     <string name="title_history">History</string>
     <string name="empty_history">Nothing watched yet. Marking an episode will show it here.</string>
+    <string name="empty_history_filtered">No viewing matches that search.</string>
     <string name="action_view_history">Viewing history</string>
     <string name="empty_library">Nothing tracked yet. Search for a film or series to get started.</string>
+    <string name="empty_library_watchlist">Nothing on your watchlist</string>
+    <string name="empty_library_watching">Nothing you\'re watching</string>
+    <string name="empty_library_watched">Nothing watched</string>
+    <string name="empty_library_on_hold">Nothing on hold</string>
+    <string name="empty_library_dropped">Nothing dropped</string>
     <string name="empty_search">No results for \"%1$s\".</string>
     <string name="search_hint">Search films and series</string>
     <string name="search_prompt">Search for something to watch.</string>
@@ -882,6 +890,8 @@
     <string name="taste_stamp_want">WATCHLIST</string>
     <string name="taste_summary_title">Your library is ready</string>
     <string name="taste_summary_line">You like %1$s.</string>
+    <string name="taste_still_title">Still watching any of these?</string>
+    <string name="taste_still_body">Tap the ones you\'re in the middle of and they go to Up Next. Open one there to mark how far you are.</string>
     <string name="taste_count_seen">Watched</string>
     <string name="taste_count_want">Watchlist</string>
     <string name="taste_top_genres">Your top genres</string>

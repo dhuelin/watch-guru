@@ -94,6 +94,9 @@ class HomeViewModel @Inject constructor(
     private val _failure = MutableStateFlow<ApiResult.Failure?>(null)
     val failure: StateFlow<ApiResult.Failure?> = _failure.asStateFlow()
 
+    /** The taste setup's last answers are on their way (#416). */
+    val filling: StateFlow<Boolean> = profileEvents.filling
+
     private var loading: Job? = null
 
     init {
@@ -101,7 +104,9 @@ class HomeViewModel @Inject constructor(
         loadWrap()
         // The taste setup (and region changes) can add to the library from
         // outside this screen; reload rather than show the old list.
-        viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh() } }
+        // Not quietly, if there was nothing: "they go to Up Next" must not be
+        // followed by a screen that says there is nothing (#416).
+        viewModelScope.launch { profileEvents.changes.drop(1).collect { refresh(quiet = false) } }
         // A Plex or Trakt sync that finished brought in episodes.
         viewModelScope.launch { profileEvents.watches.drop(1).collect { refresh() } }
     }
@@ -132,15 +137,17 @@ class HomeViewModel @Inject constructor(
      * list goes stale the moment an episode is marked anywhere else -- on
      * another phone, from the widget, on the detail screen -- and a stale card
      * is how a second tap on "Mark watched" became an accidental rewatch.
+     *
+     * @param quiet leaves an empty Up Next as it is until the answer is there
      */
-    fun refresh() {
+    fun refresh(quiet: Boolean = true) {
         // The newest request wins. Resuming while a load is in flight would
         // otherwise run two, and the slower one would land last.
         loading?.cancel()
         loading = viewModelScope.launch {
             // Content shown so far stays, also when this cancelled a refresh
             // still in flight, so overlapping reloads never flash the skeleton.
-            val previous = _upNext.value.contentOrNull()
+            val previous = kept(_upNext.value, quiet)
             _upNext.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
             val result = if (previous == null) retryingFirstLoad { repository.upNext() } else repository.upNext()
             _upNext.value = when (result) {
@@ -250,6 +257,18 @@ class HomeViewModel @Inject constructor(
 
     fun dismissFailure() {
         _failure.value = null
+    }
+
+    internal companion object {
+        /**
+         * What stays on screen while Up Next is read again: the cards, and in
+         * a [quiet] refresh the empty screen too, which has a shelf to scroll
+         * (#416) and is read again every few minutes. Null for the skeleton.
+         */
+        fun kept(shown: UiState<List<UpNextResponse>>, quiet: Boolean): List<UpNextResponse>? {
+            val cards = shown.contentOrNull() ?: if (shown is UiState.Empty) emptyList() else null
+            return cards?.takeIf { quiet || it.isNotEmpty() }
+        }
     }
 
     /** One mark that may still be undone. */

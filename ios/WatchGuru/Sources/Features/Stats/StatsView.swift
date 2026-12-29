@@ -23,11 +23,13 @@ struct StatsView: View {
                 case .content(let stats), .refreshing(let stats):
                     content(stats: stats, model: model)
                 case .empty:
-                    ContentUnavailableView(
-                        "Nothing watched yet",
-                        systemImage: "chart.bar",
-                        description: Text("Mark something watched and this fills in.")
-                    )
+                    ContentUnavailableView {
+                        Label("Nothing watched yet", systemImage: "chart.bar")
+                    } description: {
+                        Text("Mark something watched and this fills in.")
+                    } actions: {
+                        FindSomethingButton()
+                    }
                 }
             } else {
                 StatsSkeleton()

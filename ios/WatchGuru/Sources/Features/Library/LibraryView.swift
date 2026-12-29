@@ -297,11 +297,13 @@ struct LibraryView: View {
                 }
                 .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
             } else {
-                ContentUnavailableView(
-                    "Nothing tracked yet",
-                    systemImage: "books.vertical",
-                    description: Text("Search for a film or series to get started.")
-                )
+                ContentUnavailableView {
+                    Label("Nothing tracked yet", systemImage: "books.vertical")
+                } description: {
+                    Text("Search for a film or series to get started.")
+                } actions: {
+                    FindSomethingButton()
+                }
                 .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
             }
         }
