@@ -58,6 +58,7 @@ import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.SocialProfileResponse
 import dev.huelin.watchguru.ui.components.ProfileSkeleton
+import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.UiState
 
 /** What the confirmation dialog on screen is asking about, if any. */
@@ -79,6 +80,7 @@ fun UserProfileScreen(
     val watching by viewModel.watching.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val event by viewModel.event.collectAsStateWithLifecycle()
+    ReloadOnReturn(viewModel::returned)
     var menuOpen by remember { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf<Confirm?>(null) }
     // Blocked from this screen: it closes once the offer to report as well

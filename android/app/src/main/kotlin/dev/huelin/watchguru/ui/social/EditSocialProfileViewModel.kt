@@ -66,8 +66,8 @@ class EditSocialProfileViewModel @Inject constructor(
     /** The form as loaded, to tell whether closing it would lose anything. */
     private var original = Form()
 
-    /** Whether leaving now would throw away edits; the guideline tick does not count. */
-    fun hasChanges(): Boolean = _form.value.copy(accepted = false) != original
+    /** Whether leaving with this form would throw away edits; the guideline tick does not count. */
+    fun hasChanges(form: Form): Boolean = form.copy(accepted = false) != original
 
     init {
         load()

@@ -31,7 +31,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
@@ -45,9 +44,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.apis.QuizControllerApi
@@ -57,6 +53,7 @@ import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
+import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.UiState
 
 /**
@@ -76,7 +73,7 @@ fun QuizListScreen(
     val canWrite by viewModel.canWrite.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val level by viewModel.level.collectAsStateWithLifecycle()
-    ReloadOnReturn(viewModel::load)
+    ReloadOnReturn(viewModel::returned)
     val titleId = viewModel.titleId
 
     Scaffold(
@@ -257,19 +254,3 @@ internal fun QuizRow(item: QuizSummaryResponse, showTitle: Boolean, onClick: () 
 @Composable
 internal fun quizAuthor(item: QuizSummaryResponse): String =
     stringResource(R.string.social_quiz_by, "${item.authorName.orEmpty()} (${stringResource(R.string.social_handle, item.authorHandle.orEmpty())})")
-
-/** Calls [reload] each time the screen comes back into view, not the first time. */
-@Composable
-internal fun ReloadOnReturn(reload: () -> Unit) {
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        var first = true
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                if (first) first = false else reload()
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
-}
