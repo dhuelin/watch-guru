@@ -4,7 +4,7 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 27 December 2026**
+**Last updated: 29 December 2026**
 
 <!--
 Published at https://watchguru.moonwiselabs.com/privacy (website/, #99;
@@ -173,6 +173,13 @@ name is sent, and the identifier is reset when you sign out. It is not used
 for advertising: the advertising identifier is not collected for it, it is
 not linked to Google's advertising products, and personalised advertising is
 switched off for it.
+
+Separately, the service counts in its own database how many accounts sign up,
+open the app and log something themselves each week. Only these totals, never
+anything about one person, are copied to our own private dashboard, which runs
+at Cloudflare. They stay there after an account is deleted, because they no
+longer belong to anyone. We do this on the basis of our legitimate interest in
+knowing whether the app is useful.
 
 **Your choice.** In the EEA, the UK and Switzerland, statistics are collected
 only if you agree, on Google's consent form that also covers the ads, to

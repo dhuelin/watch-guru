@@ -66,7 +66,8 @@ public class UsageStats {
     /**
      * One ISO week (Monday, UTC). Watched counts are watch events, split by how
      * they were made; {@code loggedByHand} is the people behind the manual ones,
-     * counted by when they logged, not by when they watched.
+     * counted by when the server saved the viewing, not by when they watched.
+     * Setting a title to Watched writes no viewing (#168), so it does not count.
      */
     public record Week(
             LocalDate weekOf, long signUps, long active, long loggedByHand, Map<String, Long> watchedByOrigin) {
@@ -126,6 +127,12 @@ public class UsageStats {
     private List<Week> weeks(Instant now) {
         LocalDate monday = LocalDate.ofInstant(now, ZoneOffset.UTC)
                 .with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        // One pass over the table for all weeks; Postgres weeks start on Monday too.
+        Map<String, Long> byHand = grouped("""
+                SELECT to_char(date_trunc('week', created_at AT TIME ZONE 'UTC'), 'YYYY-MM-DD'), count(DISTINCT user_id)
+                FROM watch_event WHERE origin = 'MANUAL' AND created_at >= ?
+                GROUP BY 1
+                """, java.sql.Timestamp.from(monday.minusWeeks(WEEKS - 1).atStartOfDay(ZoneOffset.UTC).toInstant()));
         List<Week> weeks = new ArrayList<>();
         for (int i = WEEKS - 1; i >= 0; i--) {
             LocalDate start = monday.minusWeeks(i);
@@ -138,10 +145,7 @@ public class UsageStats {
                     // the last few weeks are complete; older weeks read low.
                     count("SELECT count(DISTINCT user_id) FROM refresh_token WHERE issued_at >= ? AND issued_at < ?",
                             from, to),
-                    count("""
-                            SELECT count(DISTINCT user_id) FROM watch_event
-                            WHERE origin = 'MANUAL' AND created_at >= ? AND created_at < ?
-                            """, from, to),
+                    byHand.getOrDefault(start.toString(), 0L),
                     grouped("""
                             SELECT lower(origin), count(*) FROM watch_event
                             WHERE created_at >= ? AND created_at < ?

@@ -51,7 +51,7 @@ print(f"{'Week of':<12}{'sign-ups':>9}{'active':>8}{'by hand':>9}  watched (manu
 for w in s["weeks"]:
     o = w["watchedByOrigin"]
     print(f"{w['weekOf']:<12}{w['signUps']:>9}{w['active']:>8}{w.get('loggedByHand', '-'):>9}  {o.get('manual',0)} / {o.get('streaming_sync',0)} / {o.get('file_import',0)}")
-print("By hand: people who marked something watched themselves (no sync, no import).")
+print("By hand: people who logged a viewing themselves (no sync, no import, not a title only set to Watched).")
 print("Active per week reads low before the last 5 weeks: old sessions are cleared.")
 
 PY

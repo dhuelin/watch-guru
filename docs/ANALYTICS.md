@@ -229,8 +229,10 @@ Three sources, each answering something the others can't:
   how sticky the app is; under about 20 % means people try it and leave.
 - **People who logged by hand, per week** (backend, `loggedByHand`): the main
   number on the owner's dashboard (ops.huelin.dev). People with at least one
-  manual watch event made that week; syncs, imports, watchlist adds and
-  episodes ticked without a date do not count.
+  manual watch event saved that week and still in their history. Not counted:
+  syncs, imports, watchlist adds, "seen it" swipes in the taste setup, and
+  setting a title to Watched ("Mark watched"), which writes no viewing (#168).
+  So it reads a little low.
 - **Episodes and films marked watched per week, by how** (backend): manual marks are the
   core habit; imports and syncs show which switcher paths work.
 - **New-user funnel** (GA4: `sign_up` → `taste_setup_finished` →
@@ -258,7 +260,8 @@ Then `tools/stats.sh` prints the summary, `tools/stats.sh --json` the JSON.
 
 The owner's dashboard (dhuelin/huelin-ops) reads the same endpoint with the same
 key every few hours and keeps three weekly counts: `loggedByHand`, `signUps` and
-`active`. Change the key in both places; keep those names, or change them there too.
+`active`. Keep those names, or change them there too. To change the key: first on Fly, then
+in the Keychain (`security add-generic-password -U …`), then there.
 
 ### The Looker Studio report (once)
 
