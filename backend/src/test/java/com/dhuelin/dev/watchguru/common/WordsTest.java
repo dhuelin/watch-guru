@@ -191,7 +191,7 @@ class WordsTest {
         for (String language : allLanguages()) {
             String name = language.equals("en") ? "words" : "words_" + language;
             long lines = Files.readAllLines(Path.of("src/main/resources/words", name + ".properties")).stream()
-                    .filter(line -> line.startsWith("import.") || line.startsWith("sync.")).count();
+                    .filter(line -> !line.isBlank() && !line.startsWith("#")).count();
             assertThat(Words.keys(language)).as(language).hasSize((int) lines);
         }
     }

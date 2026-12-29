@@ -4581,6 +4581,13 @@
           "enabled" : {
             "type" : "boolean"
           },
+          "reachable" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "IOS", "ANDROID" ]
+            }
+          },
           "registeredDevices" : {
             "type" : "integer",
             "format" : "int32"

@@ -9,18 +9,25 @@ import Foundation
 
 public struct NotificationSettingsResponse: Sendable, Codable, Hashable {
 
+    public enum Reachable: String, Sendable, Codable, CaseIterable {
+        case ios = "IOS"
+        case android = "ANDROID"
+    }
     public var enabled: Bool
+    public var reachable: [Reachable]?
     public var registeredDevices: Int
     public var series: [SeriesNotificationResponse]
 
-    public init(enabled: Bool, registeredDevices: Int, series: [SeriesNotificationResponse]) {
+    public init(enabled: Bool, reachable: [Reachable]? = nil, registeredDevices: Int, series: [SeriesNotificationResponse]) {
         self.enabled = enabled
+        self.reachable = reachable
         self.registeredDevices = registeredDevices
         self.series = series
     }
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case enabled
+        case reachable
         case registeredDevices
         case series
     }
@@ -30,6 +37,7 @@ public struct NotificationSettingsResponse: Sendable, Codable, Hashable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(enabled, forKey: .enabled)
+        try container.encodeIfPresent(reachable, forKey: .reachable)
         try container.encode(registeredDevices, forKey: .registeredDevices)
         try container.encode(series, forKey: .series)
     }

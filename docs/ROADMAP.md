@@ -168,34 +168,25 @@ library rots.
 
 ---
 
-## Notifications are built and cannot yet deliver
-
-Everything about #19 exists except the thing only an account can provide.
+## Notifications: what is there and what is missing
 
 The backend scans for new episodes, honours quiet hours in the user's own time
-zone, records deliveries, and exposes a global switch and one per series. Both
-apps ask for permission, register the device, show the switches, and forget the
-device on sign-out — before clearing the token, because that call needs the
-session it is ending. On a shared phone that is the difference between the next
-user being notified about their own series and about the last user's.
+zone, records deliveries, exposes a global switch and one per series, and sends
+through APNs and FCM once their keys are set (#422, keys in
+[DEPLOYMENT.md](DEPLOYMENT.md#notifications-once)). Both apps ask for
+permission, register the device, show the switches, and forget the device on
+sign-out, before clearing the token, because that call needs the session it is
+ending. On a shared phone that is the difference between the next user being
+notified about their own series and about the last user's.
 
-What is missing is a credential on each platform, and they fail differently:
-
-- **iOS** gets a real APNs token the moment the App ID has the Push
-  Notifications capability and the profile is reissued (#30). Until then
-  `registerForRemoteNotifications` fails every launch, so `PushTokens` keeps the
-  system's reason and the settings screen shows it.
-- **Android** cannot get a token at all yet. FCM needs a `google-services.json`
-  from a Firebase project that does not exist (#37), and the Gradle plugin fails
-  the build outright when that file is absent. So `PushTokens` is an interface
-  with one implementation that returns null, and `NotificationModule` is the
-  single binding to change when the project exists.
+Still missing (#37, #422): the two keys, which only the owner of the accounts
+can make, and the Android half of the app. `PushTokens` there is an interface
+with one implementation that returns null.
 
 Returning null is deliberate rather than lazy. A plausible fake token would be
 accepted by the backend, counted as a registered device, and then silently
-deliver nothing — so the settings screen would claim notifications were working
-while no notification could possibly arrive. Null makes the screen say the true
-thing: this device is not registered, and nothing can reach it.
+deliver nothing, so the settings screen would claim notifications were working
+while no notification could possibly arrive.
 
 One consequence of the server's storage worth knowing, because it decides where
 the per-series switch has to live: a preference row exists only when a series has

@@ -47,6 +47,10 @@ public class DeviceToken {
     @Column(name = "platform", nullable = false, length = 16)
     private DevicePlatform platform;
 
+    /** The language the app showed when it registered; null for English. */
+    @Column(name = "language", length = 8)
+    private String language;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 

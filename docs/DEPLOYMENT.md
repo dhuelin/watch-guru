@@ -314,8 +314,9 @@ leave it empty.
 | `WATCH_GURU_AUTH_SESSION_SECRET` | **Required.** At least 32 random bytes, the HMAC key for the access tokens this service signs. Startup fails without it. There is no generated fallback on purpose — one would appear to work, then sign every user out on each restart and reject its own tokens across instances behind a load balancer. Rotating it invalidates every live access token, which is the intended emergency lever; refresh tokens survive, so clients recover on their next refresh. |
 | `WATCH_GURU_AUTH_SESSION_REFRESH_GRACE` | Optional, default `60s`. How long after a refresh the same refresh token is still answered (up to three more times), for an app that never got the first answer. `0s` turns it off: every repeat then ends the session. At most `5m`; the server does not start with more. See [AUTHENTICATION.md](AUTHENTICATION.md), "A refresh whose answer was lost". |
 | `WATCH_GURU_IMDB_ENABLED` | Off by default, for licensing reasons — see the roadmap. |
-| `WATCH_GURU_NOTIFICATIONS_ENABLED` | On by default, but nothing is delivered — see below. |
-| `WATCH_GURU_PUSH_PROVIDER` | `log` is the only value that exists today. |
+| `WATCH_GURU_NOTIFICATIONS_ENABLED` | New-episode notifications, on by default. They go to the platforms there is a key for: [Notifications, once](#notifications-once). |
+| `WATCH_GURU_APNS_TEAM_ID` / `_KEY_ID` / `_PRIVATE_KEY` | The APNs key for iPhones and iPads, all three or none. A value that cannot be used is an ERROR in the log at start-up and stops nothing else. |
+| `WATCH_GURU_FCM_SERVICE_ACCOUNT` | The JSON key of a Firebase service account, for Android phones. The same applies. |
 | `WATCH_GURU_TRAKT_CLIENT_ID` / `_SECRET` | A free Trakt application ([My Apps](https://developer.trakt.tv/apps)), whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`. The client id is required: without it, connecting Trakt is refused up front rather than after the user has approved — see [`TRAKT.md`](TRAKT.md). The secret is optional (sign-in uses PKCE, #556; Trakt issues new applications no secret) and is sent only when set. The application needs a GitHub account linked to it under My Apps, or Trakt unapproves it. Production access brings a new client id. |
 | `WATCH_GURU_TRAKT_AUTHORIZE_URL` / `_AUTH_BASE_URL` / `_BASE_URL` | Optional. Trakt's sign-in page (default `https://auth.trakt.tv/oauth/authorize`), the host of its token calls (default `https://auth.trakt.tv`) and the host of its data calls (default `https://api.trakt.tv`). Set one only when Trakt moves it; see [`TRAKT.md`](TRAKT.md#what-trakt-asks-of-the-application). An empty value counts as not set; anything that is not an http(s) address stops the start-up. The sign-in page has to stay on `trakt.tv` or a host under it: the released apps open nothing else. |
 | `WATCH_GURU_APPLE_TEAM_ID` / `_KEY_ID` / `_PRIVATE_KEY` | A Sign in with Apple key, all three or none: with it, deleting an account also ends its Sign in with Apple, which Apple requires. Without it, or with a value that cannot be used (an ERROR in the log at start-up), everything else works. Needs `WATCH_GURU_CREDENTIALS_SECRET` too. Setup in [The Sign in with Apple key, once](#the-sign-in-with-apple-key-once). |
@@ -396,20 +397,52 @@ proxy or CDN included, is logging a credential. Either scrub
 `/api/v1/webhooks/` from access logs or treat them as sensitive. A user can
 retire theirs at any time from the app, which is also the remedy if one leaks.
 
-### Notifications deliver nothing yet
+### Notifications, once
 
-The new-episode scan is complete and running: it finds newly aired episodes of
-series a user follows, respects their global switch, their per-series mutes,
-their time zone and a daily cap, and records what it has announced so nothing
-is announced twice. What it does not have is a way to reach a phone. APNs and
-FCM both need credentials this project has never had, so the only sender that
-ships logs the message and writes **NOT DELIVERED** in the line.
+The new-episode scan finds newly aired episodes of series a user follows,
+respects their global switch, their per-series mutes, their time zone and a
+daily cap, and records what it has announced so nothing is announced twice. It
+sends to each platform there is a key for. Without one, nothing is announced to
+that platform and nothing is recorded as announced, and
+`GET /api/v1/me/notifications` leaves it out of `reachable`, which is how an
+app knows not to offer the bell.
 
-That is deliberate rather than unfinished-and-quiet: an empty implementation
-that reported success silently would leave a deployment looking like it was
-notifying people. Registering the credentials is tracked as a manual-setup
-issue, and until it is done the honest description of this feature is that it
-decides correctly and sends nothing.
+**iPhones and iPads (APNs).** Apple Developer → Certificates, Identifiers &
+Profiles → Keys → **+**, tick **Apple Push Notifications service (APNs)**,
+environment **Production** (or both), download the `.p8`. It downloads once.
+The App ID `dev.huelin.watchguru` needs the Push Notifications capability.
+
+```bash
+fly secrets set -a watch-guru-api \
+     WATCH_GURU_APNS_TEAM_ID='...' \
+     WATCH_GURU_APNS_KEY_ID='...' \
+     WATCH_GURU_APNS_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"
+```
+
+Builds from TestFlight and the App Store are reached. One run from Xcode
+registers with Apple's sandbox, which this does not send to: Apple answers
+`BadDeviceToken` and the device is forgotten until its next launch.
+
+**Android (FCM).** Google Cloud console, project `watchguru-5cc22` → IAM &
+Admin → Service accounts → create one for the backend with the role **Firebase
+Cloud Messaging API Admin** and nothing else → Keys → Add key → JSON. The
+Firebase Admin SDK's own account also works but may do far more than send.
+
+```bash
+fly secrets set -a watch-guru-api \
+     WATCH_GURU_FCM_SERVICE_ACCOUNT="$(cat service-account.json)"
+```
+
+What a phone registers is its Firebase installation id. Google has retired
+registration tokens in favour of it, so `POST /me/devices` takes that as the
+token, and the app needs `firebase-messaging` 25.1.2 or later,
+`firebase_messaging_installation_id_enabled` set to `true` in its manifest, and
+`onRegistered` in place of `onNewToken`.
+
+**Check it.** Setting a secret restarts the backend. The log then says nothing
+about a missing key, the settings answer names the platform in `reachable`, and
+the next scan (five past every hour, 09:00 to 21:00 where the user is) sends
+what is due. Delete the downloaded files afterwards.
 
 ## Website
 

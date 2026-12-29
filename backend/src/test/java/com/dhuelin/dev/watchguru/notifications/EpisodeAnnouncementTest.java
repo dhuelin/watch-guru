@@ -35,7 +35,7 @@ class EpisodeAnnouncementTest {
                 7L, "Breaking Bad", List.of(episode(14, "Ozymandias", 100L)), null).toMessage();
 
         assertThat(message.title()).isEqualTo("Breaking Bad");
-        assertThat(message.body()).isEqualTo("S05E14 · Ozymandias");
+        assertThat(message.body()).isEqualTo("S5 E14 · Ozymandias");
     }
 
     @Test
@@ -44,7 +44,7 @@ class EpisodeAnnouncementTest {
         PushMessage message = new EpisodeAnnouncement(
                 7L, "Breaking Bad", List.of(episode(14, null, 100L)), null).toMessage();
 
-        assertThat(message.body()).isEqualTo("S05E14 is out");
+        assertThat(message.body()).isEqualTo("S5 E14 is out");
     }
 
     @Test
@@ -61,8 +61,25 @@ class EpisodeAnnouncementTest {
                         episode(16, "Felina", 102L)),
                 null).toMessage();
 
-        assertThat(message.body()).isEqualTo("3 new episodes, from S05E14");
+        assertThat(message.body()).isEqualTo("3 new episodes, from S5 E14");
         assertThat(message.deepLink()).isEqualTo("watchguru://titles/7/episodes/100");
+    }
+
+    @Test
+    @DisplayName("a device gets its own language, with the names the catalogue has in it")
+    void inTheLanguageOfTheDevice() {
+        EpisodeAnnouncement one = new EpisodeAnnouncement(
+                7L, "Money Heist", List.of(episode(14, "Ozymandias", 100L)), null);
+        assertThat(one.toMessage("de", "Haus des Geldes", "Der Plan").title()).isEqualTo("Haus des Geldes");
+        assertThat(one.toMessage("de", "Haus des Geldes", "Der Plan").body()).isEqualTo("S5 F14 · Der Plan");
+        // No translation of the names is no reason to say the rest in English.
+        assertThat(one.toMessage("es", null, " ").title()).isEqualTo("Money Heist");
+        assertThat(one.toMessage("es", null, " ").body()).isEqualTo("T5 E14 · Ozymandias");
+
+        EpisodeAnnouncement two = new EpisodeAnnouncement(7L, "Money Heist",
+                List.of(episode(14, null, 100L), episode(15, null, 101L)), null);
+        assertThat(two.toMessage("fr", null, null).body()).isEqualTo("2 nouveaux épisodes, à partir de S5 É14");
+        assertThat(two.toMessage("pt", null, null).body()).isEqualTo("2 episódios novos, a partir de T5 E14");
     }
 
     @Test

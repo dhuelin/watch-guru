@@ -35,6 +35,7 @@ import kotlinx.serialization.Contextual
  * @param enabled 
  * @param registeredDevices 
  * @param series 
+ * @param reachable 
  */
 @Serializable
 
@@ -47,10 +48,23 @@ data class NotificationSettingsResponse (
     val registeredDevices: kotlin.Int,
 
     @SerialName(value = "series")
-    val series: kotlin.collections.List<SeriesNotificationResponse>
+    val series: kotlin.collections.List<SeriesNotificationResponse>,
+
+    @SerialName(value = "reachable")
+    val reachable: kotlin.collections.List<NotificationSettingsResponse.Reachable>? = null
 
 ) {
 
+    /**
+     * 
+     *
+     * Values: IOS,ANDROID
+     */
+    @Serializable
+    enum class Reachable(val value: kotlin.String) {
+        @SerialName(value = "IOS") IOS("IOS"),
+        @SerialName(value = "ANDROID") ANDROID("ANDROID");
+    }
 
 }
 
