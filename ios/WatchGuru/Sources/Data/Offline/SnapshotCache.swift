@@ -55,6 +55,19 @@ struct SnapshotCache {
         return Cached(value: envelope.value, storedAt: envelope.storedAt)
     }
 
+    /// Corrects the stored snapshot in place, when there is one.
+    ///
+    /// It stays as old as it was: this is the list the server gave then,
+    /// less what the app has since learnt is no longer true of it, not a
+    /// newer answer.
+    func amend<Value: Codable>(_ key: String, as type: Value.Type = Value.self, _ change: (Value) -> Value) {
+        guard let data = store.read(key),
+              let envelope = try? JSONDecoder().decode(Envelope<Value>.self, from: data),
+              let changed = try? JSONEncoder().encode(Envelope(storedAt: envelope.storedAt, value: change(envelope.value)))
+        else { return }
+        store.write(key, changed)
+    }
+
     func evict(_ key: String) {
         store.delete(key)
     }

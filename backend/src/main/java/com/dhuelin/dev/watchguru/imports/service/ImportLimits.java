@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadConstraints;
@@ -9,7 +10,6 @@ import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.util.List;
-import java.util.Locale;
 
 /**
  * How much one import may hold once it is read.
@@ -78,7 +78,7 @@ final class ImportLimits {
     /** One more row that is read, of whichever file of the import. */
     void row() {
         if (++rows > maxRows) {
-            throw new TooLarge("more than " + grouped(maxRows) + " rows");
+            throw new TooLarge(Words.say("import.limit.rows", maxRows));
         }
     }
 
@@ -86,10 +86,10 @@ final class ImportLimits {
      *  @param filled those of them that hold something */
     void cells(int cells, int filled) {
         if (cells > maxCells) {
-            throw new TooLarge("more than " + grouped(maxCells) + " cells", true);
+            throw new TooLarge(Words.say("import.limit.cells", maxCells), true);
         }
         if (filled > maxFilledCells) {
-            throw new TooLarge("more than " + grouped(maxFilledCells) + " filled cells", true);
+            throw new TooLarge(Words.say("import.limit.filled_cells", maxFilledCells), true);
         }
     }
 
@@ -106,10 +106,10 @@ final class ImportLimits {
             return;
         }
         if (++kept > maxRows) {
-            throw new TooLarge("more than " + grouped(maxRows) + " rows");
+            throw new TooLarge(Words.say("import.limit.rows", maxRows));
         }
         if ((text += carried(row)) > maxText) {
-            throw new TooLarge("more than " + grouped(maxText) + " characters of titles and ids");
+            throw new TooLarge(Words.say("import.limit.text", maxText));
         }
         into.add(row);
     }
@@ -141,11 +141,6 @@ final class ImportLimits {
         } catch (StreamConstraintsException e) {
             throw new TooLarge(null, true);
         }
-    }
-
-    /** A count as people write it: 300,000. */
-    static String grouped(long number) {
-        return String.format(Locale.ROOT, "%,d", number);
     }
 
     /**

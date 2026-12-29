@@ -110,6 +110,30 @@ struct WidgetFeedTests {
         #expect(store.read()?.storedAt == storedAt)
     }
 
+    @Test("a series can be taken off whole, whatever episode its row offers")
+    func removesASeries() {
+        // After "everything up to here" or a whole season, the row's episode
+        // is one of those just marked.
+        let store = temporaryStore()
+        let storedAt = Date(timeIntervalSince1970: 1_700_000_000)
+        let other = WidgetFeed.Episode(
+            titleId: 4, episodeId: 7, title: "Slow Horses",
+            episodeCode: "S1E2", episodeName: nil,
+            watchedEpisodes: 1, airedEpisodes: 6
+        )
+        store.write(WidgetFeed(entries: [episode(id: 1), other], storedAt: storedAt))
+
+        store.remove(titleId: 9)
+
+        #expect(store.read()?.entries == [other])
+        // No fresher than it was.
+        #expect(store.read()?.storedAt == storedAt)
+
+        // A series that is not there: nothing changes.
+        store.remove(titleId: 99)
+        #expect(store.read()?.entries == [other])
+    }
+
     @Test("advancing an unknown episode changes nothing")
     func advanceIsIdempotent() {
         // The widget and the app can both advance past the same mark — one from
@@ -145,14 +169,30 @@ struct WidgetMarkOutcomeTests {
         #expect(WidgetMarkOutcome(status: status) == .queued)
     }
 
-    @Test("a server having a bad minute queues", arguments: [408, 429, 500, 502, 503])
+    @Test("a server having a bad minute queues", arguments: [408, 425, 429, 500, 502, 503])
     func temporaryFailuresQueue(status: Int) {
         #expect(WidgetMarkOutcome(status: status) == .queued)
     }
 
-    @Test("a request the server disagrees with is refused", arguments: [400, 403, 404, 409, 422])
+    @Test("a request the server disagrees with is refused", arguments: [400, 403, 404, 422])
     func permanentFailuresAreRefused(status: Int) {
         // Queueing these would replay them until the queue is cleared by hand.
         #expect(WidgetMarkOutcome(status: status) == .refused)
+    }
+
+    @Test("a conflict queues: the same mark is being filed right now")
+    func aConflictQueues() {
+        // Refused, the widget left the episode in place for a mark the
+        // server was in the middle of recording (#412).
+        #expect(WidgetMarkOutcome(status: 409) == .queued)
+    }
+
+    @Test("the widget and the app's queue agree on what means later")
+    func oneListOfNotNow() {
+        // They used to differ on 425: the app kept such a mark, the widget
+        // threw it away (#412).
+        for status in SyncEngine.notNow {
+            #expect(WidgetMarkOutcome(status: status) == .queued)
+        }
     }
 }

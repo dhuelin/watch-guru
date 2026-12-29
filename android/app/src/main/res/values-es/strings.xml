@@ -248,6 +248,12 @@
         <item quantity="other">%1$d cambios pendientes de sincronizar</item>
     </plurals>
 
+    <plurals name="lost_changes">
+        <item quantity="one">%1$d cambio no se pudo aplicar</item>
+        <item quantity="many">%1$d de cambios no se pudieron aplicar</item>
+        <item quantity="other">%1$d cambios no se pudieron aplicar</item>
+    </plurals>
+
     <!-- Content descriptions. These say what a control does, not what it is:
          "button" tells a TalkBack user nothing about which episode it marks. -->
     <string name="cd_mark_episode_watched">Marcar %1$s como visto</string>

@@ -64,6 +64,24 @@ class SnapshotCache(
         return Cached(envelope.value, storedAt, age)
     }
 
+    /**
+     * Corrects the stored snapshot in place, when there is one.
+     *
+     * It stays as old as it was: this is the list the server gave then, less
+     * what the app has since learnt is no longer true of it, not a newer
+     * answer.
+     */
+    fun <T> amend(key: String, serializer: KSerializer<T>, change: (T) -> T) {
+        runCatching {
+            val raw = files.read(key) ?: return
+            val envelope = json.decodeFromString(Envelope.serializer(serializer), raw)
+            val changed = change(envelope.value)
+            if (changed != envelope.value) {
+                files.write(key, json.encodeToString(Envelope.serializer(serializer), envelope.copy(value = changed)))
+            }
+        }
+    }
+
     fun evict(key: String) {
         files.delete(key)
     }

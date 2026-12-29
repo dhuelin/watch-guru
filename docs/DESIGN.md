@@ -382,6 +382,8 @@ contradicting itself.
 | Take a list's link back | Stop sharing | Nicht mehr teilen | Dejar de compartir | Ne plus partager | Parar de compartilhar |
 | Japanese animation (#263): TMDB Animation genre, Japanese original language (Chinese and Korean animation deliberately not) | Anime | Anime | Anime | Anime | Anime |
 | Likes on what you watched (#186) | Likes | „Gefällt mir“-Angaben | Me gusta | J'aime | Curtidas |
+| Changes not yet on the server (#14) | 3 changes waiting to sync | 3 Änderungen warten auf Synchronisierung | 3 cambios pendientes de sincronizar | 3 modifications en attente de synchronisation | 3 alterações esperando sincronização |
+| Changes that were given up (#412), shown until answered with OK | 2 changes could not be applied | 2 Änderungen konnten nicht übernommen werden | 2 cambios no se pudieron aplicar | 2 modifications n'ont pas pu être appliquées | 2 alterações não puderam ser aplicadas |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
 | Empty search | No results for "{query}". |
@@ -439,6 +441,100 @@ first. Inline, above what it explains, never over it.
 |---|---|---|
 | Mark episodes faster | Title screen of a series, above the episodes | An episode is swiped or held |
 | iOS: Touch and hold for more · Android: Change several at once | Library, under the chips | A long-press action is used (iOS) / a title is held (Android) |
+
+## Changes made offline
+
+A change made without a connection is kept on the phone and sent later, and
+the screen treats it as done (#14). The rules, the same in both apps (#412;
+`OfflineRepository` and `SyncEngine` on Android, `OfflineClient` and
+`SyncEngine` on iOS):
+
+- **In the order they were made.** One change is sent at a time, and never
+  past one that still waits. While anything waits, a new change joins the
+  queue at once, before anything is asked of the network, and the queue is
+  sent in order. Only with nothing waiting is a change sent directly, so
+  that a refusal shows on the screen it was made on.
+- **When.** On every return to the app, when the connection comes back while
+  the app is open, and when a change joins others that wait. Never on a
+  timer.
+- **Not for ever.** A change waits 15 seconds for the server's answer and is
+  queued if none comes. Leaving the screen or the app does not cut a change
+  off: it is sent or kept first (on iOS with the time the system grants for
+  finishing a task).
+- **A mark that waits is not offered again.** Up Next leaves out the card
+  that offers its episode; for "mark up to here" and a whole season it
+  leaves out the series, whatever episode the card offers. The card comes
+  back with the next episode once the mark has been sent.
+- **The same episode is the same viewing.** Marked again while its mark
+  waits, or within two minutes of the server accepting it (a card that was
+  still on screen, the widget), it is sent under the first mark's reference
+  and time, and the server files one viewing. Unmarking in between makes
+  the next mark a new viewing. A list that was asked for before a mark was
+  accepted and arrives after it is shown without that episode, and the list
+  kept for a tunnel is corrected when a mark is accepted.
+- **What an answer means.** Accepted: done. An answer the app cannot read:
+  done as well, also for a change sent directly. Not found: dropped; for an
+  unmark or a removal that is the state asked for, for a mark or an add the
+  person is told. Any other refusal: dropped, and the person is told. No
+  connection, no answer at all, 408, 425, 429 or an ended session: the
+  queue stops and tries again later, in order, and nothing is counted
+  against the change. A change sent directly that meets one of the first
+  two joins the queue.
+- **A server failure keeps the change**, and those behind it, for at least a
+  day and five tries. A 409 counts as one: it means the same change is
+  being filed at that moment. After that the ones behind it are tried, and
+  once one of them is accepted the change the server kept failing on is
+  given up and the person is told. While nothing gets through, nothing is
+  given up.
+- **Signing out ends it.** What waits is deleted, a change still under way
+  is neither sent nor kept afterwards, and a run through the queue sends
+  nothing more: none of it may reach the server under the next person's
+  name.
+- **Said, not hidden.** "3 changes waiting to sync" while changes wait (not
+  an error); "2 changes could not be applied" with an OK button when some
+  were given up. "Applied", not "saved": a change that waits is called
+  "Saved" in the app, so "not saved" would contradict it. The count is kept
+  with the queue until OK is pressed, so it is still shown after a run that
+  nobody saw the end of. A crash report counts them, without saying which.
+- **A rating and a status are one change.** A change to a library entry says
+  only what it changes, so a rating that waits is carried into a status
+  change made after it.
+
+Known costs of these rules, accepted for now:
+
+- One queue for everything. A change the server keeps failing on holds
+  every later change back until it is passed over, a day and five tries
+  later, also while the connection is fine and also changes to other
+  titles. Holding back only the changes to the same title would be better.
+- One accepted change is taken as proof that the server works. It is thin
+  proof when the failing change is of another kind.
+- An answer the app cannot read removes that change but is not taken as
+  proof, so a change passed over before it stays and may be sent after it.
+- Offline, Up Next offers one episode per series: the card goes when its
+  episode is marked, and only the server can say what comes next.
+- The notice says how many changes were given up, not which.
+- "Saved. It will be sent when you are back online." is also what a change
+  says that waits behind others while the phone is online: for a second or
+  two after a tunnel, or for as long as the server keeps failing on an
+  older change.
+- A change that got no answer in time, or whose connection failed on the
+  way, is not tried again until the next return to the app, the next return
+  of the connection or the next change, although a list that loads
+  meanwhile shows that there is a connection.
+- On iOS the 15 seconds can become a minute when the session has to be
+  renewed first and the connection stalls just then. The change is queued
+  all the same.
+- A catch-up or a season mark hides its series from a list that was asked
+  for before the mark was accepted, also when the server made that list
+  after it and it already offers the right episode. The reload after every
+  accepted mark brings the series back.
+- On iOS the app and its widget keep the queue in one file with no lock
+  between them. In the seconds the app goes on sending after it was left, a
+  mark made on the widget can be lost, or a change that was sent can be
+  sent once more (which does no harm).
+
+Not yet: sending what waits while the app is closed, such as a mark made
+from a widget that had to wait. It goes the next time the app is opened.
 
 ## Motion
 

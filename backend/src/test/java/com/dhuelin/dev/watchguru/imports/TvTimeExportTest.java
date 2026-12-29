@@ -204,13 +204,13 @@ class TvTimeExportTest {
         assertThat(parsed.rows()).hasSize(6);
         assertThat(parsed.rows().stream().map(ImportRow::sourceRef).distinct()).hasSize(6);
         assertThat(parsed.notes())
-                .anyMatch(note -> note.startsWith("3 title(s) you had not watched yet"))
+                .anyMatch(note -> note.startsWith("3 titles you had not watched yet"))
                 // In both lists of episodes, and one special all the same.
-                .anyMatch(note -> note.startsWith("1 watched special(s)"))
-                .anyMatch(note -> note.startsWith("1 title(s) or episode(s) were rewatched"))
+                .anyMatch(note -> note.startsWith("1 watched special is left out"))
+                .anyMatch(note -> note.startsWith("1 title or episode was rewatched"))
                 .anyMatch(note -> note.startsWith("1 series you had put aside"))
                 .anyMatch(note -> note.contains("matched by name and year"))
-                .contains("1 row(s) of a kind this import does not know are left out (entity_type series).")
+                .contains("1 row of a kind this import does not know is left out (entity_type series).")
                 .noneMatch(note -> note.contains("no TheTVDB id"))
                 .noneMatch(note -> note.contains("removed from your TV Time list"))
                 .noneMatch(note -> note.contains("written in a way"))
@@ -294,7 +294,7 @@ class TvTimeExportTest {
                 .containsExactly(Tuple.tuple(1, 1, "tvtime:episode:6218771"),
                         Tuple.tuple(1, 2, "tvtime:episode:6537947"));
         assertThat(parsed.rows()).allSatisfy(row -> assertThat(row.tvdbId()).isEqualTo(332353L));
-        assertThat(parsed.notes()).anyMatch(note -> note.startsWith("1 title(s) or episode(s) were rewatched"));
+        assertThat(parsed.notes()).anyMatch(note -> note.startsWith("1 title or episode was rewatched"));
     }
 
     @Test
@@ -312,8 +312,8 @@ class TvTimeExportTest {
         assertThat(parsed.rows()).extracting(ImportRow::sourceRef)
                 .containsExactly("tvtime:episode:6218771", "tvtime:episode:6537947");
         assertThat(parsed.notes())
-                .anyMatch(note -> note.startsWith("2 episode(s) or series carry no TheTVDB id"))
-                .anyMatch(note -> note.startsWith("1 watched special(s)"))
+                .anyMatch(note -> note.startsWith("2 episodes or series carry no TheTVDB id"))
+                .anyMatch(note -> note.startsWith("1 watched special is left out"))
                 // Imported after the series file, it could record episodes twice.
                 .anyMatch(note -> note.startsWith("This is TV Time's older list of seen episodes without"))
                 .noneMatch(note -> note.contains("are only in"));
@@ -324,9 +324,9 @@ class TvTimeExportTest {
         assertThat(alone.source()).isEqualTo(ImportSource.TV_TIME);
         assertThat(alone.rows()).hasSize(2);
         assertThat(alone.notes())
-                .anyMatch(note -> note.startsWith("1 entr(ies) appear twice"))
+                .anyMatch(note -> note.startsWith("1 entry appears twice"))
                 // Counted over what is imported.
-                .anyMatch(note -> note.startsWith("2 episode(s) or series carry no TheTVDB id"))
+                .anyMatch(note -> note.startsWith("2 episodes or series carry no TheTVDB id"))
                 .anyMatch(note -> note.startsWith("This is TV Time's older list"));
 
         // With nothing but the three columns one real export is known to have.
@@ -369,11 +369,11 @@ class TvTimeExportTest {
                         Tuple.tuple("Nowhere Else", 1, 1, null, "tvtime:episode:990"));
         assertThat(parsed.rows().get(1).watchedAt()).isEqualTo(LocalDate.of(2021, 9, 24));
         assertThat(parsed.notes())
-                .anyMatch(note -> note.startsWith("1 episode(s) or series carry no TheTVDB id"))
+                .anyMatch(note -> note.startsWith("1 episode or series carries no TheTVDB id"))
                 // What the join did, so that a real file says how its two lists fit.
-                .contains("3 episode(s) are only in TV Time's older list of seen episodes.")
-                .contains("1 episode(s) of the older list carry the id of another episode in "
-                        + "tracking-prod-records-v2.csv and are left out.")
+                .contains("3 episodes are only in TV Time's older list of seen episodes.")
+                .contains("1 episode of the older list carries the id of another episode in "
+                        + "tracking-prod-records-v2.csv and is left out.")
                 // "Only Seen" was begun: it is not something still to watch.
                 .noneMatch(note -> note.contains("not watched yet"))
                 .noneMatch(note -> note.contains("appear twice"))
@@ -409,8 +409,8 @@ class TvTimeExportTest {
                         Tuple.tuple(4, "tvtime:episode:6700000", LocalDate.of(2019, 1, 4)));
         assertThat(parsed.rows()).allSatisfy(row -> assertThat(row.tvdbId()).isEqualTo(332353L));
         assertThat(parsed.notes())
-                .contains("4 episode(s) are only in TV Time's older list of seen episodes.")
-                .anyMatch(note -> note.startsWith("1 entr(ies) appear twice"))
+                .contains("4 episodes are only in TV Time's older list of seen episodes.")
+                .anyMatch(note -> note.startsWith("1 entry appears twice"))
                 .noneMatch(note -> note.contains("not watched yet"));
     }
 
@@ -433,8 +433,8 @@ class TvTimeExportTest {
         assertThat(parsed.rows()).extracting(ImportRow::sourceRef)
                 .containsExactly("tvtime:episode:11", "tvtime:episode:22");
         assertThat(parsed.notes())
-                .anyMatch(note -> note.startsWith("1 watched special(s)"))
-                .contains("1 episode(s) are only in TV Time's older list of seen episodes.")
+                .anyMatch(note -> note.startsWith("1 watched special is left out"))
+                .contains("1 episode is only in TV Time's older list of seen episodes.")
                 .noneMatch(note -> note.contains("the id of another episode"));
     }
 
@@ -491,8 +491,8 @@ class TvTimeExportTest {
                         Tuple.tuple(2, "tvtime:episode:6537947", LocalDate.of(2021, 9, 20)),
                         Tuple.tuple(3, "tvtime:episode:6600000", LocalDate.of(2021, 9, 24)));
         assertThat(parsed.notes())
-                .anyMatch(note -> note.startsWith("1 title(s) or episode(s) were rewatched"))
-                .anyMatch(note -> note.startsWith("2 entr(ies) appear twice"));
+                .anyMatch(note -> note.startsWith("1 title or episode was rewatched"))
+                .anyMatch(note -> note.startsWith("2 entries appear twice"));
     }
 
     @Test
@@ -519,7 +519,7 @@ class TvTimeExportTest {
                 Tuple.tuple(2, LocalDate.of(2021, 9, 22)),
                 Tuple.tuple(3, LocalDate.of(2020, 5, 5)));
         assertThat(parsed.notes())
-                .anyMatch(note -> note.startsWith("3 title(s) or episode(s) were rewatched"))
+                .anyMatch(note -> note.startsWith("3 titles or episodes were rewatched"))
                 .noneMatch(note -> note.contains("appear twice"))
                 .noneMatch(note -> note.contains("does not know"));
     }
@@ -542,7 +542,7 @@ class TvTimeExportTest {
 
         assertThat(parsed.rows()).hasSize(1);
         assertThat(parsed.problems()).isEmpty();
-        assertThat(parsed.notes()).contains("7 row(s) of a kind this import does not know are left out "
+        assertThat(parsed.notes()).contains("7 rows of a kind this import does not know are left out "
                 + "(key vote-episode-…, key watch-movie-…, no key, other).");
 
         // A file of nothing but such rows names ten kinds and counts the rest.
@@ -552,14 +552,14 @@ class TvTimeExportTest {
         }
         ImportParser.Parsed many = series(rows);
         assertThat(many.notes()).filteredOn(note -> note.contains("does not know")).singleElement()
-                .satisfies(note -> assertThat(note).startsWith("12 row(s)").contains("key kinda-thing-…")
+                .satisfies(note -> assertThat(note).startsWith("12 rows of a kind").contains("key kinda-thing-…")
                         .contains("key kindj-thing-…").doesNotContain("kindk").endsWith(", other)."));
 
         // Ten kinds, one of them twice: each still under its own name.
         String[] ten = Arrays.copyOf(rows, 11);
         ten[10] = rows[0];
         assertThat(series(ten).notes()).filteredOn(note -> note.contains("does not know")).singleElement()
-                .satisfies(note -> assertThat(note).startsWith("11 row(s)").doesNotContain("other"));
+                .satisfies(note -> assertThat(note).startsWith("11 rows of a kind").doesNotContain("other"));
     }
 
     @Test
@@ -586,9 +586,9 @@ class TvTimeExportTest {
                 Tuple.tuple("Put Aside But For Later", true),
                 Tuple.tuple("Said Otherwise", true));
         assertThat(parsed.notes())
-                .contains("1 series you had removed from your TV Time list are left out.")
+                .contains("1 series you had removed from your TV Time list is left out.")
                 .anyMatch(note -> note.startsWith("2 series you had put aside"))
-                .anyMatch(note -> note.startsWith("4 title(s) you had not watched yet"));
+                .anyMatch(note -> note.startsWith("4 titles you had not watched yet"));
 
         // Nothing but series that are left out is not "no series".
         assertThat(series(show("Removed", "1", "is_followed", "false")).problems()).containsExactly(
@@ -605,7 +605,7 @@ class TvTimeExportTest {
                 episode("Final Space", "332353", 1, 1, "4", "2021-09-22 13:48:27", "is_special", "0"));
 
         assertThat(parsed.rows()).extracting(ImportRow::sourceRef).containsExactly("tvtime:episode:4");
-        assertThat(parsed.notes()).anyMatch(note -> note.startsWith("3 watched special(s)"));
+        assertThat(parsed.notes()).anyMatch(note -> note.startsWith("3 watched specials are left out"));
     }
 
     @Test
@@ -638,7 +638,7 @@ class TvTimeExportTest {
         });
         assertThat(parsed.rows().stream().map(ImportRow::sourceRef).distinct()).hasSize(3);
         assertThat(parsed.notes())
-                .anyMatch(note -> note.startsWith("3 episode(s) or series carry no TheTVDB id"))
+                .anyMatch(note -> note.startsWith("3 episodes or series carry no TheTVDB id"))
                 .noneMatch(note -> note.contains("appear twice"));
 
         ImportParser.Parsed list = ImportParser.parse(SEEN
@@ -671,7 +671,7 @@ class TvTimeExportTest {
                 null, null, null);
         // Said, with what the file wrote, so the format can be added.
         assertThat(parsed.notes()).filteredOn(note -> note.contains("does not know")).singleElement()
-                .satisfies(note -> assertThat(note).startsWith("1 viewing(s)").contains("22/09/2021"));
+                .satisfies(note -> assertThat(note).startsWith("1 viewing carries a date").contains("22/09/2021"));
     }
 
     @Test
@@ -694,7 +694,7 @@ class TvTimeExportTest {
                 Tuple.tuple(1, null), Tuple.tuple(2, LocalDate.of(2021, 9, 22)), Tuple.tuple(3, null),
                 Tuple.tuple(4, LocalDate.of(1990, 1, 1)), Tuple.tuple(5, LocalDate.of(2022, 3, 3)));
         assertThat(parsed.notes()).filteredOn(note -> note.contains("does not know")).singleElement()
-                .satisfies(note -> assertThat(note).startsWith("2 viewing(s)").contains("\"yesterday\""));
+                .satisfies(note -> assertThat(note).startsWith("2 viewings carry a date").contains("\"yesterday\""));
         // A number below nothing is not an episode's number.
         assertThat(parsed.problems())
                 .containsExactly("Line 7: a watched episode without its season and episode number.");
@@ -744,7 +744,7 @@ class TvTimeExportTest {
         ImportParser.Parsed parsed = series(row, row);
 
         assertThat(parsed.rows()).hasSize(1);
-        assertThat(parsed.notes()).anyMatch(note -> note.startsWith("1 entr(ies) appear twice"));
+        assertThat(parsed.notes()).anyMatch(note -> note.startsWith("1 entry appears twice"));
     }
 
     @Test
@@ -783,9 +783,9 @@ class TvTimeExportTest {
                         Tuple.tuple("Alien", false, LocalDate.of(2018, 3, 3), 1979),
                         Tuple.tuple("Ronin", false, null, null));
         assertThat(parsed.notes())
-                .anyMatch(note -> note.startsWith("2 title(s) or episode(s) were rewatched"))
-                .contains("1 row(s) of a kind this import does not know are left out (type like).")
-                .anyMatch(note -> note.startsWith("1 viewing(s) carry a date") && note.contains("\"long ago\""));
+                .anyMatch(note -> note.startsWith("2 titles or episodes were rewatched"))
+                .contains("1 row of a kind this import does not know is left out (type like).")
+                .anyMatch(note -> note.startsWith("1 viewing carries a date") && note.contains("\"long ago\""));
     }
 
     @Test
@@ -812,8 +812,8 @@ class TvTimeExportTest {
                         Tuple.tuple("Fargo", false, LocalDate.of(2020, 1, 1)));
         assertThat(parsed.rows()).allSatisfy(row -> assertThat(row.titleType()).isEqualTo(TitleType.MOVIE));
         assertThat(parsed.notes())
-                .anyMatch(note -> note.startsWith("1 title(s) or episode(s) were rewatched"))
-                .contains("2 row(s) of a kind this import does not know are left out (key like-…, no type).");
+                .anyMatch(note -> note.startsWith("1 title or episode was rewatched"))
+                .contains("2 rows of a kind this import does not know are left out (key like-…, no type).");
     }
 
     @Test
@@ -932,7 +932,7 @@ class TvTimeExportTest {
         assertThat(parsed.rows().getFirst().sourceRef()).isEqualTo("tvtime:episode:11");
         assertThat(parsed.rows().getLast().sourceRef()).doesNotContain("episode:");
         assertThat(parsed.notes()).filteredOn(note -> note.contains("does not know")).singleElement()
-                .satisfies(note -> assertThat(note).startsWith("1 viewing(s)").hasSizeLessThan(160));
+                .satisfies(note -> assertThat(note).startsWith("1 viewing carries a date").hasSizeLessThan(160));
 
         // The rating of the other formats likewise.
         ImportParser.Parsed rated = ImportParser.parse(

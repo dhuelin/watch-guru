@@ -34,7 +34,10 @@ enum PendingMutation: Codable, Equatable, Sendable {
     case logFilmWatched(id: Int64, titleId: Int64, watchedAt: Date, clientRef: String)
 
     case unmarkEpisode(id: Int64, episodeId: Int64)
-    case markWatchedUpTo(id: Int64, episodeId: Int64)
+    /// - Parameter titleId: the series, so Up Next can leave it out while
+    ///   this waits (#412). Optional only so that a catch-up queued by an
+    ///   older build still decodes.
+    case markWatchedUpTo(id: Int64, episodeId: Int64, titleId: Int64?)
     case markSeasonWatched(id: Int64, titleId: Int64, seasonNumber: Int)
     /// - Parameter forceStatus: true for a quick status (#159), which must
     ///   win over an entry already in the library. Optional so that anything
@@ -60,13 +63,96 @@ enum PendingMutation: Codable, Equatable, Sendable {
         case .markEpisodeWatched(let id, _, _, _, _),
              .logFilmWatched(let id, _, _, _),
              .unmarkEpisode(let id, _),
-             .markWatchedUpTo(let id, _),
+             .markWatchedUpTo(let id, _, _),
              .markSeasonWatched(let id, _, _),
              .addToLibrary(let id, _, _, _, _),
              .updateLibraryItem(let id, _, _, _, _),
              .removeFromLibrary(let id, _):
             return id
         }
+    }
+
+    /// For a mark of one episode: the viewing it records.
+    var episodeMark: (episodeId: Int64, watchedAt: Date, clientRef: String?)? {
+        if case .markEpisodeWatched(_, let episodeId, _, let watchedAt, let clientRef) = self {
+            (episodeId, watchedAt, clientRef)
+        } else {
+            nil
+        }
+    }
+
+    /// What a mark has dealt with on Up Next (#412).
+    struct Watched: Equatable, Sendable {
+        /// The series. Nil only for a catch-up queued by a build that did not
+        /// keep it.
+        var titleId: Int64?
+        /// The one episode marked; nil for a mark that covers a range, where
+        /// only the server knows which episodes it took.
+        var episodeId: Int64?
+        /// The episode a catch-up went up to, for one without a series.
+        var upTo: Int64?
+
+        /// Whether a card of Up Next shows something this mark has dealt with.
+        func covers(titleId cardTitleId: Int64, episodeId cardEpisodeId: Int64) -> Bool {
+            if let episodeId { return cardEpisodeId == episodeId }
+            if let titleId { return cardTitleId == titleId }
+            return cardEpisodeId == upTo
+        }
+    }
+
+    /// What this change marks watched, if it marks anything (#412).
+    ///
+    /// Up Next leaves out a series while one of these waits, and for a moment
+    /// after it was sent: the list in hand was made without it, and tapping
+    /// the episode it still offers would be a second viewing. For a mark of
+    /// one episode that is the card offering that episode; for a catch-up or
+    /// a whole season it is the series' card whatever it offers.
+    var watched: Watched? {
+        switch self {
+        case .markEpisodeWatched(_, let episodeId, let titleId, _, _):
+            Watched(titleId: titleId, episodeId: episodeId)
+        case .markWatchedUpTo(_, let episodeId, let titleId):
+            Watched(titleId: titleId, upTo: episodeId)
+        case .markSeasonWatched(_, let titleId, _):
+            Watched(titleId: titleId)
+        default:
+            nil
+        }
+    }
+
+    /// Whether "not found" means this change did not happen.
+    ///
+    /// For an unmark or a removal the thing being gone is what the user asked
+    /// for. For a mark or an add it means the server no longer knows the
+    /// episode or the title, and what the user did is recorded nowhere.
+    var missedWhenGone: Bool {
+        switch self {
+        case .markEpisodeWatched, .logFilmWatched, .markWatchedUpTo, .markSeasonWatched, .addToLibrary: true
+        case .unmarkEpisode, .updateLibraryItem, .removeFromLibrary: false
+        }
+    }
+
+    /// This change, with whatever an earlier one on the same target said that
+    /// this one leaves alone (#412).
+    ///
+    /// Only a change to a library entry has such parts (a status, a rating);
+    /// every other change says everything about its target and simply
+    /// replaces what waited. A rating made in a tunnel used to be lost when
+    /// the status was changed after it.
+    func carrying(_ earlier: PendingMutation) -> PendingMutation {
+        guard case .updateLibraryItem(let id, let itemId, let status, let rating, let clearRating) = self,
+              case .updateLibraryItem(_, _, let earlierStatus, let earlierRating, let earlierClear) = earlier
+        else { return self }
+        // A rating and taking a rating back are one answer to "what is the
+        // rating": whichever this change says, or else what waited.
+        let saysRating = rating != nil || clearRating == true
+        return .updateLibraryItem(
+            id: id,
+            itemId: itemId,
+            status: status ?? earlierStatus,
+            rating: saysRating ? rating : earlierRating,
+            clearRating: saysRating ? clearRating : earlierClear
+        )
     }
 
     /// The thing this acts on, used to collapse redundant work.
@@ -77,7 +163,7 @@ enum PendingMutation: Codable, Equatable, Sendable {
         case .unmarkEpisode(_, let episodeId): "episode:\(episodeId)"
         // Not collapsible against single-episode marks: it covers a range, and
         // sharing their target would drop marks it does not include.
-        case .markWatchedUpTo(_, let episodeId): "up-to:\(episodeId)"
+        case .markWatchedUpTo(_, let episodeId, _): "up-to:\(episodeId)"
         // A range too, so never collapsed with a single mark either way.
         case .markSeasonWatched(_, let titleId, let seasonNumber): "season:\(titleId):\(seasonNumber)"
         case .addToLibrary(_, let providerId, let titleType, _, _): "library:\(titleType):\(providerId)"

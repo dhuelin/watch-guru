@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports.domain;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import java.util.List;
 
 /**
@@ -35,7 +36,7 @@ public record MatchedRow(
 
     public static MatchedRow ambiguous(ImportRow row, List<Candidate> candidates) {
         return new MatchedRow(row, MatchStatus.AMBIGUOUS, null, null, null, null, candidates,
-                "More than one title matches this name.");
+                Words.say("import.match.ambiguous"));
     }
 
     public static MatchedRow unmatched(ImportRow row, String note) {

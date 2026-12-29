@@ -227,7 +227,7 @@ final class TitleDetailModel {
         // What this will tick, read before the write, so an undo unticks
         // exactly these and leaves what was watched before alone.
         let ticking = Self.unwatchedUpTo(episode, in: seasons?.seasons ?? [])
-        let written = await offline.markWatchedUpTo(episodeId: episode.id)
+        let written = await offline.markWatchedUpTo(episodeId: episode.id, titleId: titleId)
         if case .failed = written { return }
         offerUndo(UndoMessages.marked(count: ticking.count, of: titleName), unmarking: ticking)
         if written == .sent {

@@ -29,8 +29,12 @@ enum SocialCode {
 extension APIFailure {
 
     /// The server's reason for a refusal, when it gave one.
+    ///
+    /// Only for an answer the server gave: a request that failed on the way
+    /// carries a number below zero and the system's words for it, and
+    /// "cancelled" is all lowercase too.
     var socialCode: String? {
-        guard case .unexpected(let status, let message) = self, status != nil, let message,
+        guard case .unexpected(let status?, let message?) = self, status >= 400,
               !message.isEmpty, message.allSatisfy({ $0.isLowercase || $0 == "_" })
         else { return nil }
         return message

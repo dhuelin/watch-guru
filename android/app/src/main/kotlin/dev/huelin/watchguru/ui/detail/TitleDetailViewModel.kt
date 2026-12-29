@@ -250,7 +250,7 @@ class TitleDetailViewModel @Inject constructor(
         _catchUpOffer.value = null
         viewModelScope.launch {
             _marking.value = true
-            if (offline.markWatchedUpTo(episodeId) is OfflineRepository.Written.Sent) {
+            if (offline.markWatchedUpTo(episodeId, titleId) is OfflineRepository.Written.Sent) {
                 libraryChanged()
                 refreshProgress()
                 refreshSeasons()

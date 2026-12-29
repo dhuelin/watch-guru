@@ -227,6 +227,12 @@ Three sources, each answering something the others can't:
   see how many install but never sign in.
 - **Active accounts, 7 and 30 days** (backend): the real audience. 7 ÷ 30 is
   how sticky the app is; under about 20 % means people try it and leave.
+- **People who logged by hand, per week** (backend, `loggedByHand`): the main
+  number on the owner's dashboard (ops.huelin.dev). People with at least one
+  manual watch event saved that week and still in their history. Not counted:
+  syncs, imports, watchlist adds, "seen it" swipes in the taste setup, and
+  setting a title to Watched ("Mark watched"), which writes no viewing (#168).
+  So it reads a little low.
 - **Episodes and films marked watched per week, by how** (backend): manual marks are the
   core habit; imports and syncs show which switcher paths work.
 - **New-user funnel** (GA4: `sign_up` → `taste_setup_finished` →
@@ -251,6 +257,11 @@ Once:
    `security add-generic-password -s watch-guru-admin-stats -a "$USER" -w '<key>'`
 
 Then `tools/stats.sh` prints the summary, `tools/stats.sh --json` the JSON.
+
+The owner's dashboard (dhuelin/huelin-ops) reads the same endpoint with the same
+key every few hours and keeps three weekly counts: `loggedByHand`, `signUps` and
+`active`. Keep those names, or change them there too. To change the key: first on Fly, then
+in the Keychain (`security add-generic-password -U …`), then there.
 
 ### The Looker Studio report (once)
 
@@ -300,7 +311,9 @@ only (debug builds have no Firebase config, as above).
   backend other than 502/503 (`api.server`, with the status) and a response the
   app could not decode (`api.decoding`, status 0 on both platforms). Custom
   keys `api_kind` and `api_status`; one issue per kind. Nothing from the
-  request or response body is attached.
+  request or response body is attached. Also `sync.lost`, when changes that
+  waited offline were given up (#412): it carries how many (Android in
+  `api_status`, iOS as `count` beside the report) and nothing about which.
 - **Readable stack traces.** Android: the Crashlytics Gradle plugin uploads the
   R8 mapping file of every release build. iOS: `tools/upload-ios-dsyms.sh`
   uploads the archive's dSYMs after the archive (Release iOS workflow,
