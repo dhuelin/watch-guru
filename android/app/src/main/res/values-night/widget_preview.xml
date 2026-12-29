@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dark half of values/widget_preview.xml. -->
+<resources>
+    <color name="widget_preview_background">#FF110F15</color>
+    <color name="widget_preview_text">#FFE2E2E4</color>
+    <color name="widget_preview_secondary">#FFC7C5CF</color>
+    <color name="widget_preview_primary">#FFCCB7FF</color>
+    <color name="widget_preview_on_primary">#FF400089</color>
+    <color name="widget_preview_poster">#FF484455</color>
+</resources>

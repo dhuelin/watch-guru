@@ -2,11 +2,10 @@
 <!--
   The launcher's description of the widget.
 
-  updatePeriodMillis is 0 on purpose. The framework's own period cannot be
-  shorter than thirty minutes, and it wakes the device to honour it; this widget
-  does not need it, because every change that matters already refreshes it: a
-  mark from the widget, and any write from inside the app. Leaving a period set
-  would buy a battery cost and nothing else.
+  updatePeriodMillis is 0 on purpose. The framework's own period wakes the
+  device to honour it and cannot wait for a network. The widget is read again
+  after every change made in the app or on it, and every few hours by
+  WidgetRefreshWorker, which waits for a connection.
 
   targetCellWidth/Height are the Android 12+ way of asking for a size and are
   what the launcher actually uses; minWidth/minHeight remain for older ones.
@@ -22,4 +21,6 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
+    android:previewImage="@drawable/widget_preview_up_next"
+    android:previewLayout="@layout/widget_preview_up_next"
     android:initialLayout="@layout/glance_default_loading_layout" />

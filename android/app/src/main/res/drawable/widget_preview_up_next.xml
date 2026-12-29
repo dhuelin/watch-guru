@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Up Next in the list of widgets on Android 8 to 11 (#417), where the launcher
+  shows a picture and not a layout: the widget's shape, without words.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="250dp"
+    android:height="110dp"
+    android:viewportWidth="250"
+    android:viewportHeight="110">
+    <path
+        android:fillColor="@color/widget_preview_background"
+        android:pathData="M16,0h218a16,16 0,0 1,16,16v78a16,16 0,0 1,-16,16h-218a16,16 0,0 1,-16,-16v-78a16,16 0,0 1,16,-16z" />
+    <path
+        android:fillColor="@color/widget_preview_poster"
+        android:pathData="M18,16h40a6,6 0,0 1,6,6v66a6,6 0,0 1,-6,6h-40a6,6 0,0 1,-6,-6v-66a6,6 0,0 1,6,-6z" />
+    <path
+        android:fillColor="@color/widget_preview_primary"
+        android:pathData="M79,20h38a3,3 0,0 1,3,3v0a3,3 0,0 1,-3,3h-38a3,3 0,0 1,-3,-3v-0a3,3 0,0 1,3,-3z" />
+    <path
+        android:fillColor="@color/widget_preview_text"
+        android:pathData="M81,36h80a5,5 0,0 1,5,5v0a5,5 0,0 1,-5,5h-80a5,5 0,0 1,-5,-5v-0a5,5 0,0 1,5,-5z" />
+    <path
+        android:fillColor="@color/widget_preview_secondary"
+        android:pathData="M79,54h54a3,3 0,0 1,3,3v1a3,3 0,0 1,-3,3h-54a3,3 0,0 1,-3,-3v-1a3,3 0,0 1,3,-3z" />
+    <path
+        android:fillColor="@color/widget_preview_poster"
+        android:pathData="M78,78h106a2,2 0,0 1,2,2v0a2,2 0,0 1,-2,2h-106a2,2 0,0 1,-2,-2v-0a2,2 0,0 1,2,-2z" />
+    <path
+        android:fillColor="@color/widget_preview_primary"
+        android:pathData="M78,78h62a2,2 0,0 1,2,2v0a2,2 0,0 1,-2,2h-62a2,2 0,0 1,-2,-2v-0a2,2 0,0 1,2,-2z" />
+    <path
+        android:fillColor="@color/widget_preview_primary"
+        android:pathData="M218,37h0a18,18 0,0 1,18,18v0a18,18 0,0 1,-18,18h-0a18,18 0,0 1,-18,-18v-0a18,18 0,0 1,18,-18z" />
+    <path
+        android:fillColor="@color/widget_preview_on_primary"
+        android:pathData="M215.75,59.1l-3.13,-3.13l-1.06,1.06l4.19,4.19l9,-9l-1.06,-1.06z" />
+</vector>

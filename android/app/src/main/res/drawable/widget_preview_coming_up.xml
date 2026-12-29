@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Coming up in the list of widgets on Android 8 to 11 (#417), where the launcher
+  shows a picture and not a layout: the widget's shape, without words.
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="250dp"
+    android:height="110dp"
+    android:viewportWidth="250"
+    android:viewportHeight="110">
+    <path
+        android:fillColor="@color/widget_preview_background"
+        android:pathData="M16,0h218a16,16 0,0 1,16,16v78a16,16 0,0 1,-16,16h-218a16,16 0,0 1,-16,-16v-78a16,16 0,0 1,16,-16z" />
+    <path
+        android:fillColor="@color/widget_preview_primary"
+        android:pathData="M15,12h46a3,3 0,0 1,3,3v0a3,3 0,0 1,-3,3h-46a3,3 0,0 1,-3,-3v-0a3,3 0,0 1,3,-3z" />
+    <path
+        android:fillColor="@color/widget_preview_primary"
+        android:pathData="M15,40h34a3,3 0,0 1,3,3v1a3,3 0,0 1,-3,3h-34a3,3 0,0 1,-3,-3v-1a3,3 0,0 1,3,-3z" />
+    <path
+        android:fillColor="@color/widget_preview_poster"
+        android:pathData="M80,26h16a4,4 0,0 1,4,4v28a4,4 0,0 1,-4,4h-16a4,4 0,0 1,-4,-4v-28a4,4 0,0 1,4,-4z" />
+    <path
+        android:fillColor="@color/widget_preview_text"
+        android:pathData="M114,33h82a4,4 0,0 1,4,4v1a4,4 0,0 1,-4,4h-82a4,4 0,0 1,-4,-4v-1a4,4 0,0 1,4,-4z" />
+    <path
+        android:fillColor="@color/widget_preview_secondary"
+        android:pathData="M113,48h54a3,3 0,0 1,3,3v1a3,3 0,0 1,-3,3h-54a3,3 0,0 1,-3,-3v-1a3,3 0,0 1,3,-3z" />
+    <path
+        android:fillColor="@color/widget_preview_primary"
+        android:pathData="M15,80h34a3,3 0,0 1,3,3v1a3,3 0,0 1,-3,3h-34a3,3 0,0 1,-3,-3v-1a3,3 0,0 1,3,-3z" />
+    <path
+        android:fillColor="@color/widget_preview_poster"
+        android:pathData="M80,66h16a4,4 0,0 1,4,4v28a4,4 0,0 1,-4,4h-16a4,4 0,0 1,-4,-4v-28a4,4 0,0 1,4,-4z" />
+    <path
+        android:fillColor="@color/widget_preview_text"
+        android:pathData="M114,73h82a4,4 0,0 1,4,4v1a4,4 0,0 1,-4,4h-82a4,4 0,0 1,-4,-4v-1a4,4 0,0 1,4,-4z" />
+    <path
+        android:fillColor="@color/widget_preview_secondary"
+        android:pathData="M113,88h54a3,3 0,0 1,3,3v1a3,3 0,0 1,-3,3h-54a3,3 0,0 1,-3,-3v-1a3,3 0,0 1,3,-3z" />
+</vector>

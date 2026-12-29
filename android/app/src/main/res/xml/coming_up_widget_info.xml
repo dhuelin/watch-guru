@@ -4,7 +4,8 @@
 
   updatePeriodMillis is 0, as for Up Next: the widget asks for its own redraw
   just after midnight (ComingUpWidget.scheduleMidnightRedraw), which is when
-  what it says changes, and the app redraws it after every change it makes.
+  what it says changes, after every change made in the app, and every few hours
+  while the app is closed (WidgetRefreshWorker).
 -->
 <appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
     android:description="@string/widget_coming_up_description"
@@ -17,4 +18,6 @@
     android:resizeMode="horizontal|vertical"
     android:updatePeriodMillis="0"
     android:widgetCategory="home_screen"
+    android:previewImage="@drawable/widget_preview_coming_up"
+    android:previewLayout="@layout/widget_preview_coming_up"
     android:initialLayout="@layout/glance_default_loading_layout" />
