@@ -15,9 +15,16 @@ struct ComingUpView<Header: View>: View {
     let open: (Int64) -> Void
 
     @AppStorage(ComingUpLayout.storageKey) private var layout = ComingUpLayout.list
+    @Environment(Session.self) private var session
+
+    /// Whether there is an episode to be notified about.
+    private var hasUpcoming: Bool {
+        model.state.value?.contains { $0.day >= model.today } ?? false
+    }
 
     var body: some View {
         content
+            .offersNotifications(when: hasUpcoming)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -45,6 +52,9 @@ struct ComingUpView<Header: View>: View {
                 // Lazy: Later can hold months of a daily show.
                 LazyVStack(alignment: .leading, spacing: 16) {
                     header
+                    if hasUpcoming, session.notifications.isOffered {
+                        NotificationAskCard()
+                    }
                     switch layout {
                     case .list:
                         ComingUpList(entries: entries, today: model.today, open: open)

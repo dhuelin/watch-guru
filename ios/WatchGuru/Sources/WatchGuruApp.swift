@@ -131,6 +131,8 @@ final class Session {
     let offline: OfflineClient
     let tokens: TokenStore
     let signIn: SignInModel
+    /// Whether this phone hears of new episodes (#422).
+    let notifications: Notifications
 
     /// Which services the user says they pay for. Held here rather than per
     /// screen because the picker writes it and the title screen reads it, and
@@ -254,13 +256,18 @@ final class Session {
         self.offline = offline
         let signIn = SignInModel(tokens: tokens, client: client, sessions: sessions)
         self.signIn = signIn
+        let notifications = Notifications(client: client)
+        self.notifications = notifications
 
         // When the refresh token is refused there is nothing left to try, and
         // the app has to say so rather than 401 quietly on every screen. The
         // client discovers this deep inside a request, so it needs a way back
         // out to the state the UI is gated on.
         Task { await client.setOnSessionLost { @Sendable in
-            Task { @MainActor in signIn.sessionExpired() }
+            Task { @MainActor in
+                signIn.sessionExpired()
+                notifications.silence()
+            }
         } }
 
         // Signing out must leave nothing of the previous user behind. The
@@ -286,6 +293,8 @@ final class Session {
             Task { @MainActor in self?.region = nil }
             // And whether they are in Friends, which the title screen remembers.
             Task { await client.forgetSocialStatus() }
+            // Before the backend is told, which takes a network and a moment.
+            Task { @MainActor in notifications.silence() }
         }
 
         // An undo changes what every screen shows, like a mark does.
@@ -310,45 +319,36 @@ final class Session {
         // A change made just before the app is left is sent or kept first.
         Task { await offline.setBackgroundTime { @Sendable in await BackgroundTime.begin() } }
 
-        // Where this user's new-episode notifications go (#19).
-        let devices = DeviceRegistrar(client: client)
-        // A token that arrives after the prompt (from a title's bell, say)
-        // reaches the server now, not on the next launch.
+        // Where this user's new-episode notifications go (#19). A token that
+        // arrives after the prompt (from a title's bell, say) reaches the
+        // server now, not on the next launch.
         PushTokens.shared.onNewToken = { [signIn] token in
             guard signIn.state == .signedIn else { return }
-            _ = await devices.register(token: token)
+            await notifications.received(token)
         }
 
         // On every launch that has a session, and again after each sign-in.
-        // APNs reissues tokens without saying which launch was the one that
-        // changed, so the only reliable policy is to send whatever this device
-        // has each time; the server treats a token it knows as the same device.
         signIn.onSignedIn = { @Sendable in
             // Nothing remembered from whoever was signed in before.
             await client.forgetSocialStatus()
-            guard let token = await PushTokens.shared.token else { return }
-            await devices.register(token: token)
+            await notifications.bringInLine()
         }
 
         // Before the token is cleared, because forgetting a device is an
         // authenticated call about the caller's own device. On a shared phone
         // this is what stops the next user being notified about the last one's
         // series.
-        signIn.onSigningOut = { @Sendable in
-            guard let token = await PushTokens.shared.token else { return }
-            await devices.unregister(token: token)
-        }
+        signIn.onSigningOut = { @Sendable in await notifications.unregister() }
 
         // A launch that is already signed in never passes through sign-in, so
-        // it needs asking here. Only when iOS has already agreed: registering
-        // with APNs is what prompts, and a prompt on first launch — before the
-        // user has seen what the app is — is the one that gets refused.
-        if signIn.state == .signedIn {
-            Task { @MainActor in
-                if await PushTokens.shared.authorized() {
-                    PushTokens.shared.registerWithAPNs()
-                }
+        // it needs asking here. It never prompts: that waits until the user
+        // has seen what the app is. A launch that is signed out, also after a
+        // session that ended in the background, shows nothing of it.
+        Task { @MainActor in
+            if signIn.state == .signedIn {
                 await signIn.onSignedIn?()
+            } else {
+                notifications.silence()
             }
         }
     }

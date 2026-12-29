@@ -47,14 +47,28 @@ struct DeviceRegistrar: Sendable {
     /// cleared until this has had its chance, and `URLSession`'s own patience
     /// runs to a minute — far too long to leave a usable token in the Keychain
     /// of a phone somebody has just handed over.
-    func unregister(token: String, within limit: Duration = .seconds(5)) async {
+    ///
+    /// - Returns: whether the backend said it has.
+    @discardableResult
+    func unregister(token: String, within limit: Duration = .seconds(5)) async -> Bool {
         let client = self.client
-        await withTaskGroup(of: Void.self) { group in
-            group.addTask { try? await client.unregisterDevice(token: token) }
-            group.addTask { try? await Task.sleep(for: limit) }
+        return await withTaskGroup(of: Bool.self) { group in
+            group.addTask {
+                do {
+                    try await client.unregisterDevice(token: token)
+                    return true
+                } catch {
+                    return false
+                }
+            }
+            group.addTask {
+                try? await Task.sleep(for: limit)
+                return false
+            }
             // Whichever finishes first wins; the other is abandoned.
-            await group.next()
+            let done = await group.next() ?? false
             group.cancelAll()
+            return done
         }
     }
 }

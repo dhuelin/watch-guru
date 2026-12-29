@@ -33,9 +33,9 @@ final class PushTokens {
     /// more than a switch that silently does nothing.
     private(set) var failure: String?
 
-    /// Called with each token APNs issues, so a token that arrives after the
-    /// permission prompt reaches the server at once rather than on the next
-    /// launch. Session sets it to register the device.
+    /// Called each time APNs answers with a token, so one that arrives after
+    /// the permission prompt reaches the server at once rather than on the
+    /// next launch. Session sets it to register the device.
     @ObservationIgnored var onNewToken: (@MainActor (String) async -> Void)?
 
     private init() {}
@@ -94,11 +94,18 @@ final class PushTokens {
         UIApplication.shared.registerForRemoteNotifications()
     }
 
+    /// Nothing more is delivered here, and what was shown is gone. On the
+    /// phone itself, so it needs no network.
+    func stop() {
+        token = nil
+        UIApplication.shared.unregisterForRemoteNotifications()
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+
     fileprivate func received(_ token: String) {
-        let isNew = token != self.token
         self.token = token
         self.failure = nil
-        if isNew, let onNewToken { Task { await onNewToken(token) } }
+        if let onNewToken { Task { await onNewToken(token) } }
     }
 
     fileprivate func failed(_ message: String) {

@@ -18,7 +18,7 @@ import WatchGuruAPI
 final class NotificationSettingsModel {
 
     private let client: WatchGuruClient
-    private let devices: DeviceRegistrar
+    private let notifications: Notifications
     private let push: PushTokens
 
     var state: ViewState<NotificationSettingsResponse> = .loading
@@ -38,9 +38,9 @@ final class NotificationSettingsModel {
     /// visible, which reads as a broken button.
     var hasBeenAsked = false
 
-    init(client: WatchGuruClient, push: PushTokens = .shared) {
+    init(client: WatchGuruClient, notifications: Notifications, push: PushTokens = .shared) {
         self.client = client
-        self.devices = DeviceRegistrar(client: client)
+        self.notifications = notifications
         self.push = push
     }
 
@@ -108,6 +108,8 @@ final class NotificationSettingsModel {
 
     func setEnabled(_ enabled: Bool) async {
         await change { try await self.client.setNotificationsEnabled(enabled) }
+        // On: this phone is registered. Off: the backend forgets it.
+        if let settings = state.value, settings.enabled == enabled { await notifications.apply(settings) }
     }
 
     func setSeries(titleId: Int64, newEpisodes: Bool) async {
@@ -116,16 +118,11 @@ final class NotificationSettingsModel {
         }
     }
 
-    /// Asks iOS, then tells the backend where to send.
-    ///
-    /// Granting is the moment registration becomes possible, rather than the
-    /// next launch — which is when somebody who just tapped "Allow" would
-    /// otherwise have to come back.
+    /// Asks iOS. A yes registers with APNs, whose token goes to the backend
+    /// as soon as it arrives (``Notifications/received(_:)``).
     func requestAuthorization() async {
         hasBeenAsked = true
         isAuthorized = await push.requestAuthorization()
-        guard isAuthorized, let token = push.token else { return }
-        if await devices.register(token: token) { await load() }
     }
 
     private func change(

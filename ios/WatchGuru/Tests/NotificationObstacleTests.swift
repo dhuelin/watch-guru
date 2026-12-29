@@ -114,9 +114,15 @@ struct SeriesNotificationDefaultTests {
     ///
     /// Named arrays rather than tuples, because the whole subject here is which
     /// rows exist: `muted: [42]` says what it means at the call site.
-    private func settings(muted: [Int64] = [], on: [Int64] = []) -> NotificationSettingsResponse {
+    private func settings(
+        muted: [Int64] = [],
+        on: [Int64] = [],
+        enabled: Bool = true,
+        reachable: [NotificationSettingsResponse.Reachable]? = [.ios]
+    ) -> NotificationSettingsResponse {
         NotificationSettingsResponse(
-            enabled: true,
+            enabled: enabled,
+            reachable: reachable,
             registeredDevices: 1,
             series:
                 muted.map {
@@ -143,6 +149,24 @@ struct SeriesNotificationDefaultTests {
         // The bug this guards: matching the first row rather than the right
         // one would mute every series as soon as one was muted.
         #expect(TitleDetailModel.setting(for: 42, in: settings(muted: [7])) == true)
+    }
+
+    @Test("no bell while nothing could arrive")
+    func noBellWhileNothingArrives() {
+        #expect(TitleDetailModel.setting(for: 42, in: settings(enabled: false)) == nil)
+        #expect(TitleDetailModel.setting(for: 42, in: settings(reachable: [.android])) == nil)
+        // A backend that does not say.
+        #expect(TitleDetailModel.setting(for: 42, in: settings(reachable: nil)) == nil)
+    }
+
+    @Test("the card is offered only where a yes would bring something")
+    func offered() {
+        #expect(Notifications.offers(settings(), permission: .notAsked, closed: false))
+        #expect(!Notifications.offers(settings(), permission: .notAsked, closed: true))
+        #expect(!Notifications.offers(settings(), permission: .allowed, closed: false))
+        #expect(!Notifications.offers(settings(), permission: .denied, closed: false))
+        #expect(!Notifications.offers(settings(enabled: false), permission: .notAsked, closed: false))
+        #expect(!Notifications.offers(settings(reachable: []), permission: .notAsked, closed: false))
     }
 
     @Test("an explicit true is read as on, if the server ever sends one")
