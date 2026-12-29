@@ -31,7 +31,7 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
         val offline = dependencies.offline()
         val signedIn = dependencies.tokens().tokens() != null
         if (signedIn && offline.pending.value > 0) offline.sync()
-        // Android does not always say that the last widget has gone.
+        // In case the word that the last widget has gone was missed.
         stopIfUnused(applicationContext)
         val reached = dependencies.widgets().refresh()
         // What was marked while this ran has asked for a run that is not
@@ -80,8 +80,8 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
 
         /**
          * Ends the rounds once no widget is left on the home screen. Asked
-         * when Android says so, at each round and when the app is opened:
-         * the first of these cannot be relied on.
+         * when Android says so, and again at each round and when the app is
+         * opened, in case that word was missed.
          */
         fun stopIfUnused(context: Context) {
             if (context.hasWidget<UpNextWidgetReceiver>() || context.hasWidget<ComingUpWidgetReceiver>()) return
