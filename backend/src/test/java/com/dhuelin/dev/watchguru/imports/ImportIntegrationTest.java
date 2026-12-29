@@ -379,6 +379,85 @@ class ImportIntegrationTest {
         assertThat(eventCount()).isZero();
     }
 
+    /** A second series of the same name, so that the file cannot say which it means. */
+    private void namesake() {
+        Title other = titles.save(new Title(TestIds.next(), TitleType.TV_SERIES, seriesName));
+        seasons.save(new Season(other, 1));
+    }
+
+    /** The row as an app sends it back, after its user picked the series. */
+    private MatchedRow picked(MatchedRow row, Title title) {
+        return MatchedRow.matched(row.row(), title.getId(), seriesName, null, null, null);
+    }
+
+    @Test
+    @DisplayName("an episode whose series the user picked is recorded as that episode (#445)")
+    void pickedSeriesGetsItsEpisode() {
+        namesake();
+        String csv = "Title,Date\n\"" + seriesName + ": Season 5: Ozymandias\",\"1/15/24\"\n";
+        MatchedRow row = imports.preview(user, csv, 0).rows().getFirst();
+        assertThat(row.status()).isEqualTo(MatchStatus.AMBIGUOUS);
+
+        ImportService.Result result = imports.commit(user, List.of(picked(row, series)));
+
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(watchEvents.findByUserIdOrderByWatchedAtDesc(
+                user.getId(), org.springframework.data.domain.PageRequest.of(0, 5)).getContent())
+                .singleElement()
+                .satisfies(event -> assertThat(event.getEpisode().getId()).isEqualTo(ozymandias.getId()));
+    }
+
+    @Test
+    @DisplayName("an episode the picked series does not have is skipped, and the summary says why once")
+    void pickedSeriesWithoutTheEpisode() {
+        namesake();
+        String csv = "title,type,season,episode,watched_at\n"
+                + seriesName + ",series,5,15,2024-01-15\n" + seriesName + ",series,5,16,2024-01-16\n";
+        List<MatchedRow> rows = imports.preview(user, csv, 0).rows().stream().map(r -> picked(r, series)).toList();
+
+        ImportService.Result result = imports.commit(user, rows);
+
+        assertThat(result.imported()).isZero();
+        assertThat(result.skipped()).isEqualTo(2);
+        assertThat(result.problems()).singleElement().asString().contains(seriesName);
+        assertThat(eventCount()).isZero();
+        assertThat(items.findByUserIdAndTitleId(user.getId(), series.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a rating of a whole series files it as Watched with its rating, and records no viewing")
+    void wholeSeriesIsNoFilm() {
+        MatchedRow rated = MatchedRow.matched(
+                new com.dhuelin.dev.watchguru.imports.domain.ImportRow(
+                        "imdb:series", seriesName, null, null, null, null, null, null, null,
+                        new java.math.BigDecimal("9")),
+                series.getId(), seriesName, null, null, null);
+
+        assertThat(imports.commit(user, List.of(rated)).imported()).isEqualTo(1);
+        assertThat(imports.commit(user, List.of(rated)).skipped()).isEqualTo(1);
+
+        assertThat(eventCount()).isZero();
+        assertThat(items.findByUserIdAndTitleId(user.getId(), series.getId())).get().satisfies(item -> {
+            assertThat(item.getStatus()).isEqualTo(com.dhuelin.dev.watchguru.tracking.domain.WatchStatus.COMPLETED);
+            assertThat(item.getUserRating()).isEqualByComparingTo("9");
+        });
+    }
+
+    @Test
+    @DisplayName("a Netflix episode from an app that does not send the episode back changes nothing")
+    void netflixRowWithoutItsEpisode() {
+        MatchedRow bare = MatchedRow.matched(
+                new com.dhuelin.dev.watchguru.imports.domain.ImportRow(
+                        "netflix:x@2024-01-15", seriesName, null, null, null, null, null, null,
+                        LocalDate.of(2024, 1, 15), null),
+                series.getId(), seriesName, null, null, null);
+
+        assertThat(imports.commit(user, List.of(bare)).skipped()).isEqualTo(1);
+
+        assertThat(eventCount()).isZero();
+        assertThat(items.findByUserIdAndTitleId(user.getId(), series.getId())).isEmpty();
+    }
+
     @Test
     @DisplayName("a row with no date is watched today, where the user is, at the same hour as the rest")
     void undatedRowsUseTheUsersToday() {

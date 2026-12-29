@@ -9,19 +9,26 @@ import Foundation
 
 public struct ImportSelection: Sendable, Codable, Hashable {
 
+    public static let episodeNameRule = StringRule(minLength: 0, maxLength: 512, pattern: nil)
     public static let ratingRule = NumericRule<Double>(minimum: 0.0, exclusiveMinimum: false, maximum: 10.0, exclusiveMaximum: false, multipleOf: nil)
     public static let sourceRefRule = StringRule(minLength: 0, maxLength: 1461, pattern: nil)
     public static let titleTextRule = StringRule(minLength: 0, maxLength: 512, pattern: nil)
     public var episodeId: Int64?
+    public var episodeName: String?
+    public var episodeNumber: Int?
     public var rating: Double?
+    public var seasonNumber: Int?
     public var sourceRef: String
     public var titleId: Int64
     public var titleText: String?
     public var watchedAt: Date?
 
-    public init(episodeId: Int64? = nil, rating: Double? = nil, sourceRef: String, titleId: Int64, titleText: String? = nil, watchedAt: Date? = nil) {
+    public init(episodeId: Int64? = nil, episodeName: String? = nil, episodeNumber: Int? = nil, rating: Double? = nil, seasonNumber: Int? = nil, sourceRef: String, titleId: Int64, titleText: String? = nil, watchedAt: Date? = nil) {
         self.episodeId = episodeId
+        self.episodeName = episodeName
+        self.episodeNumber = episodeNumber
         self.rating = rating
+        self.seasonNumber = seasonNumber
         self.sourceRef = sourceRef
         self.titleId = titleId
         self.titleText = titleText
@@ -30,7 +37,10 @@ public struct ImportSelection: Sendable, Codable, Hashable {
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case episodeId
+        case episodeName
+        case episodeNumber
         case rating
+        case seasonNumber
         case sourceRef
         case titleId
         case titleText
@@ -42,7 +52,10 @@ public struct ImportSelection: Sendable, Codable, Hashable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(episodeId, forKey: .episodeId)
+        try container.encodeIfPresent(episodeName, forKey: .episodeName)
+        try container.encodeIfPresent(episodeNumber, forKey: .episodeNumber)
         try container.encodeIfPresent(rating, forKey: .rating)
+        try container.encodeIfPresent(seasonNumber, forKey: .seasonNumber)
         try container.encode(sourceRef, forKey: .sourceRef)
         try container.encode(titleId, forKey: .titleId)
         try container.encodeIfPresent(titleText, forKey: .titleText)

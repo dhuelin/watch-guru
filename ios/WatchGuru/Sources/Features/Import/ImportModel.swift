@@ -189,7 +189,12 @@ final class ImportModel {
             // applied on the way out would move a viewing to the day before.
             return ImportSelection(
                 episodeId: row.episodeId,
+                // Which episode, for a series picked by hand: only the server
+                // can find it, now that it knows the series (#445).
+                episodeName: row.episodeName,
+                episodeNumber: row.episodeNumber,
                 rating: row.rating,
+                seasonNumber: row.seasonNumber,
                 sourceRef: row.sourceRef,
                 titleId: titleId,
                 titleText: row.titleText,

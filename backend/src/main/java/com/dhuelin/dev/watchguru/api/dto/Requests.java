@@ -343,7 +343,13 @@ public final class Requests {
      *                   repeated import write nothing the second time
      * @param titleId    the title to record against -- the preview's match, or
      *                   the one the user picked for an ambiguous row
-     * @param episodeId  the episode, for an episode row
+     * @param episodeId  the episode, for an episode row the preview placed
+     * @param seasonNumber  from the preview, for an episode row. With one of
+     *                   the next two it says that the row is an episode where
+     *                   there is no episodeId: the user picked the series, and
+     *                   the episode is looked for in it (#445)
+     * @param episodeNumber as in the preview
+     * @param episodeName as in the preview
      * @param titleText  what the file called it, for the failure summary
      * @param watchedAt  the date from the file; today if absent
      * @param rating     the rating from the file, 0-10. Sent back rather than
@@ -358,6 +364,9 @@ public final class Requests {
             @NotBlank @Size(max = ImportRow.LIST_REF_MAX) String sourceRef,
             @NotNull Long titleId,
             Long episodeId,
+            Integer seasonNumber,
+            Integer episodeNumber,
+            @Size(max = ImportRow.TEXT_MAX) String episodeName,
             @Size(max = ImportRow.TEXT_MAX) String titleText,
             // Date or date-time; see LenientLocalDateDeserializer for why the
             // server has to take both from its own generated clients.

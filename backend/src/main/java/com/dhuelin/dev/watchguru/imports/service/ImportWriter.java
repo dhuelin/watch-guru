@@ -3,8 +3,10 @@ package com.dhuelin.dev.watchguru.imports.service;
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
+import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
@@ -130,6 +132,10 @@ public class ImportWriter {
 
         WatchlistItem held = items.findByUserIdAndTitleId(user.getId(), title.getId()).orElse(null);
 
+        if (episode == null && title.getTitleType() == TitleType.TV_SERIES) {
+            return writeSeries(user, title, held, row.row());
+        }
+
         // A file is history, and most of it is often here already: synced
         // from a service, ticked by hand, or brought by another tracker's
         // file. A file only fills gaps (#409). Asked before the library entry
@@ -174,6 +180,29 @@ public class ImportWriter {
 
         watchlist.logMovieWatched(user.getId(), title.getId(), watchedAt, null,
                 WatchOrigin.FILE_IMPORT, row.row().sourceRef());
+        return true;
+    }
+
+    /**
+     * A row about a whole series, such as a rating on IMDb: its place in the
+     * library and its rating, and no viewing. A viewing without an episode is
+     * a film's, and would count as one in History and Statistics (#445).
+     *
+     * <p>A Netflix row is one evening and never a whole series. One that gets
+     * here comes from an app that did not yet send the episode back.
+     */
+    private boolean writeSeries(AppUser user, Title series, WatchlistItem held, ImportRow row) {
+        if (row.sourceRef() != null && row.sourceRef().startsWith("netflix:")) {
+            return false;
+        }
+        if (held != null) {
+            applyRating(held, row.rating());
+            return false;
+        }
+        WatchlistItem fresh = new WatchlistItem(user, series, WatchStatus.COMPLETED);
+        fresh.setOrigin(WatchOrigin.FILE_IMPORT);
+        fresh.setOriginRef(row.sourceRef());
+        applyRating(items.save(fresh), row.rating());
         return true;
     }
 

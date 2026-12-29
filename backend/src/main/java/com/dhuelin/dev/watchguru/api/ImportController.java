@@ -206,10 +206,9 @@ public class ImportController {
     /**
      * Rebuilds a row from what the client sent back.
      *
-     * <p>Only the fields a write needs. Whether this was an episode is decided
-     * by the presence of an episode id and nothing else: a row the user
-     * accepted has already been resolved, and a client that sends a title with
-     * no episode is asking for the title to be recorded.
+     * <p>Only the fields a write needs. The season and episode among them: a
+     * row whose series the user has just picked has no episode id yet, and
+     * without them it would read as "watched the whole series" (#445).
      *
      * <p>The title id is taken as given, because for an ambiguous row it is
      * the user's own choice between the candidates they were shown, and a
@@ -220,7 +219,10 @@ public class ImportController {
         ImportRow row = new ImportRow(
                 selection.sourceRef(),
                 selection.titleText() == null ? "" : selection.titleText(),
-                null, null, null, null, null, null,
+                null, null, null,
+                selection.seasonNumber(),
+                selection.episodeNumber(),
+                selection.episodeName(),
                 selection.watchedAt(),
                 selection.rating());
 

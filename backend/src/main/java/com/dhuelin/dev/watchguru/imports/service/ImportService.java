@@ -17,8 +17,10 @@ import com.dhuelin.dev.watchguru.common.NotFoundException;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -39,6 +41,14 @@ import java.util.Set;
 public class ImportService {
 
     private static final Logger log = LoggerFactory.getLogger(ImportService.class);
+
+    /**
+     * Series whose episode list one commit may ask for, and for how long. The
+     * apps commit in slices, and only a series the user picked by hand, whose
+     * episodes were never fetched, needs one.
+     */
+    private static final int COMMIT_LOOKUPS = 20;
+    private static final Duration COMMIT_LOOKUP_TIME = Duration.ofSeconds(20);
 
     private final ImportMatcher matcher;
     private final ImportWriter writer;
@@ -192,10 +202,15 @@ public class ImportService {
         int skipped = 0;
         int failed = 0;
         Set<String> unwritten = new LinkedHashSet<>();
+        // Why an episode was not found, once per title like the rest.
+        Map<String, String> notPlaced = new LinkedHashMap<>();
 
-        for (MatchedRow row : rows) {
+        for (MatchedRow row : placed(rows)) {
             if (row.status() != MatchStatus.MATCHED || row.titleId() == null) {
                 skipped++;
+                if (row.note() != null) {
+                    notPlaced.putIfAbsent(row.row().titleText(), row.note());
+                }
                 continue;
             }
             try {
@@ -217,12 +232,23 @@ public class ImportService {
                 log.warn("Import row failed for user {}: {}", user.getId(), e.toString());
             }
         }
-        List<String> problems = new ArrayList<>();
+        List<String> problems = new ArrayList<>(notPlaced.values());
         unwritten.forEach(title -> problems.add(Words.say("import.row_failed", title)));
         if (failed > 0) {
             problems.add(Words.say("import.rows_failed"));
         }
         return new Result(imported, skipped, failed, problems);
+    }
+
+    /** The rows with their episodes, where the user picked the series. Nothing here may cost the other rows. */
+    private List<MatchedRow> placed(List<MatchedRow> rows) {
+        try {
+            return matcher.placeEpisodes(rows, COMMIT_LOOKUPS, COMMIT_LOOKUP_TIME);
+        } catch (RuntimeException e) {
+            // Rows without their episode are skipped by the writer.
+            log.warn("Could not look for the episodes of picked series: {}", e.toString());
+            return rows;
+        }
     }
 
     /**
