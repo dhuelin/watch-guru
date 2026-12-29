@@ -32,7 +32,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -95,8 +98,10 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -115,6 +120,8 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.TasteCard
 import dev.huelin.watchguru.api.models.TastePreferences
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.SelectionMark
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.Routes
@@ -748,19 +755,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
                 )
             }
             if (unsaved > 0) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(top = 4.dp),
-                ) {
-                    Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = MaterialTheme.colorScheme.caution, modifier = Modifier.size(16.dp))
-                    Text(
-                        stringResource(R.string.taste_unsaved),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.caution,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                UnsavedLine(Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -990,6 +985,7 @@ private fun DetailsDecisionBar(onDecide: (TasteVerdict) -> Unit) {
 
 @Composable
 private fun SummaryStep(viewModel: TasteViewModel) {
+    val unsaved by viewModel.unsaved.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -1019,6 +1015,9 @@ private fun SummaryStep(viewModel: TasteViewModel) {
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
+            StillWatching(viewModel)
+            // A tick above may be one of them.
+            if (unsaved > 0) UnsavedLine(Modifier.padding(top = 12.dp))
             profile?.let { p ->
                 Text(
                     stringResource(R.string.taste_so_far).uppercase(),
@@ -1095,6 +1094,92 @@ private fun SummaryStep(viewModel: TasteViewModel) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         ) {
             Text(stringResource(R.string.taste_keep_swiping))
+        }
+    }
+}
+
+/** Some answers did not reach the server, also after trying again. */
+@Composable
+private fun UnsavedLine(modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier,
+    ) {
+        Icon(
+            Icons.Outlined.WifiOff,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.caution,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            stringResource(R.string.taste_unsaved),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.caution,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * The series marked as watched, to pick the ones still being watched (#416):
+ * those go to Up Next, which would otherwise be empty after the setup.
+ */
+@Composable
+private fun StillWatching(viewModel: TasteViewModel) {
+    val large = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    val history by viewModel.history.collectAsStateWithLifecycle()
+    val series = history.filter { it.watchedSeries }
+    if (series.isEmpty()) return
+    Text(
+        stringResource(R.string.taste_still_title),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 26.dp).semantics { heading() },
+    )
+    Text(
+        stringResource(R.string.taste_still_body),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    LazyRow(
+        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(series, key = { viewModel.key(it.card) }) { swiped ->
+            Column(
+                Modifier
+                    // Grows with the text under it, as the cast's photos do.
+                    .width(96.dp * large)
+                    .clip(MaterialTheme.shapes.small)
+                    // One checkbox for TalkBack, read with the series' name.
+                    .toggleable(
+                        value = swiped.stillWatching,
+                        role = Role.Checkbox,
+                        onValueChange = { viewModel.setStillWatching(viewModel.key(swiped.card), it) },
+                    ),
+            ) {
+                Box {
+                    Poster(
+                        url = swiped.card.posterUrl,
+                        title = swiped.card.title,
+                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                    )
+                    SelectionMark(
+                        selected = swiped.stillWatching,
+                        onArtwork = true,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                    )
+                }
+                Text(
+                    swiped.card.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = if (large > 1.3f) 4 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         }
     }
 }

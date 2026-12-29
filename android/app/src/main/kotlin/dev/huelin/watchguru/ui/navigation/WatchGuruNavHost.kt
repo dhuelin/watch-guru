@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.NavType
@@ -68,6 +69,13 @@ fun WatchGuruNavHost(
     onOpenTaste: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    // The action of the empty screens (#416).
+    val openSearch = {
+        navController.openTab(TopLevelDestination.SEARCH)
+        // The search itself, not a title left open there.
+        navController.popBackStack(TopLevelDestination.SEARCH.rootRoute, inclusive = false)
+        Unit
+    }
     NavHost(
         navController = navController,
         startDestination = TopLevelDestination.HOME.route,
@@ -91,7 +99,10 @@ fun WatchGuruNavHost(
                 route = TopLevelDestination.HOME.rootRoute,
                 deepLinks = listOf(navDeepLink { uriPattern = Routes.COMING_UP_DEEP_LINK }),
             ) {
-                HomeScreen(onOpenTitle = { navController.openTitle(TopLevelDestination.HOME, it) })
+                HomeScreen(
+                    onOpenTitle = { navController.openTitle(TopLevelDestination.HOME, it) },
+                    onOpenSearch = openSearch,
+                )
             }
             titleDetail(TopLevelDestination.HOME, navController, deepLink = Routes.TITLE_DEEP_LINK)
         }
@@ -114,6 +125,7 @@ fun WatchGuruNavHost(
                 LibraryScreen(
                     onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, it) },
                     onOpenLists = { navController.navigate(Routes.LISTS) },
+                    onOpenSearch = openSearch,
                 )
             }
             composable(Routes.LISTS) {
@@ -128,6 +140,7 @@ fun WatchGuruNavHost(
             ) {
                 ListDetailScreen(
                     onBack = { navController.popBackStack() },
+                    onOpenSearch = openSearch,
                     onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, TitleId(it)) },
                 )
             }
@@ -159,8 +172,20 @@ fun WatchGuruNavHost(
             startDestination = TopLevelDestination.PROFILE.rootRoute,
             route = TopLevelDestination.PROFILE.route,
         ) {
-            profileGraph(navController, signIn, onOpenTaste)
+            profileGraph(navController, signIn, onOpenTaste, openSearch)
         }
+    }
+}
+
+/**
+ * Another tab, as the bottom bar opens it: each tab keeps its own stack, and
+ * switching does not grow one long back stack across them.
+ */
+fun NavHostController.openTab(tab: TopLevelDestination) {
+    navigate(tab.route) {
+        popUpTo(graph.findStartDestination().id) { saveState = true }
+        launchSingleTop = true
+        restoreState = true
     }
 }
 
@@ -342,6 +367,7 @@ private fun NavGraphBuilder.profileGraph(
     navController: NavHostController,
     signIn: SignInViewModel,
     onOpenTaste: () -> Unit,
+    onOpenSearch: () -> Unit,
 ) {
     composable(TopLevelDestination.PROFILE.rootRoute) {
         ProfileScreen(
@@ -373,10 +399,10 @@ private fun NavGraphBuilder.profileGraph(
     }
     titleDetail(TopLevelDestination.PROFILE, navController)
     composable(Routes.HISTORY) {
-        HistoryScreen(onBack = { navController.popBackStack() })
+        HistoryScreen(onBack = { navController.popBackStack() }, onOpenSearch = onOpenSearch)
     }
     composable(Routes.STATS) {
-        StatsScreen(onBack = { navController.popBackStack() })
+        StatsScreen(onBack = { navController.popBackStack() }, onOpenSearch = onOpenSearch)
     }
     composable(
         route = Routes.MEDIA_SERVER,

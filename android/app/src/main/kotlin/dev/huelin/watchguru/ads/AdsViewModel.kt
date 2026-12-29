@@ -13,7 +13,9 @@ class AdsViewModel @Inject constructor(
 ) : ViewModel() {
     val state: StateFlow<AdsState> = ads.state
 
-    fun gather(activity: Activity) = ads.gather(activity)
+    fun prepare(activity: Activity) = ads.prepare(activity)
+
+    suspend fun gather(activity: Activity) = ads.gather(activity)
 
     fun showPrivacyOptions(activity: Activity) = ads.showPrivacyOptions(activity)
 }

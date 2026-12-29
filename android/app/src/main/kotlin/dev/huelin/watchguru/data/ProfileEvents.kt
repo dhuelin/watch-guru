@@ -32,6 +32,18 @@ class ProfileEvents {
         _changes.update { it + 1 }
     }
 
+    private val _filling = MutableStateFlow(false)
+
+    /**
+     * The taste setup has closed with its last answers still on their way:
+     * until they have arrived, an empty screen is not yet known to be empty.
+     */
+    val filling: StateFlow<Boolean> = _filling.asStateFlow()
+
+    fun filling(on: Boolean) {
+        _filling.value = on
+    }
+
     private val _watches = MutableStateFlow(0)
 
     /**

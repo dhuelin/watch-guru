@@ -41,10 +41,18 @@
     <string name="action_ok">OK</string>
 
     <string name="empty_up_next">Rien en cours. Commencez une série et elle apparaîtra ici.</string>
+    <string name="action_find_something">Trouver quelque chose à regarder</string>
+    <string name="start_from_watchlist">Commencez un titre de vos « À voir »</string>
     <string name="title_history">Historique</string>
     <string name="empty_history">Rien vu pour l\'instant. Les épisodes marqués apparaîtront ici.</string>
+    <string name="empty_history_filtered">Aucun visionnage ne correspond à cette recherche.</string>
     <string name="action_view_history">Historique de visionnage</string>
     <string name="empty_library">Rien de suivi pour l\'instant. Recherchez un film ou une série pour commencer.</string>
+    <string name="empty_library_watchlist">Rien dans « À voir » pour l\'instant</string>
+    <string name="empty_library_watching">Rien en cours</string>
+    <string name="empty_library_watched">Rien vu</string>
+    <string name="empty_library_on_hold">Rien en pause</string>
+    <string name="empty_library_dropped">Rien d\'abandonné</string>
     <string name="empty_search">Aucun résultat pour « %1$s ».</string>
     <string name="search_hint">Rechercher des films et des séries</string>
     <string name="search_prompt">Cherchez quelque chose à regarder.</string>
@@ -895,6 +903,8 @@
     <string name="taste_stamp_want">À VOIR</string>
     <string name="taste_summary_title">Votre bibliothèque est prête</string>
     <string name="taste_summary_line">Vous aimez %1$s.</string>
+    <string name="taste_still_title">Vous regardez encore l\'une de ces séries ?</string>
+    <string name="taste_still_body">Touchez celles que vous avez en cours et elles passent dans À suivre. Ouvrez-les là-bas pour indiquer où vous en êtes.</string>
     <string name="taste_count_seen">Vu</string>
     <string name="taste_count_want">À voir</string>
     <string name="taste_top_genres">Vos genres préférés</string>

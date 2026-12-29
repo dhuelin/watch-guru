@@ -36,7 +36,8 @@ don't count; Firebase's "Active users" misses people who declined consent).
   consent has settled, without network, behind an ad blocker or with no fill
   there is no banner, not a grey box. Declining consent does not remove the
   banner: Google then serves limited, non-personalised ads.
-- **Consent:** after sign-in, Google's consent form (UMP) where the law
+- **Consent:** after sign-in, and for a new account after the taste setup
+  (#232, #418), Google's consent form (UMP) where the law
   requires it (EEA, UK, Switzerland), then on iOS Apple's tracking prompt if it
   has never been answered. Ads are requested only once that has settled.
 - **Changing it later:** **Profile → Ad privacy settings**, shown only where

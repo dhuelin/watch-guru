@@ -409,6 +409,12 @@ Every list has four states, a paged one a fifth, and all are designed. A
 spinner over a blank screen is not a loading state; it is the absence of one.
 
 - **Empty** — says why it is empty and offers the action that fills it.
+  Where only watching something fills it (Library, Coming Up, History,
+  Statistics, a new list), that action is **Find something to watch**, which
+  opens Search. Where a filter left nothing, it is **Show all**, and the
+  filters stay on screen. Up Next has the most to offer, as the first screen
+  after the taste setup (#416): the series on the Watchlist to start, or
+  **Bring your history** when there are none.
 - **Loading** — skeleton rows at the real row height, so nothing jumps when
   data lands. Cached content shows immediately and refreshes underneath.
   Screens that aren't lists get a placeholder of their own shape: the title

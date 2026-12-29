@@ -96,6 +96,7 @@ import sh.calvin.reorderable.rememberReorderableLazyListState
 fun ListDetailScreen(
     onBack: () -> Unit,
     onOpenTitle: (Long) -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: ListDetailViewModel = hiltViewModel(),
 ) {
     val state by viewModel.list.collectAsStateWithLifecycle()
@@ -219,6 +220,8 @@ fun ListDetailScreen(
                             FullScreenMessage(
                                 icon = Icons.AutoMirrored.Outlined.PlaylistAdd,
                                 message = stringResource(R.string.lists_no_titles),
+                                actionLabel = stringResource(R.string.action_find_something),
+                                onAction = onOpenSearch,
                             )
                         }
                     } else {

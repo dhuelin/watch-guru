@@ -65,6 +65,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.data.ComingUpLayout
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.ui.theme.positive
@@ -91,11 +92,12 @@ fun ComingUpContent(
     layout: ComingUpLayout,
     window: ClosedRange<LocalDate>,
     onOpen: (ComingUpGroup) -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
     when (layout) {
-        ComingUpLayout.LIST -> ComingUpList(byDay, today, onOpen, modifier)
+        ComingUpLayout.LIST -> ComingUpList(byDay, today, onOpen, onOpenSearch, modifier)
         ComingUpLayout.WEEK -> ComingUpWeek(byDay, today, window, onOpen, modifier)
         ComingUpLayout.MONTH -> ComingUpMonth(byDay, today, window, onOpen, modifier)
     }
@@ -108,15 +110,19 @@ private fun ComingUpList(
     byDay: Map<LocalDate, List<ComingUpGroup>>,
     today: LocalDate,
     onOpen: (ComingUpGroup) -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier,
 ) {
     val upcoming = byDay.filterKeys { !it.isBefore(today) }
     if (upcoming.isEmpty()) {
-        FullScreenMessage(
-            icon = Icons.Outlined.Event,
-            message = stringResource(R.string.coming_up_empty),
-            modifier = modifier,
-        )
+        PullScrollable {
+            FullScreenMessage(
+                icon = Icons.Outlined.Event,
+                message = stringResource(R.string.coming_up_empty),
+                actionLabel = stringResource(R.string.action_find_something),
+                onAction = onOpenSearch,
+            )
+        }
         return
     }
     val weekEnd = today.plusDays(7)

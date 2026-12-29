@@ -36,7 +36,7 @@ class TasteRepository(
 
     suspend fun swipe(swipe: TasteSwipe): ApiResult<TasteSwipeResponse> = call { api.recordTasteSwipe(swipe) }.also {
         // "Still watching?" sends the same swipe again with a flag: one swipe.
-        if (it is ApiResult.Success && swipe.stillWatching != true) usage.log(UsageEvent.tasteSwipe(swipe.verdict.value))
+        if (it is ApiResult.Success && swipe.stillWatching == null) usage.log(UsageEvent.tasteSwipe(swipe.verdict.value))
     }
 
     suspend fun undo(titleType: TasteCard.TitleType, providerId: Long): ApiResult<Unit> =
