@@ -249,6 +249,12 @@ private final class StubDecodableRequestBuilder<T: Decodable & Sendable>:
     override func createURLSession() -> any URLSessionProtocol { StubProtocol.session }
 }
 
+/// Carries a value the compiler cannot see is safe across to a task.
+private struct Sent<Value>: @unchecked Sendable {
+    let value: Value
+    init(_ value: Value) { self.value = value }
+}
+
 /// Where a request for a stub server ends up instead of on the network.
 private final class StubProtocol: URLProtocol, @unchecked Sendable {
 
@@ -277,11 +283,13 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
         }
         let asked = StubServer.Request(
             method: request.httpMethod ?? "GET", path: url.path, body: Self.body(of: request))
-        // Not `[self]`: the compiler holds the method's own `self` to the
-        // caller's context and refuses to send it to the task, Sendable or
-        // not. A copy of it is just a Sendable value.
-        let me = self
+        // Not `[self]`, nor a plain copy of it: URLProtocol is not Sendable,
+        // and the compiler will not send this one to the task whatever the
+        // class says. In a Sendable box it goes. URLSession lets a protocol
+        // call its client from any thread.
+        let box = Sent(self)
         let task = Task {
+            let me = box.value
             let answer = await server.answer(asked)
             // Given up meanwhile: URLSession has told the caller so itself.
             guard !Task.isCancelled else { return }
