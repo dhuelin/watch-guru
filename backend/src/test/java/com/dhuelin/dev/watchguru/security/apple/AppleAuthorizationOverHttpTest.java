@@ -287,6 +287,24 @@ class AppleAuthorizationOverHttpTest {
     }
 
     @Test
+    @DisplayName("a deletion that fails keeps the token, so that the next one can still end the sign-in")
+    void aFailedDeletionKeepsTheToken() throws Exception {
+        String session = signInWithApple(IOS, "code1");
+        List<String> refs = keptRefs();
+        long userId = jdbc.queryForObject(
+                "SELECT id FROM app_user WHERE auth_subject LIKE ?", Long.class, "%|" + subject);
+
+        assertThatThrownBy(() -> store.takeAndDelete(userId, () -> {
+            throw new IllegalStateException("the database said no");
+        })).hasMessage("the database said no");
+
+        assertThat(keptRefs()).isEqualTo(refs);
+        assertThat(sealed(refs)).isEqualTo(1);
+        deleteAccount(session);
+        assertThat(apple.revoked).containsExactly(IOS + " refresh-of-code1");
+    }
+
+    @Test
     @DisplayName("a code of absurd length is left out, and the sign-in goes on without it")
     void dropsAnOverlongCode() throws Exception {
         signInWithApple(IOS, "c".repeat(4097));

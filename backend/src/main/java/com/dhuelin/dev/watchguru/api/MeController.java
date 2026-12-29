@@ -122,7 +122,7 @@ public class MeController {
     public void deleteAccount() {
         AppUser user = currentUser.require();
         revokeThirdPartyTokens(user);
-        // Ended after the delete rather than before it: see there.
+        // The Sign in with Apple is ended after the delete, not before: see deleteAndRevoke.
         apple.deleteAndRevoke(user, currentUser::deleteCurrentUser);
     }
 
@@ -133,8 +133,8 @@ public class MeController {
      * <p>Trakt being unreachable must not leave somebody unable to delete
      * their account; an unrevoked token expires on Trakt's own schedule, which
      * is a far smaller harm than a delete that refuses to happen. The failure
-     * is logged rather than swallowed silently, because it is the one case
-     * where a token outlives the account that owned it.
+     * is logged rather than swallowed silently, because such a token outlives
+     * the account that owned it.
      */
     private void revokeThirdPartyTokens(AppUser user) {
         try {

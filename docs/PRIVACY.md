@@ -331,8 +331,8 @@ those sections.
 
 In the app: **Profile → Delete account**. This removes your account record,
 your watchlist, your entire viewing history, your ratings, your lists, your taste answers and preferences, your notification
-tokens, and any connection you had set up. Third-party tokens are revoked with
-the provider before they are deleted here, so disconnecting at Trakt or Plex
+tokens, and any connection you had set up. Trakt and Plex tokens are revoked
+with the provider before they are deleted here, so disconnecting at Trakt or Plex
 does not depend on you remembering to do it separately.
 
 If you signed in with Apple, Watch Guru also asks Apple to end that sign-in, so

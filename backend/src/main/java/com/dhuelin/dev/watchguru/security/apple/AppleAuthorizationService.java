@@ -62,7 +62,8 @@ public class AppleAuthorizationService {
      *                      that does not send one
      */
     public void remember(String providerToken, String code) {
-        if (code == null || code.isBlank() || code.length() > MAX_CODE_LENGTH || !apple.isConfigured() || !store.isConfigured()) {
+        if (code == null || code.isBlank() || code.length() > MAX_CODE_LENGTH
+                || !apple.isConfigured() || !store.isConfigured()) {
             return;
         }
         try {
