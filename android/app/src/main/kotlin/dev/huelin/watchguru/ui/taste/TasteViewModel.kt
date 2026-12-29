@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.yield
 
 /** The steps of the taste setup, in order. */
 enum class TasteStep { WELCOME, PICKS, DECK, SUMMARY }
@@ -124,6 +125,8 @@ class TasteViewModel @Inject constructor(
 
     /** After sign-in: a new account (never finished or skipped) gets the setup. */
     fun checkOnboarding() {
+        // Asked anew for whoever signs in next in this process.
+        _checked.value = false
         viewModelScope.launch {
             val result = repository.profile()
             if (result is ApiResult.Success && result.value.onboardedAt == null && !_open.value) {
@@ -257,6 +260,8 @@ class TasteViewModel @Inject constructor(
         _history.value = _history.value.map { if (it === swiped) it.copy(stillWatching = on) else it }
         if (_history.value.lastOrNull()?.let { key(it.card) } == cardKey) _canMarkStillWatching.value = !on
         send(swiped.card, TasteVerdict.SEEN, stillWatching = on)
+        // From the summary, with Up Next already read behind it.
+        if (_step.value == TasteStep.SUMMARY) enqueue { profileEvents.profileChanged() }
     }
 
     private fun send(card: TasteCard, verdict: TasteVerdict, stillWatching: Boolean?) {
@@ -339,6 +344,9 @@ class TasteViewModel @Inject constructor(
         _step.value = TasteStep.SUMMARY
         viewModelScope.launch {
             queue?.join()
+            // Up Next reads itself again behind the summary, so that it is
+            // there when the setup closes (#416).
+            profileEvents.profileChanged()
             repository.finish()
             val result = repository.profile()
             if (result is ApiResult.Success) _profile.value = result.value
@@ -346,12 +354,20 @@ class TasteViewModel @Inject constructor(
     }
 
     fun close(skipped: Boolean) {
+        profileEvents.filling(true)
         viewModelScope.launch {
-            queue?.join()
-            // Screens that list the library reload: the deck just changed it.
-            // Not before its last answers have arrived, or an empty Up Next
-            // would stay empty.
-            profileEvents.profileChanged()
+            try {
+                queue?.join()
+                // Screens that list the library reload: the deck just changed
+                // it. Not before its last answers have arrived, or an empty
+                // Up Next would stay empty.
+                profileEvents.profileChanged()
+                // Lets them start, so that they go straight from waiting to
+                // loading.
+                yield()
+            } finally {
+                profileEvents.filling(false)
+            }
             repository.finish()
         }
         // The consent form comes after a new account's setup (#418).

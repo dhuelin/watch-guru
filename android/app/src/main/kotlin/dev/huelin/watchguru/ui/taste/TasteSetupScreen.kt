@@ -755,19 +755,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
                 )
             }
             if (unsaved > 0) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(top = 4.dp),
-                ) {
-                    Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = MaterialTheme.colorScheme.caution, modifier = Modifier.size(16.dp))
-                    Text(
-                        stringResource(R.string.taste_unsaved),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.caution,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                UnsavedLine(Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -997,6 +985,7 @@ private fun DetailsDecisionBar(onDecide: (TasteVerdict) -> Unit) {
 
 @Composable
 private fun SummaryStep(viewModel: TasteViewModel) {
+    val unsaved by viewModel.unsaved.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
@@ -1027,6 +1016,8 @@ private fun SummaryStep(viewModel: TasteViewModel) {
                 )
             }
             StillWatching(viewModel)
+            // A tick above may be one of them.
+            if (unsaved > 0) UnsavedLine(Modifier.padding(top = 12.dp))
             profile?.let { p ->
                 Text(
                     stringResource(R.string.taste_so_far).uppercase(),
@@ -1107,12 +1098,36 @@ private fun SummaryStep(viewModel: TasteViewModel) {
     }
 }
 
+/** Some answers did not reach the server, also after trying again. */
+@Composable
+private fun UnsavedLine(modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier,
+    ) {
+        Icon(
+            Icons.Outlined.WifiOff,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.caution,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            stringResource(R.string.taste_unsaved),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.caution,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
 /**
  * The series marked as watched, to pick the ones still being watched (#416):
  * those go to Up Next, which would otherwise be empty after the setup.
  */
 @Composable
 private fun StillWatching(viewModel: TasteViewModel) {
+    val large = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     val history by viewModel.history.collectAsStateWithLifecycle()
     val series = history.filter { it.watchedSeries }
     if (series.isEmpty()) return
@@ -1135,7 +1150,8 @@ private fun StillWatching(viewModel: TasteViewModel) {
         items(series, key = { viewModel.key(it.card) }) { swiped ->
             Column(
                 Modifier
-                    .width(96.dp)
+                    // Grows with the text under it, as the cast's photos do.
+                    .width(96.dp * large)
                     .clip(MaterialTheme.shapes.small)
                     // One checkbox for TalkBack, read with the series' name.
                     .toggleable(
@@ -1159,7 +1175,7 @@ private fun StillWatching(viewModel: TasteViewModel) {
                 Text(
                     swiped.card.title,
                     style = MaterialTheme.typography.labelLarge,
-                    maxLines = 2,
+                    maxLines = if (large > 1.3f) 4 else 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(top = 6.dp),
                 )

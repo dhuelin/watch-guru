@@ -48,7 +48,11 @@
     <string name="empty_history_filtered">Ningún visionado coincide con esa búsqueda.</string>
     <string name="action_view_history">Historial de visionado</string>
     <string name="empty_library">Todavía no sigues nada. Busca una película o serie para empezar.</string>
-    <string name="empty_library_status">Todavía no hay nada con este estado.</string>
+    <string name="empty_library_watchlist">Nada en pendientes</string>
+    <string name="empty_library_watching">Nada que estés viendo</string>
+    <string name="empty_library_watched">Nada visto</string>
+    <string name="empty_library_on_hold">Nada en pausa</string>
+    <string name="empty_library_dropped">Nada abandonado</string>
     <string name="empty_search">No hay resultados para \"%1$s\".</string>
     <string name="search_hint">Buscar películas y series</string>
     <string name="search_prompt">Busca algo para ver.</string>

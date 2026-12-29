@@ -287,6 +287,9 @@ enum UsageAnalytics {
     /// actor only, like `waiting`.
     nonisolated(unsafe) private static var allowed = false
 
+    /// Whether that was a person's answer, or the word that none is needed.
+    @MainActor private static var answered = false
+
     /// Whether usage statistics are being collected right now, for the
     /// Diagnostics screen (#323).
     @MainActor
@@ -338,6 +341,7 @@ enum UsageAnalytics {
         ])
         Analytics.setAnalyticsCollectionEnabled(allowed)
         Self.allowed = allowed
+        answered = status != .required && status != .unknown
         // Consent to keep an identifier on the device is gone (or was never
         // given), so the one Firebase holds goes too. A reset clears the user
         // properties as well, so the ones known so far are set again; with
@@ -347,7 +351,7 @@ enum UsageAnalytics {
         // A real answer, either way, settles what was waiting for one.
         // "Required" is not one yet: the form is about to ask.
         guard !waiting.isEmpty else { return }
-        if !allowed, status == .required || status == .unknown { return }
+        if !allowed, !answered { return }
         let settled = waiting
         waiting = []
         if allowed { settled.forEach(log) }
@@ -369,11 +373,12 @@ enum UsageAnalytics {
     /// Logs now if consent already allows it, or holds the event until this
     /// launch's consent step answers. For a sign-in: on a fresh install the
     /// consent step only runs after it, so logged at once it would land while
-    /// collection is still off and never be counted.
+    /// collection is still off and never be counted. After a no it is dropped,
+    /// not kept for a change of mind later in the same launch.
     @MainActor
     static func logOnceConsented(_ event: Event) {
         guard configured else { return }
-        if allowed { log(event) } else { waiting.append(event) }
+        if allowed { log(event) } else if !answered { waiting.append(event) }
     }
 
     /// Google's standard `sign_up` for the sign-in that created the account,
@@ -446,8 +451,11 @@ enum UsageAnalytics {
 
     /// Forgets this install's analytics id on sign-out, so on a shared iPad
     /// the next person's use is not counted as the previous person's.
+    @MainActor
     static func signedOut() {
         guard configured else { return }
+        // The next person's answer does not speak for the last one.
+        waiting = []
         UserDefaults.standard.removeObject(forKey: connectionsKey)
         Analytics.resetAnalyticsData()
         // The next person's library, services and friends are theirs to

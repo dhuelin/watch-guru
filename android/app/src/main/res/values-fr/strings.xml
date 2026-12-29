@@ -48,7 +48,11 @@
     <string name="empty_history_filtered">Aucun visionnage ne correspond à cette recherche.</string>
     <string name="action_view_history">Historique de visionnage</string>
     <string name="empty_library">Rien de suivi pour l\'instant. Recherchez un film ou une série pour commencer.</string>
-    <string name="empty_library_status">Rien avec ce statut pour l\'instant.</string>
+    <string name="empty_library_watchlist">Rien dans « À voir » pour l\'instant</string>
+    <string name="empty_library_watching">Rien en cours</string>
+    <string name="empty_library_watched">Rien vu</string>
+    <string name="empty_library_on_hold">Rien en pause</string>
+    <string name="empty_library_dropped">Rien d\'abandonné</string>
     <string name="empty_search">Aucun résultat pour « %1$s ».</string>
     <string name="search_hint">Rechercher des films et des séries</string>
     <string name="search_prompt">Cherchez quelque chose à regarder.</string>

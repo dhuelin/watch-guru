@@ -250,6 +250,7 @@ fun LibraryScreen(
                     }
 
                     else -> PullScrollable {
+                        val status = filter
                         if (animeOnly) {
                             // The library has titles, just no anime among them.
                             FullScreenMessage(
@@ -258,12 +259,12 @@ fun LibraryScreen(
                                 actionLabel = stringResource(R.string.action_show_all),
                                 onAction = { viewModel.setAnimeOnly(false) },
                             )
-                        } else if (filter != null) {
+                        } else if (status != null) {
                             // Nor is it the library that is empty here, only
                             // this status.
                             FullScreenMessage(
                                 icon = Icons.Outlined.FilterAlt,
-                                message = stringResource(R.string.empty_library_status),
+                                message = stringResource(emptyLabelFor(status)),
                                 actionLabel = stringResource(R.string.action_show_all),
                                 onAction = { viewModel.setFilter(null) },
                             )
@@ -541,6 +542,15 @@ private fun labelFor(status: WatchlistControllerApi.StatusListWatchlist): Int = 
     WatchlistControllerApi.StatusListWatchlist.COMPLETED -> R.string.status_completed
     WatchlistControllerApi.StatusListWatchlist.ON_HOLD -> R.string.status_on_hold
     WatchlistControllerApi.StatusListWatchlist.DROPPED -> R.string.status_dropped
+}
+
+/** What to say when the library holds nothing with [status]. */
+private fun emptyLabelFor(status: WatchlistControllerApi.StatusListWatchlist): Int = when (status) {
+    WatchlistControllerApi.StatusListWatchlist.WATCHLIST -> R.string.empty_library_watchlist
+    WatchlistControllerApi.StatusListWatchlist.WATCHING -> R.string.empty_library_watching
+    WatchlistControllerApi.StatusListWatchlist.COMPLETED -> R.string.empty_library_watched
+    WatchlistControllerApi.StatusListWatchlist.ON_HOLD -> R.string.empty_library_on_hold
+    WatchlistControllerApi.StatusListWatchlist.DROPPED -> R.string.empty_library_dropped
 }
 
 /**

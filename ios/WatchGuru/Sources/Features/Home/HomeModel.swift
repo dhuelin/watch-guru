@@ -38,14 +38,22 @@ final class HomeModel {
         return state.value?.isEmpty == true
     }
 
-    func load() async {
+    /// Up Next is being read again, with what it had still on screen.
+    var isReading: Bool {
+        if case .refreshing = state { return true }
+        return false
+    }
+
+    /// - Parameter quiet: leaves an empty Up Next as it is until the answer
+    ///   is there.
+    func load(quiet: Bool = true) async {
         loadGeneration += 1
         let generation = loadGeneration
         let before = state
         // The empty screen stays while it is read again, as the cards do: it
         // has a shelf to scroll and a sheet to open (#416), and this runs on
         // its own every few minutes.
-        let previous = nothingOnTheGo ? [] : state.value
+        let previous = nothingOnTheGo ? (quiet ? [] : nil) : state.value
         if let previous {
             state = .refreshing(previous)
         } else {

@@ -23,13 +23,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -40,14 +39,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
-import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
-import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.TitleId
 
 /**
@@ -55,6 +52,8 @@ import dev.huelin.watchguru.ui.navigation.TitleId
  * for many, so it leads on (#416). The Watchlist's series to start with one
  * tap, else a history to bring; and Search either way.
  *
+ * @param reading Up Next is being read again; the Watchlist follows it, so a
+ *   pull, a return to the screen or an import reads both.
  * @param top last month's wrap, which scrolls with the rest rather than share
  *   a fixed screen height with it, so that landscape and large text keep its
  *   Share button in reach.
@@ -63,25 +62,13 @@ import dev.huelin.watchguru.ui.navigation.TitleId
 fun EmptyUpNext(
     onOpenTitle: (TitleId) -> Unit,
     onOpenSearch: () -> Unit,
-    onHistoryBrought: () -> Unit,
+    onBringHistory: () -> Unit,
+    reading: Boolean,
     top: (@Composable () -> Unit)?,
     viewModel: StartWatchingViewModel = hiltViewModel(),
 ) {
     val answer by viewModel.series.collectAsStateWithLifecycle()
-    var bringingHistory by rememberSaveable { mutableStateOf(false) }
-    LifecycleResumeEffect(viewModel) {
-        viewModel.load()
-        onPauseOrDispose {}
-    }
-    if (bringingHistory) {
-        BringHistoryDialog(
-            onDismiss = {
-                bringingHistory = false
-                viewModel.load()
-                onHistoryBrought()
-            },
-        )
-    }
+    LaunchedEffect(reading) { if (!reading) viewModel.load() }
 
     // The skeleton of the load before stays until it is known what to offer:
     // a shelf that arrives late would push the buttons away under a finger.
@@ -137,7 +124,7 @@ fun EmptyUpNext(
                 // For whoever has nothing here yet. With a Watchlist to start
                 // from it would be one offer too many.
                 if (series.isEmpty()) {
-                    TextButton(onClick = { bringingHistory = true }) {
+                    TextButton(onClick = onBringHistory) {
                         Text(stringResource(R.string.bring_history_title))
                     }
                 }
@@ -149,9 +136,11 @@ fun EmptyUpNext(
 /** A poster and its name; TalkBack reads the name once. */
 @Composable
 private fun StartCard(title: TitleResponse, onOpen: () -> Unit) {
+    // Grows with the text under it, as the cast's photos do.
+    val large = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
     Column(
         Modifier
-            .width(112.dp)
+            .width(112.dp * large)
             .clip(MaterialTheme.shapes.small)
             .clickable(onClick = onOpen),
     ) {
@@ -164,7 +153,7 @@ private fun StartCard(title: TitleResponse, onOpen: () -> Unit) {
             text = title.primaryTitle,
             style = MaterialTheme.typography.labelLarge,
             fontWeight = FontWeight.SemiBold,
-            maxLines = 2,
+            maxLines = if (large > 1.3f) 4 else 2,
             overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(top = 6.dp),
         )

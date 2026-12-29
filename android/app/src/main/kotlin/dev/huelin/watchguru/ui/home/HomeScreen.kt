@@ -55,6 +55,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -93,6 +94,7 @@ import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.markAction
+import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.data.UsageEvent
@@ -120,6 +122,7 @@ fun HomeScreen(
     val window by comingUpViewModel.window.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
     val wrap by viewModel.wrap.collectAsStateWithLifecycle()
+    val filling by viewModel.filling.collectAsStateWithLifecycle()
     val lastMarked by viewModel.lastMarked.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -177,6 +180,19 @@ fun HomeScreen(
             snackbarHostState.showSnackbar(failureText)
             viewModel.dismissFailure()
         }
+    }
+
+    // Here rather than in the empty screen that offers it: the first rows of
+    // an import put cards on Up Next, and would take the dialog away with the
+    // empty screen while the rest is still being read.
+    var bringingHistory by rememberSaveable { mutableStateOf(false) }
+    if (bringingHistory) {
+        BringHistoryDialog(
+            onDismiss = {
+                bringingHistory = false
+                viewModel.refresh()
+            },
+        )
     }
 
     Scaffold(
@@ -252,7 +268,7 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
 
-                upNext is UiState.Loading -> SkeletonList(posterWidth = 64.dp)
+                upNext is UiState.Loading || filling -> SkeletonList(posterWidth = 64.dp)
 
                 upNext is UiState.Error -> PullScrollable {
                     ErrorView(
@@ -264,7 +280,8 @@ fun HomeScreen(
                 else -> EmptyUpNext(
                     onOpenTitle = onOpenTitle,
                     onOpenSearch = onOpenSearch,
-                    onHistoryBrought = viewModel::refresh,
+                    onBringHistory = { bringingHistory = true },
+                    reading = upNext is UiState.Refreshing,
                     // Last month's wrap still shows with nothing on the go.
                     top = wrap?.let {
                         {

@@ -57,7 +57,11 @@
     <string name="empty_history_filtered">Keine Sichtung passt zu dieser Suche.</string>
     <string name="action_view_history">Verlauf ansehen</string>
     <string name="empty_library">Noch nichts verfolgt. Suche einen Film oder eine Serie, um anzufangen.</string>
-    <string name="empty_library_status">Noch nichts mit diesem Status.</string>
+    <string name="empty_library_watchlist">Nichts auf deiner Merkliste</string>
+    <string name="empty_library_watching">Nichts, was du gerade schaust</string>
+    <string name="empty_library_watched">Nichts gesehen</string>
+    <string name="empty_library_on_hold">Nichts pausiert</string>
+    <string name="empty_library_dropped">Nichts abgebrochen</string>
     <string name="empty_search">Keine Ergebnisse für \"%1$s\".</string>
     <string name="search_hint">Filme und Serien suchen</string>
     <string name="search_prompt">Suche etwas zum Schauen.</string>

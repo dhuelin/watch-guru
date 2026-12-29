@@ -9,14 +9,19 @@ struct EmptyUpNext<Header: View>: View {
     /// The Up Next / Coming Up switcher, scrolled with the rest.
     let header: Header
     let open: (Int64) -> Void
-    /// An import may have put something in Up Next.
-    let historyBrought: () async -> Void
+    let bringHistory: () -> Void
+    /// Up Next is being read again; the Watchlist follows it, so a pull, a
+    /// return to the screen or an import reads both.
+    let reading: Bool
 
     @Environment(Session.self) private var session
-    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.dynamicTypeSize) private var typeSize
+    @ScaledMetric(relativeTo: .subheadline) private var scaledPoster: CGFloat = 112
     /// Nil until the first answer, so that the screen settles once.
     @State private var series: [TitleResponse]?
-    @State private var bringingHistory = false
+
+    /// Grows with the text under it, up to 1.5 times, as the cast's photos do.
+    private var poster: CGFloat { min(scaledPoster, 168) }
 
     var body: some View {
         Group {
@@ -29,20 +34,8 @@ struct EmptyUpNext<Header: View>: View {
                 HomeStateScroll(header: header) { SkeletonList() }
             }
         }
-        // Again on the way back from a title, and when a mark, a sync or the
-        // taste setup changed the library.
-        .task(id: session.watchRevision) { await load() }
-        .onChange(of: scenePhase) { _, phase in
-            if phase == .active { Task { await load() } }
-        }
-        .sheet(isPresented: $bringingHistory, onDismiss: {
-            Task {
-                await historyBrought()
-                await load()
-            }
-        }) {
-            BringHistoryView()
-        }
+        // Again on the way back from a title too.
+        .task(id: reading) { if !reading { await load() } }
     }
 
     private func content(_ series: [TitleResponse]) -> some View {
@@ -64,7 +57,7 @@ struct EmptyUpNext<Header: View>: View {
                     // For whoever has nothing here yet. With a Watchlist to
                     // start from it would be one offer too many.
                     if series.isEmpty {
-                        Button("Bring your history") { bringingHistory = true }
+                        Button("Bring your history", action: bringHistory)
                             .frame(minHeight: 44)
                     }
                 }
@@ -91,10 +84,10 @@ struct EmptyUpNext<Header: View>: View {
                                 Text(verbatim: title.primaryTitle)
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(.primary)
-                                    .lineLimit(2)
+                                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                                     .multilineTextAlignment(.leading)
                             }
-                            .frame(width: 112)
+                            .frame(width: poster)
                         }
                         .buttonStyle(.plain)
                     }
@@ -108,8 +101,11 @@ struct EmptyUpNext<Header: View>: View {
         do {
             // One page, the newest first: enough to find some series among
             // the films. Up Next is series only: a film has no next episode.
+            // And only what has begun.
             let items = try await session.client.library(status: .watchlist, page: 0, size: 50)
-            series = Array(items.map(\.title).filter { $0.titleType == .tvSeries }.prefix(10))
+            series = Array(items.map(\.title)
+                .filter { $0.titleType == .tvSeries && ($0.releaseDate ?? .distantPast) <= .now }
+                .prefix(10))
         } catch {
             // An offer, not the screen's content: without it the message and
             // its buttons still stand. Not when only cut short, though: then

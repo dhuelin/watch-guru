@@ -27,6 +27,8 @@ struct HomeView: View {
     /// A series opened from a notification or the widget (#225, #226). Shown
     /// beside the list at regular width even when it is not on Up Next.
     @State private var linked: Int64?
+    /// The history import, opened from an empty Up Next (#416).
+    @State private var bringingHistory = false
     /// How often an open Up Next re-reads itself, to pick up syncs.
     private static let quietRefreshInterval = Duration.seconds(120)
 
@@ -35,6 +37,20 @@ struct HomeView: View {
     /// a message beside the inbox, because marking the next episode and
     /// seeing the season are one task. Compact width pushes, as before.
     var body: some View {
+        container
+            // Here rather than in the empty screen that offers it: the first
+            // rows of an import put cards on Up Next, and would take the
+            // sheet away with the empty screen while the rest is still being
+            // read. So would a change of width.
+            .sheet(isPresented: $bringingHistory, onDismiss: {
+                Task { await model?.load() }
+            }) {
+                BringHistoryView()
+            }
+    }
+
+    @ViewBuilder
+    private var container: some View {
         if sizeClass == .regular {
             NavigationSplitView {
                 main
@@ -165,7 +181,9 @@ struct HomeView: View {
         .task(id: session.watchRevision) {
             guard session.watchRevision > seenWatchRevision, let model else { return }
             seenWatchRevision = session.watchRevision
-            await model.load()
+            // Not quietly, if there was nothing: "they go to Up Next" must
+            // not be followed by a screen that says there is nothing (#416).
+            await model.load(quiet: false)
         }
         // Up Next goes stale while the app is in the background: an episode
         // marked on another device, or from the widget, is still offered here,
@@ -261,12 +279,12 @@ struct HomeView: View {
                 UpNextShelves(entries: entries, model: model, header: upNextHeader(model))
                     .pullToRefresh { await model.load() }
             }
-        } else if model.nothingOnTheGo {
+        } else if model.nothingOnTheGo, !session.libraryFilling {
             EmptyUpNext(header: upNextHeader(model), open: { id in
                 // Not on this list, and still to be shown beside it.
                 linked = id
                 chosen = id
-            }, historyBrought: { await model.load() })
+            }, bringHistory: { bringingHistory = true }, reading: model.isReading)
             .pullToRefresh {
                 await model.load()
             }
@@ -278,7 +296,8 @@ struct HomeView: View {
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 default:
-                    EmptyView()
+                    // Empty, with the taste setup's last answers on their way.
+                    SkeletonList()
                 }
             }
             .pullToRefresh { await model.load() }

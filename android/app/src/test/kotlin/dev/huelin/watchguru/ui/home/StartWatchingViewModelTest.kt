@@ -3,7 +3,6 @@ package dev.huelin.watchguru.ui.home
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
-import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -20,6 +19,7 @@ import org.junit.Test
 import retrofit2.Response
 import java.io.IOException
 import java.lang.reflect.Proxy
+import java.time.LocalDate
 import java.time.OffsetDateTime
 
 /** What an empty Up Next offers to start (#416). */
@@ -44,18 +44,19 @@ class StartWatchingViewModelTest {
         }
     }
 
-    private val events = ProfileEvents()
-
     private fun viewModel() = StartWatchingViewModel(
         WatchGuruRepository(
             titles = unused(), watchlist = watchlist, history = unused(), me = unused(), servers = unused(),
             streaming = unused(), trakt = unused(), plex = unused(), imports = unused(), notifications = unused(),
             io = Dispatchers.Unconfined,
         ),
-        events,
     )
 
-    private fun saved(id: Long, type: TitleResponse.TitleType = TitleResponse.TitleType.TV_SERIES) = WatchlistItemResponse(
+    private fun saved(
+        id: Long,
+        type: TitleResponse.TitleType = TitleResponse.TitleType.TV_SERIES,
+        begins: LocalDate? = null,
+    ) = WatchlistItemResponse(
         addedAt = OffsetDateTime.parse("2026-12-01T12:00:00Z"),
         favorite = false,
         id = 100 + id,
@@ -63,7 +64,7 @@ class StartWatchingViewModelTest {
         status = WatchlistItemResponse.Status.WATCHLIST,
         title = TitleResponse(
             availability = emptyList(), genres = emptyList(), id = id, primaryTitle = "Title $id",
-            providerId = id, titleType = type,
+            providerId = id, titleType = type, releaseDate = begins,
         ),
     )
 
@@ -87,17 +88,13 @@ class StartWatchingViewModelTest {
     }
 
     @Test
-    fun `asks again once the taste setup has filled the Watchlist`() = runTest(main) {
+    fun `leaves out what has not begun`() = runTest(main) {
+        saved = listOf(saved(1, begins = LocalDate.now().plusDays(1)), saved(2, begins = LocalDate.now()), saved(3))
         val viewModel = viewModel()
         viewModel.load()
         advanceUntilIdle()
-        assertEquals(emptyList<TitleResponse>(), viewModel.series.value)
 
-        saved = listOf(saved(1))
-        events.profileChanged()
-        advanceUntilIdle()
-
-        assertEquals(listOf(1L), viewModel.series.value?.map { it.id })
+        assertEquals(listOf(2L, 3L), viewModel.series.value?.map { it.id })
     }
 
     @Test

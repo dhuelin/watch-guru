@@ -47,7 +47,11 @@
     <string name="empty_history_filtered">No viewing matches that search.</string>
     <string name="action_view_history">Viewing history</string>
     <string name="empty_library">Nothing tracked yet. Search for a film or series to get started.</string>
-    <string name="empty_library_status">Nothing with this status yet.</string>
+    <string name="empty_library_watchlist">Nothing on your watchlist</string>
+    <string name="empty_library_watching">Nothing you\'re watching</string>
+    <string name="empty_library_watched">Nothing watched</string>
+    <string name="empty_library_on_hold">Nothing on hold</string>
+    <string name="empty_library_dropped">Nothing dropped</string>
     <string name="empty_search">No results for \"%1$s\".</string>
     <string name="search_hint">Search films and series</string>
     <string name="search_prompt">Search for something to watch.</string>

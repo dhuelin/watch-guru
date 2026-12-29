@@ -65,6 +65,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.data.ComingUpLayout
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.ui.theme.positive
@@ -114,13 +115,14 @@ private fun ComingUpList(
 ) {
     val upcoming = byDay.filterKeys { !it.isBefore(today) }
     if (upcoming.isEmpty()) {
-        FullScreenMessage(
-            icon = Icons.Outlined.Event,
-            message = stringResource(R.string.coming_up_empty),
-            actionLabel = stringResource(R.string.action_find_something),
-            onAction = onOpenSearch,
-            modifier = modifier,
-        )
+        PullScrollable {
+            FullScreenMessage(
+                icon = Icons.Outlined.Event,
+                message = stringResource(R.string.coming_up_empty),
+                actionLabel = stringResource(R.string.action_find_something),
+                onAction = onOpenSearch,
+            )
+        }
         return
     }
     val weekEnd = today.plusDays(7)

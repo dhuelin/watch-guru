@@ -57,6 +57,10 @@ final class TasteSetupModel {
     /// A suggestion, not a limit: after this many the taste is usable.
     let suggested = 30
 
+    /// Told on the summary when an answer changed the library, so that Up
+    /// Next is read behind it and is there when the setup closes (#416).
+    @ObservationIgnored var onLibraryChanged: (@MainActor () -> Void)?
+
     private var seenKeys: Set<String> = []
     private var queue: Task<Void, Never>?
     /// Bumped when the quick picks change: a batch asked for before that is
@@ -153,6 +157,7 @@ final class TasteSetupModel {
         history[index].stillWatching = on
         if index == history.indices.last { canMarkStillWatching = !on }
         send(history[index].card, verdict: .seen, stillWatching: on)
+        enqueue { [weak self] in await self?.onLibraryChanged?() }
     }
 
     private func send(_ card: TasteCard, verdict: Verdict, stillWatching: Bool?) {

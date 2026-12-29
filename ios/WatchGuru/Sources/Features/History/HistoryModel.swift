@@ -132,14 +132,19 @@ final class HistoryModel {
 
     /// The first page, as the filters stand now: opening, a pull, a filter.
     func load() async {
+        isNarrowed = !query.isEmpty || type != .all || serviceId != nil || !range.isAnyTime
+        if isNarrowed { hasBeenNarrowed = true }
         refreshing()
         show(await pages.first(asked()))
     }
 
-    /// Any filter is on: then an empty list says nothing about the history.
-    var isNarrowed: Bool {
-        !query.isEmpty || type != .all || serviceId != nil || !range.isAnyTime
-    }
+    /// The rows were asked for with a filter on: then an empty list says
+    /// nothing about the history. Not the filters as they stand, which run
+    /// ahead of the list while a search is typed.
+    private(set) var isNarrowed = false
+    /// A filter has been used here. From then on the filters stay on screen
+    /// whatever they leave (#416).
+    private(set) var hasBeenNarrowed = false
 
     /// Every filter off, from the message that nothing matches.
     func showAll() async {

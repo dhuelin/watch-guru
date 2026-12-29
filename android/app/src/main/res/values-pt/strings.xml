@@ -48,7 +48,11 @@
     <string name="empty_history_filtered">Nenhuma exibição corresponde a essa busca.</string>
     <string name="action_view_history">Histórico de exibição</string>
     <string name="empty_library">Nada acompanhado ainda. Busque um filme ou série para começar.</string>
-    <string name="empty_library_status">Nada com este status ainda.</string>
+    <string name="empty_library_watchlist">Nada em Quero ver</string>
+    <string name="empty_library_watching">Nada que você esteja assistindo</string>
+    <string name="empty_library_watched">Nada assistido</string>
+    <string name="empty_library_on_hold">Nada pausado</string>
+    <string name="empty_library_dropped">Nada abandonado</string>
     <string name="empty_search">Nenhum resultado para \"%1$s\".</string>
     <string name="search_hint">Buscar filmes e séries</string>
     <string name="search_prompt">Busque algo para assistir.</string>
@@ -892,7 +896,7 @@
     <string name="taste_summary_title">Sua biblioteca está pronta</string>
     <string name="taste_summary_line">Você gosta de %1$s.</string>
     <string name="taste_still_title">Ainda está assistindo a alguma destas?</string>
-    <string name="taste_still_body">Toque nas que você está no meio e elas vão para A seguir. Abra uma lá para marcar até onde você viu.</string>
+    <string name="taste_still_body">Toque nas que você ainda está assistindo e elas vão para A seguir. Abra uma lá para marcar até onde você viu.</string>
     <string name="taste_count_seen">Assistido</string>
     <string name="taste_count_want">Quero ver</string>
     <string name="taste_top_genres">Seus gêneros favoritos</string>

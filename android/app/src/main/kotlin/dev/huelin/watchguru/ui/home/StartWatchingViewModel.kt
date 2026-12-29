@@ -6,14 +6,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.data.ApiResult
-import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
+import java.time.LocalDate
 import javax.inject.Inject
 
 /**
@@ -25,7 +24,6 @@ import javax.inject.Inject
 @HiltViewModel
 class StartWatchingViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
-    profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     /** Null until the first answer, so that the screen settles once. */
@@ -33,12 +31,6 @@ class StartWatchingViewModel @Inject constructor(
     val series: StateFlow<List<TitleResponse>?> = _series.asStateFlow()
 
     private var loading: Job? = null
-
-    init {
-        // The taste setup lies over this screen while it fills the Watchlist.
-        viewModelScope.launch { profileEvents.changes.drop(1).collect { load() } }
-        viewModelScope.launch { profileEvents.watches.drop(1).collect { load() } }
-    }
 
     fun load() {
         loading?.cancel()
@@ -49,8 +41,10 @@ class StartWatchingViewModel @Inject constructor(
             )
             _series.value = when (result) {
                 is ApiResult.Success -> result.value.map { it.title }
-                    // Up Next is series only: a film has no next episode.
+                    // Up Next is series only: a film has no next episode. And
+                    // only what has begun.
                     .filter { it.titleType == TitleResponse.TitleType.TV_SERIES }
+                    .filter { it.releaseDate?.isAfter(LocalDate.now()) != true }
                     .take(SHOWN)
                 // An offer, not the screen's content: without it the message
                 // and its buttons still stand.

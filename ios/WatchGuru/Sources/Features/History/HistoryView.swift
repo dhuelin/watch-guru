@@ -43,7 +43,7 @@ struct HistoryView: View {
     private func content(_ model: HistoryModel) -> some View {
         @Bindable var model = model
 
-        if model.state.value != nil {
+        if showsList(model) {
             List {
                 Section {
                     Filters(model: model)
@@ -59,7 +59,18 @@ struct HistoryView: View {
                     }
                 }
 
-                ForEach(model.days) { day in
+                if model.state.value == nil {
+                    Section {
+                        if case .empty = model.state {
+                            nothing(model)
+                        } else {
+                            ProgressView().frame(maxWidth: .infinity).padding()
+                        }
+                    }
+                    .listRowBackground(Color.clear)
+                }
+
+                ForEach(model.state.value == nil ? [] : model.days) { day in
                     Section {
                         ForEach(day.events, id: \.id) { event in
                             Button {
@@ -141,21 +152,32 @@ struct HistoryView: View {
             default:
                 VStack {
                     Filters(model: model)
-                    ContentUnavailableView {
-                        Label("Nothing here", systemImage: "clock.arrow.circlepath")
-                    } description: {
-                        model.isNarrowed
-                            ? Text("No viewing matches that search.")
-                            : Text("Marking an episode will show it here.")
-                    } actions: {
-                        if model.isNarrowed {
-                            Button("Show all") { Task { await model.showAll() } }
-                                .buttonStyle(.bordered)
-                        } else {
-                            FindSomethingButton()
-                        }
-                    }
+                    nothing(model)
                 }
+            }
+        }
+    }
+
+    /// With rows, and once a filter was used without them too: a filter that
+    /// leaves nothing must not take itself away (#416).
+    private func showsList(_ model: HistoryModel) -> Bool {
+        if case .failed = model.state { return false }
+        return model.state.value != nil || model.hasBeenNarrowed
+    }
+
+    private func nothing(_ model: HistoryModel) -> some View {
+        ContentUnavailableView {
+            Label("Nothing here", systemImage: "clock.arrow.circlepath")
+        } description: {
+            model.isNarrowed
+                ? Text("No viewing matches that search.")
+                : Text("Marking an episode will show it here.")
+        } actions: {
+            if model.isNarrowed {
+                Button("Show all") { Task { await model.showAll() } }
+                    .buttonStyle(.bordered)
+            } else {
+                FindSomethingButton()
             }
         }
     }

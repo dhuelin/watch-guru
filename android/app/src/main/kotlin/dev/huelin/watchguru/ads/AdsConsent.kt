@@ -6,6 +6,7 @@ import android.util.Log
 import com.google.android.libraries.ads.mobile.sdk.MobileAds
 import com.google.android.libraries.ads.mobile.sdk.initialization.InitializationConfig
 import com.google.android.ump.ConsentDebugSettings
+import com.google.android.ump.ConsentForm
 import com.google.android.ump.ConsentInformation
 import com.google.android.ump.ConsentRequestParameters
 import com.google.android.ump.UserMessagingPlatform
@@ -66,7 +67,7 @@ class AdsConsent @Inject constructor(
 ) {
     private val consent: ConsentInformation = UserMessagingPlatform.getConsentInformation(context)
     private val preparing = AtomicBoolean(false)
-    private val prepared = CompletableDeferred<Unit>()
+    private val prepared = CompletableDeferred<ConsentForm?>()
     private val gathering = AtomicBoolean(false)
     private val sdkStarted = AtomicBoolean(false)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -137,7 +138,20 @@ class AdsConsent @Inject constructor(
 
     private fun statusKnown() {
         analytics.applyConsent(consent)
-        prepared.complete(Unit)
+        if (consent.consentStatus != ConsentInformation.ConsentStatus.REQUIRED || !consent.isConsentFormAvailable) {
+            prepared.complete(null)
+            return
+        }
+        // Fetched while the taste setup is still open, so that it appears at
+        // once when its turn comes, over the activity of that moment.
+        UserMessagingPlatform.loadConsentForm(
+            context,
+            { form -> prepared.complete(form) },
+            { formError ->
+                Log.w(TAG, "Consent form: ${formError.message}")
+                prepared.complete(null)
+            },
+        )
     }
 
     /**
@@ -150,9 +164,10 @@ class AdsConsent @Inject constructor(
      */
     suspend fun gather(activity: Activity) {
         prepare(activity)
-        prepared.await()
+        val form = prepared.await()
         if (!gathering.compareAndSet(false, true)) return
-        UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
+        if (form == null) return afterConsent()
+        form.show(activity) { formError ->
             if (formError != null) Log.w(TAG, "Consent form: ${formError.message}")
             afterConsent()
         }

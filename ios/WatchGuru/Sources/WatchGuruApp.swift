@@ -157,6 +157,11 @@ final class Session {
     /// they made themselves.
     var watchRevision = 0
 
+    /// The taste setup has closed with its last answers still on their way:
+    /// until they have arrived, an empty Up Next is not yet known to be
+    /// empty (#416).
+    var libraryFilling = false
+
     /// Undo for marks, shared by every screen (#224).
     let undo = UndoCenter()
 

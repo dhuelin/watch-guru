@@ -40,7 +40,11 @@ struct TasteSetupView: View {
                     }
                 case .deck:
                     TasteDeckStep(model: model) {
-                        Task { await model.finish() }
+                        Task {
+                            await model.drain()
+                            session.watchRevision += 1
+                            await model.finish()
+                        }
                         go(.summary)
                     }
                 case .summary:
@@ -57,6 +61,7 @@ struct TasteSetupView: View {
         .task {
             if model == nil {
                 let created = TasteSetupModel(client: session.client)
+                created.onLibraryChanged = { [session] in session.watchRevision += 1 }
                 model = created
                 UsageAnalytics.logOnceConsented(.tasteSetupStarted)
                 await created.start()
@@ -75,10 +80,14 @@ struct TasteSetupView: View {
         UsageAnalytics.logOnceConsented(skipped ? .tasteSetupSkipped : .tasteSetupFinished)
         onClose()
         guard let model else { return }
+        session.libraryFilling = true
         Task { [session] in
             await model.drain()
             // Home lists what is in the library; the deck just changed it.
             session.watchRevision += 1
+            // Lets Home start, so that it goes from waiting to loading.
+            await Task.yield()
+            session.libraryFilling = false
             await model.finish()
         }
     }
@@ -348,6 +357,10 @@ private struct TasteSummaryStep: View {
     let keepSwiping: () -> Void
     let done: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Grows with the text under it, as the cast's photos do.
+    @ScaledMetric(relativeTo: .footnote) private var scaledPoster: CGFloat = 96
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
@@ -369,6 +382,10 @@ private struct TasteSummaryStep: View {
                     }
 
                     stillWatching
+                    // A tick above may be one of them.
+                    if model.unsaved > 0 {
+                        TasteUnsavedLine().padding(.top, 12)
+                    }
 
                     if let profile = model.profile {
                         Text("So far")
@@ -460,10 +477,10 @@ private struct TasteSummaryStep: View {
                                 Text(verbatim: swiped.card.title)
                                     .font(.footnote.weight(.semibold))
                                     .foregroundStyle(.primary)
-                                    .lineLimit(2)
+                                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
                                     .multilineTextAlignment(.leading)
                             }
-                            .frame(width: 96)
+                            .frame(width: min(scaledPoster, 144))
                         }
                         .buttonStyle(.plain)
                         .accessibilityAddTraits(swiped.stillWatching ? .isSelected : [])
@@ -481,6 +498,15 @@ private struct TasteSummaryStep: View {
         guard !names.isEmpty else { return nil }
         let list = names.formatted(.list(type: .and))
         return String(localized: "You like \(list).")
+    }
+}
+
+/// Some answers did not reach the server, also after trying again.
+struct TasteUnsavedLine: View {
+    var body: some View {
+        Label("Some answers could not be saved. Check your connection.", systemImage: "wifi.exclamationmark")
+            .font(.footnote)
+            .foregroundStyle(Color.caution)
     }
 }
 

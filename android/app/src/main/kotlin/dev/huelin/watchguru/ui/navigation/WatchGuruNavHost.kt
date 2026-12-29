@@ -70,7 +70,12 @@ fun WatchGuruNavHost(
     modifier: Modifier = Modifier,
 ) {
     // The action of the empty screens (#416).
-    val openSearch = { navController.openTab(TopLevelDestination.SEARCH) }
+    val openSearch = {
+        navController.openTab(TopLevelDestination.SEARCH)
+        // The search itself, not a title left open there.
+        navController.popBackStack(TopLevelDestination.SEARCH.rootRoute, inclusive = false)
+        Unit
+    }
     NavHost(
         navController = navController,
         startDestination = TopLevelDestination.HOME.route,
