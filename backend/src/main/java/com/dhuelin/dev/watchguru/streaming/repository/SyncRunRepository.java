@@ -21,11 +21,15 @@ public interface SyncRunRepository extends JpaRepository<SyncRun, Long> {
      * began it, so whatever is still "running" when a process starts was cut
      * off by the last one stopping, and would otherwise say "in progress" for
      * ever.
+     *
+     * @param message what to say on them, in English
+     * @param note    the same, kept to be said in any language
      */
     @Modifying
     @Transactional
     @Query("update SyncRun r set r.status = com.dhuelin.dev.watchguru.streaming.domain.SyncStatus.FAILED, "
-            + "r.finishedAt = :now, r.errorMessage = :message "
+            + "r.finishedAt = :now, r.errorMessage = :message, r.errorNote = :note "
             + "where r.status = com.dhuelin.dev.watchguru.streaming.domain.SyncStatus.RUNNING")
-    int closeInterrupted(@Param("now") Instant now, @Param("message") String message);
+    int closeInterrupted(@Param("now") Instant now, @Param("message") String message,
+                         @Param("note") String note);
 }

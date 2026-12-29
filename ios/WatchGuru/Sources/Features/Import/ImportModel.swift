@@ -216,7 +216,9 @@ final class ImportModel {
                 imported += result.imported
                 skipped += result.skipped
                 failed += result.failed
-                problems += result.problems
+                // A series can go on in the next slice, and what to do about
+                // the failed ones is said once, at the end.
+                problems = problems.filter { !result.problems.contains($0) } + result.problems
                 sent += slice.count
             } catch {
                 failureMessage = sent == 0

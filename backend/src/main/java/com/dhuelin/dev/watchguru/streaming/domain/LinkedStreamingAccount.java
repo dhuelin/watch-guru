@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.domain;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -15,6 +16,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -87,6 +89,17 @@ public class LinkedStreamingAccount {
     @Column(name = "last_sync_error", columnDefinition = "text")
     private String lastSyncError;
 
+    /**
+     * {@link #lastSyncError} as a key with its values, for a reader in
+     * another language (#540). That column keeps the English sentence, which
+     * a version without this one reads and writes: a note that no longer says
+     * the same was left behind by such a version, and does not count.
+     */
+    @Column(name = "last_sync_note", columnDefinition = "text")
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private String lastSyncNote;
+
     @Column(name = "created_at", nullable = false)
     private Instant createdAt;
 
@@ -100,6 +113,22 @@ public class LinkedStreamingAccount {
     public LinkedStreamingAccount(AppUser user, StreamingService streamingService) {
         this.user = user;
         this.streamingService = streamingService;
+    }
+
+    /** What the last sync has to say, in the language of the work under way ({@link Words}). */
+    public String getLastSyncError() {
+        return Words.toldOr(lastSyncNote, lastSyncError);
+    }
+
+    /** @param error a sentence said inside {@link Words#kept}, a plain text, or null */
+    public void setLastSyncError(String error) {
+        this.lastSyncError = Words.inEnglish(error);
+        this.lastSyncNote = Words.isKept(error) ? error : null;
+    }
+
+    /** Whether what the last sync has to say is this sentence, whoever asks. */
+    public boolean lastSyncSaid(String key) {
+        return Words.sayIn("en", key).equals(lastSyncError);
     }
 
     /** True when this account is in a state where an import should be attempted. */
