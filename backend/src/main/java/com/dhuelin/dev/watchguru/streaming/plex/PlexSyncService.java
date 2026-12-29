@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.plex;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.config.PlexProperties;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
@@ -64,12 +65,7 @@ public class PlexSyncService {
      */
     private static final int PROVIDER_LOOKUPS_PER_ROUND = 25;
 
-    static final String EXPIRED = "Your Plex sign-in has expired. Sign in with Plex again to resume syncing.";
-    static final String INTERRUPTED = "The sync was interrupted by a server restart. "
-            + "The next one carries on from here.";
-    static final String STOPPED = "The sync stopped unexpectedly. The next one carries on from here.";
-    static final String NO_SERVER = "This Plex account owns no server, so there is no history to read. "
-            + "Watching on a friend's server is not something Plex lets anybody else read.";
+    private static final String EXPIRED = "sync.plex.expired";
 
     private static final TypeReference<LinkedHashMap<String, Long>> CURSORS = new TypeReference<>() {
     };
@@ -224,7 +220,8 @@ public class PlexSyncService {
      */
     @EventListener(ApplicationReadyEvent.class)
     public void closeInterruptedRuns() {
-        int closed = syncRuns.closeInterrupted(clock.instant(), INTERRUPTED);
+        String note = Words.kept(() -> Words.say("sync.interrupted"));
+        int closed = syncRuns.closeInterrupted(clock.instant(), Words.inEnglish(note), note);
         if (closed > 0) {
             log.info("Closed {} sync run(s) interrupted by a restart", closed);
         }
@@ -232,7 +229,7 @@ public class PlexSyncService {
 
     /** Whether the link's sign-in has stopped working, so the app offers it again. */
     public static boolean signInExpired(LinkedStreamingAccount account) {
-        return account.getStatus() == LinkStatus.ERROR && EXPIRED.equals(account.getLastSyncError());
+        return account.getStatus() == LinkStatus.ERROR && account.lastSyncSaid(EXPIRED);
     }
 
     /** What one run did. */
@@ -278,9 +275,14 @@ public class PlexSyncService {
      * @param full    whether to read from the start; see {@link #syncSoon(Long, boolean)}
      */
     private Optional<Result> syncAlone(LinkedStreamingAccount account, SyncRun started, boolean full) {
+        // Kept, because whoever reads what this says has a language and this has none.
+        return Words.kept(() -> run(account, started, full));
+    }
+
+    private Optional<Result> run(LinkedStreamingAccount account, SyncRun started, boolean full) {
         String token = connections.tokenFor(account).orElse(null);
         if (token == null) {
-            markBroken(account, EXPIRED, started);
+            markBroken(account, Words.say(EXPIRED), started);
             watchlistSync.noteFailure(account);
             return Optional.empty();
         }
@@ -291,14 +293,13 @@ public class PlexSyncService {
                     .filter(PlexResponses.Resource::isOwnedServer)
                     .toList();
         } catch (PlexException e) {
-            markBroken(account, e.isAuthFailure() ? EXPIRED
-                    : "plex.tv could not be reached. The next sync will try again.", started);
+            markBroken(account, Words.say(e.isAuthFailure() ? EXPIRED : "sync.plex.unreachable"), started);
             watchlistSync.noteFailure(account);
             log.warn("Plex sync could not list servers for link {}: {}", account.getId(), e.toString());
             return Optional.empty();
         }
         if (servers.isEmpty()) {
-            markBroken(account, NO_SERVER, started);
+            markBroken(account, Words.say("sync.plex.no_server"), started);
             // No history to read, but the Watchlist is the account's, not a server's.
             watchlistSync.sync(account, token);
             return Optional.empty();
@@ -328,12 +329,12 @@ public class PlexSyncService {
                 stopped.setItemsImported(tally.imported);
                 stopped.setItemsSkipped(tally.skipped);
                 stopped.setItemsFailed(tally.failed);
-                stopped.fail(STOPPED);
+                stopped.fail(Words.say("sync.stopped"));
                 syncRuns.save(stopped);
                 saveCursors(account.getId(), tally.keep(cursors));
                 accounts.findById(account.getId()).ifPresent(current -> {
                     current.setLastSyncAt(clock.instant());
-                    current.setLastSyncError(STOPPED);
+                    current.setLastSyncError(Words.say("sync.stopped"));
                     accounts.save(current);
                 });
             } catch (RuntimeException cleanup) {
@@ -400,19 +401,15 @@ public class PlexSyncService {
 
         List<String> messages = new ArrayList<>();
         if (!unreachable.isEmpty()) {
-            messages.add("Could not reach " + String.join(", ", unreachable) + ". Turn on Remote Access "
-                    + "in your Plex server's settings so Watch Guru can read its history.");
+            messages.add(Words.say("sync.plex.server_unreachable", String.join(", ", unreachable)));
         }
         if (tally.more) {
             // A full run's place in the old history is not kept: the stored
             // cursor is the newest point, which is where an ordinary sync goes on.
-            messages.add(tally.full
-                    ? "There is more history to read. Run Full sync again to finish."
-                    : "There is more history to read; the next sync carries on.");
+            messages.add(Words.say(tally.full ? "sync.plex.more_full" : "sync.more"));
         }
         if (!tally.problems.isEmpty()) {
-            messages.add(tally.failed + " item(s) could not be matched, including "
-                    + String.join(", ", tally.problems) + ".");
+            messages.add(Words.say("sync.unmatched", tally.failed, String.join(", ", tally.problems)));
         }
         String error = messages.isEmpty() ? null : String.join(" ", messages);
 
@@ -658,7 +655,7 @@ public class PlexSyncService {
         ImportRow row = match.row();
         if (match.note() != null) {
             log.info("Plex entry not matched: \"{}\" S{}E{}: {}", row.titleText(), row.seasonNumber(),
-                    row.episodeNumber(), match.note());
+                    row.episodeNumber(), Words.inEnglish(match.note()));
         }
         if (tally.problems.size() < 10) {
             tally.problems.add(row.titleText());
@@ -670,7 +667,8 @@ public class PlexSyncService {
     }
 
     private static String nameOf(PlexResponses.Resource server) {
-        return server.name() == null ? "your server" : server.name();
+        return server.name() == null ? Words.say("sync.plex.your_server")
+                : server.name().replaceAll("\\p{Cntrl}", "");
     }
 
     /**
@@ -739,7 +737,7 @@ public class PlexSyncService {
             syncRuns.findById(run.getId())
                     .filter(r -> r.getStatus() == SyncStatus.RUNNING)
                     .ifPresent(r -> {
-                        r.fail(STOPPED);
+                        r.fail(Words.kept(() -> Words.say("sync.stopped")));
                         syncRuns.save(r);
                     });
         } catch (RuntimeException e) {

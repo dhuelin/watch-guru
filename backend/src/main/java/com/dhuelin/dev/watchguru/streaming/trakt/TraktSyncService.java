@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.trakt;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.config.TraktProperties;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
@@ -227,6 +228,11 @@ public class TraktSyncService {
      *                     followed by another straight away (Sync now)
      */
     private Optional<Result> syncAlone(LinkedStreamingAccount asRead, int rounds, boolean readOnAtOnce) {
+        // Kept, because whoever reads what this says has a language and this has none.
+        return Words.kept(() -> run(asRead, rounds, readOnAtOnce));
+    }
+
+    private Optional<Result> run(LinkedStreamingAccount asRead, int rounds, boolean readOnAtOnce) {
         // The link as it is now. Since the caller read it, it may have been
         // disconnected, connected again, or read on by a run in the
         // background; a run on the old copy would use credentials that are
@@ -249,7 +255,7 @@ public class TraktSyncService {
                 // deployment's application. Reconnecting fixes none of those,
                 // so nobody is asked to. Whether the refresh token survived
                 // shows at the next run: Trakt refuses a spent one by name.
-                if (markBroken(account, connection, "Trakt could not be reached. The next sync will try again.")) {
+                if (markBroken(account, connection, Words.say("sync.trakt.unreachable"))) {
                     watchlistSync.noteFailure(account);
                 }
                 return Optional.empty();
@@ -260,7 +266,7 @@ public class TraktSyncService {
             // The refresh token is spent, revoked, or sealed under a key this
             // deployment no longer holds. All of them mean the same to the
             // user: authorise again.
-            if (markBroken(account, connection, "Trakt access has expired. Connect Trakt again to resume syncing.")) {
+            if (markBroken(account, connection, Words.say("sync.trakt.expired"))) {
                 watchlistSync.noteFailure(account);
             }
             return Optional.empty();
@@ -294,11 +300,10 @@ public class TraktSyncService {
                 log.info("Trakt asked link {} to slow down; the next sync carries on", account.getId());
                 return Optional.of(reading.result(false));
             }
-            reading.run.fail(e.getMessage());
+            String message = Words.say(e.isAuthFailure() ? "sync.trakt.expired" : "sync.trakt.unreachable");
+            reading.run.fail(message);
             syncRuns.save(reading.run);
-            if (markBroken(account, connection, e.isAuthFailure()
-                    ? "Trakt access has expired. Connect Trakt again to resume syncing."
-                    : "Trakt could not be reached. The next sync will try again.")) {
+            if (markBroken(account, connection, message)) {
                 watchlistSync.noteFailure(account);
             }
             log.warn("Trakt sync failed for link {}: {}", account.getId(), e.toString());
@@ -307,7 +312,7 @@ public class TraktSyncService {
             // Say, the link changed under this run (disconnected meanwhile).
             // The run is closed rather than left showing as running for good.
             reading.count();
-            reading.run.fail("Sync stopped: " + e.getClass().getSimpleName());
+            reading.run.fail(Words.say("sync.stopped"));
             syncRuns.save(reading.run);
             if (stillThisConnection(account.getId(), connection)) {
                 watchlistSync.noteFailure(account);
@@ -555,17 +560,15 @@ public class TraktSyncService {
             reading.readEverything();
         }
         if (round == Round.WAITING) {
-            messages.add("The catalogue could not be reached for \"" + reading.waitingFor
-                    + "\"; the next sync carries on from there.");
+            messages.add(Words.say("sync.catalogue_unreachable", reading.waitingFor));
         } else if (round == Round.MORE && !reading.readOnAtOnce) {
             // Not after Sync now's one round: the run that reads on has
             // started by the time anybody could read this, and the apps show
             // whatever is written here as something that needs attention.
-            messages.add("There is more history to read; the next sync carries on.");
+            messages.add(Words.say("sync.more"));
         }
         if (!reading.problems.isEmpty()) {
-            messages.add(reading.failed + " item(s) could not be matched, including "
-                    + String.join(", ", reading.problems) + ".");
+            messages.add(Words.say("sync.unmatched", reading.failed, String.join(", ", reading.problems)));
         }
         String error = messages.isEmpty() ? null : String.join(" ", messages);
         run.setErrorMessage(error);

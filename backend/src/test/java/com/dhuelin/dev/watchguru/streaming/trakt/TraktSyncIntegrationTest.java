@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.trakt;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
@@ -263,6 +264,9 @@ class TraktSyncIntegrationTest {
         assertThat(result.failed()).isEqualTo(1);
         assertThat(result.problems()).hasSize(1);
         assertThat(reload(account).getLastSyncError()).contains("could not be matched");
+        // Kept with its values, so each app reads it in its own language (#540).
+        assertThat(Words.in("de", () -> reload(account).getLastSyncError()))
+                .isEqualTo(Words.sayIn("de", "sync.unmatched", 1, result.problems().getFirst()));
         // Still connected: the connection worked, the catalogue did not have it.
         assertThat(reload(account).getStatus()).isEqualTo(LinkStatus.CONNECTED);
     }
@@ -278,7 +282,7 @@ class TraktSyncIntegrationTest {
 
         LinkedStreamingAccount after = reload(account);
         assertThat(after.getStatus()).isEqualTo(LinkStatus.ERROR);
-        assertThat(after.getLastSyncError()).contains("Connect Trakt again");
+        assertThat(after.getLastSyncError()).contains("connect it again");
     }
 
     @Test
@@ -324,7 +328,7 @@ class TraktSyncIntegrationTest {
         assertThat(sync.sync(account)).isEmpty();
 
         assertThat(reload(account).getLastSyncError())
-                .contains("could not be reached").doesNotContain("Connect Trakt again");
+                .contains("could not be reached").doesNotContain("connect it again");
         verify(trakt, never()).history(any(), any(), any(), anyInt());
     }
 
@@ -339,7 +343,7 @@ class TraktSyncIntegrationTest {
 
         LinkedStreamingAccount after = reload(account);
         assertThat(after.getStatus()).isEqualTo(LinkStatus.ERROR);
-        assertThat(after.getLastSyncError()).contains("could not be reached").doesNotContain("Connect Trakt again");
+        assertThat(after.getLastSyncError()).contains("could not be reached").doesNotContain("connect it again");
         verify(trakt, never()).history(any(), any(), any(), anyInt());
 
         // Trakt is back: the same refresh token still renews, with no reconnect.
@@ -362,7 +366,7 @@ class TraktSyncIntegrationTest {
 
         assertThat(sync.sync(account)).isEmpty();
 
-        assertThat(reload(account).getLastSyncError()).contains("Connect Trakt again");
+        assertThat(reload(account).getLastSyncError()).contains("connect it again");
     }
 
     @Test

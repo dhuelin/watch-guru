@@ -146,12 +146,11 @@ Two notes on what the fix had to change beyond wrapping:
 cannot reorder half a sentence, so each is now a single key even though the
 line is now long.
 
-**One string is deliberately not localised.** `ConnectionActivity.describe`
+**One string is not in the apps' catalogues.** `ConnectionActivity.describe`
 returns the server's own `errorMessage` verbatim where there is one, because a
-message like "open the series once so its episodes are fetched" is the only
-part that tells the user what to do. The backend does not translate it, so on a
-German device that one line is English. Replacing it with a generic translated
-sentence would lose the actionable part, which is the worse trade.
+message like "search for the title and mark only what you watched" is the only
+part that tells the user what to do. The server writes it in the language the
+app asks in (see "What the server says itself").
 
 ## Two more bugs German exposed
 
@@ -312,7 +311,8 @@ has the sentence. What an import found in a file is different. Only the
 server knows it, there are more than a hundred such sentences, and a new one
 should not need a new release of both apps. So the server writes them in the
 app's language (#424): the notes and problems of a preview, why a row found no
-title, and the name of a list the file does not name.
+title, and the name of a list the file does not name. What a sync says on a
+connection is written the same way, with one step more (see below).
 
 - The language is the request's `Accept-Language`, as for the catalogue (see
   below). `ImportController` sets it once around the work with `Words.in`, and
@@ -336,10 +336,16 @@ stored in the language it was imported in and stays that way, like any name.
 And the same list imported again in another language gets a second default
 name, so it is another list.
 
-Not translated yet: what a sync says when it stops or finds nothing to match
-(`errorMessage`, `lastSyncError`). It is written by a job that has no request,
-so it has to be stored as a key with its values and put into words when it is
-read.
+What a sync says on a connection (`errorMessage`, `lastSyncError`) is written
+by a job, long before anybody reads it and with no request to name a language
+(#540). Work inside `Words.kept` therefore says a sentence as its key with its
+values, in one text that can be joined and passed on like any other. The
+entities store it beside the English sentence (`sync_run.error_note`,
+`linked_streaming_account.last_sync_note`), and `ApiMapper` puts it into words
+in the language of the app that asks. Two rules follow. A line of the log takes
+such a text through `Words.inEnglish`. And the English column stays, since a
+version from before the notes reads and writes only that one: a note counts
+while it says the same as the sentence beside it.
 
 ## The catalogue's own text
 

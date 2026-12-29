@@ -17,6 +17,7 @@ import com.dhuelin.dev.watchguru.common.NotFoundException;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
 
@@ -190,7 +191,7 @@ public class ImportService {
         int imported = 0;
         int skipped = 0;
         int failed = 0;
-        List<String> problems = new ArrayList<>();
+        Set<String> unwritten = new LinkedHashSet<>();
 
         for (MatchedRow row : rows) {
             if (row.status() != MatchStatus.MATCHED || row.titleId() == null) {
@@ -209,9 +210,17 @@ public class ImportService {
                 skipped++;
             } catch (RuntimeException e) {
                 failed++;
-                problems.add(row.row().titleText() + ": " + e.getMessage());
+                // Once per title: a series is a row for every episode.
+                if (row.row().titleText() != null && !row.row().titleText().isBlank()) {
+                    unwritten.add(row.row().titleText());
+                }
                 log.warn("Import row failed for user {}: {}", user.getId(), e.toString());
             }
+        }
+        List<String> problems = new ArrayList<>();
+        unwritten.forEach(title -> problems.add(Words.say("import.row_failed", title)));
+        if (failed > 0) {
+            problems.add(Words.say("import.rows_failed"));
         }
         return new Result(imported, skipped, failed, problems);
     }
