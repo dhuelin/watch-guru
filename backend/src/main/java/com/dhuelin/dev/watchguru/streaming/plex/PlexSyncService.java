@@ -667,7 +667,8 @@ public class PlexSyncService {
     }
 
     private static String nameOf(PlexResponses.Resource server) {
-        return server.name() == null ? Words.say("sync.plex.your_server") : server.name();
+        return server.name() == null ? Words.say("sync.plex.your_server")
+                : server.name().replaceAll("\\p{Cntrl}", "");
     }
 
     /**

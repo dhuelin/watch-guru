@@ -211,7 +211,7 @@ public class ImportService {
             } catch (RuntimeException e) {
                 failed++;
                 // Once per title: a series is a row for every episode.
-                if (row.row().titleText() != null) {
+                if (row.row().titleText() != null && !row.row().titleText().isBlank()) {
                     unwritten.add(row.row().titleText());
                 }
                 log.warn("Import row failed for user {}: {}", user.getId(), e.toString());

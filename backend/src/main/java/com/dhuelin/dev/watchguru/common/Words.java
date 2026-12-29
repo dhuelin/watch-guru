@@ -224,7 +224,7 @@ public final class Words {
             String value = part.isEmpty() ? "" : part.substring(1);
             with[i] = !part.isEmpty() && part.charAt(0) == NUMBER ? number(value) : tellIn(language, value, depth + 1);
         }
-        return sayIn(language, parts.getFirst(), with);
+        return sayIn(language, unmarked(parts.getFirst()), with);
     }
 
     private static Object number(String digits) {

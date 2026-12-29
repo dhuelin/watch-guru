@@ -5653,19 +5653,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titre ajouté à « À voir »"
+                  "value" : "%lld titre ajouté à « À voir »"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titres ajoutés à « À voir »"
+                  "value" : "%lld titres ajoutés à « À voir »"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titres ajoutés à « À voir »"
+                  "value" : "%lld titres ajoutés à « À voir »"
                 }
               }
             }
@@ -18409,7 +18409,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun anime pour « %@ »"
+            "value" : "Aucun anime pour « %@ »"
           }
         },
         "pt-BR" : {
@@ -19359,7 +19359,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indisponible avec « Moi uniquement ». Choisissez plus haut qui peut vous suivre."
+            "value" : "Indisponible avec « Moi uniquement ». Choisissez plus haut qui peut vous suivre."
           }
         },
         "pt-BR" : {
@@ -29345,7 +29345,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Synchroniser « À voir »"
+            "value" : "Synchroniser « À voir »"
           }
         },
         "pt-BR" : {
@@ -30893,7 +30893,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La dernière synchronisation de « À voir » avec Plex n'a pas fonctionné. La prochaine réessaiera."
+            "value" : "La dernière synchronisation de « À voir » avec Plex n'a pas fonctionné. La prochaine réessaiera."
           }
         },
         "pt-BR" : {
@@ -30928,7 +30928,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La dernière synchronisation de « À voir » avec Trakt n'a pas fonctionné. La prochaine réessaiera."
+            "value" : "La dernière synchronisation de « À voir » avec Trakt n'a pas fonctionné. La prochaine réessaiera."
           }
         },
         "pt-BR" : {
@@ -32919,19 +32919,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titre retiré de « À voir »"
+                  "value" : "%lld titre retiré de « À voir »"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titres retirés de « À voir »"
+                  "value" : "%lld titres retirés de « À voir »"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titres retirés de « À voir »"
+                  "value" : "%lld titres retirés de « À voir »"
                 }
               }
             }
@@ -35107,7 +35107,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« À voir » synchronisé %@"
+            "value" : "« À voir » synchronisé %@"
           }
         },
         "pt-BR" : {

@@ -55,7 +55,7 @@ object ConnectionActivity {
      * One delivery or sync run, in one line.
      *
      * The error message is the server's own and is written for the person
-     * reading it -- "open the series once so its episodes are fetched" is
+     * reading it -- "search for the title and mark only what you watched" is
      * something they can act on, which "PARTIAL" is not.
      */
     fun describe(run: SyncRunResponse): Sentence = when {

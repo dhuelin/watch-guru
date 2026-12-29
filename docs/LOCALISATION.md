@@ -146,9 +146,9 @@ Two notes on what the fix had to change beyond wrapping:
 cannot reorder half a sentence, so each is now a single key even though the
 line is now long.
 
-**One string is deliberately not localised.** `ConnectionActivity.describe`
+**One string is not in the apps' catalogues.** `ConnectionActivity.describe`
 returns the server's own `errorMessage` verbatim where there is one, because a
-message like "search for the title and mark it as watched yourself" is the only
+message like "search for the title and mark only what you watched" is the only
 part that tells the user what to do. The server writes it in the language the
 app asks in (see "What the server says itself").
 

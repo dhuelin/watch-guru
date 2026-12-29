@@ -138,7 +138,8 @@ public class MediaServerWebhookService {
     private static String said(ImportRow row) {
         String title = ImportParser.cut(row.titleText(), ImportParser.MAX_NAME_SAID);
         return row.seasonNumber() == null || row.episodeNumber() == null ? title
-                : String.format("%s S%02dE%02d", title, row.seasonNumber(), row.episodeNumber());
+                : Words.say("sync.delivery.episode", title,
+                        String.valueOf(row.seasonNumber()), String.valueOf(row.episodeNumber()));
     }
 
     private Outcome record(LinkedStreamingAccount account, MediaServerAdapter adapter, ImportRow row, SyncRun run) {

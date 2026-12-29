@@ -43,7 +43,7 @@ enum ConnectionActivity {
     /// One delivery or sync run, in one line.
     ///
     /// The error message is the server's own and is written for the person
-    /// reading it — "search for the title and mark it as watched yourself" is
+    /// reading it — "search for the title and mark only what you watched" is
     /// something they can act on, which "PARTIAL" is not.
     static func describe(_ run: SyncRunResponse) -> String {
         if run.itemsImported > 0 {

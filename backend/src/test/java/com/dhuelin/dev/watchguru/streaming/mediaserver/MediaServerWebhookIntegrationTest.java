@@ -251,7 +251,7 @@ class MediaServerWebhookIntegrationTest {
         assertThat(link.getLastSyncError()).contains(unknown).doesNotContainPattern("\\p{Cntrl}");
         // In the language of whoever reads it (#540).
         assertThat(Words.in("de", link::getLastSyncError)).contains(unknown)
-                .contains("markiere ihn selbst als gesehen").doesNotContainPattern("\\p{Cntrl}");
+                .contains("markiere nur, was du gesehen hast").doesNotContainPattern("\\p{Cntrl}");
         // The connection itself is fine -- it delivered. Saying otherwise would
         // send the user to re-paste a URL that works.
         assertThat(link.getStatus()).isEqualTo(LinkStatus.CONNECTED);
@@ -340,10 +340,10 @@ class MediaServerWebhookIntegrationTest {
 
         LinkedStreamingAccount link = link("jellyfin");
         assertThat(link.getStatus()).isEqualTo(LinkStatus.ERROR);
-        assertThat(link.getLastSyncError()).isEqualTo("Jellyfin reported \"" + seriesName + " S01E03\", but it could "
-                + "not be saved. Search for the title and mark it as watched yourself.");
+        assertThat(link.getLastSyncError()).isEqualTo("Jellyfin reported \"" + seriesName + " S1 E3\", but it could "
+                + "not be saved. Search for the title and mark only what you watched.");
         assertThat(Words.in("fr", link::getLastSyncError))
-                .isEqualTo(Words.sayIn("fr", "sync.delivery.failed", "Jellyfin", seriesName + " S01E03"));
+                .isEqualTo(Words.sayIn("fr", "sync.delivery.failed", "Jellyfin", seriesName + " S1 É3"));
         assertThat(runs("jellyfin")).singleElement().satisfies(run -> {
             assertThat(run.getStatus()).isEqualTo(SyncStatus.FAILED);
             assertThat(run.getErrorMessage()).isEqualTo(link.getLastSyncError());
