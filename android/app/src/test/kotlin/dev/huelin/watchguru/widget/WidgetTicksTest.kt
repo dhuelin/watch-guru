@@ -296,6 +296,26 @@ class WidgetTicksTest {
     }
 
     @Test
+    fun `after a restart the row stays where the launcher has it, although the list kept has moved it`() = runTest {
+        server = listOf(entry(3, 32), entry(1, 11), entry(2, 21))
+        kept = server
+        val widget = widget()
+        widget.ticks.tick(tap(3, 32).copy(order = listOf(1, 2, 3)))
+        runCurrent()
+        assertEquals(listOf(11L to null, 21L to null, 32L to Phase.MARKED), widget.rows())
+    }
+
+    @Test
+    fun `with the app in front the server's order is back, also while a row speaks of its mark`() = runTest {
+        server = listOf(entry(1, 11), entry(2, 21), entry(3, 31))
+        val widget = widget().also { it.contents.refresh() }
+        widget.ticks.tick(tap(3, 31))
+        runCurrent()
+        assertTrue(widget.ticks.forgetOrder())
+        assertEquals(listOf(31L, 11L, 21L), widget.rows().map { it.first })
+    }
+
+    @Test
     fun `with nothing kept the row answers as soon as there is a list`() = runTest {
         val widget = widget()
         widget.ticks.tick(tap(1, 11))

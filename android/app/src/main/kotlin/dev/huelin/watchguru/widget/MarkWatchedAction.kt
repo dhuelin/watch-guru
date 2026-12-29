@@ -36,9 +36,10 @@ class MarkWatchedAction : ActionCallback {
          * is collapsed on, so two taps on the same series leave one entry
          * rather than two.
          */
-        fun parameters(entry: UpNextWidgetEntry) = actionParametersOf(
+        fun parameters(entry: UpNextWidgetEntry, order: List<Long>) = actionParametersOf(
             EpisodeId to entry.episodeId,
             TitleId to entry.titleId,
+            Order to order.joinToString(","),
         )
     }
 }
@@ -82,6 +83,13 @@ private val EpisodeId = ActionParameters.Key<Long>("episodeId")
 private val TitleId = ActionParameters.Key<Long>("titleId")
 private val EventId = ActionParameters.Key<Long>("eventId")
 
+/** The series on the widget, top to bottom; as text, which compares by content. */
+private val Order = ActionParameters.Key<String>("order")
+
 private fun ActionParameters.tapped(): WidgetTicks.Tapped? {
-    return WidgetTicks.Tapped(titleId = this[TitleId] ?: return null, episodeId = this[EpisodeId] ?: return null)
+    return WidgetTicks.Tapped(
+        titleId = this[TitleId] ?: return null,
+        episodeId = this[EpisodeId] ?: return null,
+        order = this[Order].orEmpty().split(",").mapNotNull { it.toLongOrNull() },
+    )
 }

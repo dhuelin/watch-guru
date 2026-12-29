@@ -161,7 +161,10 @@ class HomeScreenWidgets @Inject constructor(
                 WidgetRefreshWorker.stopIfUnused(context)
                 val stale = (context.hasWidget<UpNextWidgetReceiver>() && !upNext.isYounger(OPENED_AGE)) ||
                     (context.hasWidget<ComingUpWidgetReceiver>() && !comingUp.isYounger(OPENED_AGE))
-                if (stale) refresh()
+                // Read again rather than only drawn: the rows that come up need
+                // their pictures.
+                val moved = ticks.forgetOrder()
+                if (stale || moved) refresh()
             }
         }
     }

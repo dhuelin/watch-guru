@@ -9,6 +9,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.getAndUpdate
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -43,8 +44,14 @@ internal class WidgetTicks<A>(
     private val scope: CoroutineScope,
 ) {
 
-    /** The episode a button was drawn for. */
-    data class Tapped(val titleId: Long, val episodeId: Long)
+    /**
+     * The episode a button was drawn for.
+     *
+     * @param order the series as they stood on the widget when it was drawn.
+     *   It travels with the button: Android may have ended the app since, and
+     *   with it all that was held here.
+     */
+    data class Tapped(val titleId: Long, val episodeId: Long, val order: List<Long> = emptyList())
 
     private val _marks = MutableStateFlow<List<WidgetMark>>(emptyList())
 
@@ -71,7 +78,7 @@ internal class WidgetTicks<A>(
 
         var current: WidgetMark? = null
         find(tapped)?.let {
-            current = begin(it) ?: return null
+            current = begin(it, tapped.order) ?: return null
             redraw()
         }
         if (seenElsewhere(tapped)) {
@@ -81,7 +88,7 @@ internal class WidgetTicks<A>(
         }
         // Nothing was kept on the phone, but there is an answer now.
         if (current == null) find(tapped)?.let {
-            current = begin(it) ?: return null
+            current = begin(it, tapped.order) ?: return null
             redraw()
         }
 
@@ -133,6 +140,14 @@ internal class WidgetTicks<A>(
     }
 
     /**
+     * The app is in front, so no finger is on the widget: the server's order
+     * again, whatever a row still says.
+     *
+     * @return whether that changes anything, so that it has to be drawn
+     */
+    fun forgetOrder(): Boolean = _order.getAndUpdate { emptyList() }.isNotEmpty()
+
+    /**
      * Whether the row was out of date: the list has moved on since the
      * launcher drew it, or is more than a few minutes old and, read again,
      * offers another episode. Plex, another phone or the iPad may have
@@ -164,13 +179,13 @@ internal class WidgetTicks<A>(
      * Takes the row in one step, since two taps arrive on two threads; null
      * when the other one was first.
      */
-    private fun begin(entry: UpNextWidgetEntry): WidgetMark? {
+    private fun begin(entry: UpNextWidgetEntry, order: List<Long>): WidgetMark? {
         val sending = WidgetMark(entry, Phase.SENDING)
         while (true) {
             val before = _marks.value
             val other = before.find { it.entry.titleId == entry.titleId }
             if (other != null && !other.mayBeMarked) return null
-            val drawn = upNextRows(entries(), before, _order.value).map { it.entry.titleId }
+            val drawn = upNextRows(entries(), before, order.ifEmpty { _order.value }).map { it.entry.titleId }
             if (_marks.compareAndSet(before, before - listOfNotNull(other).toSet() + sending)) {
                 _order.value = drawn
                 return sending

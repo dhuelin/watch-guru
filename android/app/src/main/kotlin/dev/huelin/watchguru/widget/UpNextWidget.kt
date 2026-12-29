@@ -110,6 +110,7 @@ class UpNextWidget : GlanceAppWidget() {
             else -> emptyList()
         }
         val first = rows.firstOrNull()?.entry
+        val drawnOrder = rows.map { it.entry.titleId }
         val still = first?.stillUrl?.let { artwork.stills[it] }
         val onStill = !wide && still != null
 
@@ -140,11 +141,11 @@ class UpNextWidget : GlanceAppWidget() {
                         WidgetHeading(context.getString(R.string.widget_up_next))
                         rows.take(fit.coerceAtMost(MAXIMUM_ROWS)).forEach { shown ->
                             Spacer(GlanceModifier.height(10.dp))
-                            ListRow(shown, shown.entry.posterUrl?.let { artwork.posters[it] })
+                            ListRow(shown, drawnOrder, shown.entry.posterUrl?.let { artwork.posters[it] })
                         }
                     }
-                    rows.isNotEmpty() && wide -> Medium(rows.first(), first?.posterUrl?.let { artwork.posters[it] })
-                    rows.isNotEmpty() -> Small(rows.first(), onStill)
+                    rows.isNotEmpty() && wide -> Medium(rows.first(), drawnOrder, first?.posterUrl?.let { artwork.posters[it] })
+                    rows.isNotEmpty() -> Small(rows.first(), drawnOrder, onStill)
                     state is UpNextWidgetState.SignedOut -> WidgetMessage(R.string.widget_signed_out)
                     state is UpNextWidgetState.Unavailable -> WidgetMessage(
                         if (state.offline) R.string.widget_offline else R.string.widget_unavailable
@@ -177,7 +178,7 @@ class UpNextWidget : GlanceAppWidget() {
      * The button joins them where the height has room for its 48 dp.
      */
     @Composable
-    private fun ColumnScope.Small(row: UpNextRow, onStill: Boolean) {
+    private fun ColumnScope.Small(row: UpNextRow, order: List<Long>, onStill: Boolean) {
         val context = LocalContext.current
         val roomForButton = LocalSize.current.height >= 150.dp
         // Over a still the words stay at the bottom, where it is darkened;
@@ -187,7 +188,7 @@ class UpNextWidget : GlanceAppWidget() {
                 Box(modifier = GlanceModifier.defaultWeight()) {
                     if (!onStill) WidgetHeading(context.getString(R.string.widget_up_next))
                 }
-                RowAction(row)
+                RowAction(row, order)
             }
             Spacer(GlanceModifier.defaultWeight())
             if (onStill) WidgetHeading(context.getString(R.string.widget_up_next), onImage = true)
@@ -211,12 +212,15 @@ class UpNextWidget : GlanceAppWidget() {
 
     /** Medium: the poster, the episode and progress, and the button beside them. */
     @Composable
-    private fun Medium(row: UpNextRow, poster: Bitmap?) {
+    private fun Medium(row: UpNextRow, order: List<Long>, poster: Bitmap?) {
         val context = LocalContext.current
         val entry = row.entry
         Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
-            WidgetPoster(poster, width = 52.dp)
-            Spacer(GlanceModifier.width(12.dp))
+            // With large text the words need the room more than the picture.
+            if (context.resources.configuration.fontScale < 1.5f || LocalSize.current.width >= 260.dp) {
+                WidgetPoster(poster, width = 52.dp)
+                Spacer(GlanceModifier.width(12.dp))
+            }
             Column(modifier = GlanceModifier.defaultWeight()) {
                 WidgetHeading(context.getString(R.string.widget_up_next))
                 Text(
@@ -247,13 +251,13 @@ class UpNextWidget : GlanceAppWidget() {
                 )
             }
             Spacer(GlanceModifier.width(4.dp))
-            RowAction(row)
+            RowAction(row, order)
         }
     }
 
     /** Large: one series per row, each with its own button. */
     @Composable
-    private fun ListRow(row: UpNextRow, poster: Bitmap?) {
+    private fun ListRow(row: UpNextRow, order: List<Long>, poster: Bitmap?) {
         val context = LocalContext.current
         val entry = row.entry
         Row(
@@ -284,7 +288,7 @@ class UpNextWidget : GlanceAppWidget() {
                 }
             }
             Spacer(GlanceModifier.width(4.dp))
-            RowAction(row)
+            RowAction(row, order)
         }
     }
 
@@ -310,7 +314,7 @@ class UpNextWidget : GlanceAppWidget() {
      * any text size.
      */
     @Composable
-    private fun RowAction(row: UpNextRow) {
+    private fun RowAction(row: UpNextRow, order: List<Long>) {
         val context = LocalContext.current
         val mark = row.mark
         val eventId = mark?.eventId
@@ -325,7 +329,7 @@ class UpNextWidget : GlanceAppWidget() {
             )
 
             mark == null || mark.mayBeMarked -> RoundButton(
-                action = actionRunCallback<MarkWatchedAction>(MarkWatchedAction.parameters(row.entry)),
+                action = actionRunCallback<MarkWatchedAction>(MarkWatchedAction.parameters(row.entry, order)),
                 icon = R.drawable.ic_widget_check,
                 description = context.getString(R.string.widget_cd_mark_watched, place, row.entry.title),
                 fill = GlanceTheme.colors.primary,
