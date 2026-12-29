@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
@@ -227,19 +228,12 @@ public class ImportService {
         switch (parsed.source()) {
             case IMDB -> {
                 if (rows.stream().anyMatch(r -> !r.row().recordsNoViewing())) {
-                    warnings.add(
-                    "IMDb exports carry the date you rated a title, not the date you watched it. "
-                            + "Imported entries will use the rating date.");
+                    warnings.add(Words.say("import.note.imdb_dates"));
                 }
             }
-            case NETFLIX -> warnings.add(
-                    "Netflix names episodes but does not number them, so an episode is matched by "
-                            + "its name. Anything it cannot find is listed below rather than guessed at.");
-            case LETTERBOXD -> warnings.add(
-                    "Letterboxd ratings are out of five and are doubled to this app's scale.");
-            case TV_TIME -> warnings.add(
-                    "TV Time records watch times in UTC, so a late-evening viewing can show on "
-                            + "the next day.");
+            case NETFLIX -> warnings.add(Words.say("import.note.netflix_names"));
+            case LETTERBOXD -> warnings.add(Words.say("import.note.letterboxd_ratings"));
+            case TV_TIME -> warnings.add(Words.say("import.note.tv_time_utc"));
             case TODO_MOVIES, WATCH_GURU, UNKNOWN -> {
                 // Watch Guru's own documented format holds no surprises, and
                 // TodoMovies' caveat is in the parser's notes, where its counts are.
@@ -250,7 +244,7 @@ public class ImportService {
                         && !r.row().recordsNoViewing())
                 .count();
         if (undated > 0) {
-            warnings.add(undated + " row(s) have no date. They will be recorded as watched today.");
+            warnings.add(Words.say("import.note.undated", undated));
         }
         return warnings;
     }

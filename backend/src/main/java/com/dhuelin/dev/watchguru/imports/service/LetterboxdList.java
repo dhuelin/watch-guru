@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 
@@ -62,12 +63,12 @@ final class LetterboxdList {
             }
         }
         if (name == null) {
-            name = fallbackName == null ? "Letterboxd list" : fallbackName;
+            name = fallbackName == null ? Words.say("import.list_name.letterboxd") : fallbackName;
         }
         name = name.strip();
         if (films < 0) {
             return new ImportParser.Parsed(ImportSource.LETTERBOXD, List.of(), List.of(
-                    "The list \"" + ImportParser.cut(name, ImportParser.MAX_NAME_SAID) + "\" has no films in it."));
+                    Words.say("import.letterboxd.list_empty", ImportParser.cut(name, ImportParser.MAX_NAME_SAID))));
         }
 
         Map<String, Integer> columns = ImportParser.index(csv.get(films));
@@ -82,7 +83,7 @@ final class LetterboxdList {
             }
             String title = ImportParser.blankToNull(ImportParser.value(columns, line, "name"));
             if (title == null) {
-                problems.add(said + ", line " + (i + 1) + ": no film name");
+                problems.add(Words.say("import.letterboxd.list_line_no_name", said, String.valueOf(i + 1)));
                 continue;
             }
             String year = ImportParser.value(columns, line, "year");
@@ -97,8 +98,7 @@ final class LetterboxdList {
                     null, null, null, null, null).asListEntry(name));
         }
         List<String> notes = rows.isEmpty() ? List.of()
-                : List.of(ImportLimits.grouped(rows.size()) + " film(s) go to your list \"" + said
-                        + "\" and none is marked watched.");
+                : List.of(Words.say("import.letterboxd.list_films", rows.size(), said));
         return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);
     }
 }

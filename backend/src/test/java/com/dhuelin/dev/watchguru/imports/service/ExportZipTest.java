@@ -82,7 +82,7 @@ class ExportZipTest {
 
         assertThatThrownBy(() -> ExportZip.read(zip, path -> path.equals("small.csv"), 100, 10_000))
                 .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("it unpacks to more than 10000 bytes");
+                .hasMessage("it unpacks to more than 10,000 bytes");
     }
 
     @Test

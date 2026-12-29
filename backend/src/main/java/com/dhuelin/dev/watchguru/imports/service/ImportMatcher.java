@@ -6,6 +6,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.catalog.service.CatalogService;
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
 import com.dhuelin.dev.watchguru.provider.MetadataProvider;
@@ -239,9 +240,7 @@ public class ImportMatcher {
                         if (e.isTemporary()) {
                             unreachableRows.add(matched.size());
                         }
-                        matched.add(MatchedRow.unmatched(row,
-                                "The catalogue provider could not be reached for \"" + said(row)
-                                        + "\". Nothing is wrong with this row -- try again later."));
+                        matched.add(MatchedRow.unmatched(row, Words.say("import.match.unreachable", said(row))));
                         continue;
                     }
                     pass.external.put(key, found);
@@ -249,8 +248,8 @@ public class ImportMatcher {
                 if (found != null && found != 0L) {
                     row = row.withIds(found, null);
                 } else if (found != null && row.tvdbId() != null) {
-                    matched.add(MatchedRow.unmatched(row, "TMDB does not know TVDB id " + row.tvdbId()
-                            + " (\"" + said(row) + "\"), so it is not matched by name alone."));
+                    matched.add(MatchedRow.unmatched(row,
+                            Words.say("import.match.tvdb_unknown", String.valueOf(row.tvdbId()), said(row))));
                     continue;
                 }
                 // An IMDb id TMDB does not know: name and year below.
@@ -285,9 +284,7 @@ public class ImportMatcher {
                         if (e.isTemporary()) {
                             unreachableRows.add(matched.size());
                         }
-                        matched.add(MatchedRow.unmatched(row,
-                                "The catalogue provider could not be reached for \"" + said(row)
-                                        + "\". Nothing is wrong with this row -- try again later."));
+                        matched.add(MatchedRow.unmatched(row, Words.say("import.match.unreachable", said(row))));
                         continue;
                     }
                 }
@@ -316,23 +313,18 @@ public class ImportMatcher {
                 ProviderMatch provider = fromProvider(row, pass);
                 if (provider.unavailable()) {
                     unreachableRows.add(matched.size());
-                    matched.add(MatchedRow.unmatched(row,
-                            "The catalogue provider could not be reached for \"" + said(row)
-                                    + "\". Nothing is wrong with this row -- try the file again later."));
+                    matched.add(MatchedRow.unmatched(row, Words.say("import.match.unreachable_file", said(row))));
                     continue;
                 }
                 if (provider.ambiguous()) {
-                    matched.add(MatchedRow.unmatched(row,
-                            "Several titles are called \"" + said(row) + "\". Candidates are "
-                                    + "offered for titles already in your catalogue; for one that is "
-                                    + "not, add it once and this file will match it next time."));
+                    matched.add(MatchedRow.unmatched(row, Words.say("import.match.several", said(row))));
                     continue;
                 }
                 local = provider.title();
             }
 
             if (local == null) {
-                matched.add(MatchedRow.unmatched(row, "No title found for \"" + said(row) + "\"."));
+                matched.add(MatchedRow.unmatched(row, Words.say("import.match.none", said(row))));
                 continue;
             }
             pass.refused = false;
@@ -361,11 +353,8 @@ public class ImportMatcher {
     private static String outOfLookups(Pass pass, ImportRow row, int providerLookups) {
         // One text for the rows of one title: a series is hundreds of rows.
         return pass.waiting.computeIfAbsent(row.titleText(), title -> providerLookups > 0
-                ? "\"" + said(row) + "\" is not in your catalogue yet, and this "
-                        + "import has used all its lookups. Import the rest, then run "
-                        + "this file again."
-                : "\"" + said(row) + "\" is not in your catalogue, and this "
-                        + "import was not allowed to search for it.");
+                ? Words.say("import.match.out_of_lookups", said(row))
+                : Words.say("import.match.no_lookups", said(row)));
     }
 
     /** What a note calls a row: the start of its title. */
@@ -386,8 +375,8 @@ public class ImportMatcher {
             // fetched, or a season that started since. Ask once per series.
             if (!pass.canLookUp()) {
                 pass.refused = true;
-                return MatchedRow.unmatched(row, "The episodes of " + title.getPrimaryTitle()
-                        + " have not been fetched yet, and this import has used all its lookups.");
+                return MatchedRow.unmatched(row,
+                        Words.say("import.match.episodes_not_fetched", title.getPrimaryTitle()));
             }
             pass.budget--;
             pass.refreshed.add(title.getId());
@@ -410,24 +399,24 @@ public class ImportMatcher {
             // than "it has no such episode".
             pass.unreachable = true;
             return MatchedRow.unmatched(row,
-                    "The catalogue provider could not be reached for the episodes of \""
-                            + title.getPrimaryTitle() + "\". Nothing is wrong with this row -- try again later.");
+                    Words.say("import.match.episodes_unreachable", title.getPrimaryTitle()));
         }
         if (episode == null && row.episodeNumber() == null && row.episodeName() != null
                 && episodes.findBySeasonAndName(title.getId(), row.seasonNumber(), row.episodeName()).size() > 1) {
-            return MatchedRow.unmatched(row,
-                    "Season " + row.seasonNumber() + " has more than one episode called \""
-                            + ImportParser.cut(row.episodeName(), ImportParser.MAX_NAME_SAID) + "\".");
+            return MatchedRow.unmatched(row, Words.say("import.match.episode_name_twice",
+                    String.valueOf(row.seasonNumber()),
+                    ImportParser.cut(row.episodeName(), ImportParser.MAX_NAME_SAID)));
         }
 
         if (episode == null) {
             // The series is right and the episode is not findable. Reported
             // rather than imported as "watched the series", which would be a
             // different claim than the file made.
-            return MatchedRow.unmatched(row,
-                    "Found " + title.getPrimaryTitle() + ", but it has no season " + row.seasonNumber()
-                            + (row.episodeNumber() != null ? " episode " + row.episodeNumber() : " episode by that name")
-                            + ". The source may number this series differently.");
+            return MatchedRow.unmatched(row, row.episodeNumber() != null
+                    ? Words.say("import.match.no_such_episode", title.getPrimaryTitle(),
+                            String.valueOf(row.seasonNumber()), String.valueOf(row.episodeNumber()))
+                    : Words.say("import.match.no_episode_by_name", title.getPrimaryTitle(),
+                            String.valueOf(row.seasonNumber())));
         }
         return MatchedRow.matched(row, title.getId(), title.getPrimaryTitle(),
                 episode.getId(), episode.code(), null);

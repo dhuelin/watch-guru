@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import tools.jackson.core.JacksonException;
@@ -65,12 +66,11 @@ final class TodoMoviesParser {
             root = ImportLimits.json(text);
         } catch (JacksonException e) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(),
-                    List.of("That file looks like a TodoMovies backup but could not be read."));
+                    List.of(Words.say("import.todo.unreadable")));
         }
         if (!root.isObject() || !root.path("Movie").isArray()) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(), List.of(
-                    "Unrecognised JSON. This reads TodoMovies backups (.todomovieslist) and the "
-                            + "tvtime-movies and tvtime-series files from TV Time Out; see docs/IMPORT.md."));
+                    Words.say("import.json.unknown.todo")));
         }
 
         Map<String, String> listNames = listNames(root.path("MovieList"));
@@ -91,7 +91,7 @@ final class TodoMoviesParser {
                     movies.put(movie.ref(), earlier.merge(movie));
                 }
             } catch (RuntimeException e) {
-                problems.add("Movie " + index + ": " + e.getMessage());
+                problems.add(Words.say("import.todo.movie", String.valueOf(index), e.getMessage()));
             }
         }
 
@@ -153,7 +153,7 @@ final class TodoMoviesParser {
         JsonNode attrs = movie.path("Attrs");
         String title = text(attrs.path("title"));
         if (title == null) {
-            throw new IllegalArgumentException("missing \"title\"");
+            throw new IllegalArgumentException(Words.say("import.missing_field", "title"));
         }
         Long tmdb = attrs.path("tmdbID").isIntegralNumber() && attrs.path("tmdbID").longValue() > 0
                 ? attrs.path("tmdbID").longValue() : null;
@@ -162,7 +162,7 @@ final class TodoMoviesParser {
             imdb = null;
         }
         if (tmdb == null && imdb == null) {
-            throw new IllegalArgumentException("\"" + title + "\" has neither a TMDB nor an IMDb id.");
+            throw new IllegalArgumentException(Words.say("import.todo.no_id", title));
         }
         // TodoMovies stores a release date as local midnight, which in UTC is
         // the evening before east of Greenwich: New Year's Day releases would
@@ -243,19 +243,19 @@ final class TodoMoviesParser {
             if (watched > 0) {
                 // Movies are usually added in bulk, so the stand-in dates bunch up;
                 // saying how much lets the user decide before statistics fill with it.
-                notes.add("TodoMovies does not record when you watched a movie, so the day you "
-                        + "added it stands in (UTC): " + watched + " viewing(s) fall on "
-                        + watchDays.size() + " day(s).");
+                // Two counts in one sentence: the viewings pick its form,
+                // the days its key.
+                notes.add(Words.say(watchDays.size() == 1 ? "import.todo.dates.one_day" : "import.todo.dates.days",
+                        watched, watchDays.size()));
             }
             if (watchlist > 0) {
-                notes.add(watchlist + " movie(s) you had not watched yet go to your Watchlist.");
+                notes.add(Words.say("import.todo.watchlist", watchlist));
             }
             if (!lists.isEmpty()) {
-                notes.add("Your TodoMovies lists come across as lists of the same names: "
-                        + String.join(", ", lists) + ".");
+                notes.add(Words.say("import.todo.lists", String.join(", ", lists)));
             }
             if (duplicates > 0) {
-                notes.add(duplicates + " movie(s) appear twice in the file and are imported once.");
+                notes.add(Words.say("import.todo.duplicates", duplicates));
             }
             return notes;
         }

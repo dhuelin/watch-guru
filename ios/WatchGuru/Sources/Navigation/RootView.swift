@@ -25,9 +25,15 @@ struct RootView: View {
         // signal is most likely to have come back.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
-            _ = await session.offline.sync()
+            await session.offline.sync()
             session.pendingChanges = await session.offline.pendingCount()
             await session.refreshFriendsBadge()
+        }
+        // And when the connection comes back with the app still open (#412).
+        .task {
+            for await _ in Reachability.returns() {
+                await session.offline.sync()
+            }
         }
         // Once signed in rather than at launch: a consent form in front of
         // the sign-in screen would be the first thing a new user ever saw of
@@ -72,6 +78,17 @@ struct RootView: View {
             AccessibilityNotification.Announcement(
                 String(localized: "\(now) changes waiting to sync")
             ).post()
+        }
+        // The same for changes that were given up, each time there are more,
+        // and when the notice is already there as the app opens (then the
+        // two values are the same). At high priority: this tends to arrive
+        // while VoiceOver is still reading the screen that has just
+        // appeared, and would be dropped.
+        .onChange(of: session.lostChanges, initial: true) { before, now in
+            guard now > 0, now >= before else { return }
+            var notice = AttributedString(String(localized: "\(now) changes could not be applied"))
+            notice.accessibilitySpeechAnnouncementPriority = .high
+            AccessibilityNotification.Announcement(notice).post()
         }
         .onChange(of: DeepLinks.shared.pendingTitleId, initial: true) { _, id in
             if id != nil { tab = .home }
@@ -198,13 +215,69 @@ private struct SyncStatusModifier: ViewModifier {
 
     func body(content: Content) -> some View {
         content.safeAreaInset(edge: .bottom, spacing: 0) {
-            if session.pendingChanges > 0 {
-                PendingChangesLabel(count: session.pendingChanges)
-                    .padding(.bottom, 6)
-                    .transition(.opacity)
+            VStack(spacing: 6) {
+                if session.lostChanges > 0 {
+                    LostChangesLabel(count: session.lostChanges) { session.lostChangesSeen() }
+                        .transition(.opacity)
+                }
+                if session.pendingChanges > 0 {
+                    PendingChangesLabel(count: session.pendingChanges)
+                        .transition(.opacity)
+                }
             }
+            .padding(.bottom, session.lostChanges > 0 || session.pendingChanges > 0 ? 6 : 0)
         }
         .animation(.easeInOut(duration: 0.2), value: session.pendingChanges > 0)
+        .animation(.easeInOut(duration: 0.2), value: session.lostChanges > 0)
+    }
+}
+
+/// "Some of what you did will not happen."
+///
+/// The other line's opposite, and rare: the server refused a change that
+/// waited, or kept failing on it for a day. It stays until it is answered:
+/// a banner that left by itself after a few seconds would mostly be shown to
+/// nobody, since the queue is usually sent as the app opens.
+///
+/// The words and a button of its own, as on Android: what the tap does is
+/// written on it, it shows that it is pressed, and its hit region is the 44
+/// points Apple asks for however small the text.
+private struct LostChangesLabel: View {
+
+    @Environment(\.dynamicTypeSize) private var textSize
+
+    let count: Int
+    let dismiss: () -> Void
+
+    var body: some View {
+        // Side by side. At the accessibility text sizes one above the other:
+        // there the words need the whole width, over several lines.
+        let stacked = textSize.isAccessibilitySize
+        let layout = stacked ? AnyLayout(VStackLayout(spacing: 0)) : AnyLayout(HStackLayout(spacing: 4))
+        layout {
+            Label {
+                Text("\(count) changes could not be applied")
+            } icon: {
+                Image(systemName: "exclamationmark.icloud")
+            }
+            .foregroundStyle(Color.negative)
+            Button(action: dismiss) {
+                Text("OK")
+                    .fontWeight(.semibold)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+        }
+        .font(.footnote)
+        .padding(.leading, 14)
+        .padding(.trailing, stacked ? 14 : 6)
+        .padding(.top, stacked ? 10 : 0)
+        .padding(.bottom, stacked ? 4 : 0)
+        // Not a capsule: over several lines its round ends would cut into
+        // the corners of the text. On one line this looks the same.
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        // Never from edge to edge, however long the words in a language.
+        .padding(.horizontal, 12)
     }
 }
 
@@ -222,7 +295,10 @@ private struct PendingChangesLabel: View {
         .foregroundStyle(.secondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
-        .floatingGlass(in: Capsule())
+        // As the notice above: a capsule on one line, and no round ends
+        // cutting into the text when it takes several.
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+        .padding(.horizontal, 12)
         .accessibilityElement(children: .combine)
     }
 }
