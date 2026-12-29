@@ -31,6 +31,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -343,6 +344,7 @@ class OfflineRepository(
         source: UsageEvent.EpisodeSource,
         onSent: (eventId: Long) -> Unit = {},
     ): Written {
+        marks.merge(titleId, 1, Int::plus)
         // Minted here, before the first attempt, and reused by every replay of
         // it: a reference made at send time would be a new one each try, which
         // is the same as having none.
@@ -435,6 +437,99 @@ class OfflineRepository(
     }
 
     /**
+     * Several episodes unticked, and perhaps a status put back: one change to
+     * whoever makes it (#415), and one turn here. Sent one by one, each with a
+     * turn of its own, a tap made meanwhile slipped in between and the rest
+     * then went over it.
+     *
+     * Once the connection goes, what is left waits in the queue together. The
+     * first refusal ends it.
+     *
+     * @param episodeIds in the order they are sent
+     * @param status the library entry and what it goes back to, sent last
+     * @param usage reported once, if any of it was done
+     */
+    suspend fun takeBack(
+        episodeIds: List<Long>,
+        status: Pair<Long, UpdateWatchlistItem.Status>? = null,
+        usage: UsageEvent? = null,
+    ): Together = withContext(NonCancellable) {
+        val user = generation
+        val steps: List<(Long) -> PendingMutation> =
+            episodeIds.map { episode -> { id: Long -> PendingMutation.UnmarkEpisode(id, episode) } } +
+                listOfNotNull(
+                    status?.let { (item, name) ->
+                        { id: Long -> PendingMutation.UpdateLibraryItem(id, item, name.name, rating = null, clearRating = null) }
+                    },
+                )
+        // Whatever comes of it, these viewings are none, as in [unmarkEpisode].
+        episodeIds.forEach(recent::forget)
+        val outcome = if (queue.pending().isNotEmpty()) {
+            together(steps, 0, queued(user, emptyList(), steps, sendSoon = true))
+        } else {
+            turn.withLock { together(user, steps) }
+        }
+        if (outcome.done > 0) usage?.let(onUsage)
+        outcome
+    }
+
+    private suspend fun together(user: Int, steps: List<(Long) -> PendingMutation>): Together {
+        if (queue.pending().isNotEmpty()) {
+            return together(steps, 0, queued(user, emptyList(), steps, sendSoon = true))
+        }
+        for ((done, step) in steps.withIndex()) {
+            if (generation != user) return Together(done, SIGNED_OUT)
+            val result = patient { replay(step(0)) }
+            when {
+                result.arrived -> Unit
+                result is ApiResult.Failure.Offline ->
+                    return together(steps, done, queued(user, emptyList(), steps.drop(done), sendSoon = false))
+                else -> {
+                    if (done > 0) onWrite()
+                    return Together(done, Written.Failed(result as ApiResult.Failure))
+                }
+            }
+        }
+        onWrite()
+        return Together(steps.size, Written.Sent)
+    }
+
+    /** All of them, unless whoever made them had signed out: then only those [sent]. */
+    private fun together(steps: List<*>, sent: Int, queued: Written) =
+        Together(if (queued is Written.Failed) sent else steps.size, queued)
+
+    /**
+     * How often a status has been chosen for a library entry, or it was
+     * removed, on any screen and from the tap on. An undo that puts a status
+     * back does not go over one chosen since (#415).
+     */
+    fun statusesAsked(itemId: Long): Int = statuses[itemId] ?: 0
+
+    /** A status chosen without this repository, as Search does it. */
+    fun statusChosen(itemId: Long) {
+        statuses.merge(itemId, 1, Int::plus)
+    }
+
+    /**
+     * How often episodes of this title have been marked, on any screen. A
+     * mark takes up a series that was on hold, so an undo of an older one
+     * does not put On hold back (#415).
+     */
+    fun marksMade(titleId: Long): Int = marks[titleId] ?: 0
+
+    private val statuses = ConcurrentHashMap<Long, Int>()
+    private val marks = ConcurrentHashMap<Long, Int>()
+
+    /**
+     * How several changes made as one went.
+     *
+     * @param done how many of them the server has or the queue holds, from
+     *   the first on; none of them when [written] says that nobody is signed
+     *   in any more
+     */
+    data class Together(val done: Int, val written: Written)
+
+    /**
      * Takes back one viewing by its history entry, as the app's own Undo does:
      * unmarking the episode would erase earlier viewings of it too.
      *
@@ -453,23 +548,27 @@ class OfflineRepository(
         }
 
     /** @param titleId the series, so Up Next can leave it out while this waits. */
-    suspend fun markWatchedUpTo(episodeId: Long, titleId: Long): Written =
-        write(
+    suspend fun markWatchedUpTo(episodeId: Long, titleId: Long): Written {
+        marks.merge(titleId, 1, Int::plus)
+        return write(
             UsageEvent.EPISODES_CAUGHT_UP,
             build = { id -> PendingMutation.MarkWatchedUpTo(id, episodeId, titleId) },
         ) {
             network.markWatchedUpTo(episodeId)
                 .also { if (it.arrived) accepted(PendingMutation.MarkWatchedUpTo(0, episodeId, titleId)) }
         }
+    }
 
-    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written =
-        write(
+    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written {
+        marks.merge(titleId, 1, Int::plus)
+        return write(
             UsageEvent.SEASON_WATCHED,
             build = { id -> PendingMutation.MarkSeasonWatched(id, titleId, seasonNumber) },
         ) {
             network.markSeasonWatched(titleId, seasonNumber)
                 .also { if (it.arrived) accepted(PendingMutation.MarkSeasonWatched(0, titleId, seasonNumber)) }
         }
+    }
 
     /** @param source where the add was made, for analytics. */
     suspend fun addToLibrary(request: AddToWatchlist, source: UsageEvent.AddSource): Written {
@@ -498,8 +597,9 @@ class OfflineRepository(
         update: UpdateWatchlistItem,
         mediaType: UsageEvent.MediaType? = null,
         source: UsageEvent.AddSource? = null,
-    ): Written =
-        write(
+    ): Written {
+        if (update.status != null) statuses.merge(itemId, 1, Int::plus)
+        return write(
             listOfNotNull(
                 update.rating?.let { UsageEvent.titleRated(it.toDouble()) },
                 if (update.status == UpdateWatchlistItem.Status.WATCHLIST && mediaType != null && source != null) {
@@ -518,13 +618,16 @@ class OfflineRepository(
                 )
             },
         ) { network.updateLibraryItem(itemId, update) }
+    }
 
     /** @param wasOnWatchlist counted as a Watchlist removal rather than a title removal. */
-    suspend fun removeFromLibrary(itemId: Long, mediaType: UsageEvent.MediaType, wasOnWatchlist: Boolean): Written =
-        write(
+    suspend fun removeFromLibrary(itemId: Long, mediaType: UsageEvent.MediaType, wasOnWatchlist: Boolean): Written {
+        statuses.merge(itemId, 1, Int::plus)
+        return write(
             if (wasOnWatchlist) UsageEvent.watchlistRemoved(mediaType) else UsageEvent.titleRemoved(mediaType),
             build = { id -> PendingMutation.RemoveFromLibrary(id, itemId) },
         ) { network.removeFromLibrary(itemId) }
+    }
 
     /**
      * Sends whatever is queued.
@@ -696,11 +799,18 @@ class OfflineRepository(
         usage: List<UsageEvent>,
         build: (Long) -> PendingMutation,
         sendSoon: Boolean,
+    ): Written = queued(user, usage, listOf(build), sendSoon)
+
+    private fun queued(
+        user: Int,
+        usage: List<UsageEvent>,
+        builds: List<(Long) -> PendingMutation>,
+        sendSoon: Boolean,
     ): Written {
         // Under the lock a sign-out clears the queue under, so the two cannot
         // cross.
         synchronized(snapshots) {
-            if (generation == user) queue.enqueue(build) else null
+            if (generation == user) builds.forEach { queue.enqueue(it) } else null
         } ?: return SIGNED_OUT
         _pending.value = queue.pending().size
         onWrite()

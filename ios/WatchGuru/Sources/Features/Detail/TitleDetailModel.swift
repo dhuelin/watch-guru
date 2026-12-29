@@ -480,6 +480,8 @@ final class TitleDetailModel {
         // Counted before the write, from the list the user is looking at.
         let earlier = watched ? Self.earlierUnwatched(before: episode, in: seasons?.seasons ?? []) : 0
         if watched { marksMade += 1 }
+        let before = statusNow
+        let asked = statusesAsked
         let written = await make(
             .episode(id: episode.id, watched: watched),
             owes: .watched,
@@ -498,7 +500,7 @@ final class TitleDetailModel {
             UsageAnalytics.log(.episodeUnwatched)
             return
         }
-        offerUndo(UndoMessages.marked(episode.code, of: titleName), unmarking: [episode.id])
+        offerUndo(UndoMessages.marked(episode.code, of: titleName), unmarking: [episode.id], backTo: before, asked: asked)
         if earlier > 0, offerCatchUp { catchUpOffer = CatchUpOffer(episode: episode, earlier: earlier) }
     }
 
@@ -514,6 +516,8 @@ final class TitleDetailModel {
         // exactly these and leaves what was watched before alone.
         let ticking = Self.unwatchedUpTo(episode, in: seasons?.seasons ?? [])
         marksMade += 1
+        let before = statusNow
+        let asked = statusesAsked
         let written = await make(
             .upTo(episodeId: episode.id),
             owes: .watched,
@@ -522,7 +526,9 @@ final class TitleDetailModel {
             await offline.markWatchedUpTo(episodeId: episode.id, titleId: titleId)
         }
         if case .failed = written { return }
-        offerUndo(UndoMessages.marked(count: ticking.count, of: titleName), unmarking: ticking)
+        offerUndo(
+            UndoMessages.marked(count: ticking.count, of: titleName),
+            unmarking: ticking, backTo: before, asked: asked)
     }
 
     /// Marks every aired episode of one season, and no other season.
@@ -537,8 +543,11 @@ final class TitleDetailModel {
 
         let first = season.episodes.filter(\.aired).min { $0.episodeNumber < $1.episodeNumber }
         let earlier = first.map { Self.earlierUnwatched(before: $0, in: seasons?.seasons ?? []) } ?? 0
-        let ticking = season.episodes.filter { $0.aired && !$0.watched }.map(\.id)
+        let ticking = season.episodes.filter { $0.aired && !$0.watched }
+            .sorted { $0.episodeNumber < $1.episodeNumber }.map(\.id)
         marksMade += 1
+        let before = statusNow
+        let asked = statusesAsked
         let written = await make(
             .season(season.seasonNumber),
             owes: .watched,
@@ -547,52 +556,147 @@ final class TitleDetailModel {
             await offline.markSeasonWatched(titleId: titleId, seasonNumber: season.seasonNumber)
         }
         if case .failed = written { return }
-        offerUndo(UndoMessages.marked(count: ticking.count, of: titleName), unmarking: ticking)
+        offerUndo(
+            UndoMessages.marked(count: ticking.count, of: titleName),
+            unmarking: ticking, backTo: before, asked: asked)
         if let first, earlier > 0 { catchUpOffer = CatchUpOffer(episode: first, earlier: earlier) }
     }
 
     /// The series' name for an undo message, empty until it has loaded.
     private var titleName: String { state.value?.primaryTitle ?? "" }
 
-    /// Offers to untick episodes just ticked (#224).
+    /// What the library entry says, before a change that may move it. A tick
+    /// takes the series on, which the entry shows only once it has been read
+    /// again: a second one made before that must not remember On hold.
+    private var statusNow: LibraryEntry.Status? {
+        guard let shown = state.value?.library?.status, shown != .completed else { return state.value?.library?.status }
+        let last = (kept + underway).last { $0.ticks || $0.choice == .status }
+        return last?.ticks == true ? .watching : shown
+    }
+
+    /// How often a status has been chosen for this title, on any screen.
+    private var statusesAsked: Int {
+        state.value?.library.map { offline.statusChoices.count(of: $0.itemId) } ?? 0
+    }
+
+    /// Offers to untick episodes just ticked (#224), and to put the status
+    /// back that the marks may have moved: a series on hold is Watching
+    /// after one, and unticking alone leaves it there.
     ///
-    /// - Parameter then: runs once the undo has gone through, on this model.
+    /// Holds the model: only this screen knows whether another status has
+    /// been chosen since, and the offer may outlive the screen.
+    ///
+    /// - Parameters:
+    ///   - ids: in the order they aired.
+    ///   - before: what the library entry said.
+    ///   - asked: how often a status had been asked for by then.
+    ///   - then: runs once the undo has gone through.
     private func offerUndo(
         _ message: String,
         unmarking ids: [Int64],
+        backTo before: LibraryEntry.Status?,
+        asked: Int,
         then: (@MainActor () -> Void)? = nil
     ) {
-        guard !ids.isEmpty, let undo else { return }
-        let offline = offline
-        undo.offer(message) { [weak self] in
-            let worked: Bool
-            if let self {
-                worked = await self.unmark(ids)
-            } else {
-                // The title screen has gone meanwhile; the undo has not.
-                worked = await offline.unmark(ids)
-            }
+        guard !ids.isEmpty else { return }
+        undo?.offer(message) { [self] in
+            // Not Watched, for a series that had new episodes: the server
+            // takes that for all of them and would tick them again.
+            let worked = await takeBack(
+                ids, backTo: before == .completed ? nil : before, asked: asked, owes: .everything)
             if worked { then?() }
             return worked
         }
     }
 
-    /// Unticks for an undo, on screen with the tap like every change. The
-    /// undo centre says so if it did not work, and has every screen read
-    /// again either way.
-    private func unmark(_ ids: [Int64]) async -> Bool {
-        let changes = ids.map { TitleChange.episode(id: $0, watched: false) }
+    /// Takes a finished season back, all of it (#415): the way back from a
+    /// series or a season marked by mistake once the undo has gone.
+    ///
+    /// The viewings go from the history with it, as when one episode is
+    /// unticked, which is why the screen asks first.
+    func unmarkSeason(_ season: SeasonResponse) async {
+        catchUpOffer = nil
+        let watched = season.episodes.filter(\.watched).sorted { $0.episodeNumber < $1.episodeNumber }
+        await unmarkForGood(watched.map(\.id))
+    }
+
+    private func unmarkForGood(_ ids: [Int64]) async {
+        _ = await takeBack(ids, owes: .everything, counted: true) { [self] left in
+            undo?.refused(nil) { [self] in await unmarkForGood(left) }
+        }
+    }
+
+    /// Unticks several episodes, and puts a status back: all on screen at
+    /// once, and one change on its way to the server, so that what is tapped
+    /// next comes after all of it. The first refusal ends it.
+    ///
+    /// - Parameters:
+    ///   - ids: in the order they aired. Taken back from the last one, so
+    ///     that what comes next is guessed right.
+    ///   - status: not put back over one asked for since; `asked` says.
+    ///   - counted: false for an undo, which takes back a mark rather than
+    ///     unwatching.
+    ///   - refused: told which episodes were not done, unless it was for
+    ///     being signed out: there is nobody to tell then.
+    /// - Returns: whether all of it went through.
+    private func takeBack(
+        _ ids: [Int64],
+        backTo status: LibraryEntry.Status? = nil,
+        asked: Int = 0,
+        owes: Read,
+        counted: Bool = false,
+        refused: ((_ left: [Int64]) -> Void)? = nil
+    ) async -> Bool {
+        // Without an entry there is no status left to put back.
+        var back: (itemId: Int64, status: UpdateWatchlistItem.Status)?
+        if let status, asked == statusesAsked, let entry = state.value?.library,
+           let old = UpdateWatchlistItem.Status(rawValue: status.rawValue) {
+            back = (entry.itemId, old)
+        }
+        var changes = ids.reversed().map { TitleChange.episode(id: $0, watched: false) }
+        if back != nil, let status { changes.append(.status(status)) }
+        guard !changes.isEmpty else { return true }
         underway += changes
         show()
-        let worked = await offline.unmark(ids)
+        let outcome = await offline.takeBack(ids.reversed(), status: back)
         for change in changes {
             if let index = underway.firstIndex(of: change) { underway.remove(at: index) }
         }
-        if worked { kept += changes }
+        if outcome.done > 0 {
+            kept += changes.prefix(outcome.done)
+            untold = true
+            if counted { UsageAnalytics.log(.episodeUnwatched) }
+        }
+        if case .failed(let failure) = outcome.written, failure != .unauthorised {
+            refused?(Array(ids.dropLast(outcome.done)))
+        }
+        let still = await offline.waiting()
+        waits = said.map { !$0.changes(in: still).isEmpty } ?? false
         show()
         tellOthers()
-        read(.watched)
-        return worked
+        if !waits {
+            read(owes)
+        } else if owed != .nothing {
+            read(owed)
+        }
+        return outcome.done == changes.count
+    }
+
+    /// How many episodes "Watched" for the whole series would tick (#415).
+    /// None for a film, and nil while neither the episodes nor the count of
+    /// a series has been read.
+    var episodesLeft: Int? {
+        guard state.value?.titleType == .tvSeries else { return 0 }
+        guard let seasons else { return progress.map { max($0.airedEpisodes - $0.watchedEpisodes, 0) } }
+        return Self.unwatchedMainRun(seasons.seasons).count
+    }
+
+    /// The aired episodes of the series proper that are not watched, in order.
+    nonisolated static func unwatchedMainRun(_ seasons: [SeasonResponse]) -> [Int64] {
+        seasons.flatMap(\.episodes)
+            .filter { $0.seasonNumber > 0 && $0.aired && !$0.watched }
+            .sorted { ($0.seasonNumber, $0.episodeNumber) < ($1.seasonNumber, $1.episodeNumber) }
+            .map(\.id)
     }
 
     /// The aired, unwatched episodes of the main run up to and including one
@@ -699,9 +803,22 @@ final class TitleDetailModel {
         await askForNotificationsIfNeverAsked()
     }
 
+    /// For a series, Watched ticks every aired episode with it (#168): the
+    /// screen asks first, and an undo follows that puts back both (#415).
     func setStatus(itemId: Int64, status: UpdateWatchlistItem.Status) async {
         guard let shown = LibraryEntry.Status(rawValue: status.rawValue) else { return }
-        await updateEntry(itemId: itemId, UpdateWatchlistItem(status: status), showing: .status(shown))
+        // This answers what was offered before.
+        catchUpOffer = nil
+        let before = statusNow
+        let ticking = status == .completed ? Self.unwatchedMainRun(seasons?.seasons ?? []) : []
+        if !ticking.isEmpty { marksMade += 1 }
+        await updateEntry(
+            itemId: itemId, UpdateWatchlistItem(status: status), showing: .status(shown)
+        ) { [self] asked in
+            offerUndo(
+                UndoMessages.marked(count: ticking.count, of: titleName),
+                unmarking: ticking, backTo: before, asked: asked)
+        }
     }
 
     /// Records what the user thought of it, out of ten.
@@ -738,15 +855,26 @@ final class TitleDetailModel {
         }
     }
 
-    private func updateEntry(itemId: Int64, _ update: UpdateWatchlistItem, showing change: TitleChange) async {
+    /// - Parameter then: runs once the change is in, also after a retry, and
+    ///   is told how often a status had been asked for, this time included.
+    private func updateEntry(
+        itemId: Int64,
+        _ update: UpdateWatchlistItem,
+        showing change: TitleChange,
+        then: @escaping @MainActor (_ asked: Int) -> Void = { _ in }
+    ) async {
+        // This one included.
+        let asked = offline.statusChoices.count(of: itemId) + 1
         let type = state.value.map { UsageAnalytics.MediaType(raw: $0.titleType.rawValue) }
-        _ = await make(
+        let written = await make(
             change,
             owes: .everything,
-            retry: { [self] in await updateEntry(itemId: itemId, update, showing: change) }
+            retry: { [self] in await updateEntry(itemId: itemId, update, showing: change, then: then) }
         ) {
             await offline.updateLibraryItem(itemId: itemId, update, mediaType: type, source: .details)
         }
+        if case .failed = written { return }
+        then(asked)
     }
 
     /// Dismisses the confirmation, so it does not outlive the moment.
@@ -789,6 +917,8 @@ final class TitleDetailModel {
         // throughout.
         isMarking = true
         marksMade += 1
+        let before = statusNow
+        let asked = statusesAsked
         let written = await make(
             .episode(id: next, watched: true),
             owes: .watched,
@@ -806,8 +936,10 @@ final class TitleDetailModel {
         if let code {
             // Undoing closes the log sheet for this episode: a rating or note
             // saved afterwards would describe a viewing that no longer exists.
-            offerUndo(UndoMessages.marked(code, of: titleName), unmarking: [next]) { [weak self] in
-                if self?.loggedEpisode?.episodeId == next { self?.loggedEpisode = nil }
+            offerUndo(
+                UndoMessages.marked(code, of: titleName), unmarking: [next], backTo: before, asked: asked
+            ) { [self] in
+                if loggedEpisode?.episodeId == next { loggedEpisode = nil }
             }
         }
 

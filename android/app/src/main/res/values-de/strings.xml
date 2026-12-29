@@ -1223,4 +1223,36 @@
     <string name="email_signin_error_account_conflict">Zu dieser E-Mail gibt es schon ein Konto. Melde dich wie beim ersten Mal mit Apple oder Google an.</string>
     <string name="email_signin_error_too_many_sign_in">Zu viele Versuche. Versuch es später noch einmal oder setze dein Passwort zurück.</string>
     <string name="email_signin_error_generic">Die Anmeldung hat nicht geklappt. Bitte versuch es noch einmal.</string>
+
+    <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
+    <plurals name="watched_question_episodes">
+        <item quantity="one">%1$d Folge von %2$s als gesehen markieren?</item>
+        <item quantity="other">%1$d Folgen von %2$s als gesehen markieren?</item>
+    </plurals>
+    <plurals name="watched_question_titles">
+        <item quantity="one">%1$d Titel als gesehen markieren?</item>
+        <item quantity="other">%1$d Titel als gesehen markieren?</item>
+    </plurals>
+    <plurals name="watched_question_titles_episodes">
+        <item quantity="one">Das schließt %1$d Folge ein, die du noch nicht markiert hast.</item>
+        <item quantity="other">Das schließt %1$d Folgen ein, die du noch nicht markiert hast.</item>
+    </plurals>
+    <plurals name="season_unwatched_question">
+        <item quantity="one">%1$d Folge von Staffel %2$d als ungesehen markieren?</item>
+        <item quantity="other">%1$d Folgen von Staffel %2$d als ungesehen markieren?</item>
+    </plurals>
+    <plurals name="specials_unwatched_question">
+        <item quantity="one">%1$d Special als ungesehen markieren?</item>
+        <item quantity="other">%1$d Specials als ungesehen markieren?</item>
+    </plurals>
+    <string name="watched_question_series">Alle Folgen von %1$s als gesehen markieren?</string>
+    <string name="watched_question_titles_series">Bei einer Serie sind das alle bisher ausgestrahlten Folgen.</string>
+    <string name="action_mark_season_unwatched">Staffel als ungesehen markieren</string>
+    <string name="season_unwatched_message">Damit verschwinden auch die Einträge im Verlauf, mit deinen Bewertungen und Notizen. Das lässt sich nicht rückgängig machen.</string>
+    <plurals name="snackbar_marked_episodes">
+        <item quantity="one">%1$d Folge von %2$s als gesehen markiert</item>
+        <item quantity="other">%1$d Folgen von %2$s als gesehen markiert</item>
+    </plurals>
+    <string name="remove_from_library_question">%1$s aus der Bibliothek entfernen?</string>
+    <string name="remove_from_library_message">Status und Bewertung werden mit entfernt. Dein Verlauf bleibt erhalten.</string>
 </resources>

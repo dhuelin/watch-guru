@@ -8,6 +8,7 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -19,6 +20,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FilterChip
@@ -86,6 +88,7 @@ fun SeasonEpisodes(
     onToggleEpisode: (EpisodeResponse) -> Unit,
     onMarkUpTo: (EpisodeResponse) -> Unit,
     onMarkSeason: (Int) -> Unit,
+    onUnmarkSeason: (Int) -> Unit,
     onOpenEpisode: (EpisodeResponse) -> Unit,
     /** A swipe or long press on an episode, for its one-time tip. */
     onEpisodeGesture: () -> Unit = {},
@@ -101,7 +104,11 @@ fun SeasonEpisodes(
             SeasonChips(seasons = ordered, selected = season.seasonNumber, onSelect = onSelect)
         }
 
-        SeasonSummary(season = season, onMarkSeason = { onMarkSeason(season.seasonNumber) })
+        SeasonSummary(
+            season = season,
+            onMarkSeason = { onMarkSeason(season.seasonNumber) },
+            onUnmarkSeason = { onUnmarkSeason(season.seasonNumber) },
+        )
 
         // Only above a season with an episode the gestures work on.
         if (season.episodes.any { it.aired }) tip()
@@ -192,18 +199,22 @@ private fun SeasonChips(seasons: List<SeasonResponse>, selected: Int, onSelect: 
 }
 
 /**
- * The chosen season's count, and the one action on a whole season.
+ * The chosen season's count, and the one action on a whole season: marking
+ * what is left of it, or taking a finished one back (#415).
  *
  * A button rather than a menu holding it: a menu with a single item is an
  * extra tap for nothing. It names what it does, so it is not mistaken for the
  * episode ticks.
  */
 @Composable
-private fun SeasonSummary(season: SeasonResponse, onMarkSeason: () -> Unit) {
+private fun SeasonSummary(season: SeasonResponse, onMarkSeason: () -> Unit, onUnmarkSeason: () -> Unit) {
     val haptics = LocalHapticFeedback.current
-    Row(
+    // The button goes under the count when the two do not fit side by side,
+    // in German or at a large text size.
+    FlowRow(
         modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+        itemVerticalAlignment = Alignment.CenterVertically,
     ) {
         Text(
             // Specials are shown but excluded from series progress, so saying
@@ -217,9 +228,7 @@ private fun SeasonSummary(season: SeasonResponse, onMarkSeason: () -> Unit) {
             ),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier
-                .weight(1f)
-                .padding(vertical = 12.dp),
+            modifier = Modifier.padding(top = 12.dp, end = 8.dp, bottom = 12.dp),
         )
         if (season.episodes.any { it.aired && !it.watched }) {
             TextButton(onClick = {
@@ -231,6 +240,14 @@ private fun SeasonSummary(season: SeasonResponse, onMarkSeason: () -> Unit) {
                     text = stringResource(R.string.action_mark_season_watched),
                     modifier = Modifier.padding(start = 6.dp),
                 )
+            }
+        } else if (season.episodes.any { it.watched }) {
+            // Quieter than the mark: it is there for the day it is needed.
+            TextButton(
+                onClick = onUnmarkSeason,
+                colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.onSurfaceVariant),
+            ) {
+                Text(stringResource(R.string.action_mark_season_unwatched))
             }
         }
     }

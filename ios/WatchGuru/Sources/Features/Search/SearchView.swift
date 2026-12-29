@@ -17,6 +17,8 @@ struct SearchView: View {
     @State private var selection: [ProviderTitle: SearchHit] = [:]
     /// Bumped when a quick status lands, for the haptic.
     @State private var statusChanges = 0
+    /// The question before a series is set to Watched (#415).
+    @State private var watchedRequest: WatchedRequest?
     /// Posters or rows, once chosen on this device; empty until then, so the
     /// screen keeps its own default (see `layout(for:)`).
     @AppStorage(CollectionLayout.searchKey) private var chosenLayout = ""
@@ -188,6 +190,7 @@ struct SearchView: View {
         .animation(.snappy(duration: 0.2), value: selecting)
         .animation(.snappy(duration: 0.2), value: keyboardShown)
         .sensoryFeedback(.success, trigger: statusChanges)
+        .asksBeforeWatched($watchedRequest)
         // A refused add or quick status (#367): the row has gone back, and
         // this says why, so the user knows to try again.
         .alert(
@@ -442,7 +445,9 @@ struct SearchView: View {
     /// Select.
     private func itemMenu(_ hit: SearchHit, model: SearchModel, cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius) -> some ViewModifier {
         TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
-            let statuses = quickStatusMenuItems(current: model.quickStatus(of: hit)) { status in
+            let statuses = quickStatusMenuItems(
+                current: model.quickStatus(of: hit), isSeries: hit.titleType == .tvSeries
+            ) { status in
                 apply(status, to: [hit], model: model)
             }
             return statuses + [
@@ -468,6 +473,7 @@ struct SearchView: View {
         QuickStatusAccessibility(
             isSelecting: selecting,
             isSelected: selection[hit.providerTitle] != nil,
+            isSeries: hit.titleType == .tvSeries,
             current: model.quickStatus(of: hit),
             set: { apply($0, to: [hit], model: model) },
             select: {
@@ -496,7 +502,18 @@ struct SearchView: View {
         selection = [:]
     }
 
+    /// Asks first where a series would lose its place (#415). A selection
+    /// stays until that is answered.
     private func apply(_ status: QuickStatus, to hits: [SearchHit], model: SearchModel) {
+        guard status == .watched,
+              let question = WatchedQuestion.about(hits, status: { model.knownStatus(of: $0) }) else {
+            set(status, on: hits, model: model)
+            return
+        }
+        watchedRequest = WatchedRequest(question: question) { set(status, on: hits, model: model) }
+    }
+
+    private func set(_ status: QuickStatus, on hits: [SearchHit], model: SearchModel) {
         endSelecting()
         guard !hits.isEmpty else { return }
         Task {

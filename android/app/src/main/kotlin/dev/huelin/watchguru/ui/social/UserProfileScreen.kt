@@ -57,6 +57,7 @@ import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.SocialProfileResponse
+import dev.huelin.watchguru.ui.components.ConfirmDialog
 import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.UiState
@@ -425,28 +426,6 @@ private fun Profile(
             }
         }
     }
-}
-
-@Composable
-private fun ConfirmDialog(
-    title: String,
-    text: String?,
-    action: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    destructive: Boolean = false,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = text?.let { { Text(it) } },
-        confirmButton = {
-            TextButton(onClick = { onDismiss(); onConfirm() }) {
-                Text(action, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
 }
 
 /**

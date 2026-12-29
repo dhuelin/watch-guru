@@ -112,6 +112,14 @@ class TitleDetailViewModel @Inject constructor(
     private val _catchUpOffer = MutableStateFlow<CatchUpOffer?>(null)
     val catchUpOffer: StateFlow<CatchUpOffer?> = _catchUpOffer.asStateFlow()
 
+    /**
+     * Several episodes just marked with one tap, for the Undo that follows
+     * (#415). Null when there is nothing to take back, and when the catch-up
+     * offer has the snackbar: "Mark season unwatched" is on screen then.
+     */
+    private val _marked = MutableStateFlow<Marked?>(null)
+    val marked: StateFlow<Marked?> = _marked.asStateFlow()
+
     /** The main cast; empty until read, and when it could not be. */
     private val _cast = MutableStateFlow<List<CastMemberResponse>>(emptyList())
     val cast: StateFlow<List<CastMemberResponse>> = _cast.asStateFlow()
@@ -502,6 +510,7 @@ class TitleDetailViewModel @Inject constructor(
             }
             // Not from the episode sheet, which is about the one episode.
             if (written !is OfflineRepository.Written.Failed && offerCatchUp && episode != null && earlier > 0) {
+                _marked.value = null
                 _catchUpOffer.value = CatchUpOffer(episodeId = episode.id, code = episode.code, earlier = earlier)
             }
         }
@@ -517,10 +526,19 @@ class TitleDetailViewModel @Inject constructor(
     fun markUpTo(episodeId: Long) {
         // Whatever gap the offer was about, this fills it or moves it.
         _catchUpOffer.value = null
+        // What this will tick, read before the write, so an undo unticks
+        // exactly these and leaves what was watched before alone.
+        val ticking = _seasons.value?.seasons.orEmpty().let { all ->
+            all.flatMap { it.episodes }.firstOrNull { it.id == episodeId }?.let { unwatchedUpTo(it, all) }.orEmpty()
+        }
+        val before = statusNow
+        // This one included.
+        val asked = statusesAsked + 1
         viewModelScope.launch {
-            make(TitleChange.UpTo(episodeId), owes = Read.WATCHED, retry = { markUpTo(episodeId) }) {
+            val written = make(TitleChange.UpTo(episodeId), owes = Read.WATCHED, retry = { markUpTo(episodeId) }) {
                 offline.markWatchedUpTo(episodeId, titleId)
             }
+            if (written !is OfflineRepository.Written.Failed) offerUndo(ticking, before, asked)
         }
     }
 
@@ -539,16 +557,142 @@ class TitleDetailViewModel @Inject constructor(
         _catchUpOffer.value = null
         val first = season.episodes.filter { it.aired }.minByOrNull { it.episodeNumber }
         val earlier = first?.let { earlierUnwatched(it, all) } ?: 0
+        val ticking = season.episodes.filter { it.aired && !it.watched }.sortedBy { it.episodeNumber }.map { it.id }
+        val before = statusNow
+        // This one included.
+        val asked = statusesAsked + 1
         viewModelScope.launch {
             val written = make(
                 TitleChange.Season(seasonNumber),
                 owes = Read.WATCHED,
                 retry = { markSeason(seasonNumber) },
             ) { offline.markSeasonWatched(titleId, seasonNumber) }
-            if (written !is OfflineRepository.Written.Failed && first != null && earlier > 0) {
+            if (written is OfflineRepository.Written.Failed) return@launch
+            if (first != null && earlier > 0) {
+                _marked.value = null
                 _catchUpOffer.value = CatchUpOffer(episodeId = first.id, code = first.code, earlier = earlier)
+            } else {
+                offerUndo(ticking, before, asked)
             }
         }
+    }
+
+    /**
+     * Takes a finished season back, all of it (#415): the way back from a
+     * series or a season marked by mistake once the Undo has gone.
+     *
+     * The viewings go from the history with it, as when one episode is
+     * unticked, which is why the screen asks first.
+     */
+    fun unmarkSeason(seasonNumber: Int) {
+        val season = _seasons.value?.seasons.orEmpty().firstOrNull { it.seasonNumber == seasonNumber } ?: return
+        _catchUpOffer.value = null
+        _marked.value = null
+        takeBack(
+            season.episodes.filter { it.watched }.sortedBy { it.episodeNumber }.map { it.id },
+            status = null,
+            usage = UsageEvent.EPISODE_UNWATCHED,
+        )
+    }
+
+    /**
+     * @param before what the library entry said, which the marks may have moved
+     * @param asked [statusesAsked] by then
+     */
+    private fun offerUndo(ids: List<Long>, before: LibraryEntry.Status?, asked: Int) {
+        if (ids.isEmpty()) return
+        _marked.value = Marked(ids, _title.value.contentOrNull()?.primaryTitle.orEmpty(), before, asked)
+    }
+
+    /**
+     * What the library entry says, before a change that may move it. A tick
+     * takes the series on, which the entry shows only once it has been read
+     * again: a second one made before that must not remember On hold.
+     */
+    private val statusNow: LibraryEntry.Status?
+        get() {
+            val shown = _title.value.contentOrNull()?.library?.status
+            if (shown == null || shown == LibraryEntry.Status.COMPLETED) return shown
+            val last = (kept + underway).lastOrNull { it.ticks || it is TitleChange.Status }
+            return if (last?.ticks == true) LibraryEntry.Status.WATCHING else shown
+        }
+
+    /**
+     * How often something that moves this title's status has been asked for,
+     * on any screen: a status chosen, or episodes marked.
+     */
+    private val statusesAsked: Int
+        get() = offline.marksMade(titleId) +
+            (_title.value.contentOrNull()?.library?.let { offline.statusesAsked(it.itemId) } ?: 0)
+
+    /** Takes back what [marked] did, and nothing that was there before. */
+    fun undo(marked: Marked) {
+        undoShown(marked)
+        // Not Watched, for a series that had new episodes: the server takes
+        // that for all of them and would tick them again.
+        val status = marked.status?.takeIf { it != LibraryEntry.Status.COMPLETED }
+        takeBack(marked.ids, status, marked.asked)
+    }
+
+    /** The Undo has had its time, or was used. */
+    fun undoShown(marked: Marked) {
+        if (_marked.value === marked) _marked.value = null
+    }
+
+    /**
+     * Unticks several episodes, and puts a status back: all on screen at
+     * once, and one change on its way to the server, so that what is tapped
+     * next comes after all of it.
+     *
+     * @param ids in the order they aired. Taken back from the last one, so
+     *   that what comes next is guessed right.
+     * @param status not put back over one asked for since, [asked] says
+     * @param usage for an unwatching, which an undo of a mark is not
+     */
+    private fun takeBack(
+        ids: List<Long>,
+        status: LibraryEntry.Status?,
+        asked: Int = 0,
+        usage: UsageEvent? = null,
+    ) {
+        val entry = _title.value.contentOrNull()?.library?.itemId
+        val back = status?.takeIf { entry != null && asked == statusesAsked }
+        val changes = ids.asReversed().map { TitleChange.Episode(it, watched = false) } +
+            listOfNotNull(back?.let(TitleChange::Status))
+        if (changes.isEmpty()) return
+        underway += changes
+        show()
+        viewModelScope.launch {
+            val (done, written) = offline.takeBack(
+                ids.asReversed(),
+                status = back?.let { entry!! to UpdateWatchlistItem.Status.valueOf(it.name) },
+                usage = usage,
+            )
+            changes.forEach { underway.remove(it) }
+            if (done > 0) {
+                kept = kept + changes.take(done)
+                untold = true
+            }
+            if (written is OfflineRepository.Written.Failed) {
+                val left = ids.dropLast(done)
+                refuse(Refused { takeBack(left, status, asked, usage) })
+            }
+            waits = said?.changesIn(offline.waiting()).orEmpty().isNotEmpty()
+            show()
+            if (untold && underway.isEmpty()) libraryChanged()
+            if (waits) makeUpForReads() else read(Read.EVERYTHING)
+        }
+    }
+
+    /**
+     * How many episodes "Watched" for the whole series would tick (#415):
+     * the aired ones of the main run that are left. None for a film, and null
+     * while neither the episodes nor the count of a series has been read.
+     */
+    fun episodesLeft(): Int? {
+        if (_title.value.contentOrNull()?.titleType != TitleResponse.TitleType.TV_SERIES) return 0
+        val seasons = _seasons.value ?: return _progress.value?.let { it.airedEpisodes - it.watchedEpisodes }
+        return unwatchedMainRun(seasons.seasons).size
     }
 
     /** Takes up the offer: marks everything before the episode just ticked. */
@@ -617,12 +761,23 @@ class TitleDetailViewModel @Inject constructor(
         }
     }
 
+    /**
+     * For a series, Watched ticks every aired episode with it (#168): the
+     * screen asks first, and an Undo follows that puts back both (#415).
+     */
     fun setStatus(itemId: Long, status: UpdateWatchlistItem.Status) {
+        // One snackbar, one question: this answers what was offered before.
+        _catchUpOffer.value = null
+        val before = statusNow
+        val ticking = when (status) {
+            UpdateWatchlistItem.Status.COMPLETED -> unwatchedMainRun(_seasons.value?.seasons.orEmpty()).map { it.id }
+            else -> emptyList()
+        }
         updateEntry(
             itemId,
             UpdateWatchlistItem(status = status),
             TitleChange.Status(LibraryEntry.Status.valueOf(status.name)),
-        )
+        ) { asked -> offerUndo(ticking, before, asked) }
     }
 
     /**
@@ -653,12 +808,20 @@ class TitleDetailViewModel @Inject constructor(
         }
     }
 
-    private fun updateEntry(itemId: Long, update: UpdateWatchlistItem, change: TitleChange) {
+    private fun updateEntry(
+        itemId: Long,
+        update: UpdateWatchlistItem,
+        change: TitleChange,
+        then: (asked: Int) -> Unit = {},
+    ) {
+        // This one included.
+        val asked = statusesAsked + 1
         val type = _title.value.contentOrNull()?.let { UsageEvent.MediaType.of(it.titleType.value) }
         viewModelScope.launch {
-            make(change, owes = Read.EVERYTHING, retry = { updateEntry(itemId, update, change) }) {
+            val written = make(change, owes = Read.EVERYTHING, retry = { updateEntry(itemId, update, change, then) }) {
                 offline.updateLibraryItem(itemId, update, type, UsageEvent.AddSource.DETAILS)
             }
+            if (written !is OfflineRepository.Written.Failed) then(asked)
         }
     }
 
@@ -838,6 +1001,15 @@ class TitleDetailViewModel @Inject constructor(
     /** An episode just ticked, and how many before it are still unwatched. */
     data class CatchUpOffer(val episodeId: Long, val code: String, val earlier: Int)
 
+    /**
+     * Episodes ticked together. Not a data class: two alike are still two.
+     *
+     * @param ids in the order they aired
+     * @param status what the library entry said before, if there was one
+     * @param asked how often a status had been asked for by then
+     */
+    class Marked(val ids: List<Long>, val title: String, val status: LibraryEntry.Status?, val asked: Int)
+
     companion object {
         /**
          * Whether marking episodes can have changed the library entry. Not
@@ -849,6 +1021,23 @@ class TitleDetailViewModel @Inject constructor(
             if (status != LibraryEntry.Status.WATCHING || progress == null) return true
             return progress.nextEpisodeId == null || progress.watchedEpisodes == 0
         }
+
+        /** The aired episodes of the series proper that are not watched, in order. */
+        fun unwatchedMainRun(seasons: List<SeasonResponse>): List<EpisodeResponse> = seasons
+            .filter { it.seasonNumber > 0 }
+            .flatMap { it.episodes }
+            .filter { it.aired && !it.watched }
+            .sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
+
+        /**
+         * What "mark all up to here" ticks. From a special that is nothing:
+         * the server leaves specials out, both ways.
+         */
+        fun unwatchedUpTo(target: EpisodeResponse, seasons: List<SeasonResponse>): List<Long> =
+            unwatchedMainRun(seasons).filter {
+                it.seasonNumber < target.seasonNumber ||
+                    (it.seasonNumber == target.seasonNumber && it.episodeNumber <= target.episodeNumber)
+            }.map { it.id }
 
         /**
          * How many aired, unwatched episodes of the main run come before this one.

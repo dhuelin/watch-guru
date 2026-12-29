@@ -82,7 +82,9 @@ struct OfflineClientServerTests {
     /// Returns once a change waits for its turn behind another.
     private func waiting(_ offline: OfflineClient) async {
         while await offline.waitingForTurn() == 0 {
-            try? await Task.sleep(for: .milliseconds(5))
+            // Past the time limit a sleep fails at once: without the way out
+            // this would go round for good, at full speed.
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { return }
         }
     }
 
@@ -511,6 +513,56 @@ struct OfflineClientServerTests {
         #expect(outcome.sent == 0)
         #expect(server.changes == [Path.unmark(1)])
         #expect(queue.pending() == [.unmarkEpisode(id: 1, episodeId: 7)])
+    }
+
+    // MARK: Several changes made as one (#415)
+
+    @Test("what is taken back together waits together once the connection goes")
+    func takeBackCutOff() async {
+        let offline = self.offline
+        server.answers { $0.line == Path.unmark(2) ? .unreachable : .done }
+
+        let outcome = await offline.takeBack([3, 2, 1], status: (itemId: 7, status: .onHold))
+
+        #expect(outcome == OfflineClient.Together(done: 4, written: .queued))
+        // Not the first again, and nothing sent past the one that was cut off.
+        #expect(queue.pending() == [
+            .unmarkEpisode(id: 1, episodeId: 2),
+            .unmarkEpisode(id: 2, episodeId: 1),
+            .updateLibraryItem(id: 3, itemId: 7, status: "ON_HOLD", rating: nil, clearRating: nil),
+        ])
+    }
+
+    @Test("what is taken back together stops at sign-out")
+    func takeBackSignedOut() async {
+        let offline = self.offline
+        let gate = Gate()
+        server.answers { _ in
+            await gate.pass()
+            return .done
+        }
+        async let together = offline.takeBack([3, 2, 1])
+        await gate.reached()
+        await offline.clearLocalData()
+        gate.open()
+
+        // The rest would go out under whoever signs in next.
+        let outcome = await together
+        #expect(outcome.written == .failed(.unauthorised))
+        #expect(server.changes == [Path.unmark(3)])
+        #expect(queue.pending().isEmpty)
+    }
+
+    @Test("what is taken back together stops at the first refusal and says how far it got")
+    func takeBackRefused() async {
+        let offline = self.offline
+        server.answers { $0.line == Path.unmark(2) ? .status(422) : .done }
+
+        let outcome = await offline.takeBack([3, 2, 1])
+
+        #expect(outcome.done == 1)
+        #expect(server.changes == [Path.unmark(3), Path.unmark(2)])
+        #expect(queue.pending().isEmpty)
     }
 
     @Test("what a run gave up before sign-out is not counted for the next person")

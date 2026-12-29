@@ -403,6 +403,9 @@ struct TitleDetailView: View {
                         markSeason: { season in
                             Task { await model.markSeason(season) }
                         },
+                        unmarkSeason: { season in
+                            Task { await model.unmarkSeason(season) }
+                        },
                         openEpisode: { episode in
                             openEpisode = EpisodeRoute(snapshot: episode)
                         },
@@ -448,6 +451,7 @@ struct TitleDetailView: View {
         LibraryEntryView(
             title: title,
             adding: model.adding,
+            episodesLeft: model.episodesLeft,
             add: { Task { await model.addToLibrary(title) } },
             setStatus: { itemId, status in
                 Task { await model.setStatus(itemId: itemId, status: status) }

@@ -13,9 +13,13 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
 
     /// The verb on a menu item, for a title that is not in this state yet.
-    var action: LocalizedStringKey {
+    ///
+    /// For a series "Watched" is about all of it, and says so: the same words
+    /// as on Up Next, where they mark one episode, cost people their place
+    /// (#415).
+    func action(isSeries: Bool) -> LocalizedStringKey {
         switch self {
-        case .watched: "Mark watched"
+        case .watched: isSeries ? "Mark all episodes watched" : "Mark watched"
         case .watchlist: "Add to watchlist"
         }
     }
@@ -31,9 +35,10 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
 
     /// `action` and `label` as strings, for a UIKit menu, which takes no
     /// `LocalizedStringKey`. The same keys, so one translation serves both.
-    var actionText: String {
+    func actionText(isSeries: Bool) -> String {
         switch self {
-        case .watched: String(localized: "Mark watched")
+        case .watched:
+            isSeries ? String(localized: "Mark all episodes watched") : String(localized: "Mark watched")
         case .watchlist: String(localized: "Add to watchlist")
         }
     }
@@ -71,11 +76,13 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
 /// The state the title is already in is shown ticked and cannot be chosen
 /// again; the other is a verb. A title outside the library has neither
 /// ticked, and the menu never names that state.
-func quickStatusMenuItems(current: QuickStatus?, set: @escaping (QuickStatus) -> Void) -> [TitleMenuItem] {
+func quickStatusMenuItems(
+    current: QuickStatus?, isSeries: Bool, set: @escaping (QuickStatus) -> Void
+) -> [TitleMenuItem] {
     QuickStatus.allCases.map { status in
         status == current
             ? TitleMenuItem(title: status.labelText, systemImage: "checkmark", isDone: true) {}
-            : TitleMenuItem(title: status.actionText, systemImage: status.symbol) { set(status) }
+            : TitleMenuItem(title: status.actionText(isSeries: isSeries), systemImage: status.symbol) { set(status) }
     }
 }
 
@@ -153,6 +160,7 @@ struct SelectionMark: View {
 struct QuickStatusAccessibility: ViewModifier {
     let isSelecting: Bool
     let isSelected: Bool
+    let isSeries: Bool
     let current: QuickStatus?
     let set: (QuickStatus) -> Void
     /// Library only.
@@ -167,7 +175,7 @@ struct QuickStatusAccessibility: ViewModifier {
             .accessibilityActions {
                 if !isSelecting {
                     ForEach(QuickStatus.allCases.filter { $0 != current }) { status in
-                        Button(status.action) { set(status) }
+                        Button(status.action(isSeries: isSeries)) { set(status) }
                     }
                     if let select {
                         Button("Select") {
