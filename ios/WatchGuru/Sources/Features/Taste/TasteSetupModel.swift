@@ -23,12 +23,23 @@ final class TasteSetupModel {
         }
     }
 
+    struct Swiped: Identifiable {
+        let card: TasteCard
+        let verdict: Verdict
+        /// A series marked as watched that is in progress, so that Up Next keeps it.
+        var stillWatching = false
+
+        var id: String { TasteSetupModel.key(card) }
+        /// A series somebody has seen: the summary asks whether they still watch it.
+        var isWatchedSeries: Bool { verdict == .seen && card.titleType != .movie }
+    }
+
     /// The cards still to sort, top card first.
     private(set) var cards: [TasteCard] = []
     private(set) var isLoading = false
     private(set) var failure: APIFailure?
     /// The last swipes, newest last, for undo.
-    private(set) var history: [(card: TasteCard, verdict: Verdict)] = []
+    private(set) var history: [Swiped] = []
     /// What the server has learned so far.
     private(set) var profile: TasteProfileResponse?
     /// A short line about the last swipe, for VoiceOver and the caption under the buttons.
@@ -114,7 +125,7 @@ final class TasteSetupModel {
     func swipe(_ verdict: Verdict, cardKey: String) -> Bool {
         guard let card = cards.first, Self.key(card) == cardKey else { return false }
         cards.removeFirst()
-        history.append((card, verdict))
+        history.append(Swiped(card: card, verdict: verdict))
         seenKeys.insert(Self.key(card))
         lastAction = verdict
         canMarkStillWatching = verdict == .seen && card.titleType != .movie
@@ -131,8 +142,17 @@ final class TasteSetupModel {
     /// in progress rather than finished, so Up Next keeps it.
     func markStillWatching() {
         guard canMarkStillWatching, let last = history.last, last.verdict == .seen else { return }
-        canMarkStillWatching = false
-        send(last.card, verdict: .seen, stillWatching: true)
+        setStillWatching(last.id, true)
+    }
+
+    /// The same from the summary, for any series of this sitting, and back
+    /// (#416): the offer under the card goes with the next swipe.
+    func setStillWatching(_ id: Swiped.ID, _ on: Bool) {
+        guard let index = history.firstIndex(where: { $0.id == id && $0.isWatchedSeries }),
+              history[index].stillWatching != on else { return }
+        history[index].stillWatching = on
+        if index == history.indices.last { canMarkStillWatching = !on }
+        send(history[index].card, verdict: .seen, stillWatching: on)
     }
 
     private func send(_ card: TasteCard, verdict: Verdict, stillWatching: Bool?) {
@@ -211,7 +231,7 @@ final class TasteSetupModel {
         }
     }
 
-    static func key(_ card: TasteCard) -> String {
+    nonisolated static func key(_ card: TasteCard) -> String {
         "\(card.titleType.rawValue):\(card.providerId)"
     }
 }

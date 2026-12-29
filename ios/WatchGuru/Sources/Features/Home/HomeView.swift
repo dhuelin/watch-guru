@@ -233,7 +233,7 @@ struct HomeView: View {
 
     @ViewBuilder
     private func content(_ model: HomeModel) -> some View {
-        if let entries = model.state.value {
+        if let entries = model.state.value, !entries.isEmpty {
             if sizeClass == .regular {
                 List {
                     // The switcher as the list's first row, so it scrolls
@@ -261,6 +261,15 @@ struct HomeView: View {
                 UpNextShelves(entries: entries, model: model, header: upNextHeader(model))
                     .pullToRefresh { await model.load() }
             }
+        } else if model.nothingOnTheGo {
+            EmptyUpNext(header: upNextHeader(model), open: { id in
+                // Not on this list, and still to be shown beside it.
+                linked = id
+                chosen = id
+            }, historyBrought: { await model.load() })
+            .pullToRefresh {
+                await model.load()
+            }
         } else {
             HomeStateScroll(header: upNextHeader(model)) {
                 switch model.state {
@@ -269,11 +278,7 @@ struct HomeView: View {
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 default:
-                    ContentUnavailableView(
-                        "Nothing on the go",
-                        systemImage: "play.circle",
-                        description: Text("Start a series and it will show up here.")
-                    )
+                    EmptyView()
                 }
             }
             .pullToRefresh { await model.load() }

@@ -77,6 +77,7 @@ import java.util.Locale
 @Composable
 fun StatsScreen(
     onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.stats.collectAsStateWithLifecycle()
@@ -109,6 +110,8 @@ fun StatsScreen(
                     FullScreenMessage(
                         icon = Icons.Outlined.BarChart,
                         message = stringResource(R.string.empty_stats),
+                        actionLabel = stringResource(R.string.action_find_something),
+                        onAction = onOpenSearch,
                         modifier = Modifier.padding(padding),
                     )
                 } else {

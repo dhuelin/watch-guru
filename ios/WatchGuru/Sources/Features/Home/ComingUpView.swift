@@ -87,11 +87,13 @@ private struct ComingUpList: View {
     var body: some View {
         let upcoming = entries.filter { $0.day >= today }
         if upcoming.isEmpty {
-            ContentUnavailableView(
-                "Nothing coming up",
-                systemImage: "calendar.badge.clock",
-                description: Text("When new episodes of your series are announced, they show up here.")
-            )
+            ContentUnavailableView {
+                Label("Nothing coming up", systemImage: "calendar.badge.clock")
+            } description: {
+                Text("When new episodes of your series are announced, they show up here.")
+            } actions: {
+                FindSomethingButton()
+            }
             .padding(.top, 40)
         } else {
             let weekEnd = calendar.date(byAdding: .day, value: 7, to: today) ?? today

@@ -141,13 +141,20 @@ struct HistoryView: View {
             default:
                 VStack {
                     Filters(model: model)
-                    ContentUnavailableView(
-                        "Nothing here",
-                        systemImage: "clock.arrow.circlepath",
-                        description: model.query.isEmpty
-                            ? Text("Marking an episode will show it here.")
-                            : Text("No viewing matches that search.")
-                    )
+                    ContentUnavailableView {
+                        Label("Nothing here", systemImage: "clock.arrow.circlepath")
+                    } description: {
+                        model.isNarrowed
+                            ? Text("No viewing matches that search.")
+                            : Text("Marking an episode will show it here.")
+                    } actions: {
+                        if model.isNarrowed {
+                            Button("Show all") { Task { await model.showAll() } }
+                                .buttonStyle(.bordered)
+                        } else {
+                            FindSomethingButton()
+                        }
+                    }
                 }
             }
         }

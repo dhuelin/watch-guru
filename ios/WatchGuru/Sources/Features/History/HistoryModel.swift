@@ -136,6 +136,20 @@ final class HistoryModel {
         show(await pages.first(asked()))
     }
 
+    /// Any filter is on: then an empty list says nothing about the history.
+    var isNarrowed: Bool {
+        !query.isEmpty || type != .all || serviceId != nil || !range.isAnyTime
+    }
+
+    /// Every filter off, from the message that nothing matches.
+    func showAll() async {
+        query = ""
+        type = .all
+        serviceId = nil
+        range = .anyTime
+        await load()
+    }
+
     /// The same rows again, as far down as they are loaded, after one of
     /// them was changed. If it fails the list stays: the change itself went
     /// through, and an error page would take the place in the list with it.

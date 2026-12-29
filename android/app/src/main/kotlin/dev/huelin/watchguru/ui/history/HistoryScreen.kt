@@ -16,6 +16,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -84,6 +85,7 @@ private val DayFormat: DateTimeFormatter =
 @Composable
 fun HistoryScreen(
     onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val events by viewModel.events.collectAsStateWithLifecycle()
@@ -148,7 +150,10 @@ fun HistoryScreen(
             onRefresh = viewModel::refresh,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
+            val narrowed by viewModel.narrowed.collectAsStateWithLifecycle()
+            // Narrowed to nothing is still a list with its filters on top.
             val content = events.contentOrNull()
+                ?: emptyList<WatchEventResponse>().takeIf { narrowed && events !is UiState.Error }
             when {
                 content != null -> {
                     // Grouped before emitting, not while emitting. A `var lastDay`
@@ -185,6 +190,22 @@ fun HistoryScreen(
                                 onService = viewModel::setService,
                                 onRange = viewModel::setRange,
                             )
+                        }
+                        if (content.isEmpty()) {
+                            item(key = "none") {
+                                if (events is UiState.Loading) {
+                                    Box(Modifier.fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator()
+                                    }
+                                } else {
+                                    FullScreenMessage(
+                                        icon = Icons.Outlined.FilterAlt,
+                                        message = stringResource(R.string.empty_history_filtered),
+                                        actionLabel = stringResource(R.string.action_show_all),
+                                        onAction = viewModel::showAll,
+                                    )
+                                }
+                            }
                         }
                         days.forEach { day ->
                             // "What did I watch last October" is the question this
@@ -252,6 +273,8 @@ fun HistoryScreen(
                     FullScreenMessage(
                         icon = Icons.Outlined.History,
                         message = stringResource(R.string.empty_history),
+                        actionLabel = stringResource(R.string.action_find_something),
+                        onAction = onOpenSearch,
                     )
                 }
             }

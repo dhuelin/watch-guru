@@ -32,11 +32,20 @@ final class HomeModel {
     /// an episode that was just marked: the accidental rewatch again.
     private var loadGeneration = 0
 
+    /// Up Next has answered, with nothing: also while it is asked again.
+    var nothingOnTheGo: Bool {
+        if case .empty = state { return true }
+        return state.value?.isEmpty == true
+    }
+
     func load() async {
         loadGeneration += 1
         let generation = loadGeneration
         let before = state
-        let previous = state.value
+        // The empty screen stays while it is read again, as the cards do: it
+        // has a shelf to scroll and a sheet to open (#416), and this runs on
+        // its own every few minutes.
+        let previous = nothingOnTheGo ? [] : state.value
         if let previous {
             state = .refreshing(previous)
         } else {

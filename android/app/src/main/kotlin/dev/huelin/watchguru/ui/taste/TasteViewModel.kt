@@ -48,7 +48,12 @@ class TasteViewModel @Inject constructor(
     private val analytics: Analytics,
 ) : ViewModel() {
 
-    data class Swiped(val card: TasteCard, val verdict: TasteVerdict)
+    /** @param stillWatching a series marked as watched that is in progress, so that Up Next keeps it */
+    data class Swiped(val card: TasteCard, val verdict: TasteVerdict, val stillWatching: Boolean = false) {
+        /** A series somebody has seen: the summary asks whether they still watch it. */
+        val watchedSeries: Boolean
+            get() = verdict == TasteVerdict.SEEN && card.titleType != TasteCard.TitleType.MOVIE
+    }
 
     private val _open = MutableStateFlow(false)
     val open: StateFlow<Boolean> = _open.asStateFlow()
@@ -239,8 +244,19 @@ class TasteViewModel @Inject constructor(
     fun markStillWatching() {
         val last = _history.value.lastOrNull() ?: return
         if (!_canMarkStillWatching.value || last.verdict != TasteVerdict.SEEN) return
-        _canMarkStillWatching.value = false
-        send(last.card, TasteVerdict.SEEN, stillWatching = true)
+        setStillWatching(key(last.card), true)
+    }
+
+    /**
+     * The same from the summary, for any series of this sitting, and back
+     * (#416): the offer under the card goes with the next swipe.
+     */
+    fun setStillWatching(cardKey: String, on: Boolean) {
+        val swiped = _history.value.firstOrNull { key(it.card) == cardKey && it.watchedSeries } ?: return
+        if (swiped.stillWatching == on) return
+        _history.value = _history.value.map { if (it === swiped) it.copy(stillWatching = on) else it }
+        if (_history.value.lastOrNull()?.let { key(it.card) } == cardKey) _canMarkStillWatching.value = !on
+        send(swiped.card, TasteVerdict.SEEN, stillWatching = on)
     }
 
     private fun send(card: TasteCard, verdict: TasteVerdict, stillWatching: Boolean?) {
@@ -332,13 +348,15 @@ class TasteViewModel @Inject constructor(
     fun close(skipped: Boolean) {
         viewModelScope.launch {
             queue?.join()
+            // Screens that list the library reload: the deck just changed it.
+            // Not before its last answers have arrived, or an empty Up Next
+            // would stay empty.
+            profileEvents.profileChanged()
             repository.finish()
         }
         // The consent form comes after a new account's setup (#418).
         analytics.logOnceConsented(if (skipped) UsageEvent.TASTE_SETUP_SKIPPED else UsageEvent.TASTE_SETUP_FINISHED)
         _open.value = false
-        // Screens that list the library reload: the deck just changed it.
-        profileEvents.profileChanged()
     }
 
     private fun enqueue(work: suspend () -> Unit) {

@@ -91,11 +91,12 @@ fun ComingUpContent(
     layout: ComingUpLayout,
     window: ClosedRange<LocalDate>,
     onOpen: (ComingUpGroup) -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
     when (layout) {
-        ComingUpLayout.LIST -> ComingUpList(byDay, today, onOpen, modifier)
+        ComingUpLayout.LIST -> ComingUpList(byDay, today, onOpen, onOpenSearch, modifier)
         ComingUpLayout.WEEK -> ComingUpWeek(byDay, today, window, onOpen, modifier)
         ComingUpLayout.MONTH -> ComingUpMonth(byDay, today, window, onOpen, modifier)
     }
@@ -108,6 +109,7 @@ private fun ComingUpList(
     byDay: Map<LocalDate, List<ComingUpGroup>>,
     today: LocalDate,
     onOpen: (ComingUpGroup) -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier,
 ) {
     val upcoming = byDay.filterKeys { !it.isBefore(today) }
@@ -115,6 +117,8 @@ private fun ComingUpList(
         FullScreenMessage(
             icon = Icons.Outlined.Event,
             message = stringResource(R.string.coming_up_empty),
+            actionLabel = stringResource(R.string.action_find_something),
+            onAction = onOpenSearch,
             modifier = modifier,
         )
         return

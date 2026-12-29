@@ -41,10 +41,14 @@
     <string name="action_ok">OK</string>
 
     <string name="empty_up_next">Nada en curso. Empieza una serie y aparecerá aquí.</string>
+    <string name="action_find_something">Buscar algo para ver</string>
+    <string name="start_from_watchlist">Empieza algo de tus pendientes</string>
     <string name="title_history">Historial</string>
     <string name="empty_history">Todavía no has visto nada. Al marcar un episodio, aparecerá aquí.</string>
+    <string name="empty_history_filtered">Ningún visionado coincide con esa búsqueda.</string>
     <string name="action_view_history">Historial de visionado</string>
     <string name="empty_library">Todavía no sigues nada. Busca una película o serie para empezar.</string>
+    <string name="empty_library_status">Todavía no hay nada con este estado.</string>
     <string name="empty_search">No hay resultados para \"%1$s\".</string>
     <string name="search_hint">Buscar películas y series</string>
     <string name="search_prompt">Busca algo para ver.</string>
@@ -887,6 +891,8 @@
     <string name="taste_stamp_want">PENDIENTE</string>
     <string name="taste_summary_title">Tu biblioteca está lista</string>
     <string name="taste_summary_line">Te gusta %1$s.</string>
+    <string name="taste_still_title">¿Todavía ves alguna de estas?</string>
+    <string name="taste_still_body">Toca las que tienes a medias y pasarán a A continuación. Ábrelas allí para marcar por dónde vas.</string>
     <string name="taste_count_seen">Visto</string>
     <string name="taste_count_want">Pendientes</string>
     <string name="taste_top_genres">Tus géneros favoritos</string>

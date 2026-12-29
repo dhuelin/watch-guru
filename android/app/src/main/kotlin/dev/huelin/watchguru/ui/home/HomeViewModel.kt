@@ -128,7 +128,10 @@ class HomeViewModel @Inject constructor(
         loading = viewModelScope.launch {
             // Content shown so far stays, also when this cancelled a refresh
             // still in flight, so overlapping reloads never flash the skeleton.
+            // So does the empty screen: it has a shelf to scroll and a dialog
+            // to open (#416), and this runs on its own every few minutes.
             val previous = _upNext.value.contentOrNull()
+                ?: emptyList<UpNextResponse>().takeIf { _upNext.value is UiState.Empty }
             _upNext.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
             val result = if (previous == null) retryingFirstLoad { repository.upNext() } else repository.upNext()
             _upNext.value = when (result) {

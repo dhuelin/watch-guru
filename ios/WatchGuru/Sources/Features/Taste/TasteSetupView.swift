@@ -368,6 +368,8 @@ private struct TasteSummaryStep: View {
                             .padding(.top, 8)
                     }
 
+                    stillWatching
+
                     if let profile = model.profile {
                         Text("So far")
                             .font(.footnote.weight(.semibold))
@@ -424,6 +426,53 @@ private struct TasteSummaryStep: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
         .frame(maxWidth: 560)
+    }
+
+    /// The series marked as watched, to pick the ones still being watched
+    /// (#416): those go to Up Next, which would otherwise be empty after the
+    /// setup.
+    @ViewBuilder
+    private var stillWatching: some View {
+        let series = model.history.filter(\.isWatchedSeries)
+        if !series.isEmpty {
+            Text("Still watching any of these?")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 26)
+            Text("Tap the ones you're in the middle of and they go to Up Next. Open one there to mark how far you are.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .padding(.top, 4)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(series) { swiped in
+                        Button {
+                            model.setStillWatching(swiped.id, !swiped.stillWatching)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                PosterView(url: swiped.card.posterUrl.flatMap(URL.init(string:)),
+                                           title: swiped.card.title)
+                                    .overlay(alignment: .topTrailing) {
+                                        SelectionMark(isSelected: swiped.stillWatching, onArtwork: true)
+                                            .padding(6)
+                                    }
+                                    .accessibilityHidden(true)
+                                Text(verbatim: swiped.card.title)
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    .lineLimit(2)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .frame(width: 96)
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(swiped.stillWatching ? .isSelected : [])
+                        .sensoryFeedback(.selection, trigger: swiped.stillWatching)
+                    }
+                }
+            }
+            .padding(.top, 12)
+        }
     }
 
     /// "You like crime, sci-fi and comedy."

@@ -18,10 +18,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarViewWeek
@@ -83,7 +80,6 @@ import dev.huelin.watchguru.api.models.MonthlyWrapResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.ui.components.CheckCircleButton
 import dev.huelin.watchguru.ui.components.ErrorView
-import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.PullScrollable
@@ -113,6 +109,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun HomeScreen(
     onOpenTitle: (TitleId) -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
     comingUpViewModel: ComingUpViewModel = hiltViewModel(),
 ) {
@@ -223,6 +220,7 @@ fun HomeScreen(
                         layout = layout,
                         window = window,
                         onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
+                        onOpenSearch = onOpenSearch,
                         modifier = Modifier.fillMaxSize(),
                     )
                     comingUp is UiState.Error -> PullScrollable {
@@ -241,7 +239,8 @@ fun HomeScreen(
             onRefresh = viewModel::refresh,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            val content = upNext.contentOrNull()
+            // An empty list on its way to being read again is still empty.
+            val content = upNext.contentOrNull()?.takeIf { it.isNotEmpty() }
             when {
                 content != null -> UpNextShelves(
                     entries = content,
@@ -262,24 +261,17 @@ fun HomeScreen(
                     )
                 }
 
-                // Last month's wrap still shows with nothing on the go. It
-                // scrolls with the message rather than share a fixed
-                // screen height with it, so landscape and large text
-                // keep the Share button in reach.
-                else -> wrap?.let {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        MonthlyWrapCard(it, onDismiss = viewModel::dismissWrap, modifier = Modifier.padding(16.dp))
-                        FullScreenMessage(
-                            icon = Icons.Outlined.PlayCircle,
-                            message = stringResource(R.string.empty_up_next),
-                        )
-                    }
-                } ?: PullScrollable {
-                    FullScreenMessage(
-                        icon = Icons.Outlined.PlayCircle,
-                        message = stringResource(R.string.empty_up_next),
-                    )
-                }
+                else -> EmptyUpNext(
+                    onOpenTitle = onOpenTitle,
+                    onOpenSearch = onOpenSearch,
+                    onHistoryBrought = viewModel::refresh,
+                    // Last month's wrap still shows with nothing on the go.
+                    top = wrap?.let {
+                        {
+                            MonthlyWrapCard(it, onDismiss = viewModel::dismissWrap, modifier = Modifier.padding(16.dp))
+                        }
+                    },
+                )
             }
         }
     }

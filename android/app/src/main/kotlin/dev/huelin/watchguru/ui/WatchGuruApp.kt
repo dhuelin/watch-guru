@@ -54,7 +54,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
-import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import dev.huelin.watchguru.BuildConfig
@@ -64,6 +63,7 @@ import dev.huelin.watchguru.ads.AdsViewModel
 import dev.huelin.watchguru.analytics.AnalyticsViewModel
 import dev.huelin.watchguru.ui.navigation.TopLevelDestination
 import dev.huelin.watchguru.ui.navigation.WatchGuruNavHost
+import dev.huelin.watchguru.ui.navigation.openTab
 import dev.huelin.watchguru.ui.signin.AuthState
 import dev.huelin.watchguru.ui.social.FriendsBadgeViewModel
 import dev.huelin.watchguru.ui.signin.EmailSignInDialog
@@ -252,16 +252,7 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
                                         // is the opposite of what the tap asks for.
                                         navController.popBackStack(destination.rootRoute, inclusive = false)
                                     } else {
-                                        navController.navigate(destination.route) {
-                                            // Standard bottom-bar behaviour: switching
-                                            // tabs keeps each tab's own stack, and does
-                                            // not grow one long back stack across them.
-                                            popUpTo(navController.graph.findStartDestination().id) {
-                                                saveState = true
-                                            }
-                                            launchSingleTop = true
-                                            restoreState = true
-                                        }
+                                        navController.openTab(destination)
                                     }
                                 },
                                 icon = {

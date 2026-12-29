@@ -93,6 +93,7 @@ import dev.huelin.watchguru.ui.theme.style
 fun LibraryScreen(
     onOpenTitle: (TitleId) -> Unit,
     onOpenLists: () -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
@@ -257,10 +258,21 @@ fun LibraryScreen(
                                 actionLabel = stringResource(R.string.action_show_all),
                                 onAction = { viewModel.setAnimeOnly(false) },
                             )
+                        } else if (filter != null) {
+                            // Nor is it the library that is empty here, only
+                            // this status.
+                            FullScreenMessage(
+                                icon = Icons.Outlined.FilterAlt,
+                                message = stringResource(R.string.empty_library_status),
+                                actionLabel = stringResource(R.string.action_show_all),
+                                onAction = { viewModel.setFilter(null) },
+                            )
                         } else {
                             FullScreenMessage(
                                 icon = Icons.Outlined.VideoLibrary,
                                 message = stringResource(R.string.empty_library),
+                                actionLabel = stringResource(R.string.action_find_something),
+                                onAction = onOpenSearch,
                             )
                         }
                     }
