@@ -1,5 +1,7 @@
 package dev.huelin.watchguru.ui.detail
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -58,11 +60,14 @@ fun EpisodeDetailSheet(
     posterUrl: String?,
     onToggleWatched: () -> Unit,
     onDismiss: () -> Unit,
+    /** The screen's own sits under the sheet. */
+    snackbar: SnackbarHostState,
 ) {
     val haptics = LocalHapticFeedback.current
     ModalBottomSheet(onDismissRequest = onDismiss) {
         Column(
             modifier = Modifier
+                .weight(1f, fill = false)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
@@ -143,6 +148,7 @@ fun EpisodeDetailSheet(
                 },
             )
         }
+        SnackbarHost(snackbar)
     }
 }
 

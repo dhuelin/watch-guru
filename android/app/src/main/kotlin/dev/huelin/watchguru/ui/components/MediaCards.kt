@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.components
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -18,7 +19,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
@@ -133,6 +133,8 @@ fun Still(
  *   turns with the tap (#414): filled in a list, inverted on artwork, where it
  *   was filled already. A spinner here said "wait" about something the user
  *   was finished with.
+ * @param leaving the episode marked is still fading out: the tick stays with
+ *   it, so that it goes when the episode does and not before.
  */
 @Composable
 fun CheckCircleButton(
@@ -141,52 +143,53 @@ fun CheckCircleButton(
     label: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    leaving: Boolean = false,
 ) {
     val haptics = LocalHapticFeedback.current
     val watched = stringResource(R.string.status_completed)
-    val described = modifier.semantics {
-        contentDescription = label
-        if (done) stateDescription = watched
-    }
-    val mark = {
-        haptics.confirm()
-        onClick()
-    }
+    val ticked = done || leaving
     // A small bounce with the tap, as the ticks in Reminders and Tasks have.
     val scale by animateFloatAsState(
-        targetValue = if (done) 1.25f else 1f,
+        targetValue = if (ticked) 1.25f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
         label = "marked",
     )
-    val content: @Composable () -> Unit = {
+    // One button that changes its colours: one that made way for another
+    // would take TalkBack's focus with it, and "Watched" would not be heard.
+    val scheme = MaterialTheme.colorScheme
+    val container by animateColorAsState(
+        targetValue = when {
+            filled && ticked -> scheme.onPrimary
+            filled || ticked -> scheme.primary
+            else -> scheme.primary.copy(alpha = 0f)
+        },
+        label = "container",
+    )
+    val content by animateColorAsState(
+        targetValue = if (filled == ticked) scheme.primary else scheme.onPrimary,
+        label = "content",
+    )
+    OutlinedIconButton(
+        onClick = {
+            haptics.confirm()
+            onClick()
+        },
+        enabled = !ticked,
+        modifier = modifier
+            .semantics {
+                contentDescription = label
+                if (done) stateDescription = watched
+            }
+            .size(48.dp),
+        border = if (filled) null else BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.45f)),
+        colors = IconButtonDefaults.outlinedIconButtonColors(
+            containerColor = container,
+            contentColor = content,
+            disabledContainerColor = container,
+            disabledContentColor = content,
+        ),
+    ) {
         Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.scale(scale))
-    }
-    if (filled || done) {
-        val inverted = filled && done
-        IconButton(
-            onClick = mark,
-            enabled = !done,
-            modifier = described.size(48.dp),
-            colors = IconButtonDefaults.iconButtonColors(
-                containerColor = MaterialTheme.colorScheme.primary,
-                contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContainerColor =
-                    if (inverted) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.primary,
-                disabledContentColor =
-                    if (inverted) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onPrimary,
-            ),
-            content = content,
-        )
-    } else {
-        OutlinedIconButton(
-            onClick = mark,
-            modifier = described.size(48.dp),
-            border = BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.45f)),
-            colors = IconButtonDefaults.outlinedIconButtonColors(
-                contentColor = MaterialTheme.colorScheme.primary,
-            ),
-            content = content,
-        )
     }
 }
 

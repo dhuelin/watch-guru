@@ -88,10 +88,11 @@ data class TitlePage(
         when (mutation) {
             is PendingMutation.MarkEpisodeWatched ->
                 listOf(TitleChange.Episode(mutation.episodeId, watched = true)).takeIf { mutation.titleId == title.id }
-            // Names no title; one of another series is not found in the list.
-            is PendingMutation.UnmarkEpisode -> listOf(TitleChange.Episode(mutation.episodeId, watched = false))
+            // Names no title: about this one if the episode is in its list.
+            is PendingMutation.UnmarkEpisode ->
+                listOf(TitleChange.Episode(mutation.episodeId, watched = false)).takeIf { holds(mutation.episodeId) }
             is PendingMutation.MarkWatchedUpTo -> listOf(TitleChange.UpTo(mutation.episodeId))
-                .takeIf { mutation.titleId == null || mutation.titleId == title.id }
+                .takeIf { mutation.titleId?.let { it == title.id } ?: holds(mutation.episodeId) }
             is PendingMutation.MarkSeasonWatched ->
                 listOf(TitleChange.Season(mutation.seasonNumber)).takeIf { mutation.titleId == title.id }
             is PendingMutation.AddToLibrary -> listOf(TitleChange.Added).takeIf {
@@ -115,6 +116,8 @@ data class TitlePage(
         },
     )
 
+    private fun holds(episodeId: Long): Boolean = episodes().any { it.id == episodeId }
+
     private fun episodes(): List<EpisodeResponse> = seasons?.seasons.orEmpty().flatMap { it.episodes }
 
     private fun entry(change: (LibraryEntry) -> LibraryEntry): TitlePage =
@@ -135,12 +138,17 @@ data class TitlePage(
         val after = episodesChanged(setOf(episodeId)) { it.copy(watched = false, watchCount = 0) }
         if (episode.seasonNumber <= 0) return after
         val next = progress?.nextEpisodeId?.let { id -> episodes().firstOrNull { it.id == id } }
-        // The episode after the one watched last comes next. Which one that
-        // is now, only the server knows; unticking the last one ticked is
-        // what people do, and then it is the one just unticked.
+        // The episode after the one watched last comes next. Which one was
+        // watched last, only the server knows. Unticking the last one ticked
+        // is what people do, and then it is most likely the last one still
+        // ticked before it: E8 ticked by mistake after E1 to E3 and taken
+        // back leaves E4 next, not E8.
         val wasLast = after.mainRun().none { it.watched && it.isAfter(episode) && (next == null || next.isAfter(it)) } &&
             (next == null || next.isAfter(episode))
-        return if (wasLast) after.withNext(episode) else after
+        if (!wasLast) return after
+        val run = after.mainRun()
+        val latest = run.lastOrNull { it.watched && !it.isAfter(episode) }
+        return after.withNext(run.firstOrNull { !it.watched && (latest == null || it.isAfter(latest)) })
     }
 
     /** Applies [change] to the episodes named and moves the counts with them. */

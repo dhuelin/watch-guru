@@ -78,7 +78,7 @@ final class HomeModel {
                 // What was there before: cards, the empty message or the
                 // error. Never refreshing, which would leave a spinner on.
                 if let previous {
-                    state = .content(previous)
+                    state = Self.shown(previous, without: known)
                 } else {
                     state = before
                 }
@@ -86,13 +86,19 @@ final class HomeModel {
             }
             // A failed refresh keeps the cards on screen: this also runs
             // quietly every few minutes, and a blip on the network must not
-            // swap Up Next for an error page.
+            // swap Up Next for an error page. Without those marked since: a
+            // card that was live again on one of them would be tapped again.
             if let previous {
-                state = .content(previous)
+                state = Self.shown(previous, without: known)
             } else {
                 state = .failed(error)
             }
         }
+    }
+
+    private static func shown(_ entries: [UpNextResponse], without marked: Set<Int64>) -> ViewState<[UpNextResponse]> {
+        let left = entries.filter { !marked.contains($0.nextEpisodeId) }
+        return left.isEmpty ? .empty : .content(left)
     }
 
     /// Fetches last month's wrap in the first week of a month, unless that
@@ -132,10 +138,15 @@ final class HomeModel {
 
         let written = await offline.markEpisodeWatched(
             episodeId: episodeId, titleId: entry.titleId, source: source)
-        if case .failed = written {
+        if case .failed(let failure) = written {
             marking.remove(episodeId)
-            undo?.refused(UndoMessages.refused(entry.nextEpisodeCode)) { [weak self] in
-                await self?.markWatched(entry, source: source)
+            // Signed out meanwhile: nothing to tell whoever comes next.
+            guard failure != .unauthorised else { return }
+            undo?.refused(entry.nextEpisodeCode, of: entry.primaryTitle) { [weak self] in
+                // Only while the card still offers it: it may be watched by now.
+                guard let self,
+                      self.state.value?.contains(where: { $0.nextEpisodeId == episodeId }) == true else { return }
+                await self.markWatched(entry, source: source)
             }
             return
         }
@@ -157,10 +168,7 @@ final class HomeModel {
         // has just failed, takes its time; later reloads leave the episode
         // out for as long as its mark waits. The card comes back with the
         // next episode once the mark has been sent.
-        if let shown = state.value {
-            let left = shown.filter { $0.nextEpisodeId != episodeId }
-            state = left.isEmpty ? .empty : .content(left)
-        }
+        if let shown = state.value { state = Self.shown(shown, without: [episodeId]) }
         marking.remove(episodeId)
     }
 }

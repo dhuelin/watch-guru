@@ -103,6 +103,13 @@ struct TitlePageTests {
         #expect(page().with([.upTo(episodeId: 1)]) == page())
     }
 
+    @Test("a tick far ahead taken back offers the one after the last still ticked")
+    func farAheadTakenBack() {
+        let after = page(watched: [101])
+            .with([.episode(id: 201, watched: true), .episode(id: 201, watched: false)])
+        #expect(after.progress?.nextEpisodeId == 102)
+    }
+
     @Test("a season ticks what has aired of it")
     func wholeSeason() {
         let after = page().with([.season(2)])

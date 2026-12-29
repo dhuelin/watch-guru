@@ -16,6 +16,14 @@ enum TitleChange: Equatable, Sendable {
     case rating(Int?)
     case added
     case removed
+
+    /// Whether it is about the library entry, rather than the episodes.
+    var changesEntry: Bool {
+        switch self {
+        case .status, .rating, .added, .removed: true
+        case .episode, .upTo, .season: false
+        }
+    }
 }
 
 /// What the title screen knows about one title.
@@ -86,10 +94,10 @@ struct TitlePage: Equatable, Sendable {
         case .markEpisodeWatched(_, let episodeId, let titleId, _, _):
             return titleId == title.id ? [.episode(id: episodeId, watched: true)] : []
         case .unmarkEpisode(_, let episodeId):
-            // Names no title; one of another series is not found in the list.
-            return [.episode(id: episodeId, watched: false)]
+            // Names no title: about this one if the episode is in its list.
+            return holds(episodeId) ? [.episode(id: episodeId, watched: false)] : []
         case .markWatchedUpTo(_, let episodeId, let titleId):
-            return titleId == nil || titleId == title.id ? [.upTo(episodeId: episodeId)] : []
+            return titleId.map { $0 == title.id } ?? holds(episodeId) ? [.upTo(episodeId: episodeId)] : []
         case .markSeasonWatched(_, let titleId, let seasonNumber):
             return titleId == title.id ? [.season(seasonNumber)] : []
         case .addToLibrary(_, let providerId, let titleType, _, _):
@@ -112,6 +120,8 @@ struct TitlePage: Equatable, Sendable {
     }
 
     // MARK: - Episodes
+
+    private func holds(_ id: Int64) -> Bool { episodes.contains { $0.id == id } }
 
     private var episodes: [EpisodeResponse] { (seasons?.seasons ?? []).flatMap(\.episodes) }
 
@@ -144,15 +154,22 @@ struct TitlePage: Equatable, Sendable {
         }
         guard episode.seasonNumber > 0 else { return }
         let shown = progress?.nextEpisodeId.flatMap { id in episodes.first { $0.id == id } }
-        // The episode after the one watched last comes next. Which one that
-        // is now, only the server knows; unticking the last one ticked is
-        // what people do, and then it is the one just unticked.
+        // The episode after the one watched last comes next. Which one was
+        // watched last, only the server knows. Unticking the last one ticked
+        // is what people do, and then it is most likely the last one still
+        // ticked before it: E8 ticked by mistake after E1 to E3 and taken
+        // back leaves E4 next, not E8.
         if let shown, !Self.comes(shown, after: episode) { return }
         let laterOneWatched = mainRun.contains { other in
             other.watched && Self.comes(other, after: episode)
                 && (shown.map { Self.comes($0, after: other) } ?? true)
         }
-        if !laterOneWatched { setNext(episode) }
+        guard !laterOneWatched else { return }
+        let run = mainRun
+        let latest = run.last { $0.watched && !Self.comes($0, after: episode) }
+        setNext(run.first { other in
+            !other.watched && (latest.map { Self.comes(other, after: $0) } ?? true)
+        })
     }
 
     /// Applies `edit` to the episodes named and moves the counts with them.

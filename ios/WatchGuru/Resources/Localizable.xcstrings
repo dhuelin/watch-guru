@@ -305,37 +305,37 @@
         }
       }
     },
-    "%@ couldn't be saved." : {
+    "%@ You can try again." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ couldn't be saved."
+            "value" : "%@ You can try again."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ konnte nicht gespeichert werden."
+            "value" : "%@ Du kannst es noch einmal versuchen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo guardar %@."
+            "value" : "%@ Puedes intentarlo de nuevo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible d'enregistrer %@."
+            "value" : "%@ Vous pouvez réessayer."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível salvar %@."
+            "value" : "%@ Você pode tentar de novo."
           }
         }
       }
@@ -37096,37 +37096,72 @@
         }
       }
     },
-    "Your change couldn't be saved." : {
+    "Your change could not be applied." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Your change couldn't be saved."
+            "value" : "Your change could not be applied."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Änderung konnte nicht gespeichert werden."
+            "value" : "Deine Änderung konnte nicht übernommen werden."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No se pudo guardar el cambio."
+            "value" : "Tu cambio no se pudo aplicar."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible d'enregistrer votre modification."
+            "value" : "Votre modification n'a pas pu être appliquée."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não foi possível salvar a alteração."
+            "value" : "Sua alteração não pôde ser aplicada."
+          }
+        }
+      }
+    },
+    "Your change to %@ could not be applied." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your change to %@ could not be applied."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderung an %@ konnte nicht übernommen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cambio en %@ no se pudo aplicar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre modification de %@ n'a pas pu être appliquée."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua alteração em %@ não pôde ser aplicada."
           }
         }
       }

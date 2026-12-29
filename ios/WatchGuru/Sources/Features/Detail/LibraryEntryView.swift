@@ -95,6 +95,8 @@ struct LibraryEntryView: View {
         HStack {
             Label("Your rating", systemImage: "star")
                 .font(.subheadline)
+                // The menu says it too, with what it is out of.
+                .accessibilityHidden(true)
             Spacer()
             Picker("Your rating", selection: Binding(
                 get: { current },

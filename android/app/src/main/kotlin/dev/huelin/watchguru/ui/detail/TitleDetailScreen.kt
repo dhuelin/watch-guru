@@ -67,15 +67,17 @@ import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.RefusedSnackbar
+import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.TitleDetailSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.confirm
-import dev.huelin.watchguru.ui.components.refuse
 import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.lists.AddToListAction
 import dev.huelin.watchguru.ui.social.RecommendAction
 import dev.huelin.watchguru.ui.social.FriendsWatched
 import dev.huelin.watchguru.ui.social.TitleQuizzes
+import dev.huelin.watchguru.ui.sync.OnNetworkReturn
 import java.time.LocalDate
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
@@ -144,37 +146,26 @@ fun TitleDetailScreen(
         }
     }
 
-    // Refused by the server: the screen has gone back to what it was, and
-    // that needs saying (#414), before whatever else the snackbar was asking.
-    val haptics = LocalHapticFeedback.current
-    val refusedMessage = refused?.let {
-        val episode = it.episode
-        if (episode == null) {
-            stringResource(R.string.change_refused)
-        } else {
-            stringResource(R.string.change_refused_episode, EpisodePlace.short(episode, LocalResources.current))
-        }
+    RefusedSnackbar(refused, snackbar, onTold = viewModel::refusalShown)
+
+    // What could not be read in a tunnel is read on the way out of it.
+    ReloadOnReturn(viewModel::makeUpForReads)
+    OnNetworkReturn(viewModel::makeUpForReads)
+
+    // The last copy seen stays as a fallback, so a season list that fails to
+    // reload does not make the sheet vanish under the user's finger.
+    var lastOpenEpisode by remember { mutableStateOf<EpisodeResponse?>(null) }
+    val openEpisode = openEpisodeId?.let { id ->
+        seasons?.seasons.orEmpty().asSequence().flatMap { it.episodes }.firstOrNull { it.id == id }
+            ?: lastOpenEpisode?.takeIf { it.id == id }
     }
-    val retryLabel = stringResource(R.string.action_retry)
-    LaunchedEffect(refused) {
-        val told = refused ?: return@LaunchedEffect
-        try {
-            haptics.refuse()
-            snackbar.currentSnackbarData?.dismiss()
-            val result = snackbar.showSnackbar(
-                message = refusedMessage.orEmpty(),
-                actionLabel = retryLabel,
-                withDismissAction = true,
-                duration = SnackbarDuration.Long,
-            )
-            if (result == SnackbarResult.ActionPerformed) told.retry()
-        } finally {
-            viewModel.refusalShown(told)
-        }
-    }
+    LaunchedEffect(openEpisode) { if (openEpisode != null) lastOpenEpisode = openEpisode }
+    val openTitle = (title as? UiState.Content)?.value
+    val sheetOpen = (openEpisode != null && openTitle != null) || loggedEpisode != null
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        // An open sheet covers this one, and shows the message itself.
+        snackbarHost = { if (!sheetOpen) SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text((title as? UiState.Content)?.value?.primaryTitle.orEmpty()) },
@@ -253,15 +244,6 @@ fun TitleDetailScreen(
         }
     }
 
-    // The last copy seen stays as a fallback, so a season list that fails to
-    // reload does not make the sheet vanish under the user's finger.
-    var lastOpenEpisode by remember { mutableStateOf<EpisodeResponse?>(null) }
-    val openEpisode = openEpisodeId?.let { id ->
-        seasons?.seasons.orEmpty().asSequence().flatMap { it.episodes }.firstOrNull { it.id == id }
-            ?: lastOpenEpisode?.takeIf { it.id == id }
-    }
-    LaunchedEffect(openEpisode) { if (openEpisode != null) lastOpenEpisode = openEpisode }
-    val openTitle = (title as? UiState.Content)?.value
     if (openEpisode != null && openTitle != null) {
         EpisodeDetailSheet(
             episode = openEpisode,
@@ -269,6 +251,7 @@ fun TitleDetailScreen(
             posterUrl = openTitle.posterUrl,
             onToggleWatched = { viewModel.toggleEpisode(openEpisode.id, openEpisode.watched, offerCatchUp = false) },
             onDismiss = { openEpisodeId = null },
+            snackbar = snackbar,
         )
     }
 
@@ -281,6 +264,7 @@ fun TitleDetailScreen(
             onMarkNext = viewModel::markNextEpisodeWatched,
             onDismiss = viewModel::dismissLoggedEpisode,
             posterUrl = openTitle?.posterUrl,
+            snackbar = snackbar,
         )
     }
 }

@@ -96,6 +96,20 @@ class TitlePageTest {
         assertEquals(80, page.progress?.percentComplete)
     }
 
+    @Test
+    fun `a tick far ahead taken back offers the one after the last still ticked`() {
+        val page = page(watched = setOf(101))
+            .with(TitleChange.Episode(201, watched = true))
+            .with(TitleChange.Episode(201, watched = false))
+        assertEquals(102L, page.progress?.nextEpisodeId)
+    }
+
+    @Test
+    fun `unticking the only one offers the first`() {
+        val page = page(watched = setOf(103)).with(TitleChange.Episode(103, watched = false))
+        assertEquals(101L, page.progress?.nextEpisodeId)
+    }
+
     // MARK: - Many at once
 
     @Test

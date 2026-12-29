@@ -425,8 +425,8 @@
     <string name="cd_in_library">%1$s está na sua biblioteca</string>
     <string name="cd_add_title_to_library">Adicionar %1$s à sua biblioteca</string>
     <string name="title_up_next">A seguir</string>
-    <string name="change_refused">Não foi possível salvar a alteração.</string>
-    <string name="change_refused_episode">Não foi possível salvar %1$s.</string>
+    <string name="change_refused">Sua alteração não pôde ser aplicada.</string>
+    <string name="change_refused_episode">Sua alteração em %1$s não pôde ser aplicada.</string>
     <string name="snackbar_marked_watched">%1$s de %2$s marcado como assistido</string>
     <string name="action_undo">Desfazer</string>
     <string name="snackbar_entry_deleted">%1$s apagado do seu histórico</string>

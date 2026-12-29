@@ -1,9 +1,11 @@
 package dev.huelin.watchguru.ui.home
 
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.ExitTransition
 import android.content.res.Resources
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -93,6 +95,7 @@ import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
+import dev.huelin.watchguru.ui.components.RefusedSnackbar
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
@@ -131,6 +134,7 @@ fun HomeScreen(
     val wrap by viewModel.wrap.collectAsStateWithLifecycle()
     val lastMarked by viewModel.lastMarked.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
+    val refused by viewModel.refused.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -192,6 +196,7 @@ fun HomeScreen(
             viewModel.dismissFailure()
         }
     }
+    RefusedSnackbar(refused, snackbarHostState, onTold = viewModel::refusalShown)
 
     Scaffold(
         snackbarHost = { SnackbarHost(snackbarHostState) },
@@ -355,6 +360,9 @@ private fun LayoutMenu(layout: ComingUpLayout, onSelect: (ComingUpLayout) -> Uni
 /** How many series get a large card: enough to swipe through, few enough that the queue is in reach. */
 private const val HERO_COUNT = 5
 
+/** Slow enough to see one episode make way for the next. */
+private const val EPISODE_FADE_MILLIS = 350
+
 /** How often an open Up Next re-reads itself, to pick up server-side syncs. */
 private const val QUIET_REFRESH_MILLIS = 120_000L
 
@@ -464,15 +472,17 @@ private fun UpNextHeroCard(
             // The next episode fades in over the last one, so the change is
             // seen: the same series on a card that merely blinked read as
             // nothing having happened (#414).
-            AnimatedContent(
-                targetState = entry,
+            val episode = updateTransition(entry, label = "next episode")
+            episode.AnimatedContent(
                 contentKey = { it.nextEpisodeId },
-                transitionSpec = { fadeIn() togetherWith fadeOut() },
-                label = "next episode",
+                transitionSpec = {
+                    fadeIn(tween(EPISODE_FADE_MILLIS)) togetherWith ExitTransition.KeepUntilTransitionsFinished
+                },
             ) { shown -> HeroEpisode(shown) }
             CheckCircleButton(
                 filled = true,
                 done = done,
+                leaving = episode.currentState.nextEpisodeId != episode.targetState.nextEpisodeId,
                 label = markLabel,
                 onClick = onMarkWatched,
                 modifier = Modifier

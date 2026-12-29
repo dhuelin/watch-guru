@@ -24,6 +24,7 @@ import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.offline.PendingMutation
 import dev.huelin.watchguru.data.valueOrNull
+import dev.huelin.watchguru.ui.components.Refused
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.Routes
@@ -136,7 +137,7 @@ class TitleDetailViewModel @Inject constructor(
         WAITING,
     }
 
-    /** A change the server refused, until the user has been told. */
+    /** What the server refused, until the user has been told. */
     private val _refused = MutableStateFlow<Refused?>(null)
     val refused: StateFlow<Refused?> = _refused.asStateFlow()
 
@@ -158,6 +159,9 @@ class TitleDetailViewModel @Inject constructor(
     /** Whether something shown here waits in the queue. */
     private var waits = false
 
+    /** Whether the screens behind this one show something older. */
+    private var untold = false
+
     /**
      * The read in flight, so a newer one can cancel it.
      *
@@ -173,6 +177,9 @@ class TitleDetailViewModel @Inject constructor(
 
     /** How much has to be read again; kept until a read has worked. */
     private var owed = Read.NOTHING
+
+    /** Whether the queue sent something of this title during [reading]. */
+    private var overtaken = false
 
     private enum class Read { NOTHING, WATCHED, EVERYTHING }
 
@@ -193,12 +200,25 @@ class TitleDetailViewModel @Inject constructor(
         }
 
         // What waited has been sent, or given up: the server's word again.
+        // Only what is about this title: a change to another one that keeps
+        // failing says nothing about this screen.
         viewModelScope.launch {
-            offline.pending.collect { count -> if (count == 0 && waits) load() }
+            offline.pending.collect { if (waits && said?.changesIn(offline.waiting()).isNullOrEmpty()) load() }
         }
     }
 
     fun load() = read(Read.EVERYTHING)
+
+    /**
+     * The app is back in front, or the connection is back: whatever could not
+     * be read before is read now.
+     *
+     * Without this, a title whose reload was lost in a tunnel stayed on what
+     * the app had worked out for itself until the screen was left.
+     */
+    fun makeUpForReads() {
+        if (owed != Read.NOTHING) read(owed)
+    }
 
     /**
      * Reads what the server has, once every change made here is settled: an
@@ -215,9 +235,11 @@ class TitleDetailViewModel @Inject constructor(
         inHand = now
         owed = Read.NOTHING
         reading = viewModelScope.launch {
+            overtaken = false
             val done = if (said == null) readFirst() else readAgain(now == Read.EVERYTHING)
             if (!done) owed = maxOf(owed, now)
             inHand = Read.NOTHING
+            if (done && overtaken) read(Read.EVERYTHING)
         }
     }
 
@@ -236,9 +258,10 @@ class TitleDetailViewModel @Inject constructor(
         if (!title.isSeries) return true
         val progress = repository.progress(titleId).valueOrNull()
         take(TitlePage(title, progress), waiting, made = 0)
-        take(TitlePage(title, progress, repository.seasons(titleId).valueOrNull()), waiting, made = 0)
+        val seasons = repository.seasons(titleId).valueOrNull()
+        take(TitlePage(title, progress, seasons), waiting, made = 0)
         refreshNotification()
-        return true
+        return progress != null && seasons != null
     }
 
     /**
@@ -278,7 +301,8 @@ class TitleDetailViewModel @Inject constructor(
      * Takes over what the server said.
      *
      * @param waiting what the queue held when it was asked. It may have been
-     *   sent meanwhile, too late for this answer.
+     *   sent meanwhile, too late for this answer or not: it is laid over it,
+     *   and the server asked once more.
      * @param made how many of [kept] had been settled when it was asked: the
      *   answer knows those, unless they wait in the queue.
      */
@@ -287,7 +311,9 @@ class TitleDetailViewModel @Inject constructor(
         // By what they say, not by id: the queue uses an id again once it
         // has been empty.
         val queued = page.changesIn((waiting + still).distinct())
-        waits = page.changesIn(still).isNotEmpty()
+        val here = page.changesIn(still)
+        waits = here.isNotEmpty()
+        if (page.changesIn(waiting).any { it !in here }) overtaken = true
         said = page
         kept = queued + kept.drop(made)
         show()
@@ -330,7 +356,7 @@ class TitleDetailViewModel @Inject constructor(
      *
      * @param episode the episode it is about, for the message if it is refused
      * @param owes what to read once the server has it
-     * @param retry does the same again
+     * @param retry does the same again, if it is still to be done
      */
     private suspend fun make(
         change: TitleChange,
@@ -348,22 +374,39 @@ class TitleDetailViewModel @Inject constructor(
             OfflineRepository.Written.Sent -> kept = kept + change
             OfflineRepository.Written.Queued -> {
                 kept = kept + change
-                waits = true
+                // Unless the queue has been sent in the meantime.
+                waits = said?.changesIn(offline.waiting()).orEmpty().isNotEmpty()
             }
-            is OfflineRepository.Written.Failed -> _refused.value = Refused(written.failure, episode, retry)
+            is OfflineRepository.Written.Failed -> refuse(Refused(episode, retry = retry))
         }
         show()
-        if (written !is OfflineRepository.Written.Failed) libraryChanged()
+        if (written !is OfflineRepository.Written.Failed) untold = true
+        // Once for a run of ticks: each time reloads Up Next and the Library.
+        if (untold && underway.isEmpty()) libraryChanged()
         // After a refusal too: a server that failed half-way may have taken
         // the change all the same. Not for one that waits: it is read once
         // the queue has been sent.
-        if (written != OfflineRepository.Written.Queued) read(owes) else if (owed != Read.NOTHING) read(owed)
+        if (written != OfflineRepository.Written.Queued || !waits) read(owes) else makeUpForReads()
         return written
+    }
+
+    private fun refuse(refused: Refused) {
+        _refused.value = refused.after(_refused.value)
     }
 
     /** The user has been told. */
     fun refusalShown(refused: Refused) {
         if (_refused.value === refused) _refused.value = null
+    }
+
+    /**
+     * Whether an episode is ticked, for a retry: the server may have taken
+     * the change it refused, and the user may have made it again by hand. A
+     * second mark would then be a second viewing.
+     */
+    private fun ticked(episodeId: Long): Boolean {
+        val shown = _seasons.value ?: return _progress.value?.nextEpisodeId != episodeId
+        return shown.seasons.any { season -> season.episodes.any { it.id == episodeId && it.watched } }
     }
 
     /**
@@ -401,7 +444,7 @@ class TitleDetailViewModel @Inject constructor(
                 // itself looks broken.
                 is ApiResult.Failure -> {
                     _notifyNewEpisodes.value = previous
-                    _refused.value = Refused(result) { setNotifyNewEpisodes(on) }
+                    refuse(Refused { setNotifyNewEpisodes(on) })
                 }
             }
         }
@@ -423,7 +466,9 @@ class TitleDetailViewModel @Inject constructor(
                 TitleChange.Episode(episodeId, watched = !currentlyWatched),
                 owes = Read.WATCHED,
                 episode = episode?.code,
-                retry = { toggleEpisode(episodeId, currentlyWatched, offerCatchUp) },
+                retry = {
+                    if (ticked(episodeId) == currentlyWatched) toggleEpisode(episodeId, currentlyWatched, offerCatchUp)
+                },
             ) {
                 if (currentlyWatched) {
                     offline.unmarkEpisode(episodeId, counted = true)
@@ -431,7 +476,7 @@ class TitleDetailViewModel @Inject constructor(
                     offline.markEpisodeWatched(episodeId, titleId, UsageEvent.EpisodeSource.DETAILS)
                 }
             }
-            // Not from the episode sheet: the snackbar would sit hidden under it.
+            // Not from the episode sheet, which is about the one episode.
             if (written !is OfflineRepository.Written.Failed && offerCatchUp && episode != null && earlier > 0) {
                 _catchUpOffer.value = CatchUpOffer(episodeId = episode.id, code = episode.code, earlier = earlier)
             }
@@ -570,15 +615,15 @@ class TitleDetailViewModel @Inject constructor(
     }
 
     fun removeFromLibrary(itemId: Long) {
-        val shown = _title.value.contentOrNull()
+        val shown = _title.value.contentOrNull() ?: return
         // Removed already, and the button has not gone yet.
-        if (shown?.library == null) return
+        val library = shown.library ?: return
         viewModelScope.launch {
             make(TitleChange.Removed, owes = Read.EVERYTHING, retry = { removeFromLibrary(itemId) }) {
                 offline.removeFromLibrary(
                     itemId,
                     UsageEvent.MediaType.of(shown.titleType.value),
-                    wasOnWatchlist = shown.library.status == LibraryEntry.Status.WATCHLIST,
+                    wasOnWatchlist = library.status == LibraryEntry.Status.WATCHLIST,
                 )
             }
         }
@@ -609,6 +654,12 @@ class TitleDetailViewModel @Inject constructor(
     fun markNextEpisodeWatched() {
         val progress = _progress.value ?: return
         val next = progress.nextEpisodeId ?: return
+        // Read before the mark: with it progress moves on to the episode
+        // after this one.
+        logEpisode(next, progress.nextEpisodeCode, progress.nextEpisodeName)
+    }
+
+    private fun logEpisode(next: Long, code: String?, name: String?) {
         if (_marking.value) return
         _catchUpOffer.value = null
 
@@ -617,16 +668,12 @@ class TitleDetailViewModel @Inject constructor(
             // The rating on the sheet has its own busy state, so it answers
             // throughout.
             _marking.value = true
-            // Read before the mark: with it progress moves on to the episode
-            // after this one.
-            val code = progress.nextEpisodeCode
-            val name = progress.nextEpisodeName
             val written = make(
                 TitleChange.Episode(next, watched = true),
                 owes = Read.WATCHED,
                 episode = code,
-                // The button names this episode again after a refusal.
-                retry = ::markNextEpisodeWatched,
+                // This episode, not whichever is next by then.
+                retry = { if (!ticked(next)) logEpisode(next, code, name) },
             ) { offline.markEpisodeWatched(next, titleId, UsageEvent.EpisodeSource.DETAILS) }
             _marking.value = false
             if (written is OfflineRepository.Written.Failed) return@launch
@@ -754,15 +801,15 @@ class TitleDetailViewModel @Inject constructor(
      * just added, finished or removed here kept its old row there until a
      * pull to refresh.
      */
-    private fun libraryChanged() = profileEvents.watchesChanged()
+    private fun libraryChanged() {
+        untold = false
+        profileEvents.watchesChanged()
+    }
 
-    /**
-     * A change the server would not take; the screen shows what it did before.
-     *
-     * @param episode the code of the one episode it was about, or null
-     * @param retry makes the same change again
-     */
-    class Refused(val failure: ApiResult.Failure, val episode: String? = null, val retry: () -> Unit)
+    /** Left in the middle of a run of ticks: said now rather than not at all. */
+    override fun onCleared() {
+        if (untold || underway.isNotEmpty()) libraryChanged()
+    }
 
     /** An episode just ticked, and how many before it are still unwatched. */
     data class CatchUpOffer(val episodeId: Long, val code: String, val earlier: Int)

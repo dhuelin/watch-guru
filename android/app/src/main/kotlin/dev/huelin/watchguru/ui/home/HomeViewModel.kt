@@ -12,6 +12,7 @@ import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.WrapStore
 import dev.huelin.watchguru.data.retryingFirstLoad
+import dev.huelin.watchguru.ui.components.Refused
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.Job
@@ -85,7 +86,11 @@ class HomeViewModel @Inject constructor(
     private val _lastMarked = MutableStateFlow<Marked?>(null)
     val lastMarked: StateFlow<Marked?> = _lastMarked.asStateFlow()
 
-    /** A mark or an undo that the server refused, for a one-off snackbar. */
+    /** A mark the server refused, until the user has been told. */
+    private val _refused = MutableStateFlow<Refused?>(null)
+    val refused: StateFlow<Refused?> = _refused.asStateFlow()
+
+    /** An undo that did not work, for a one-off snackbar. */
     private val _failure = MutableStateFlow<ApiResult.Failure?>(null)
     val failure: StateFlow<ApiResult.Failure?> = _failure.asStateFlow()
 
@@ -173,6 +178,9 @@ class HomeViewModel @Inject constructor(
                     eventId?.let { _lastMarked.value = Marked(it, entry.nextEpisodeCode, entry.primaryTitle) }
                     refresh()
                     awaitRefresh()
+                    // Still there only if the reload failed: a card that was
+                    // live again on it would be tapped again (#414).
+                    takeAway(episode)
                 }
                 // Queued counts as done from here: it is stored and it will be
                 // sent. The card goes (#412): one that stayed was tapped again
@@ -182,14 +190,25 @@ class HomeViewModel @Inject constructor(
                 // reloads leave the episode out for as long as its mark waits.
                 // The card comes back with the next episode once the mark has
                 // been sent. No undo: there is no server entry yet to take back.
-                OfflineRepository.Written.Queued -> _upNext.value.contentOrNull()?.let { shown ->
-                    val left = shown.filterNot { it.nextEpisodeId == entry.nextEpisodeId }
-                    _upNext.value = if (left.isEmpty()) UiState.Empty else UiState.Content(left)
-                }
-                is OfflineRepository.Written.Failed -> _failure.value = written.failure
+                OfflineRepository.Written.Queued -> takeAway(episode)
+                is OfflineRepository.Written.Failed -> _refused.value =
+                    Refused(entry.nextEpisodeCode, entry.primaryTitle) { markAgain(entry, source) }.after(_refused.value)
             }
             _marking.value = _marking.value - episode
         }
+    }
+
+    /** Only while the card still offers the episode: it may be watched by now. */
+    private fun markAgain(entry: UpNextResponse, source: UsageEvent.EpisodeSource) {
+        val shown = _upNext.value.contentOrNull().orEmpty()
+        if (shown.any { it.nextEpisodeId == entry.nextEpisodeId }) markWatched(entry, source)
+    }
+
+    private fun takeAway(episode: Long) {
+        val shown = _upNext.value.contentOrNull() ?: return
+        val left = shown.filterNot { it.nextEpisodeId == episode }
+        if (left.size == shown.size) return
+        _upNext.value = if (left.isEmpty()) UiState.Empty else UiState.Content(left)
     }
 
     /** Until no reload is under way, whichever one took over from another. */
@@ -222,6 +241,11 @@ class HomeViewModel @Inject constructor(
     /** The snackbar has gone, by timeout or by swipe; the mark stands. */
     fun dismissLastMark() {
         _lastMarked.value = null
+    }
+
+    /** The user has been told. */
+    fun refusalShown(refused: Refused) {
+        if (_refused.value === refused) _refused.value = null
     }
 
     fun dismissFailure() {

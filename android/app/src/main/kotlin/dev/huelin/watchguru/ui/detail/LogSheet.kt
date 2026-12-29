@@ -1,5 +1,7 @@
 package dev.huelin.watchguru.ui.detail
 
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -120,6 +122,8 @@ fun LogSheet(
     onDismiss: () -> Unit,
     /** The title's poster, for the share card. */
     posterUrl: String? = null,
+    /** The screen's own sits under the sheet. */
+    snackbar: SnackbarHostState,
 ) {
     val sheetState = rememberBottomSheetState(
         initialValue = SheetValue.Hidden,
@@ -157,6 +161,7 @@ fun LogSheet(
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = sheetState) {
         Column(
             modifier = Modifier
+                .weight(1f, fill = false)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 24.dp)
@@ -193,6 +198,7 @@ fun LogSheet(
             }
             Actions(next = logged.next, marking = marking, onDone = close, onMarkNext = onMarkNext)
         }
+        SnackbarHost(snackbar)
     }
 }
 

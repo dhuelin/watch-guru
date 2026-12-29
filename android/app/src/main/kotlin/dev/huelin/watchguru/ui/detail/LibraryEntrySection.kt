@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.detail
 
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,10 +59,16 @@ fun LibraryEntrySection(
 
         val entry = title.library
         if (entry == null && adding != TitleDetailViewModel.Adding.NO) {
-            // Where it is going, before there is an entry to change (#413).
+            // Where it is going, before there is an entry to change (#413):
+            // it looks like the chip it becomes, and is no button yet.
             FilterChip(
                 selected = true,
+                enabled = false,
                 onClick = {},
+                colors = FilterChipDefaults.filterChipColors(
+                    disabledSelectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                    disabledLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                ),
                 label = { Text(stringResource(R.string.status_watchlist)) },
                 modifier = Modifier.padding(top = 8.dp),
             )

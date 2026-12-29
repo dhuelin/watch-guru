@@ -177,6 +177,139 @@ struct MarksAtOnceTests {
         #expect(model.seasons.ticked == [101, 102])
     }
 
+    @Test("a refused tick leaves the ones made after it, and stays on screen")
+    func refusedAmongOthers() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        server.answers { SeriesOnServer.marked($0) == 102 ? .status(422) : series.answer($0) }
+
+        let first = try row(102, on: model)
+        let second = try row(103, on: model)
+        await model.toggleEpisode(first)
+        await model.toggleEpisode(second)
+        await model.settled()
+        #expect(model.seasons.ticked == [101, 103])
+        // The undo of the second does not take the word about the first away.
+        #expect(undo.current?.message == UndoMessages.refused("S01E02"))
+        #expect(undo.current?.retry != nil)
+    }
+
+    @Test("several refusals are told as one, and Retry makes them all again")
+    func severalRefusals() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        server.answers { $0.line == StubServer.Path.mark ? .status(422) : series.answer($0) }
+        let first = try row(102, on: model)
+        let second = try row(103, on: model)
+        await model.toggleEpisode(first)
+        await model.toggleEpisode(second)
+        await model.settled()
+        let offer = try #require(undo.current)
+        #expect(offer.message == UndoMessages.refused(nil))
+
+        server.answers { series.answer($0) }
+        undo.hide(offer.id)
+        let retry = try #require(offer.retry)
+        await retry()
+        await model.settled()
+        #expect(model.seasons.ticked == [101, 102, 103])
+    }
+
+    @Test("Retry of the big button marks nothing when the server took it after all")
+    func retryOfWhatArrived() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        // Filed, and answered with an error.
+        server.answers { request in
+            let answer = series.answer(request)
+            return request.line == StubServer.Path.mark ? .status(500) : answer
+        }
+        await model.markNextEpisodeWatched()
+        await model.settled()
+        let offer = try #require(undo.current)
+        #expect(offer.message == UndoMessages.refused("S01E02"))
+        #expect(model.progress?.nextEpisodeId == 103)
+
+        server.answers { series.answer($0) }
+        let retry = try #require(offer.retry)
+        await retry()
+        await model.settled()
+        #expect(series.watched == [101, 102])
+    }
+
+    @Test("what could not be read is read when the connection is back")
+    func madeUpFor() async throws {
+        // A film: a series would ask for notifications next.
+        let series = SeriesOnServer(watched: [], status: nil, type: .movie)
+        let model = await screen(series)
+        server.answers { $0.line == SeriesOnServer.Path.title ? .status(503) : series.answer($0) }
+        let title = try #require(model.state.value)
+        await model.addToLibrary(title)
+        await model.settled()
+        #expect(model.adding == .sending)
+
+        server.answers { series.answer($0) }
+        await model.makeUpForReads()
+        #expect(model.adding == .no)
+        #expect(model.state.value?.library?.status == .watchlist)
+
+        // And nothing more once it has been read.
+        let before = server.requests.count
+        await model.makeUpForReads()
+        #expect(server.requests.count == before)
+    }
+
+    @Test("a title opened while the queue adds it gets its entry")
+    func addedWhileOpening() async throws {
+        let series = SeriesOnServer(watched: [], status: nil, type: .movie)
+        queue.enqueue {
+            .addToLibrary(
+                id: $0, providerId: SeriesOnServer.providerId,
+                titleType: TitleResponse.TitleType.movie.rawValue, status: nil, forceStatus: nil)
+        }
+        let gate = Gate()
+        let held = Once()
+        server.answers { request in
+            // The answer is made before the add arrives and lands after it.
+            let answer = series.answer(request)
+            if request.line == SeriesOnServer.Path.title, held.first() { await gate.pass() }
+            return answer
+        }
+        let model = TitleDetailModel(client: client, offline: offline, titleId: SeriesOnServer.titleId)
+        let opening = Task { await model.load() }
+        await gate.reached()
+        await offline.sync()
+        #expect(queue.pending().isEmpty)
+        gate.open()
+        await opening.value
+        await model.settled()
+        #expect(model.adding == .no)
+        #expect(model.state.value?.library?.status == .watchlist)
+    }
+
+    @Test("the screens behind are told once about a run of ticks")
+    func toldOnce() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        var told = 0
+        model.onChanged = { told += 1 }
+        let gate = Gate()
+        server.answers { request in
+            if request.method != "GET" { await gate.pass() }
+            return series.answer(request)
+        }
+        let first = try row(102, on: model)
+        let second = try row(103, on: model)
+        let one = Task { await model.toggleEpisode(first) }
+        await gate.reached()
+        let two = Task { await model.toggleEpisode(second) }
+        while await offline.waitingForTurn() == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        gate.open()
+        await one.value
+        await two.value
+        #expect(told == 1)
+    }
+
     @Test("a refused removal puts the entry back")
     func refusedRemoval() async {
         let series = SeriesOnServer()
@@ -275,8 +408,19 @@ struct MarksAtOnceTests {
         await home.load()
         await home.markWatched(Self.card(2))
         #expect(home.marking.isEmpty)
-        #expect(undo.current?.message == UndoMessages.refused("S01E02"))
+        #expect(undo.current?.message == UndoMessages.refused("S01E02", of: "Severance"))
         #expect(home.state.value?.first?.nextEpisodeId == 2)
+    }
+
+    @Test("a mark the server took leaves Up Next, also when the reload fails")
+    func markedButNotReloaded() async {
+        server.answers { $0.line == StubServer.Path.upNext ? .json([Self.card(2)]) : StubServer.usual($0) }
+        let home = HomeModel(client: client, offline: offline)
+        await home.load()
+        server.answers { $0.line == StubServer.Path.upNext ? .status(503) : StubServer.usual($0) }
+        await home.markWatched(Self.card(2))
+        #expect(home.marking.isEmpty)
+        #expect(home.state.value?.contains { $0.nextEpisodeId == 2 } != true)
     }
 
     // MARK: The Library

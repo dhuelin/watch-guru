@@ -86,6 +86,8 @@ final class TitleDetailModel {
     @ObservationIgnored private var underway: [TitleChange] = []
     /// Whether something shown here waits in the queue.
     @ObservationIgnored private var waits = false
+    /// Whether the screens behind this one show something older.
+    @ObservationIgnored private var untold = false
 
     /// The read in flight, so that a newer one can cancel it: the older
     /// answer could land last and put back, say, the offers of the country
@@ -95,6 +97,8 @@ final class TitleDetailModel {
     @ObservationIgnored private var inHand = Read.nothing
     /// How much has to be read again; kept until a read has worked.
     @ObservationIgnored private var owed = Read.nothing
+    /// Whether the queue sent something of this title during `reading`.
+    @ObservationIgnored private var overtaken = false
 
     private enum Read: Int {
         case nothing, watched, everything
@@ -119,8 +123,19 @@ final class TitleDetailModel {
     /// mark on the Up Next card beside this screen on an iPad, an undo, or
     /// the queue that has been sent.
     func refreshWatched() async {
-        // A status or a rating may have been among what waited.
-        await read(waits ? .everything : .watched)?.value
+        // A status or a rating may have been among what waited, and the
+        // episodes alone would bring back the entry from before it.
+        await read(waits || kept.contains(where: \.changesEntry) ? .everything : .watched)?.value
+    }
+
+    /// The app is back in front, or the connection is back: whatever could
+    /// not be read before is read now.
+    ///
+    /// Without this, a title whose reload was lost in a tunnel stayed on what
+    /// the app had worked out for itself until the screen was left.
+    func makeUpForReads() async {
+        guard owed != .nothing else { return }
+        await read(owed)?.value
     }
 
     /// Returns once nothing is being read any more. For tests, which have no
@@ -151,11 +166,13 @@ final class TitleDetailModel {
         let now = Read.most(owed, what, inHand)
         inHand = now
         owed = .nothing
+        overtaken = false
         let task = Task {
             let done = said == nil ? await readFirst() : await readAgain(everything: now == .everything)
             guard !Task.isCancelled else { return }
             if !done { owed = Read.most(owed, now) }
             inHand = .nothing
+            if done, overtaken { read(.everything) }
         }
         reading = task
         return task
@@ -181,7 +198,7 @@ final class TitleDetailModel {
         guard await take(TitlePage(title: title, progress: progress, seasons: seasons), waiting: waiting, made: 0)
         else { return false }
         await refreshNotification()
-        return true
+        return progress != nil && seasons != nil
     }
 
     /// Reads the screen again, all of it at once or not at all.
@@ -225,7 +242,8 @@ final class TitleDetailModel {
     ///
     /// - Parameters:
     ///   - waiting: what the queue held when it was asked. It may have been
-    ///     sent meanwhile, too late for this answer.
+    ///     sent meanwhile, too late for this answer or not: it is laid over
+    ///     it, and the server asked once more.
     ///   - made: how many of `kept` had been settled when it was asked: the
     ///     answer knows those, unless they wait in the queue.
     /// - Returns: false if a newer read has taken over; nothing is changed.
@@ -235,7 +253,9 @@ final class TitleDetailModel {
         // By what they say, not by id: the queue uses an id again once it
         // has been empty.
         let queued = page.changes(in: waiting + still.filter { !waiting.contains($0) })
-        waits = !page.changes(in: still).isEmpty
+        let here = page.changes(in: still)
+        waits = !here.isEmpty
+        if page.changes(in: waiting).contains(where: { !here.contains($0) }) { overtaken = true }
         said = page
         kept = queued + kept.dropFirst(made)
         show()
@@ -278,7 +298,7 @@ final class TitleDetailModel {
     ///   - episode: the code of the episode it is about, for the message if
     ///     it is refused.
     ///   - owes: what to read once the server has it.
-    ///   - retry: does the same again.
+    ///   - retry: does the same again, if it is still to be done.
     private func make(
         _ change: TitleChange,
         owes: Read,
@@ -289,6 +309,8 @@ final class TitleDetailModel {
         underway.append(change)
         show()
         let written = await write()
+        // Unless the queue has been sent in the meantime.
+        let still = written == .queued ? await offline.waiting() : []
         // The first, which is this one: they are settled in order.
         if let index = underway.firstIndex(of: change) { underway.remove(at: index) }
         switch written {
@@ -296,21 +318,41 @@ final class TitleDetailModel {
             kept.append(change)
         case .queued:
             kept.append(change)
-            waits = true
+            waits = said.map { !$0.changes(in: still).isEmpty } ?? false
+        case .failed(.unauthorised):
+            // Signed out meanwhile: nothing to tell whoever comes next.
+            break
         case .failed:
-            undo?.refused(UndoMessages.refused(episode), retry: retry)
+            undo?.refused(episode, retry: retry)
         }
         show()
-        if case .failed = written {} else { onChanged?() }
+        if case .failed = written {} else { untold = true }
+        tellOthers()
         // After a refusal too: a server that failed half-way may have taken
         // the change all the same. Not for one that waits: it is read once
         // the queue has been sent.
-        if written != .queued {
+        if written != .queued || !waits {
             read(owes)
         } else if owed != .nothing {
             read(owed)
         }
         return written
+    }
+
+    /// Tells the screens behind this one, once for a run of ticks: each time
+    /// reloads Up Next and the Library.
+    private func tellOthers() {
+        guard untold, underway.isEmpty else { return }
+        untold = false
+        onChanged?()
+    }
+
+    /// Whether an episode is ticked, for a retry: the server may have taken
+    /// the change it refused, and the user may have made it again by hand. A
+    /// second mark would then be a second viewing.
+    private func isTicked(_ id: Int64) -> Bool {
+        guard seasons != nil else { return progress?.nextEpisodeId != id }
+        return episode(id: id)?.watched ?? false
     }
 
     /// Re-reads what iOS allows, on coming back from the Settings app.
@@ -384,7 +426,8 @@ final class TitleDetailModel {
             // the server does not, and say so: a switch that moves back by
             // itself looks broken.
             notifyNewEpisodes = previous
-            undo?.refused(UndoMessages.refused(nil)) { [weak self] in await self?.setNotifyNewEpisodes(on) }
+            guard error != .unauthorised else { return }
+            undo?.refused(nil) { [weak self] in await self?.setNotifyNewEpisodes(on) }
         }
     }
 
@@ -416,7 +459,10 @@ final class TitleDetailModel {
             .episode(id: episode.id, watched: watched),
             owes: .watched,
             episode: episode.code,
-            retry: { [weak self] in await self?.toggleEpisode(episode, offerCatchUp: offerCatchUp) }
+            retry: { [weak self] in
+                guard let self, self.isTicked(episode.id) == episode.watched else { return }
+                await self.toggleEpisode(episode, offerCatchUp: offerCatchUp)
+            }
         ) {
             watched
                 ? await offline.markEpisodeWatched(episodeId: episode.id, titleId: titleId, source: .details)
@@ -519,6 +565,7 @@ final class TitleDetailModel {
         }
         if worked { kept += changes }
         show()
+        tellOthers()
         read(.watched)
         return worked
     }
@@ -702,24 +749,30 @@ final class TitleDetailModel {
     /// opens as soon as the mark is in. Progress is read again afterwards,
     /// because the server owns what "next" means.
     func markNextEpisodeWatched() async {
-        guard let progress, let next = progress.nextEpisodeId, !isMarking else { return }
+        guard let progress, let next = progress.nextEpisodeId else { return }
+        // Read before the mark: with it progress moves on to the episode
+        // after this one.
+        await logEpisode(next, code: progress.nextEpisodeCode, name: progress.nextEpisodeName)
+    }
+
+    private func logEpisode(_ next: Int64, code: String?, name: String?) async {
+        guard !isMarking else { return }
         catchUpOffer = nil
 
         // Busy until the mark is in: a double tap would log two episodes.
         // The rating on the sheet has its own busy state, so it answers
         // throughout.
         isMarking = true
-        // Read before the mark: with it progress moves on to the episode
-        // after this one.
-        let code = progress.nextEpisodeCode
-        let name = progress.nextEpisodeName
         marksMade += 1
         let written = await make(
             .episode(id: next, watched: true),
             owes: .watched,
             episode: code,
-            // The button names this episode again after a refusal.
-            retry: { [weak self] in await self?.markNextEpisodeWatched() }
+            // This episode, not whichever is next by then.
+            retry: { [weak self] in
+                guard let self, !self.isTicked(next) else { return }
+                await self.logEpisode(next, code: code, name: name)
+            }
         ) {
             await offline.markEpisodeWatched(episodeId: next, titleId: titleId, source: .details)
         }

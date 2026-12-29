@@ -21,6 +21,7 @@ import dev.huelin.watchguru.data.CastRepository
 import dev.huelin.watchguru.data.MyServices
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
+import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.offline.InMemoryFileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
@@ -79,14 +80,19 @@ class TitleDetailViewModelTest {
 
     /** The same for the list of episodes, which is made before the wait. */
     private var listHeld: CompletableDeferred<Unit>? = null
+    private var titleHeld: CompletableDeferred<Unit>? = null
     private var refusal = 503
     private var refuses: (call: String) -> Boolean = { false }
+
+    /** Whether the server makes the change it then answers with an error. */
+    private var takesItAnyway = false
     private val calls = mutableListOf<String>()
 
     private suspend fun <T> change(call: String, body: () -> T): Response<T> {
         if (!online) throw IOException("no route to host")
         if (holds(call)) held?.await()
         calls += call
+        if (refuses(call) && takesItAnyway) body()
         return if (refuses(call)) Response.error(refusal, "".toResponseBody("application/json".toMediaType()))
         else Response.success(body())
     }
@@ -100,7 +106,7 @@ class TitleDetailViewModelTest {
 
     private val titles = object : TitleControllerApi by unused<TitleControllerApi>() {
         override suspend fun getTitle(titleId: Long, region: String?): Response<TitleResponse> =
-            read("title") { TitlePageTest.title(status) }
+            read("title") { TitlePageTest.title(status) }.also { titleHeld?.await() }
 
         override suspend fun getSeasons(titleId: Long): Response<SeasonsResponse> {
             val answer = read("seasons") { TitlePageTest.seasons(watched) }
@@ -200,15 +206,19 @@ class TitleDetailViewModelTest {
     @After
     fun tearDown() = Dispatchers.resetMain()
 
+    private val events = ProfileEvents()
+
+    private fun open() = TitleDetailViewModel(
+        repository = network,
+        offline = offline,
+        services = MyServices(files, json),
+        castRepository = CastRepository(casts, Dispatchers.Unconfined),
+        profileEvents = events,
+        savedStateHandle = SavedStateHandle(mapOf(Routes.ARG_TITLE_ID to TitlePageTest.TITLE)),
+    )
+
     private fun test(body: suspend TestScope.(TitleDetailViewModel) -> Unit) = runTest(main) {
-        val screen = TitleDetailViewModel(
-            repository = network,
-            offline = offline,
-            services = MyServices(files, json),
-            castRepository = CastRepository(casts, Dispatchers.Unconfined),
-            profileEvents = ProfileEvents(),
-            savedStateHandle = SavedStateHandle(mapOf(Routes.ARG_TITLE_ID to TitlePageTest.TITLE)),
-        )
+        val screen = open()
         advanceUntilIdle()
         calls.clear()
         body(screen)
@@ -470,6 +480,83 @@ class TitleDetailViewModelTest {
     }
 
     @Test
+    fun `a refused tick leaves those still on their way`() = test { screen ->
+        val first = CompletableDeferred<Unit>()
+        val last = CompletableDeferred<Unit>()
+        refuses = { it == "mark 103" }
+        held = first
+        listOf(102L, 103L, 201L).forEach { screen.toggleEpisode(it, currentlyWatched = false) }
+        runCurrent()
+        // Held again for the last: 103 is refused while 201 is on its way.
+        holds = { it == "mark 201" }
+        held = last
+        first.complete(Unit)
+        runCurrent()
+        assertEquals(listOf("mark 102", "mark 103"), calls)
+        assertEquals(setOf(101L, 102L, 201L), screen.ticked)
+        assertEquals("S01E03", screen.refused.value?.episode)
+
+        last.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(setOf(101L, 102L, 201L), screen.ticked)
+    }
+
+    @Test
+    fun `several refusals are told as one, and Retry makes them all again`() = test { screen ->
+        refuses = { it.startsWith("mark") }
+        listOf(102L, 103L).forEach { screen.toggleEpisode(it, currentlyWatched = false) }
+        advanceUntilIdle()
+        val refused = checkNotNull(screen.refused.value)
+        assertNull(refused.episode)
+
+        refuses = { false }
+        screen.refusalShown(refused)
+        refused.retry()
+        advanceUntilIdle()
+        assertEquals(setOf(101L, 102L, 103L), screen.ticked)
+    }
+
+    @Test
+    fun `Retry marks nothing the server has taken after all`() = test { screen ->
+        refuses = { it.startsWith("mark") }
+        takesItAnyway = true
+        screen.markNextEpisodeWatched()
+        advanceUntilIdle()
+        val button = checkNotNull(screen.refused.value)
+        assertEquals("S01E02", button.episode)
+        assertEquals(103L, screen.progress.value?.nextEpisodeId)
+        screen.refusalShown(button)
+        screen.toggleEpisode(201, currentlyWatched = false)
+        advanceUntilIdle()
+        val row = checkNotNull(screen.refused.value)
+
+        refuses = { false }
+        calls.clear()
+        button.retry()
+        row.retry()
+        advanceUntilIdle()
+        assertEquals(emptyList<String>(), calls)
+        assertEquals(setOf(101L, 102L, 201L), watched)
+    }
+
+    @Test
+    fun `Retry of the big button marks the episode it named`() = test { screen ->
+        refuses = { it.startsWith("mark") }
+        screen.markNextEpisodeWatched()
+        advanceUntilIdle()
+        val refused = checkNotNull(screen.refused.value)
+
+        // The user goes on with the one after it meanwhile.
+        refuses = { false }
+        screen.toggleEpisode(103, currentlyWatched = false)
+        advanceUntilIdle()
+        assertEquals(201L, screen.progress.value?.nextEpisodeId)
+        refused.retry()
+        advanceUntilIdle()
+        assertEquals(setOf(101L, 102L, 103L), watched)
+    }
+
+    @Test
     fun `the big button, a status and a removal say so too`() = test { screen ->
         refuses = { it.startsWith("mark") || it.startsWith("status") || it == "remove" }
 
@@ -502,6 +589,86 @@ class TitleDetailViewModelTest {
         assertTrue(screen.title.value is UiState.Content)
         assertEquals(setOf(101L), screen.ticked)
         assertNotNull(screen.progress.value)
+    }
+
+    @Test
+    fun `a reload the server answers with an error is no error page`() = test { screen ->
+        refuses = { it == "title" }
+        screen.load()
+        advanceUntilIdle()
+        assertTrue(screen.title.value is UiState.Content)
+    }
+
+    @Test
+    fun `what could not be read is read when the connection is back`() {
+        status = null
+        test { screen ->
+            refuses = { it == "title" }
+            screen.addToLibrary((screen.title.value as UiState.Content).value)
+            advanceUntilIdle()
+            assertEquals(TitleDetailViewModel.Adding.SENDING, screen.adding.value)
+
+            refuses = { false }
+            screen.makeUpForReads()
+            advanceUntilIdle()
+            assertEquals(LibraryEntry.Status.WATCHLIST, screen.entry?.status)
+
+            // And nothing more once it has been read.
+            calls.clear()
+            screen.makeUpForReads()
+            advanceUntilIdle()
+            assertEquals(emptyList<String>(), calls)
+        }
+    }
+
+    @Test
+    fun `a title opened while the queue adds it gets its entry`() {
+        status = null
+        test { before ->
+            online = false
+            before.addToLibrary((before.title.value as UiState.Content).value)
+            advanceUntilIdle()
+
+            // The answer is made before the add arrives and lands after it.
+            online = true
+            titleHeld = CompletableDeferred()
+            val screen = open()
+            runCurrent()
+            launch { offline.sync() }
+            runCurrent()
+            assertEquals(LibraryEntry.Status.WATCHLIST, status)
+            titleHeld?.complete(Unit)
+            advanceUntilIdle()
+            assertEquals(TitleDetailViewModel.Adding.NO, screen.adding.value)
+            assertEquals(LibraryEntry.Status.WATCHLIST, screen.entry?.status)
+        }
+    }
+
+    @Test
+    fun `a change to another title that stays in the queue does not hold this one up`() = test { screen ->
+        online = false
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.ON_HOLD)
+        advanceUntilIdle()
+        offline.markEpisodeWatched(999, titleId = 1, source = UsageEvent.EpisodeSource.UP_NEXT)
+        advanceUntilIdle()
+
+        online = true
+        refuses = { it == "mark 999" }
+        offline.sync()
+        advanceUntilIdle()
+        assertEquals(1, offline.pending.value)
+        assertTrue("title" in calls)
+    }
+
+    @Test
+    fun `the screens behind are told once about a run of ticks`() = test { screen ->
+        val before = events.watches.value
+        held = CompletableDeferred()
+        listOf(102L, 103L, 201L).forEach { screen.toggleEpisode(it, currentlyWatched = false) }
+        runCurrent()
+        held?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(before + 1, events.watches.value)
     }
 
     private companion object {

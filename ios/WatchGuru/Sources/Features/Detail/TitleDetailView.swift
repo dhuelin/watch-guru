@@ -189,6 +189,11 @@ struct TitleDetailView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, let model else { return }
             Task { await model.refreshSystemNotifications() }
+            Task { await model.makeUpForReads() }
+        }
+        // What could not be read in a tunnel is read on the way out of it.
+        .task {
+            for await _ in Reachability.returns() { await model?.makeUpForReads() }
         }
         // The bell turned on while iOS refuses notifications (#225).
         .alert(

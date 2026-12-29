@@ -418,8 +418,8 @@
     <string name="cd_add_title_to_library">Add %1$s to your library</string>
     <string name="title_up_next">Up Next</string>
     <!-- A change on the title screen that the server refused; the second names the episode ("S1 E3"). -->
-    <string name="change_refused">Your change couldn\'t be saved.</string>
-    <string name="change_refused_episode">%1$s couldn\'t be saved.</string>
+    <string name="change_refused">Your change could not be applied.</string>
+    <string name="change_refused_episode">Your change to %1$s could not be applied.</string>
     <string name="snackbar_marked_watched">Marked %1$s of %2$s watched</string>
     <string name="action_undo">Undo</string>
     <string name="snackbar_entry_deleted">Deleted %1$s from your history</string>
