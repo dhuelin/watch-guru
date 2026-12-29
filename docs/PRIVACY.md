@@ -4,7 +4,7 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 27 December 2026**
+**Last updated: 29 December 2026**
 
 <!--
 Published at https://watchguru.moonwiselabs.com/privacy (website/, #99;
@@ -184,6 +184,14 @@ this data on our behalf, as described in
 and keeps it for 2 months, after which only aggregated reports remain. Google
 may process it in the United States, under the EU–US Data Privacy Framework
 and the standard contractual clauses in its data processing terms.
+
+**Totals from our own database.** Separately from Google's statistics, and for
+every account, the service counts in its own database how many accounts sign
+up, open the app and log something themselves each week. Only these totals,
+never anything about one person, are copied to our own private dashboard,
+which runs at Cloudflare. They stay there after an account is deleted, because
+they no longer belong to anyone. We do this on the basis of our legitimate
+interest in knowing whether the app is useful.
 
 ## Crash reports
 
