@@ -20,7 +20,8 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -101,7 +102,12 @@ fun ServicePickerSheet(
     val hits = matchingServices(services, query)
     ModalBottomSheet(
         onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        // Straight to full height, as the recommend sheet opens: a list with
+        // a search field above it has nothing to show at half height.
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             Text(
@@ -135,7 +141,6 @@ fun ServicePickerSheet(
 private fun ServiceChoice(label: String, chosen: Boolean, onClick: () -> Unit) {
     ListItem(
         leadingContent = { RadioButton(selected = chosen, onClick = null) },
-        headlineContent = { Text(label) },
         modifier = Modifier.selectable(selected = chosen, role = Role.RadioButton, onClick = onClick),
-    )
+    ) { Text(label) }
 }
