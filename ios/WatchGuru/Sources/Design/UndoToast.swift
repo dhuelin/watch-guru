@@ -27,6 +27,8 @@ final class UndoCenter {
         var isError = false
         /// Does again what was refused; nil for no such button.
         var retry: (@MainActor () async -> Void)?
+        /// Run if the banner goes and nothing was taken back.
+        var kept: (@MainActor () -> Void)?
         /// What was refused, to tell a second refusal of it from another.
         var about: String?
 
@@ -64,9 +66,15 @@ final class UndoCenter {
     ///
     /// - Parameters:
     ///   - message: what was done, already localised ("Marked S02E03 watched").
+    ///   - kept: run once the banner has gone by itself or was dismissed, so
+    ///     what was done stands; not when another banner takes its place.
     ///   - undo: puts it back and says whether that worked. Runs at most once.
-    func offer(_ message: String, undo: @escaping @MainActor () async -> Bool) {
-        let offer = Offer(message: message)
+    func offer(
+        _ message: String,
+        kept: (@MainActor () -> Void)? = nil,
+        undo: @escaping @MainActor () async -> Bool
+    ) {
+        let offer = Offer(message: message, kept: kept)
         actions[offer.id] = undo
 
         if let undoManager {
@@ -177,9 +185,11 @@ final class UndoCenter {
 
     /// Takes the banner away without undoing anything.
     func hide(_ id: UUID) {
-        guard current?.id == id else { return }
+        guard let gone = current, gone.id == id else { return }
         current = nil
         hideTask?.cancel()
+        // An undo takes its action before it hides the banner.
+        if actions[id] != nil { gone.kept?() }
     }
 
     /// Forgets every offer: on sign-out, so the next person on a shared

@@ -112,6 +112,12 @@ final class TitleDetailModel {
         }
     }
 
+    /// Set anew each time this film is rated 4 stars or more, and nil after
+    /// any other rating: a moment to ask for a rating of the app (#430).
+    private(set) var filmRatedHigh: UUID?
+    /// The newest rating given here: an answer to an older one is no moment.
+    private var newestRating: UUID?
+
     init(client: WatchGuruClient, offline: OfflineClient, titleId: Int64) {
         self.client = client
         self.offline = offline
@@ -814,7 +820,7 @@ final class TitleDetailModel {
         if !ticking.isEmpty { marksMade += 1 }
         await updateEntry(
             itemId: itemId, UpdateWatchlistItem(status: status), showing: .status(shown)
-        ) { [self] asked in
+        ) { [self] asked, _ in
             offerUndo(
                 UndoMessages.marked(count: ticking.count, of: titleName),
                 unmarking: ticking, backTo: before, asked: asked)
@@ -829,7 +835,23 @@ final class TitleDetailModel {
     ///
     /// - Parameter rating: 1 to 10, or nil to remove the rating.
     func setRating(itemId: Int64, rating: Int?) async {
-        await updateEntry(itemId: itemId, Self.ratingUpdate(rating), showing: .rating(rating))
+        filmRatedHigh = nil
+        let thisOne = UUID()
+        newestRating = thisOne
+        await updateEntry(itemId: itemId, Self.ratingUpdate(rating), showing: .rating(rating)) { [self] _, written in
+            // Not for a rating corrected meanwhile, nor for one that waits for
+            // a connection, where nothing could be shown.
+            guard newestRating == thisOne, written == .sent else { return }
+            if state.value?.titleType == .movie, let rating, rating >= ReviewPrompt.happyRating {
+                filmRatedHigh = UUID()
+            }
+        }
+    }
+
+    /// Asked, or left it: one rating is one moment, also when the screen
+    /// comes back. - Parameter moment: not one that has begun since.
+    func filmRatedHighSeen(_ moment: UUID) {
+        if filmRatedHigh == moment { filmRatedHigh = nil }
     }
 
     /// Nil becomes `clearRating` rather than a nil rating: the generated client
@@ -861,7 +883,7 @@ final class TitleDetailModel {
         itemId: Int64,
         _ update: UpdateWatchlistItem,
         showing change: TitleChange,
-        then: @escaping @MainActor (_ asked: Int) -> Void = { _ in }
+        then: @escaping @MainActor (_ asked: Int, _ written: OfflineClient.Written) -> Void = { _, _ in }
     ) async {
         // This one included.
         let asked = offline.statusChoices.count(of: itemId) + 1
@@ -874,7 +896,7 @@ final class TitleDetailModel {
             await offline.updateLibraryItem(itemId: itemId, update, mediaType: type, source: .details)
         }
         if case .failed = written { return }
-        then(asked)
+        then(asked, written)
     }
 
     /// Dismisses the confirmation, so it does not outlive the moment.

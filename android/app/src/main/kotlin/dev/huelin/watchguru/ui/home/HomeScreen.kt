@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.home
 
+import dev.huelin.watchguru.ui.components.askForRating
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.tween
@@ -108,6 +109,7 @@ import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.data.UsageEvent
 import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * Up Next: what to put on now.
@@ -171,6 +173,7 @@ fun HomeScreen(
         stringResource(R.string.snackbar_marked_watched, EpisodePlace.short(it.episodeCode, LocalResources.current), it.title)
     }
     val undoLabel = stringResource(R.string.action_undo)
+    val context = LocalContext.current
     LaunchedEffect(lastMarked) {
         if (markedText == null) return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
@@ -181,7 +184,13 @@ fun HomeScreen(
         )
         when (result) {
             SnackbarResult.ActionPerformed -> viewModel.undoLastMark()
-            SnackbarResult.Dismissed -> viewModel.dismissLastMark()
+            SnackbarResult.Dismissed -> {
+                // The end of a series, and nobody took it back (#430). Not when
+                // it went to make room for word of something that failed.
+                val calm = viewModel.refused.value == null && viewModel.failure.value == null
+                if (lastMarked?.finished == true && calm) askForRating(context, lifecycleOwner.lifecycle)
+                viewModel.dismissLastMark()
+            }
         }
     }
 

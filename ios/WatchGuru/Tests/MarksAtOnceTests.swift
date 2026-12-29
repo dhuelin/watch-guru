@@ -669,6 +669,74 @@ struct MarksAtOnceTests {
         #expect(home.state.value?.first?.nextEpisodeId == 3)
     }
 
+    // MARK: The end of a series (#430)
+
+    /// Up Next with one card, marked; `aired` is how many episodes there are.
+    private func markedCard(aired: Int) async -> HomeModel {
+        var card = Self.card(2)
+        card.airedEpisodes = aired
+        let shown = card
+        server.answers { $0.line == StubServer.Path.upNext ? .json([shown]) : StubServer.usual($0) }
+        let home = HomeModel(client: client, offline: offline)
+        home.undo = undo
+        await home.load()
+        await home.markWatched(shown)
+        return home
+    }
+
+    @Test("a series watched to its end is a happy moment once the Undo has gone")
+    func finishedAndKept() async throws {
+        let home = await markedCard(aired: 2)
+        #expect(home.seriesFinished == 0)
+        undo.hide(try #require(undo.current).id)
+        #expect(home.seriesFinished == 1)
+    }
+
+    @Test("not when it was undone, nor in the middle of a series")
+    func notFinished() async throws {
+        let undone = await markedCard(aired: 2)
+        undo.undoFromBanner(try #require(undo.current).id)
+        #expect(undone.seriesFinished == 0)
+
+        let middle = await markedCard(aired: 10)
+        undo.hide(try #require(undo.current).id)
+        #expect(middle.seriesFinished == 0)
+    }
+
+    // MARK: A film rated high (#430)
+
+    @Test("a film rated high is a happy moment, once")
+    func filmRatedHigh() async throws {
+        let model = await screen(SeriesOnServer(type: .movie))
+        await model.setRating(itemId: SeriesOnServer.itemId, rating: 8)
+        let moment = try #require(model.filmRatedHigh)
+        model.filmRatedHighSeen(moment)
+        #expect(model.filmRatedHigh == nil)
+    }
+
+    @Test("not when it was corrected before the answer, nor while it waits for a connection")
+    func filmRatedHighNoMore() async throws {
+        let film = SeriesOnServer(type: .movie)
+        let model = await screen(film)
+        let gate = Gate()
+        server.answers { request in
+            if request.method != "GET" { await gate.pass() }
+            return film.answer(request)
+        }
+        let high = Task { await model.setRating(itemId: SeriesOnServer.itemId, rating: 8) }
+        await gate.reached()
+        let low = Task { await model.setRating(itemId: SeriesOnServer.itemId, rating: 4) }
+        while await offline.waitingForTurn() == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        gate.open()
+        await high.value
+        await low.value
+        #expect(model.filmRatedHigh == nil)
+
+        server.answers { _ in .unreachable }
+        await model.setRating(itemId: SeriesOnServer.itemId, rating: 10)
+        #expect(model.filmRatedHigh == nil)
+    }
+
     @Test("a refused mark on Up Next says so")
     func refusedCard() async {
         server.answers {

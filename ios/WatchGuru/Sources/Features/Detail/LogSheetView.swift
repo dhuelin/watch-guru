@@ -36,9 +36,6 @@ struct LogSheetView: View {
             content
                 .toolbar(.hidden, for: .navigationBar)
         }
-        // Every logged viewing counts towards "used it for a while", also
-        // the ones closed with Next in the middle of a binge.
-        .task(id: logged.episodeId) { ReviewPrompt().record() }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }

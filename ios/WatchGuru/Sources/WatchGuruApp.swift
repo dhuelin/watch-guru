@@ -248,7 +248,8 @@ final class Session {
         let offline = OfflineClient(
             client: client,
             cache: SnapshotCache(store: store),
-            queue: MutationQueue(store: store)
+            queue: MutationQueue(store: store),
+            onViewing: { ReviewPrompt().record() }
         )
         self.offline = offline
         let signIn = SignInModel(tokens: tokens, client: client, sessions: sessions)

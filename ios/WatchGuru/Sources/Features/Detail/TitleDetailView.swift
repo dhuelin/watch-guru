@@ -185,6 +185,20 @@ struct TitleDetailView: View {
             // Again too, so someone followed meanwhile shows up.
             Task { if let found = try? await session.client.titleWatchers(titleId: titleId) { watchers = found } }
         }
+        // A film rated high (#430). A moment later, so that somebody still
+        // choosing between the stars is not interrupted; leaving the screen or
+        // another rating calls it off.
+        .task(id: model?.filmRatedHigh) {
+            guard let model, let moment = model.filmRatedHigh else { return }
+            try? await Task.sleep(for: .seconds(2))
+            model.filmRatedHighSeen(moment)
+            // Asked of the application: the scene phase here is the one from
+            // before the wait. Nor over a sheet opened meanwhile.
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active,
+                  addingToList == nil, sharing == nil, recommending == nil, openEpisode == nil,
+                  ReviewPrompt().shouldAsk() else { return }
+            requestReview()
+        }
         // Back from the Settings app, the bell shows what iOS now allows.
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, let model else { return }

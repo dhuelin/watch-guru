@@ -6,7 +6,9 @@ import android.content.Context
  * When to ask for a Play Store rating (#255): at a happy moment, rarely.
  *
  * A happy moment is closing the log sheet after rating an episode 4 stars or
- * more (8 of 10), or with a streak of a week or longer. Even then the app only
+ * more (8 of 10), or with a streak of a week or longer; rating a film that
+ * high; or marking the last episode there is of a series on Up Next, once its
+ * Undo has gone (#430). Even then the app only
  * asks when somebody has used it for a while (3 days, 10 logged viewings), not
  * within 120 days of the last ask, and once per version. Play adds its own
  * quota and may show nothing at all; the app never knows, so it never asks
@@ -28,7 +30,10 @@ class ReviewPrompt(
         fun putString(key: String, value: String)
     }
 
-    /** Counts one logged viewing: every log sheet shown, however it closes. */
+    /**
+     * Counts one viewing the user recorded, wherever they did
+     * (`OfflineRepository`). A season or a catch-up is one action and counts once.
+     */
     fun record() {
         if (store.getLong(FIRST_SEEN) == null) store.putLong(FIRST_SEEN, now())
         store.putLong(LOGS, (store.getLong(LOGS) ?: 0) + 1)
@@ -40,9 +45,17 @@ class ReviewPrompt(
      * ask, whether or not Play then shows anything.
      */
     fun shouldAsk(rating: Int?, streak: Int?): Boolean {
-        val today = now()
         val happy = (rating ?: 0) >= HAPPY_RATING || (streak ?: 0) >= HAPPY_STREAK
-        if (!happy || (store.getLong(LOGS) ?: 0) < MINIMUM_LOGS) return false
+        return happy && shouldAsk()
+    }
+
+    /**
+     * The same at a moment that is happy by itself: a series watched to its
+     * end, a film rated high.
+     */
+    fun shouldAsk(): Boolean {
+        val today = now()
+        if ((store.getLong(LOGS) ?: 0) < MINIMUM_LOGS) return false
         val firstSeen = store.getLong(FIRST_SEEN) ?: return false
         if (today - firstSeen < MINIMUM_DAYS_INSTALLED * DAY) return false
         val lastAsked = store.getLong(LAST_ASKED)
