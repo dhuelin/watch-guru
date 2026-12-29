@@ -146,8 +146,8 @@ class QuizListViewModel @Inject constructor(
             moreWanted = true
             return
         }
-        if (exhausted || loadingMore) return
         moreWanted = false
+        if (exhausted || loadingMore) return
         loadingMore = true
         val gen = generation
         viewModelScope.launch {

@@ -79,7 +79,8 @@ class UserProfileViewModel @Inject constructor(
         if (_busy.value || _profile.value !is UiState.Content) return
         viewModelScope.launch {
             val fresh = social.profile(handle)
-            if (fresh is ApiResult.Success) {
+            // Not over a follow tapped meanwhile: it reads the counts itself.
+            if (fresh is ApiResult.Success && !_busy.value) {
                 _profile.value = UiState.Content(fresh.value)
                 loadWatching()
             }

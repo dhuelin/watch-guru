@@ -118,6 +118,8 @@ class FriendsViewModel @Inject constructor(
         // A title added here may have been removed elsewhere since.
         _wanted.update { wanted -> wanted.filterValues { it == WantState.ADDING } }
         _loads.update { it + 1 }
+        // Starting over is still owed if this load fails: the next return does it.
+        if (!returning) feedPages = 0
         viewModelScope.launch {
             try {
                 _status.value.contentOrNull()?.let { _status.value = UiState.Refreshing(it) }

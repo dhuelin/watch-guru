@@ -144,6 +144,19 @@ class QuizListReturnTest {
         assertEquals(70, list.shown().size)
     }
 
+    @Test
+    fun `the next page asked for is not forgotten over two returns`() = runTest(main) {
+        val list = list()
+        advanceUntilIdle()
+
+        list.loadMore()
+        runCurrent()
+        list.returned()
+        list.returned()
+        advanceUntilIdle()
+        assertEquals(60, list.shown().size)
+    }
+
     private fun quiz(id: Long) = QuizSummaryResponse(
         createdAt = OffsetDateTime.parse("2026-12-01T20:00:00Z"),
         difficulty = QuizSummaryResponse.Difficulty.entries.first(),
