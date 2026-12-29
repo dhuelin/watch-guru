@@ -387,6 +387,114 @@ struct MarksAtOnceTests {
         #expect(model.loggedEpisode?.next?.code == "S01E03")
     }
 
+    // MARK: Many at once, and back (#415)
+
+    /// Uses the Undo on screen, and waits until everything is quiet again.
+    private func takeBack(on model: TitleDetailModel, until done: () -> Bool) async throws {
+        undo.undoFromBanner(try #require(undo.current).id)
+        while !done() { try await Task.sleep(for: .milliseconds(5)) }
+        await model.settled()
+    }
+
+    @Test("Watched on a series can be undone, episodes and status")
+    func undoWatched() async throws {
+        let series = SeriesOnServer(watched: [101, 103])
+        let model = await screen(series)
+        #expect(model.episodesLeft == 3)
+
+        await model.setStatus(itemId: SeriesOnServer.itemId, status: .completed)
+        await model.settled()
+        #expect(series.watched == [101, 102, 103, 201, 202])
+        #expect(undo.current?.undoable == true)
+        let before = server.changes.count
+
+        try await takeBack(on: model) { server.changes.count == before + 4 }
+        #expect(Array(server.changes.dropFirst(before)) == [
+            StubServer.Path.unmark(202), StubServer.Path.unmark(201), StubServer.Path.unmark(102),
+            SeriesOnServer.Path.update,
+        ])
+        #expect(series.watched == [101, 103])
+        #expect(model.seasons.ticked == [101, 103])
+        #expect(model.state.value?.library?.status == .watching)
+    }
+
+    @Test("the undo leaves a status chosen since")
+    func undoAfterAnotherChoice() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        await model.setStatus(itemId: SeriesOnServer.itemId, status: .completed)
+        await model.setStatus(itemId: SeriesOnServer.itemId, status: .onHold)
+        await model.settled()
+        let before = server.changes.count
+
+        try await takeBack(on: model) { series.watched == [101] }
+        #expect(server.changes.count == before + 4)
+        #expect(model.state.value?.library?.status == .onHold)
+    }
+
+    @Test("undoing Watched on a series that was Watched does not tick it all again")
+    func undoOnWatched() async throws {
+        let series = SeriesOnServer(watched: [101, 102, 103, 201], status: .completed)
+        let model = await screen(series)
+        await model.setStatus(itemId: SeriesOnServer.itemId, status: .completed)
+        await model.settled()
+
+        try await takeBack(on: model) { series.watched == [101, 102, 103, 201] }
+        #expect(series.watched == [101, 102, 103, 201])
+        #expect(server.changes.last == StubServer.Path.unmark(202))
+    }
+
+    @Test("a status that ticks nothing offers no undo")
+    func noUndoForNothing() async {
+        let model = await screen(SeriesOnServer())
+        await model.setStatus(itemId: SeriesOnServer.itemId, status: .dropped)
+        #expect(undo.current == nil)
+    }
+
+    @Test("a season marked unwatched goes at once and stays gone")
+    func seasonUnwatched() async throws {
+        let series = SeriesOnServer(watched: [101, 102, 103])
+        let model = await screen(series)
+        let gate = Gate()
+        server.answers { request in
+            if request.method != "GET" { await gate.pass() }
+            return series.answer(request)
+        }
+        let season = try #require(model.seasons?.seasons.first { $0.seasonNumber == 1 })
+        let unmark = Task { await model.unmarkSeason(season) }
+        await gate.reached()
+        #expect(model.seasons.ticked == [])
+        #expect(model.progress?.nextEpisodeId == 101)
+
+        gate.open()
+        await unmark.value
+        await model.settled()
+        #expect(series.watched == [])
+        #expect(model.seasons.ticked == [])
+        // Asked before instead: the viewings are gone for good.
+        #expect(undo.current == nil)
+    }
+
+    @Test("a season unwatched only in part says so, and Retry does the rest")
+    func seasonUnwatchedInPart() async throws {
+        let series = SeriesOnServer(watched: [101, 102, 103])
+        let model = await screen(series)
+        server.answers { $0.line == StubServer.Path.unmark(102) ? .status(422) : series.answer($0) }
+        let season = try #require(model.seasons?.seasons.first { $0.seasonNumber == 1 })
+        await model.unmarkSeason(season)
+        await model.settled()
+        #expect(model.seasons.ticked == [101, 102])
+
+        server.answers { series.answer($0) }
+        let refused = try #require(undo.current)
+        #expect(refused.isError)
+        undo.hide(refused.id)
+        await refused.retry?()
+        await model.settled()
+        #expect(series.watched == [])
+        #expect(model.seasons.ticked == [])
+    }
+
     // MARK: Up Next
 
     private nonisolated static func card(_ episode: Int64) -> UpNextResponse {

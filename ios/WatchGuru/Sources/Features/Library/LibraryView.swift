@@ -25,6 +25,8 @@ struct LibraryView: View {
     @State private var confirmingBulkRemoval = false
     /// Bumped when a quick status lands, for the haptic.
     @State private var statusChanges = 0
+    /// The question before a series is set to Watched (#415).
+    @State private var watchedRequest: WatchedRequest?
     /// Pairs each card with the detail screen it zooms into (#221).
     @Namespace private var zoom
     /// Whether the open title came from its long-press preview, the one way
@@ -231,6 +233,7 @@ struct LibraryView: View {
         } message: {
             Text("Their status and your ratings go with them. Your viewing history is kept.")
         }
+        .asksBeforeWatched($watchedRequest)
         .sheet(item: $addingToList) { target in
             AddToListView(target: target)
         }
@@ -439,7 +442,9 @@ struct LibraryView: View {
         _ item: WatchlistItemResponse, model: LibraryModel, cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius
     ) -> some ViewModifier {
         TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
-            let statuses = quickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
+            let statuses = quickStatusMenuItems(
+                current: QuickStatus(raw: item.status.rawValue), isSeries: item.title.titleType == .tvSeries
+            ) { status in
                 holdUsed()
                 apply(status, to: [item.id], model: model)
             }
@@ -488,6 +493,7 @@ struct LibraryView: View {
         QuickStatusAccessibility(
             isSelecting: selecting,
             isSelected: selection.contains(item.id),
+            isSeries: item.title.titleType == .tvSeries,
             current: QuickStatus(raw: item.status.rawValue),
             set: { apply($0, to: [item.id], model: model) },
             remove: offersRemoval ? { pendingRemoval = item } : nil,
@@ -511,9 +517,20 @@ struct LibraryView: View {
         selection = []
     }
 
-    /// Sets a quick status on one title or a selection, then leaves
-    /// selection mode, so the rows show their new status at once.
+    /// Sets a quick status on one title or a selection, asking first where a
+    /// series would lose its place (#415). A selection stays until answered.
     private func apply(_ status: QuickStatus, to ids: Set<Int64>, model: LibraryModel) {
+        let items = (model.state.value ?? []).filter { ids.contains($0.id) }
+        guard status == .watched, let question = WatchedQuestion.about(items) else {
+            set(status, on: ids, model: model)
+            return
+        }
+        watchedRequest = WatchedRequest(question: question) { set(status, on: ids, model: model) }
+    }
+
+    /// Leaves selection mode with it, so the rows show their new status at
+    /// once.
+    private func set(_ status: QuickStatus, on ids: Set<Int64>, model: LibraryModel) {
         // Only what is still on screen: a filter change may have taken a
         // ticked title out of view, and acting on what cannot be seen
         // surprises.

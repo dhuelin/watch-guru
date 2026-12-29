@@ -22,6 +22,7 @@ struct SeasonEpisodes: View {
     let markWatched: (EpisodeResponse) -> Void
     let markUpTo: (EpisodeResponse) -> Void
     let markSeason: (SeasonResponse) -> Void
+    let unmarkSeason: (SeasonResponse) -> Void
     let openEpisode: (EpisodeResponse) -> Void
     /// Whether the one-time tip about swiping and holding an episode shows
     /// above the episodes (#336).
@@ -67,7 +68,7 @@ struct SeasonEpisodes: View {
             }
 
             if let season {
-                SeasonSummary(season: season) { markSeason(season) }
+                SeasonSummary(season: season) { markSeason(season) } unmarkSeason: { unmarkSeason(season) }
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
 
                 // Only above a season with an episode the gestures work on.
@@ -116,7 +117,8 @@ struct SeasonEpisodes: View {
     }
 }
 
-/// The chosen season's count, and the one action on a whole season.
+/// The chosen season's count, and the one action on a whole season: marking
+/// what is left of it, or taking a finished one back (#415).
 ///
 /// A button rather than a menu holding it: a menu with a single item is an
 /// extra tap for nothing. It names what it does, so it is not mistaken for
@@ -124,6 +126,9 @@ struct SeasonEpisodes: View {
 private struct SeasonSummary: View {
     let season: SeasonResponse
     let markSeason: () -> Void
+    let unmarkSeason: () -> Void
+
+    @State private var confirmingUnmark = false
 
     var body: some View {
         HStack(spacing: 12) {
@@ -139,8 +144,32 @@ private struct SeasonSummary: View {
                         .frame(minHeight: 44)
                 }
                 .buttonStyle(.borderless)
+            } else if season.episodes.contains(where: \.watched) {
+                // Quieter than the mark: it is there for the day it is needed.
+                Button { confirmingUnmark = true } label: {
+                    Text("Mark season unwatched")
+                        .font(.subheadline)
+                        .frame(minHeight: 44)
+                }
+                .buttonStyle(.borderless)
+                .tint(Color.secondary)
+                .confirmationDialog(
+                    unmarkQuestion, isPresented: $confirmingUnmark, titleVisibility: .visible
+                ) {
+                    Button("Mark unwatched", role: .destructive, action: unmarkSeason)
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text("This also removes them from your history. It cannot be undone.")
+                }
             }
         }
+    }
+
+    private var unmarkQuestion: String {
+        let count = season.episodes.filter(\.watched).count
+        return season.seasonNumber == 0
+            ? String(localized: "Mark \(count) specials unwatched?")
+            : String(localized: "Mark \(count) episodes of season \(season.seasonNumber) unwatched?")
     }
 
     private var subtitle: String {

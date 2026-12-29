@@ -369,6 +369,8 @@ contradicting itself.
 | `ON_HOLD` | On hold | Pausiert | En pausa | En pause | Pausado |
 | `DROPPED` | Dropped | Abgebrochen | Abandonado | Abandonné | Abandonado |
 | Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
+| The whole series, from its long press on iOS (#415) | Mark all episodes watched | Alle Folgen als gesehen markieren | Marcar todos los episodios como vistos | Marquer tous les épisodes comme vus | Marcar todos os episódios como assistidos |
+| Take a finished season back (#415), after a question | Mark season unwatched | Staffel als ungesehen markieren | Marcar temporada como no vista | Marquer la saison comme non vue | Marcar temporada como não assistida |
 | Save for later | Add to watchlist | Auf die Merkliste | Añadir a pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
 | Up Next | Up Next | Als Nächstes | A continuación | À suivre | A seguir |
 | Place in a series (#289, #347): every screen and widget, read in full by VoiceOver and TalkBack ("season 2, episode 5"); a range in one season is S2 E1–E8 | S2 E5 | S2 F5 | T2 E5 | S2 É5 | T2 E5 |
@@ -468,6 +470,28 @@ stays on screen (#413). The rules, the same in both apps (`TitlePage` and
   back.
 - **On Up Next** the tick stays until the next episode has taken the card
   over; a card is never live again on an episode just marked.
+
+### Many episodes with one tap (#415)
+
+"Watched" on a series ticks every aired episode of it (#168). One tap can so
+change hundreds of episodes and lose the place somebody had reached, so:
+
+- **It asks first when more than one episode would be ticked**, and says how
+  many: "Mark 62 episodes of Severance watched?" For a selection: "Mark 5
+  titles watched?", with the number of episodes. Films, finished series and
+  the last episode of a series go without a question. Search does not know how
+  far a series is, so it asks for one that is Watching, On hold or Dropped,
+  without a number.
+- **On the title screen an Undo follows**, for the series, a season and "Mark
+  all up to here". It unticks exactly what the tap ticked, and puts the status
+  back unless another one was chosen since. In the Library and in Search the
+  question is the protection; they do not know which episodes were ticked.
+- **On Android the offer to mark what came before takes the place of the
+  Undo**: one snackbar, one question.
+- **"Mark season unwatched" is the way back later**, on a season with nothing
+  left to mark. It takes the viewings out of the history with it, so it asks
+  and has no Undo.
+- **Removing a title asks first** on the title screen, in both apps.
 
 ## Changes made offline
 
@@ -599,7 +623,7 @@ These should differ, and a reviewer should not file bugs about them:
 |---|---|---|
 | Navigation | `NavigationStack`, large titles | Bottom bar, predictive back |
 | Row actions | Swipe actions, context menus; a full trailing swipe marks watched (the leading edge belongs to going back) | Swipe from the start edge marks watched; swipe-to-dismiss with undo snackbar deletes |
-| Confirmation | `.confirmationDialog` | Snackbar with undo |
+| Confirmation | `.confirmationDialog` | `ConfirmDialog` (an `AlertDialog`) for what cannot be undone or changes more than can be seen, a snackbar with Undo for the rest |
 | Sharing | Share sheet | Android share sheet |
 | Widgets | Up Next and Coming up (#281). WidgetKit; small, medium, large, extra large, and the lock screen (rectangular, circular, inline) and StandBy; artwork desaturated on a tinted home screen | Up Next and Coming up (#281). Glance, resizable, dynamic colour; Coming up redraws after midnight |
 | Theming | Semantic system colours plus the brand roles in the asset catalog, each with an Increase Contrast variant | Material 3 roles from the brand palette; wallpaper colours if chosen in Profile |

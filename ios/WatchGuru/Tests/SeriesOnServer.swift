@@ -38,6 +38,10 @@ final class SeriesOnServer: @unchecked Sendable {
         static let remove = "DELETE /api/v1/me/watchlist/\(itemId)"
     }
 
+    private static func aired(in seasons: Int...) -> [Int64] {
+        shape.filter { seasons.contains($0.season) }.flatMap(\.episodes).filter { $0 != unaired }
+    }
+
     /// The episode a mark is about.
     static func marked(_ request: StubServer.Request) -> Int64? {
         guard request.line == StubServer.Path.mark else { return nil }
@@ -60,6 +64,12 @@ final class SeriesOnServer: @unchecked Sendable {
             case Path.remove:
                 entry = nil
                 return .done
+            case StubServer.Path.season:
+                let fields = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any]
+                if let season = (fields?["seasonNumber"] as? NSNumber)?.intValue {
+                    watchedEpisodes.formUnion(Self.aired(in: season))
+                }
+                return StubServer.usual(request)
             case StubServer.Path.mark:
                 if let id = Self.marked(request) { watchedEpisodes.insert(id) }
                 return StubServer.usual(request)
@@ -72,6 +82,8 @@ final class SeriesOnServer: @unchecked Sendable {
                     let fields = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any]
                     if let status = (fields?["status"] as? String).flatMap(LibraryEntry.Status.init(rawValue:)) {
                         entry = status
+                        // Watched ticks the series proper (#168).
+                        if status == .completed, type == .tvSeries { watchedEpisodes.formUnion(Self.aired(in: 1, 2)) }
                     }
                     return .json(item(.watching))
                 }
