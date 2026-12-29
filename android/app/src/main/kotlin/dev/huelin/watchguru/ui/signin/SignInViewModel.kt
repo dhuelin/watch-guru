@@ -212,6 +212,7 @@ class SignInViewModel @Inject constructor(
                 val result = exchange(
                     callback.idToken,
                     nonce,
+                    authorizationCode = callback.code,
                     method = UsageEvent.SignInMethod.APPLE,
                     failure = R.string.signin_apple_no_session,
                 )
@@ -237,10 +238,11 @@ class SignInViewModel @Inject constructor(
     private suspend fun exchange(
         providerToken: String,
         nonce: SignInNonce,
+        authorizationCode: String? = null,
         method: UsageEvent.SignInMethod = UsageEvent.SignInMethod.GOOGLE,
         @StringRes failure: Int = R.string.signin_google_no_session,
     ): AuthState =
-        when (val result = sessions.exchange(providerToken, nonce.raw)) {
+        when (val result = sessions.exchange(providerToken, nonce.raw, authorizationCode)) {
             is ApiResult.Success -> {
                 tokens.save(result.value.tokens)
                 registerDevice()

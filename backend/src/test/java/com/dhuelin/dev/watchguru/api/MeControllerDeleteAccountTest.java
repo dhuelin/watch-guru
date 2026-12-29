@@ -2,6 +2,7 @@ package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
+import com.dhuelin.dev.watchguru.security.apple.AppleAuthorizationService;
 import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -32,7 +33,9 @@ class MeControllerDeleteAccountTest {
     private final TraktConnectionService trakt = mock(TraktConnectionService.class);
     private final PlexConnectionService plex = mock(PlexConnectionService.class);
 
-    private final MeController controller = new MeController(currentUser, users, mapper, trakt, plex);
+    private final AppleAuthorizationService apple = mock(AppleAuthorizationService.class);
+
+    private final MeController controller = new MeController(currentUser, users, mapper, trakt, plex, apple);
 
     private final AppUser user = new AppUser("someone@example.test", "Someone");
 
@@ -75,5 +78,19 @@ class MeControllerDeleteAccountTest {
         // refuses to happen because a third party is down is the worse of the
         // two, and is the one a store would fail the app for.
         verify(currentUser).deleteCurrentUser();
+    }
+
+    @Test
+    @DisplayName("the Sign in with Apple is ended before the account goes, whatever fails before or in it")
+    void endsAppleBeforeDeleting() {
+        when(currentUser.require()).thenReturn(user);
+        doThrow(new IllegalStateException("plex is down")).when(plex).disconnect(user);
+        doThrow(new IllegalStateException("the database is down")).when(apple).revokeAll(user);
+
+        controller.deleteAccount();
+
+        InOrder order = inOrder(apple, currentUser);
+        order.verify(apple).revokeAll(user);
+        order.verify(currentUser).deleteCurrentUser();
     }
 }

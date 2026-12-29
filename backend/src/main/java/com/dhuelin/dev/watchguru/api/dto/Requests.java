@@ -121,7 +121,10 @@ public final class Requests {
 
     public record ExchangeToken(
             @NotBlank @Size(max = 4096) String providerToken,
-            @NotBlank @Size(min = 16, max = 128) String nonce) {
+            @NotBlank @Size(min = 16, max = 128) String nonce,
+            @Size(max = 4096)
+            @Schema(description = "Apple's authorization code from the same sign-in. Not sent for Google.")
+            String authorizationCode) {
     }
 
     /**

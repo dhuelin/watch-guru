@@ -33,6 +33,7 @@ import kotlinx.serialization.Contextual
  *
  * @param nonce 
  * @param providerToken 
+ * @param authorizationCode Apple's authorization code from the same sign-in. Not sent for Google.
  */
 @Serializable
 
@@ -42,7 +43,11 @@ data class ExchangeToken (
     val nonce: kotlin.String,
 
     @SerialName(value = "providerToken")
-    val providerToken: kotlin.String
+    val providerToken: kotlin.String,
+
+    /* Apple's authorization code from the same sign-in. Not sent for Google. */
+    @SerialName(value = "authorizationCode")
+    val authorizationCode: kotlin.String? = null
 
 ) {
 

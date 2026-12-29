@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
+import com.dhuelin.dev.watchguru.security.apple.AppleAuthorizationService;
 import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -41,17 +42,20 @@ public class MeController {
     private final ApiMapper mapper;
     private final TraktConnectionService trakt;
     private final PlexConnectionService plex;
+    private final AppleAuthorizationService apple;
 
     public MeController(CurrentUserService currentUser,
                         AppUserRepository users,
                         ApiMapper mapper,
                         TraktConnectionService trakt,
-                        PlexConnectionService plex) {
+                        PlexConnectionService plex,
+                        AppleAuthorizationService apple) {
         this.currentUser = currentUser;
         this.users = users;
         this.mapper = mapper;
         this.trakt = trakt;
         this.plex = plex;
+        this.apple = apple;
     }
 
     @GetMapping
@@ -144,6 +148,14 @@ public class MeController {
         } catch (RuntimeException e) {
             log.warn("Could not sign out the Plex token for account {} before deleting it. "
                     + "Deleting anyway; it can be removed under Authorized Devices at plex.tv.",
+                    user.getId(), e);
+        }
+        try {
+            apple.revokeAll(user);
+        } catch (RuntimeException e) {
+            log.warn("Could not end the Sign in with Apple of account {} before deleting it. "
+                    + "Deleting anyway; it can be removed under Sign in with Apple in the "
+                    + "person's Apple Account settings.",
                     user.getId(), e);
         }
     }

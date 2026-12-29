@@ -238,6 +238,29 @@ for every Apple user.
 Apple may also issue a private relay address. That is fine — it is stable per
 user per app, and is treated like any other verified address.
 
+## Ending Sign in with Apple when an account is deleted (#419)
+
+Apple asks every app that offers both Sign in with Apple and account deletion
+to end the authorisation at Apple too
+([TN3194](https://developer.apple.com/documentation/technotes/tn3194-handling-account-deletions-and-revoking-tokens-for-sign-in-with-apple)).
+That takes a token of Apple's, and Apple gives one out only for the
+authorisation code of a sign-in, within five minutes of it:
+
+1. The app sends the code with the identity token (`authorizationCode` in
+   `POST /api/v1/auth/session`). On Android it arrives through
+   `AppleCallbackController`, like the token.
+2. Once the session exists, the backend exchanges the code at Apple, checks
+   that the answer names the same Apple account, and keeps the refresh token:
+   sealed in `streaming_credential`, found through `apple_authorization`, one
+   per account and client (the iOS app and Android's Services ID are two).
+3. `DELETE /api/v1/me` revokes each of them before the account goes.
+
+None of it can fail a sign-in or a deletion: a refusal, or no answer within a
+few seconds, is a WARN in the log. An account whose last Apple sign-in was with
+an app from before this, or before the key was set, has no token; its owner
+can remove the app in their Apple Account settings, which the privacy policy
+says. It needs a key: [DEPLOYMENT.md](DEPLOYMENT.md#the-sign-in-with-apple-key-once).
+
 ## Client responsibilities
 
 - Store **both** tokens in the Keychain (iOS) or Keystore-backed encrypted

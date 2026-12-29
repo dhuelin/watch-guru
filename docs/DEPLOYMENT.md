@@ -309,6 +309,7 @@ leave it empty.
 | `WATCH_GURU_PUSH_PROVIDER` | `log` is the only value that exists today. |
 | `WATCH_GURU_TRAKT_CLIENT_ID` / `_SECRET` | A free Trakt application ([My Apps](https://developer.trakt.tv/apps)), whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`. Without both, connecting Trakt is refused up front rather than after the user has approved — see [`TRAKT.md`](TRAKT.md). The application needs a GitHub account linked to it under My Apps, or Trakt unapproves it. |
 | `WATCH_GURU_TRAKT_AUTHORIZE_URL` / `_AUTH_BASE_URL` / `_BASE_URL` | Optional. Trakt's sign-in page (default `https://auth.trakt.tv/oauth/authorize`), the host of its token calls (default `https://auth.trakt.tv`) and the host of its data calls (default `https://api.trakt.tv`). Set one only when Trakt moves it; see [`TRAKT.md`](TRAKT.md#what-trakt-asks-of-the-application). An empty value counts as not set; anything that is not an http(s) address stops the start-up. The sign-in page has to stay on `trakt.tv` or a host under it: the released apps open nothing else. |
+| `WATCH_GURU_APPLE_TEAM_ID` / `_KEY_ID` / `_PRIVATE_KEY` | A Sign in with Apple key, all three or none: with it, deleting an account also ends its Sign in with Apple, which Apple requires. Without it, or with a value that cannot be used (an ERROR in the log at start-up), everything else works. Needs `WATCH_GURU_CREDENTIALS_SECRET` too. Setup in [The Sign in with Apple key, once](#the-sign-in-with-apple-key-once). |
 | `WATCH_GURU_CREDENTIALS_SECRET` | Base64 of at least 32 random bytes (`openssl rand -base64 32`): the AES-GCM key that seals third-party access tokens. No generated fallback, for the same reason as the session secret — a key invented at boot would lose every connection on the next restart, and every user would have to reconnect without being told why. Needed for Trakt and for signing in with Plex; without it both are refused up front. To rotate it, see [`TRAKT.md`](TRAKT.md#rotating-the-key). |
 | `WATCH_GURU_CREDENTIALS_KEY_ID` / `_RETIRED_KEYS` | Which key the secret above is (default `primary`), and older keys kept only to open rows during a rotation, as `id:base64` pairs separated by commas. A malformed entry stops startup, rather than quietly disconnecting everyone whose token it sealed. |
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
@@ -320,6 +321,35 @@ leave it empty.
 | `WATCH_GURU_RATE_LIMIT_CLIENT_HEADER` | The header in which the hosting proxy reports the client's address; request budgets for callers without a token are kept per that address. `backend/fly.toml` sets it to `Fly-Client-IP`. Empty (the default), the connection's address is used. Name a header only where the proxy in front sets it on every request. |
 | `WATCH_GURU_RATE_LIMIT_MAIL_PER_HOUR` / `_PER_DAY` | Optional, default 10 and 30: how often one client may ask for a sign-up or reset mail. |
 | `WATCH_GURU_ADMIN_STATS_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). Opens the owner-only usage totals at `/api/v1/admin/stats`, read with `tools/stats.sh`; unset, that endpoint is a 404. See [`ANALYTICS.md`](ANALYTICS.md#reading-the-numbers-322). |
+
+### The Sign in with Apple key, once
+
+Not created yet as of December 2026. Needs the Account Holder or an Admin.
+
+1. In the developer portal, [Certificates, Identifiers & Profiles →
+   Keys](https://developer.apple.com/account/resources/authkeys/list) → **+**.
+   Name it `Watch Guru sign-in`, tick **Sign in with Apple**, **Configure**, and
+   choose the primary App ID `dev.huelin.watchguru`. The Services ID of the
+   Android app belongs to that App ID, so one key covers both.
+2. **Download** the `.p8` file. Apple offers it once; keep it with the other
+   signing keys, not in this repository. Note the ten-character Key ID; the
+   Team ID is under Membership details.
+3. Set all three together:
+
+   ```bash
+   flyctl secrets set --app watch-guru-api \
+     WATCH_GURU_APPLE_TEAM_ID='...' \
+     WATCH_GURU_APPLE_KEY_ID='...' \
+     WATCH_GURU_APPLE_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"
+   ```
+
+4. Check it with a test account: sign in with Apple in an app version that
+   sends the code, delete the account, and look at **Settings → your name →
+   Sign in with Apple** on the phone: Watch Guru is gone. `invalid_client` in
+   the log means that the team, the key and its id do not belong together.
+
+An App ID can have two keys at a time, so a new one can be set before the old
+one is revoked in the portal.
 
 ### Retiring old app versions
 

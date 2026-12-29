@@ -332,6 +332,12 @@ tokens, and any connection you had set up. Third-party tokens are revoked with
 the provider before they are deleted here, so disconnecting at Trakt or Plex
 does not depend on you remembering to do it separately.
 
+If you signed in with Apple, Watch Guru also asks Apple to end that sign-in, so
+that the app leaves the list under **Settings → your name → Sign in with
+Apple**. It can do so only if your last Apple sign-in was with an app version
+that supports this, and only if Apple can be reached at that moment. If Watch
+Guru is still on that list afterwards, you can remove it there yourself.
+
 To stop taking part in Friends without deleting your account: **Friends → ⋯ →
 Delete Friends profile**. Your profile, followers and follows are deleted at
 once, and so are the recommendations you sent and received and the quizzes you wrote (with everybody's scores on them); your library and history stay, and so do the people you blocked and any

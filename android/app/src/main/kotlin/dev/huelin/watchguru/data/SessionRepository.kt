@@ -49,11 +49,19 @@ class SessionRepository(
      * time it sees a valid token from a trusted issuer.
      *
      * @param nonce the raw nonce whose hash the token carries; see [SignInNonce].
+     * @param authorizationCode Apple's, from the same sign-in. The backend needs it to end the
+     *   sign-in at Apple should the account be deleted (#419).
      */
-    suspend fun exchange(providerToken: String, nonce: String): ApiResult<SignedIn> = withContext(io) {
+    suspend fun exchange(
+        providerToken: String,
+        nonce: String,
+        authorizationCode: String? = null,
+    ): ApiResult<SignedIn> = withContext(io) {
         var newAccount = false
         callForTokens {
-            auth.createSession(ExchangeToken(nonce = nonce, providerToken = providerToken)).also {
+            auth.createSession(
+                ExchangeToken(nonce = nonce, providerToken = providerToken, authorizationCode = authorizationCode),
+            ).also {
                 newAccount = it.body()?.newAccount == true
             }
         }.map { SignedIn(it, newAccount) }

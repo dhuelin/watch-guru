@@ -134,7 +134,7 @@ public class CurrentUserService {
      * could otherwise collide, and a collision here means one user reading
      * another's watch history.
      */
-    static String namespacedSubject(Jwt jwt) {
+    public static String namespacedSubject(Jwt jwt) {
         String issuer = jwt.getIssuer() == null ? "" : jwt.getIssuer().toString();
         return issuer + "|" + jwt.getSubject();
     }
