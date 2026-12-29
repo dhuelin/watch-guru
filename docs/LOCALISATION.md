@@ -14,8 +14,9 @@ obvious. `l10n.json` lists the languages and catalogues.
 | Android app | `android/app/src/main/res/values/strings.xml` | `values-de`, `values-es`, `values-fr`, `values-pt` |
 | iOS app | `ios/WatchGuru/Resources/Localizable.xcstrings` (and `InfoPlist.xcstrings`) | every language in the same String Catalog |
 | iOS widget | `ios/WatchGuruWidgets/Resources/Localizable.xcstrings` | the same |
+| Server | `backend/src/main/resources/words/words.properties` | `words_de`, `words_es`, `words_fr`, `words_pt` (see "What the server says itself") |
 
-Three catalogues, not two, and the third is not an oversight: a widget
+The apps have three catalogues, not two, and the third is not an oversight: a widget
 extension is its own bundle, a literal is looked up in the bundle it was
 compiled into, and so the widget cannot read the app's catalogue. Translating
 it is a separate job every time.
@@ -322,7 +323,9 @@ title, and the name of a list the file does not name.
   shared translations check does not read these files.
 - A sentence that counts something has two keys, `….one` and `….other`; the
   first number given picks between them, by the language's own rule (in French
-  and Portuguese none is `one`). Never "(s)".
+  and Portuguese none is `one`). Never "(s)". There is no form for a million
+  and more: a sentence whose number is always that large (`import.limit.*`)
+  has the "de" of Spanish, French and Portuguese in its text.
 - Whole numbers are grouped the way the language does it. A line number or an
   id is given as text, so that it is not.
 - Without a request, for English and for a language without a file, the

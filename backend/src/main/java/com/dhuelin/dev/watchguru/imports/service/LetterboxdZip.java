@@ -143,7 +143,7 @@ final class LetterboxdZip {
             problems.add(Words.say("import.letterboxd.not_its_format", name));
             return new ImportParser.Parsed(parsed.source(), List.of(), List.of());
         }
-        parsed.problems().forEach(problem -> problems.add(name + ": " + problem));
+        parsed.problems().forEach(problem -> problems.add(Words.say("import.in_file", name, problem)));
         problems.unsaid(parsed.unsaid());
         return parsed;
     }

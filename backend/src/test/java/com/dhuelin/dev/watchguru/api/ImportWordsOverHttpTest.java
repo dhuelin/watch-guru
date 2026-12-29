@@ -3,6 +3,8 @@ package com.dhuelin.dev.watchguru.api;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.common.Words;
+import com.dhuelin.dev.watchguru.config.CatalogProperties;
 import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.support.TestIds;
@@ -27,6 +29,7 @@ import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.startsWith;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -51,6 +54,8 @@ class ImportWordsOverHttpTest {
     private AppUserRepository users;
     @Autowired
     private TitleRepository titles;
+    @Autowired
+    private CatalogProperties catalog;
 
     private final JsonMapper json = JsonMapper.builder().build();
 
@@ -118,6 +123,12 @@ class ImportWordsOverHttpTest {
         preview("en-GB", undated(1), null).andExpect(jsonPath("$.warnings", hasItem(note)));
         preview(null, undated(1), null).andExpect(jsonPath("$.warnings", hasItem(note)));
         preview("it-IT", undated(1), null).andExpect(jsonPath("$.warnings", hasItem(note)));
+    }
+
+    @Test
+    @DisplayName("every language the catalogue is offered in has its sentences")
+    void sameLanguagesAsTheCatalogue() {
+        assertThat(Words.LANGUAGES).containsExactlyInAnyOrderElementsOf(catalog.contentLanguages());
     }
 
     @Test

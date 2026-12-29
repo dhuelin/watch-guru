@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.config.ImportProperties;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import com.dhuelin.dev.watchguru.imports.service.ImportService;
@@ -13,6 +14,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
@@ -174,6 +176,17 @@ class ImportPreviewConcurrencyTest {
     void aContinuationWaitsTenSecondsAtTheMost() {
         // With the fifteen a batch may take, inside the thirty an app waits for an answer.
         assertThat(ImportController.CONTINUATION_WAIT_SECONDS).isEqualTo(10);
+    }
+
+    @Test
+    void theNextBatchSpeaksTheLanguageToo() {
+        ContentLanguage language = mock(ContentLanguage.class);
+        when(language.ofCurrentRequest()).thenReturn(Optional.of("de"));
+        when(imports.resume(any(), any(), anyInt(), any())).thenAnswer(asked -> new ImportService.Preview(
+                ImportSource.UNKNOWN, List.of(), List.of(Words.say("import.empty")), List.of(), 0, 0, 0, null));
+
+        assertThat(new ImportController(users, imports, mock(ImportProperties.class), language)
+                .resume("x").problems()).containsExactly("Die Datei ist leer.");
     }
 
     @Test

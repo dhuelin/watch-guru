@@ -704,7 +704,7 @@ class ImportLimitsTest {
 
         String columns = String.join(", ", header.split(","));
         assertThat(parsed.problems()).containsExactly("Unrecognised columns: "
-                + columns.substring(0, 300) + "…. See docs/IMPORT.md for the formats this reads.");
+                + columns.substring(0, 300) + "….");
     }
 
     // ------------------------------------------ files kept between batches

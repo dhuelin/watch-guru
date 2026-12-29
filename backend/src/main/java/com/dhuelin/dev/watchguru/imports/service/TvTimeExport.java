@@ -343,7 +343,7 @@ final class TvTimeExport {
                 } else if (keyed && (name != null || text(columns, row, "movie_name") != null)) {
                     // About a series or a film, and of a kind nobody has
                     // described.
-                    other(key == null ? "no key" : keyStart(key));
+                    other(key == null ? Words.say("import.tv_time.kind.no_key") : keyStart(key));
                 }
                 // Anything else is the account's totals.
             }
@@ -386,7 +386,8 @@ final class TvTimeExport {
                 String key = text(columns, row, "key");
                 String type = type(told, key);
                 if (type == null) {
-                    other(told != null ? "type " + cut(lower(told), 20) : key != null ? keyStart(key) : "no type");
+                    other(told != null ? "type " + cut(lower(told), 20)
+                            : key != null ? keyStart(key) : Words.say("import.tv_time.kind.no_type"));
                     continue;
                 }
                 String uuid = text(columns, row, "uuid");
@@ -711,8 +712,8 @@ final class TvTimeExport {
 
         /** Counted under what the row calls itself, so that the first real file with one says what it is. */
         private void other(String kind) {
-            otherKinds.merge(otherKinds.size() < MAX_KINDS || otherKinds.containsKey(kind) ? kind : "other",
-                    1, Integer::sum);
+            otherKinds.merge(otherKinds.size() < MAX_KINDS || otherKinds.containsKey(kind) ? kind
+                    : Words.say("import.tv_time.kind.other"), 1, Integer::sum);
         }
 
         private String shared(String name) {
@@ -884,7 +885,7 @@ final class TvTimeExport {
     /** "key watch-movie-…" from "watch-movie-3f2a-0": the kind of a row, without what it is about. */
     private static String keyStart(String key) {
         Matcher start = KEY_START.matcher(key);
-        return start.lookingAt() ? "key " + start.group() + "…" : "other";
+        return start.lookingAt() ? "key " + start.group() + "…" : Words.say("import.tv_time.kind.other");
     }
 
     private static String cut(String text, int length) {

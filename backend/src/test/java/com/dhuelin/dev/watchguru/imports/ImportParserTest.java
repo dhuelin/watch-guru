@@ -712,6 +712,19 @@ class ImportParserTest {
     }
 
     @Test
+    @DisplayName("TodoMovies backup: the note counts the viewings first, then the days they fall on")
+    void todoMoviesDates() {
+        String movie = """
+                {"Attrs": {"title": "M%1$d", "tmdbID": %1$d, "isWatched": 1, "insertionDate": {"Value": %2$d}}}""";
+
+        ImportParser.Parsed parsed = ImportParser.parse("{\"MovieList\": [], \"Movie\": ["
+                + movie.formatted(1, 478394000) + "," + movie.formatted(2, 478394000) + ","
+                + movie.formatted(3, 479419900) + "]}", "TodoMovies.todomovieslist");
+
+        assertThat(parsed.notes()).anyMatch(n -> n.contains("3 viewings fall on 2 days"));
+    }
+
+    @Test
     @DisplayName("A byte-order mark does not hide a JSON export")
     void byteOrderMark() {
         ImportParser.Parsed parsed = ImportParser.parse("\uFEFF" + resource("todomovies-sample.todomovieslist"));

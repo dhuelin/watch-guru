@@ -2,12 +2,16 @@ package com.dhuelin.dev.watchguru.common;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -100,14 +104,45 @@ class WordsTest {
     }
 
     @Test
+    void everySentenceTheCodeAsksForIsWritten() throws IOException {
+        // A mistyped key would be shown to the user as it is.
+        Pattern literal = Pattern.compile("\"(import\\.[a-z_.]*[a-z_])\"");
+        Set<String> asked = new TreeSet<>();
+        try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
+            for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
+                Matcher key = literal.matcher(Files.readString(file));
+                while (key.find()) {
+                    asked.add(key.group(1));
+                }
+            }
+        }
+        assertThat(asked).hasSizeGreaterThan(60)
+                .allSatisfy(key -> assertThat(Words.has("en", key)).as(key).isTrue());
+    }
+
+    @Test
+    void noKeyIsWrittenTwiceInOneFile() throws IOException {
+        for (String language : allLanguages()) {
+            String name = language.equals("en") ? "words" : "words_" + language;
+            long lines = Files.readAllLines(Path.of("src/main/resources/words", name + ".properties")).stream()
+                    .filter(line -> line.startsWith("import.")).count();
+            assertThat(Words.keys(language)).as(language).hasSize((int) lines);
+        }
+    }
+
+    @Test
     void aSentenceThatCountsHasBothForms() {
         for (String language : allLanguages()) {
             for (String key : Words.keys(language)) {
                 if (key.endsWith(".one")) {
                     String other = key.substring(0, key.length() - 4) + ".other";
                     assertThat(Words.keys(language)).as(language + " " + key).contains(other);
-                    assertThat(values(Words.sayIn(language, key.substring(0, key.length() - 4))))
-                            .as(language + " " + key).isNotNull();
+                    assertThat(values(pattern(language, key))).as(language + " " + key)
+                            .isEqualTo(values(pattern(language, other)));
+                }
+                if (key.endsWith(".other") && !key.equals("import.tv_time.kind.other")) {
+                    assertThat(Words.keys(language)).as(language + " " + key)
+                            .contains(key.substring(0, key.length() - 6) + ".one");
                 }
             }
         }
