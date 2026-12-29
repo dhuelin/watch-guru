@@ -170,38 +170,49 @@ struct CheckCircleButton: View {
     enum Style { case filled, outlined }
 
     let style: Style
-    let busy: Bool
+    /// Marked, and the next episode is not here yet. It shows with the tap
+    /// (#414), where a spinner used to say only that something was going on.
+    let done: Bool
     let accessibilityLabel: Text
     let action: () -> Void
 
+    /// Bumped when it turns done, and not when the next episode arrives.
+    @State private var bounces = 0
+
+    /// Filled while it waits to be tapped, or while it is done: whichever of
+    /// the two the style does not start with.
+    private var solid: Bool { (style == .filled) != done }
+
     var body: some View {
-        Button(action: action) {
-            Group {
-                if busy {
-                    ProgressView()
-                        .tint(style == .filled ? Color.onAccent : Color.accentColor)
-                } else {
-                    // A fixed size: the circle is fixed too, and a glyph
-                    // that grew with Dynamic Type would spill out of it.
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 17, weight: .bold))
+        // Not disabled while done, which would fade the very tick the tap
+        // asked for; the tap is ignored instead.
+        Button { if !done { action() } } label: {
+            // A fixed size: the circle is fixed too, and a glyph
+            // that grew with Dynamic Type would spill out of it.
+            Image(systemName: "checkmark")
+                .font(.system(size: 17, weight: .bold))
+                .symbolEffect(.bounce, value: bounces)
+                .frame(width: 44, height: 44)
+                .foregroundStyle(solid ? Color.onAccent : Color.accentColor)
+                .background {
+                    if solid {
+                        Circle().fill(Color.accentColor)
+                    } else if style == .filled {
+                        // Still on artwork, so still a full circle.
+                        Circle().fill(Color.onAccent)
+                    } else {
+                        Circle().strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1.5)
+                    }
                 }
-            }
-            .frame(width: 44, height: 44)
-            .foregroundStyle(style == .filled ? Color.onAccent : Color.accentColor)
-            .background {
-                if style == .filled {
-                    Circle().fill(Color.accentColor)
-                } else {
-                    Circle().strokeBorder(Color.accentColor.opacity(0.45), lineWidth: 1.5)
-                }
-            }
-            .contentShape(Circle())
-            .contentShape(.hoverEffect, Circle())
-            .hoverEffect(.highlight)
+                .contentShape(Circle())
+                .contentShape(.hoverEffect, Circle())
+                .hoverEffect(.highlight)
         }
         .buttonStyle(.plain)
-        .disabled(busy)
+        .onChange(of: done) { _, now in if now { bounces += 1 } }
+        // With the tap, not with the server's answer.
+        .sensoryFeedback(.success, trigger: done) { _, now in now }
         .accessibilityLabel(accessibilityLabel)
+        .accessibilityValue(done ? Text("Watched") : Text(verbatim: ""))
     }
 }

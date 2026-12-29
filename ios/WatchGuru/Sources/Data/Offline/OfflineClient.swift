@@ -107,6 +107,9 @@ actor OfflineClient {
     func library(
         status: WatchlistControllerAPI.Status_listWatchlist? = nil
     ) async throws(APIFailure) -> [WatchlistItemResponse] {
+        // Read before the list as well: a change sent while the pages were on
+        // their way is in the queue no more, and perhaps not in the list.
+        let waiting = queue.pending()
         do {
             let started = generation
             // Locals, so the closure below takes nothing of the actor with it.
@@ -123,14 +126,61 @@ actor OfflineClient {
             // and caching every filter would store overlapping copies of the
             // same rows.
             if status == nil { cache.put(SnapshotCache.Key.library, items) }
-            return items
+            return withWaiting(items, before: waiting, status: status)
         } catch {
             if case .offline = error, status == nil,
                let cached: SnapshotCache.Cached<[WatchlistItemResponse]> =
                     cache.get(SnapshotCache.Key.library) {
-                return cached.value
+                return withWaiting(cached.value, before: waiting, status: status)
             }
             throw error
+        }
+    }
+
+    /// The library with the changes that wait already in it (#413): without
+    /// them a title removed on the train was back on the next visit to the
+    /// Library, and a status set there had gone back.
+    ///
+    /// Only what the user changed about an entry. How far they are through a
+    /// series is counted by the server and follows once it has the marks.
+    private func withWaiting(
+        _ items: [WatchlistItemResponse],
+        before: [PendingMutation],
+        status filter: WatchlistControllerAPI.Status_listWatchlist?
+    ) -> [WatchlistItemResponse] {
+        let waiting = before + queue.pending().filter { !before.contains($0) }
+        if waiting.isEmpty { return items }
+        var removed: Set<Int64> = []
+        var updates: [Int64: [UpdateWatchlistItem]] = [:]
+        for mutation in waiting {
+            switch mutation {
+            case .removeFromLibrary(_, let itemId):
+                removed.insert(itemId)
+            case .updateLibraryItem(_, let itemId, let status, let rating, let clearRating):
+                updates[itemId, default: []].append(UpdateWatchlistItem(
+                    clearRating: clearRating,
+                    rating: rating,
+                    status: status.flatMap(UpdateWatchlistItem.Status.init(rawValue:))
+                ))
+            default:
+                break
+            }
+        }
+        return items.compactMap { item in
+            guard !removed.contains(item.id) else { return nil }
+            var shown = item
+            for update in updates[item.id] ?? [] {
+                if let status = update.status.flatMap({ WatchlistItemResponse.Status(rawValue: $0.rawValue) }) {
+                    shown.status = status
+                }
+                if update.clearRating == true {
+                    shown.userRating = nil
+                } else if let rating = update.rating {
+                    shown.userRating = rating
+                }
+            }
+            if let filter, filter.rawValue != shown.status.rawValue { return nil }
+            return shown
         }
     }
 
@@ -403,6 +453,9 @@ actor OfflineClient {
     }
 
     // MARK: - Sync
+
+    /// The changes that wait, for a screen that shows them already made.
+    func waiting() -> [PendingMutation] { queue.pending() }
 
     /// Changes not yet accepted by the server. Zero almost always.
     func pendingCount() -> Int { queue.pending().count }

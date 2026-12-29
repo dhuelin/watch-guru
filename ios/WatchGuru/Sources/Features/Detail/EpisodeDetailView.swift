@@ -13,7 +13,6 @@ struct EpisodeDetailView: View {
     let seriesTitle: String
     /// Stands in for a missing still.
     let posterURL: URL?
-    let isMarking: Bool
     let toggleWatched: () -> Void
 
     @Environment(\.dismiss) private var dismiss
@@ -93,7 +92,6 @@ struct EpisodeDetailView: View {
             .prominentAction()
             .tint(episode.watched ? .gray : .accentColor)
             .controlSize(.large)
-            .disabled(isMarking)
         }
     }
 
