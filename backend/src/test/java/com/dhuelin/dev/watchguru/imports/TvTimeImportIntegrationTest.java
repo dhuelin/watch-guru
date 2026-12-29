@@ -471,7 +471,7 @@ class TvTimeImportIntegrationTest {
 
         assertThat(counted.rows()).extracting(MatchedRow::status).containsExactly(
                 MatchStatus.MATCHED, MatchStatus.UNMATCHED, MatchStatus.MATCHED, MatchStatus.UNMATCHED);
-        assertThat(counted.rows().get(1).note()).contains("could not be added to the catalogue");
+        assertThat(counted.rows().get(1).note()).contains("could not be saved in the catalogue");
         // Settled: nothing waits for it, and nothing is asked twice.
         assertThat(counted.refused()).isEmpty();
         assertThat(counted.unreachable()).isEmpty();
@@ -494,6 +494,67 @@ class TvTimeImportIntegrationTest {
         assertThat(titles.findByImdbId(imdbId)).hasValueSatisfying(t -> assertThat(t.getTmdbId()).isEqualTo(first));
         assertThat(titles.findByTmdbIdAndTitleType(second, TitleType.MOVIE))
                 .hasValueSatisfying(t -> assertThat(t.getImdbId()).isNull());
+    }
+
+    @Test
+    @DisplayName("a row with the IMDb id two titles share finds the one of its own type")
+    void sharedImdbIdGoesByType() {
+        long asFilm = TestIds.next();
+        long asSeries = TestIds.next();
+        String imdbId = "tt" + asFilm;
+        film(asFilm, "Mini " + asFilm, imdbId, "en");
+        series(asSeries, "Mini " + asSeries, imdbId, "Pilot");
+        var filmRow = new ImportRow("trakt:1", "Mini", null, imdbId, TitleType.MOVIE, null, null, null, null, null, asFilm);
+        var episodeRow = new ImportRow("trakt:2", "Mini", null, imdbId, TitleType.TV_SERIES, 1, 1, null, null, null, asSeries);
+
+        List<MatchedRow> rows = matcher.match(List.of(filmRow, episodeRow), 10);
+
+        assertThat(rows).extracting(MatchedRow::status).containsOnly(MatchStatus.MATCHED);
+        assertThat(rows.get(1).episodeId()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("a series with an episode the database will not take is left out, and the row after it is matched")
+    void oneEpisodeThatCannotBeSaved() {
+        long bad = TestIds.next();
+        long good = TestIds.next();
+        series(bad, "Long winded " + bad, null, "x".repeat(600));
+        film(good, "Good " + good, null, "en");
+        var row = new ImportRow("plex:9", "Long winded", null, null, TitleType.TV_SERIES, 1, 1, null, null, null, bad);
+
+        List<MatchedRow> rows = matcher.match(List.of(row, filmRow(good, "Good")), 10);
+
+        assertThat(rows).extracting(MatchedRow::status)
+                .containsExactly(MatchStatus.UNMATCHED, MatchStatus.MATCHED);
+        assertThat(rows.get(0).note()).contains("could not be saved in the catalogue");
+    }
+
+    @Test
+    @DisplayName("a title already held stays matched when its refresh cannot be saved")
+    void heldTitleWhoseRefreshCannotBeSaved() {
+        long tmdbId = TestIds.next();
+        Title held = titles.save(new Title(tmdbId, TitleType.MOVIE, "Held " + tmdbId));
+        film(tmdbId, "Held " + tmdbId, null, "a language code longer than its column");
+
+        List<MatchedRow> rows = matcher.match(List.of(filmRow(tmdbId, "Held"), filmRow(tmdbId, "Held")), 10);
+
+        assertThat(rows).extracting(MatchedRow::titleId).containsOnly(held.getId());
+    }
+
+    /** A series of one season with one episode. */
+    private void series(long tmdbId, String name, String imdbId, String episodeName) {
+        when(provider.fetchDetail(eq(TitleType.TV_SERIES), eq(tmdbId), any())).thenReturn(
+                new com.dhuelin.dev.watchguru.provider.model.ProviderTitleDetail(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary(
+                                tmdbId, TitleType.TV_SERIES, name, name, null, null, null, null, "en",
+                                null, null, null, false, List.of()),
+                        imdbId, null, null, null, null, 1, 1, null, List.of(), List.of(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonSummary(
+                                tmdbId * 10 + 1, 1, "Season 1", null, null, 1, null))));
+        when(provider.fetchSeason(eq(tmdbId), eq(1), any())).thenReturn(
+                new com.dhuelin.dev.watchguru.provider.model.ProviderSeasonDetail(null, List.of(
+                        new com.dhuelin.dev.watchguru.provider.model.ProviderEpisode(
+                                tmdbId * 100 + 1, 1, 1, episodeName, null, null, null, null, null, null))));
     }
 
     @Test

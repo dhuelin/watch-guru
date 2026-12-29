@@ -381,12 +381,14 @@ public class CatalogService {
 
             try {
                 syncEpisodes(title, saved);
-            } catch (RuntimeException e) {
+            } catch (MetadataProviderException e) {
                 // One unavailable season should not abort the whole import.
+                // Only the provider's failures: after one of the database's
+                // the transaction is over, and going on would hide why.
                 log.warn("Could not import episodes for {} season {}: {}",
                         title.getPrimaryTitle(), summary.seasonNumber(), e.getMessage());
-                if (missed == null && e instanceof MetadataProviderException failure && failure.isTemporary()) {
-                    missed = failure;
+                if (missed == null && e.isTemporary()) {
+                    missed = e;
                 }
             }
         }

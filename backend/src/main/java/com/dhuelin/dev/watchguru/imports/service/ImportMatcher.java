@@ -16,6 +16,7 @@ import com.dhuelin.dev.watchguru.provider.MetadataProviderNotConfiguredException
 import com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 
 import java.time.Duration;
@@ -419,6 +420,10 @@ public class ImportMatcher {
                 if (e.isTemporary()) {
                     pass.unreachableSeries.add(title.getId());
                 }
+            } catch (OptimisticLockingFailureException e) {
+                // Somebody else refreshed it at the same moment; what they
+                // brought is read below.
+                log.info("\"{}\" was refreshed by somebody else meanwhile", title.getPrimaryTitle());
             } catch (RuntimeException e) {
                 notSaved(title.getTitleType(), title.getTmdbId(), pass, e);
             }
@@ -469,11 +474,43 @@ public class ImportMatcher {
      * known rather than as not existing, and is not asked for a second time
      * in this pass.
      *
-     * @return null when the database will not take the title, whoever asks
+     * @return null when the database will not take a new title, whoever asks
      *         ({@link Pass#unsaved}): the rows after it are matched all the same
      * @throws MetadataProviderException when there is no title to return
      */
     private Title importWhole(TitleType titleType, long providerId, Pass pass) {
+        if (pass.unsaved.contains(titleType + ":" + providerId)) {
+            return held(titleType, providerId);
+        }
+        try {
+            return importOnce(titleType, providerId, pass);
+        } catch (MetadataProviderException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            if (!DatabaseTrouble.isDuplicate(e) && !(e instanceof OptimisticLockingFailureException)) {
+                notSaved(titleType, providerId, pass, e);
+                return held(titleType, providerId);
+            }
+            // Often a race: somebody else has just saved the same title, its
+            // IMDb id or a new genre. That is seen the second time.
+            log.info("Title {} {} was not saved, trying once more: {}", titleType, providerId, e.getMessage());
+        }
+        try {
+            return importOnce(titleType, providerId, pass);
+        } catch (MetadataProviderException e) {
+            throw e;
+        } catch (RuntimeException e) {
+            notSaved(titleType, providerId, pass, e);
+            return held(titleType, providerId);
+        }
+    }
+
+    /** The title as it was before, when only its refresh could not be saved. */
+    private Title held(TitleType titleType, long providerId) {
+        return titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null);
+    }
+
+    private Title importOnce(TitleType titleType, long providerId, Pass pass) {
         try {
             return catalog.importTitleOrFail(titleType, providerId);
         } catch (MetadataProviderException e) {
@@ -486,15 +523,6 @@ public class ImportMatcher {
             pass.refreshed.add(partial.getId());
             pass.unreachableSeries.add(partial.getId());
             return partial;
-        } catch (RuntimeException e) {
-            // Somebody else may have saved the same new title a moment before.
-            Title theirs = DatabaseTrouble.passes(e) ? null
-                    : titles.findByTmdbIdAndTitleType(providerId, titleType).orElse(null);
-            if (theirs != null) {
-                return theirs;
-            }
-            notSaved(titleType, providerId, pass, e);
-            return null;
         }
     }
 
@@ -560,8 +588,15 @@ public class ImportMatcher {
         return catalog.findByExternalId(row.titleType(), MetadataProvider.ExternalSource.IMDB, row.imdbId());
     }
 
+    /**
+     * The title that holds the row's IMDb id, unless it is of the other type:
+     * TMDB lists some mini-series as a film too, both under one IMDb id, and
+     * only one of them can hold it here (#448). The row then goes on by its
+     * other ids.
+     */
     private Optional<Title> byImdbId(ImportRow row) {
-        return row.imdbId() == null ? Optional.empty() : titles.findByImdbId(row.imdbId());
+        return row.imdbId() == null ? Optional.empty() : titles.findByImdbId(row.imdbId())
+                .filter(t -> row.titleType() == null || t.getTitleType() == row.titleType());
     }
 
     private static List<MatchedRow.Candidate> candidates(List<Title> titles) {
