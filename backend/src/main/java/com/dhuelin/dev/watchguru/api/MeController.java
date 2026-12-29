@@ -122,7 +122,8 @@ public class MeController {
     public void deleteAccount() {
         AppUser user = currentUser.require();
         revokeThirdPartyTokens(user);
-        currentUser.deleteCurrentUser();
+        // Ended after the delete rather than before it: see there.
+        apple.deleteAndRevoke(user, currentUser::deleteCurrentUser);
     }
 
     /**
@@ -148,14 +149,6 @@ public class MeController {
         } catch (RuntimeException e) {
             log.warn("Could not sign out the Plex token for account {} before deleting it. "
                     + "Deleting anyway; it can be removed under Authorized Devices at plex.tv.",
-                    user.getId(), e);
-        }
-        try {
-            apple.revokeAll(user);
-        } catch (RuntimeException e) {
-            log.warn("Could not end the Sign in with Apple of account {} before deleting it. "
-                    + "Deleting anyway; it can be removed under Sign in with Apple in the "
-                    + "person's Apple Account settings.",
                     user.getId(), e);
         }
     }

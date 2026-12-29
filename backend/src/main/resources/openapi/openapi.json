@@ -3814,9 +3814,7 @@
         "properties" : {
           "authorizationCode" : {
             "type" : "string",
-            "description" : "Apple's authorization code from the same sign-in. Not sent for Google.",
-            "maxLength" : 4096,
-            "minLength" : 0
+            "description" : "Apple's authorization code from the same sign-in. Not sent for Google."
           },
           "nonce" : {
             "type" : "string",

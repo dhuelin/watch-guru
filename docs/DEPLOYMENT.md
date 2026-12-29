@@ -324,12 +324,16 @@ leave it empty.
 
 ### The Sign in with Apple key, once
 
-Not created yet as of December 2026. Needs the Account Holder or an Admin.
+Not created yet as of December 2026. Needs the Account Holder or an Admin. Do
+it **before** the first app version that sends the code is released (the one
+after 1.0.1): whoever signs in while the key is missing has no token until
+they sign in with Apple again, which can take months.
 
 1. In the developer portal, [Certificates, Identifiers & Profiles →
    Keys](https://developer.apple.com/account/resources/authkeys/list) → **+**.
-   Name it `Watch Guru sign-in`, tick **Sign in with Apple**, **Configure**, and
-   choose the primary App ID `dev.huelin.watchguru`. The Services ID of the
+   Name it `Watch Guru sign in`, tick **Sign in with Apple**, **Configure**,
+   choose the primary App ID `dev.huelin.watchguru`, and go on until the key is
+   registered. The Services ID of the
    Android app belongs to that App ID, so one key covers both.
 2. **Download** the `.p8` file. Apple offers it once; keep it with the other
    signing keys, not in this repository. Note the ten-character Key ID; the
@@ -343,10 +347,11 @@ Not created yet as of December 2026. Needs the Account Holder or an Admin.
      WATCH_GURU_APPLE_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"
    ```
 
-4. Check it with a test account: sign in with Apple in an app version that
-   sends the code, delete the account, and look at **Settings → your name →
-   Sign in with Apple** on the phone: Watch Guru is gone. `invalid_client` in
-   the log means that the team, the key and its id do not belong together.
+4. Check it with a test account, once with the iPhone app and once with the
+   Android app, since Apple treats them as two clients: sign in with Apple in a
+   version that sends the code, delete the account, and look at **Settings →
+   your name → Sign in with Apple** or account.apple.com: Watch Guru is gone.
+   `invalid_client` in the log means that the team, the key and its id do not belong together.
 
 An App ID can have two keys at a time, so a new one can be set before the old
 one is revoked in the portal.

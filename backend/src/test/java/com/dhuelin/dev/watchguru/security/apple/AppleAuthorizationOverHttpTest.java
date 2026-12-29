@@ -5,6 +5,7 @@ import com.dhuelin.dev.watchguru.config.AppleProperties;
 import com.dhuelin.dev.watchguru.security.TrustedIssuers;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.jayway.jsonpath.JsonPath;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,8 +38,12 @@ import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
+import java.util.function.IntSupplier;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -94,6 +99,11 @@ class AppleAuthorizationOverHttpTest {
         final List<String> revoked = new CopyOnWriteArrayList<>();
         /** Whose code it is, by code; Apple knows this and the caller cannot choose it. */
         final Map<String, String> subjects = new ConcurrentHashMap<>();
+        /** Database connections in use while Apple is answering. */
+        final List<Integer> connections = new CopyOnWriteArrayList<>();
+        volatile IntSupplier busy;
+        /** A client Apple refuses to end the sign-in of. */
+        volatile String refusing;
         volatile boolean configured;
         volatile boolean down;
         /** What happens elsewhere while Apple is answering. */
@@ -114,6 +124,7 @@ class AppleAuthorizationOverHttpTest {
                 throw new ResourceAccessException("I/O error", new IOException("timed out"));
             }
             exchanged.add(clientId + " " + code);
+            connections.add(busy.getAsInt());
             meanwhile.run();
             return new Tokens("refresh-of-" + code,
                     token(AppleAuthorizationService.ISSUER, subjects.get(code), clientId, null));
@@ -124,6 +135,10 @@ class AppleAuthorizationOverHttpTest {
             if (down) {
                 throw new ResourceAccessException("I/O error", new IOException("timed out"));
             }
+            connections.add(busy.getAsInt());
+            if (clientId.equals(refusing)) {
+                throw new ResourceAccessException("I/O error", new IOException("timed out"));
+            }
             revoked.add(clientId + " " + refreshToken);
         }
     }
@@ -131,6 +146,8 @@ class AppleAuthorizationOverHttpTest {
     @Autowired private MockMvc mvc;
     @Autowired private FakeApple apple;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private HikariDataSource pool;
+    @Autowired private AppleAuthorizationStore store;
 
     private String subject;
 
@@ -139,6 +156,9 @@ class AppleAuthorizationOverHttpTest {
         apple.exchanged.clear();
         apple.revoked.clear();
         apple.subjects.clear();
+        apple.connections.clear();
+        apple.busy = () -> pool.getHikariPoolMXBean().getActiveConnections();
+        apple.refusing = null;
         apple.configured = true;
         apple.down = false;
         apple.meanwhile = () -> { };
@@ -224,6 +244,54 @@ class AppleAuthorizationOverHttpTest {
 
         assertThat(apple.revoked).containsExactlyInAnyOrder(
                 IOS + " refresh-of-code1", WEB + " refresh-of-code2");
+        // Four calls, and none of them kept a connection from anybody else.
+        assertThat(apple.connections).containsExactly(0, 0, 0, 0);
+    }
+
+    @Test
+    @DisplayName("Apple refusing one client does not keep the other's sign-in alive")
+    void goesOnAfterARefusal() throws Exception {
+        for (String refused : List.of(IOS, WEB)) {
+            apple.revoked.clear();
+            apple.refusing = refused;
+            subject = "apple-" + UUID.randomUUID();
+            apple.subjects.clear();
+            signInWithApple(IOS, "code1");
+            deleteAccount(signInWithApple(WEB, "code2"));
+
+            assertThat(apple.revoked).hasSize(1).noneMatch(call -> call.startsWith(refused + " "));
+        }
+    }
+
+    @Test
+    @DisplayName("a sign-in that arrives during the deletion waits for it, keeps nothing and hears that the account is gone")
+    void aSignInDuringTheDeletion() throws Exception {
+        signInWithApple(IOS, "code1");
+        long userId = jdbc.queryForObject(
+                "SELECT id FROM app_user WHERE auth_subject LIKE ?", Long.class, "%|" + subject);
+        int before = jdbc.queryForObject("SELECT count(*) FROM streaming_credential", Integer.class);
+        List<CompletableFuture<Boolean>> late = new CopyOnWriteArrayList<>();
+
+        List<AppleAuthorizationStore.Authorization> held = store.takeAndDelete(userId, () -> {
+            late.add(CompletableFuture.supplyAsync(() -> store.save(userId, WEB, "a-late-token")));
+            assertThatThrownBy(() -> late.getFirst().get(300, TimeUnit.MILLISECONDS))
+                    .isInstanceOf(TimeoutException.class);
+            jdbc.update("DELETE FROM app_user WHERE id = ?", userId);
+        });
+
+        assertThat(held).extracting(AppleAuthorizationStore.Authorization::refreshToken)
+                .containsExactly("refresh-of-code1");
+        assertThat(late.getFirst().get(5, TimeUnit.SECONDS)).isFalse();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM streaming_credential", Integer.class))
+                .isEqualTo(before - 1);
+    }
+
+    @Test
+    @DisplayName("a code of absurd length is left out, and the sign-in goes on without it")
+    void dropsAnOverlongCode() throws Exception {
+        signInWithApple(IOS, "c".repeat(4097));
+
+        assertThat(apple.exchanged).isEmpty();
     }
 
     @Test

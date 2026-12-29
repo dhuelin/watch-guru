@@ -53,7 +53,10 @@ Contact: **support@moonwiselabs.com**.
 **Account details, from your sign-in provider.** When you sign in with Google
 or Apple, Watch Guru receives your email address, your display name, and an
 identifier for your account with that provider. It never receives your
-password for Google or Apple.
+password for Google or Apple. If you sign in with Apple, the service also
+keeps a token Apple issues for that sign-in, encrypted the same way as the
+Trakt token described below, and uses it only to end the sign-in at Apple when
+you delete your account.
 
 **Your email address and password, if you sign up with them.** Watch Guru
 stores your email address and a one-way hash of your password (bcrypt), never
@@ -334,9 +337,11 @@ does not depend on you remembering to do it separately.
 
 If you signed in with Apple, Watch Guru also asks Apple to end that sign-in, so
 that the app leaves the list under **Settings → your name → Sign in with
-Apple**. It can do so only if your last Apple sign-in was with an app version
-that supports this, and only if Apple can be reached at that moment. If Watch
-Guru is still on that list afterwards, you can remove it there yourself.
+Apple**. That does not always work: not if you last signed in with an older
+version of the app, if you have changed your Apple password since, or if Apple
+cannot be reached at that moment. If Watch Guru is still on the list
+afterwards, you can remove it there yourself, or without an Apple device at
+[account.apple.com](https://account.apple.com).
 
 To stop taking part in Friends without deleting your account: **Friends → ⋯ →
 Delete Friends profile**. Your profile, followers and follows are deleted at

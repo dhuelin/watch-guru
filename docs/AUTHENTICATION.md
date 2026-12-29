@@ -253,13 +253,16 @@ authorisation code of a sign-in, within five minutes of it:
    that the answer names the same Apple account, and keeps the refresh token:
    sealed in `streaming_credential`, found through `apple_authorization`, one
    per account and client (the iOS app and Android's Services ID are two).
-3. `DELETE /api/v1/me` revokes each of them before the account goes.
+3. `DELETE /api/v1/me` takes the tokens out in the transaction that deletes the
+   account, and revokes each of them right after it.
 
 None of it can fail a sign-in or a deletion: a refusal, or no answer within a
 few seconds, is a WARN in the log. An account whose last Apple sign-in was with
 an app from before this, or before the key was set, has no token; its owner
 can remove the app in their Apple Account settings, which the privacy policy
-says. It needs a key: [DEPLOYMENT.md](DEPLOYMENT.md#the-sign-in-with-apple-key-once).
+says. The same goes for a token Apple has invalidated since, for example when
+the person changed their Apple password: Apple answers that revocation with a
+200 as well. It needs a key: [DEPLOYMENT.md](DEPLOYMENT.md#the-sign-in-with-apple-key-once).
 
 ## Client responsibilities
 

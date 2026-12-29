@@ -30,6 +30,9 @@ public class AppleAuthorizationService {
 
     static final String ISSUER = "https://appleid.apple.com";
 
+    /** Far above what Apple sends. A longer one is left out rather than refused with the sign-in. */
+    private static final int MAX_CODE_LENGTH = 4096;
+
     private final AppleTokenClient apple;
     private final AppleAuthorizationStore store;
     private final TrustedIssuers trustedIssuers;
@@ -41,6 +44,10 @@ public class AppleAuthorizationService {
         this.store = store;
         this.trustedIssuers = trustedIssuers;
         this.users = users;
+        if (apple.isConfigured() && !store.isConfigured()) {
+            log.error("Sign in with Apple: a key is set, but watch-guru.credentials.secret is not, so no token can "
+                    + "be kept. Until then deleting an account does not end its authorisation at Apple.");
+        }
     }
 
     /**
@@ -55,7 +62,7 @@ public class AppleAuthorizationService {
      *                      that does not send one
      */
     public void remember(String providerToken, String code) {
-        if (code == null || code.isBlank() || !apple.isConfigured() || !store.isConfigured()) {
+        if (code == null || code.isBlank() || code.length() > MAX_CODE_LENGTH || !apple.isConfigured() || !store.isConfigured()) {
             return;
         }
         try {
@@ -93,11 +100,16 @@ public class AppleAuthorizationService {
     }
 
     /**
-     * Ends every Sign in with Apple of the account, and forgets the tokens
-     * whatever Apple answers. To be called before the account's row goes.
+     * Deletes the account and then ends every Sign in with Apple it had. In
+     * that order, so that nothing Apple does or fails to do can keep the
+     * account; the tokens are out of the database by then and are forgotten
+     * whatever Apple answers.
+     *
+     * @param deleteAccount removes the account's row, within the transaction
+     *                      that takes its tokens
      */
-    public void revokeAll(AppUser user) {
-        List<AppleAuthorizationStore.Authorization> held = store.take(user.getId());
+    public void deleteAndRevoke(AppUser user, Runnable deleteAccount) {
+        List<AppleAuthorizationStore.Authorization> held = store.takeAndDelete(user.getId(), deleteAccount);
         for (AppleAuthorizationStore.Authorization authorization : held) {
             if (authorization.refreshToken() == null || !apple.isConfigured()) {
                 log.warn("Account {} is deleted without ending its Sign in with Apple through {}: {}",

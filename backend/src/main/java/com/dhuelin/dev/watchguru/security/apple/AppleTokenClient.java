@@ -3,11 +3,13 @@ package com.dhuelin.dev.watchguru.security.apple;
 import com.dhuelin.dev.watchguru.config.AppleProperties;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 
 /**
  * The two calls to Apple's identity service: a code for a token, and that
@@ -57,18 +59,27 @@ public class AppleTokenClient {
     /**
      * Ends the authorisation behind a refresh token. The app then leaves the
      * person's list under Settings, and signing in with Apple again starts
-     * from the beginning. Apple answers the same for a token already ended.
+     * from the beginning.
+     *
+     * <p>Apple answers 200 for a token that was already invalid, too, and a
+     * token can become so while the authorisation stands (after a change of
+     * the Apple Account's password, for one). No error is therefore not proof.
      */
     public void revoke(String refreshToken, String clientId) {
         MultiValueMap<String, String> form = form(clientId);
         form.add("token", refreshToken);
         form.add("token_type_hint", "refresh_token");
-        client.post()
+        HttpStatusCode status = client.post()
                 .uri("/auth/revoke")
                 .contentType(MediaType.APPLICATION_FORM_URLENCODED)
                 .body(form)
                 .retrieve()
-                .toBodilessEntity();
+                .toBodilessEntity()
+                .getStatusCode();
+        if (!status.is2xxSuccessful()) {
+            // A redirect: not followed, and no error to the client either.
+            throw new RestClientException("Apple answered a revocation with " + status.value());
+        }
     }
 
     private MultiValueMap<String, String> form(String clientId) {

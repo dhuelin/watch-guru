@@ -7,10 +7,13 @@ import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -34,6 +37,15 @@ class MeControllerDeleteAccountTest {
     private final PlexConnectionService plex = mock(PlexConnectionService.class);
 
     private final AppleAuthorizationService apple = mock(AppleAuthorizationService.class);
+
+    /** Deletes as the real one does, and says nothing to Apple. */
+    @BeforeEach
+    void appleLetsTheDeleteThrough() {
+        doAnswer(call -> {
+            call.<Runnable>getArgument(1).run();
+            return null;
+        }).when(apple).deleteAndRevoke(any(), any());
+    }
 
     private final MeController controller = new MeController(currentUser, users, mapper, trakt, plex, apple);
 
@@ -80,17 +92,4 @@ class MeControllerDeleteAccountTest {
         verify(currentUser).deleteCurrentUser();
     }
 
-    @Test
-    @DisplayName("the Sign in with Apple is ended before the account goes, whatever fails before or in it")
-    void endsAppleBeforeDeleting() {
-        when(currentUser.require()).thenReturn(user);
-        doThrow(new IllegalStateException("plex is down")).when(plex).disconnect(user);
-        doThrow(new IllegalStateException("the database is down")).when(apple).revokeAll(user);
-
-        controller.deleteAccount();
-
-        InOrder order = inOrder(apple, currentUser);
-        order.verify(apple).revokeAll(user);
-        order.verify(currentUser).deleteCurrentUser();
-    }
 }

@@ -153,6 +153,19 @@ class AppleTokenClientTest {
     }
 
     @Test
+    @DisplayName("a redirect is not taken for a revocation")
+    void aRedirectIsNoSuccess() {
+        AppleTokenClient client = client();
+        server.expect(requestTo(APPLE + "/auth/revoke"))
+                .andRespond(withStatus(HttpStatus.FOUND).location(java.net.URI.create(APPLE + "/elsewhere")));
+
+        assertThatThrownBy(() -> client.revoke("the-refresh-token", IOS))
+                .isInstanceOf(RestClientException.class)
+                .hasMessageContaining("302")
+                .hasMessageNotContaining("the-refresh-token");
+    }
+
+    @Test
     @DisplayName("a refusal carries Apple's reason and nothing that was sent")
     void aRefusalSaysWhy() {
         AppleTokenClient client = client();

@@ -62,11 +62,24 @@ public class AppleAuthorizationStore {
     }
 
     /**
-     * Every token the account holds, taken out: once this returns, the rows
-     * and the sealed tokens are gone here.
+     * Deletes an account and hands out every token it held; once this
+     * returns, nothing of either is left here.
+     *
+     * <p>One transaction, and the same lock as {@link #save}: a sign-in on
+     * another device either comes first, and its token is among those handed
+     * out, or finds no account and learns that from {@code save}. Apart from
+     * each other, the two steps would leave a gap in which a token could be
+     * sealed that nobody ever takes out again.
      */
     @Transactional
-    public List<Authorization> take(long userId) {
+    public List<Authorization> takeAndDelete(long userId, Runnable deleteAccount) {
+        jdbc.queryForList("SELECT id FROM app_user WHERE id = ? FOR UPDATE", Long.class, userId);
+        List<Authorization> held = take(userId);
+        deleteAccount.run();
+        return held;
+    }
+
+    private List<Authorization> take(long userId) {
         List<Row> rows = jdbc.query(
                 "DELETE FROM apple_authorization WHERE user_id = ? RETURNING client_id, credential_ref",
                 (rs, n) -> new Row(rs.getString(1), rs.getString(2)), userId);
