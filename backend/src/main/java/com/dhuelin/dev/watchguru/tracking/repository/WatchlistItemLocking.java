@@ -33,4 +33,18 @@ public interface WatchlistItemLocking {
      *         then no longer managed, and the transaction can go on.
      */
     boolean lockAndRefresh(WatchlistItem item);
+
+    /**
+     * Makes everybody who records something about this title for this person
+     * wait for each other, for the rest of the transaction (#499).
+     *
+     * <p>Works while there is no entry yet, which a row lock cannot: without
+     * it a tap and a sync of a new series both found no entry and both made
+     * one, and the loser took its viewing with it.
+     *
+     * <p>The first lock a writer takes, before it reads or writes anything
+     * about the title, and before the entry's row lock. Taking it again in
+     * the same transaction does nothing.
+     */
+    void lockPlace(Long userId, Long titleId);
 }

@@ -2,6 +2,7 @@ package com.dhuelin.dev.watchguru.common;
 
 import java.sql.SQLException;
 import java.util.Set;
+import org.hibernate.exception.ConstraintViolationException;
 import org.springframework.dao.NonTransientDataAccessResourceException;
 import org.springframework.dao.RecoverableDataAccessException;
 import org.springframework.dao.TransientDataAccessException;
@@ -22,6 +23,8 @@ public final class DatabaseTrouble {
 
     /** A lock not won in time, and a server that takes no writes for now. */
     private static final Set<String> SERVER_STATES = Set.of("55P03", "25006");
+
+    private static final String VIEWING_KEY = "uq_watch_event_origin";
 
     private DatabaseTrouble() {
     }
@@ -54,6 +57,23 @@ public final class DatabaseTrouble {
     /** Whether the row, or something it shares a key with, is there already: often somebody else, a moment ago. */
     public static boolean isDuplicate(RuntimeException e) {
         return "23505".equals(sqlState(e));
+    }
+
+    /**
+     * Whether a viewing is recorded already: the unique index on (user,
+     * origin, origin_ref), which is what makes reading a history twice
+     * harmless. Any other key that is taken says nothing about the viewing,
+     * and reading it as "already recorded" loses it (#499).
+     */
+    public static boolean isRecordedViewing(RuntimeException e) {
+        Throwable cause = e;
+        for (int depth = 0; cause != null && depth < 20; depth++, cause = cause.getCause()) {
+            if (cause instanceof ConstraintViolationException taken
+                    && VIEWING_KEY.equalsIgnoreCase(taken.getConstraintName())) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static String sqlState(RuntimeException e) {

@@ -12,6 +12,17 @@ class WatchlistItemLockingImpl implements WatchlistItemLocking {
     private EntityManager entityManager;
 
     @Override
+    public void lockPlace(Long userId, Long titleId) {
+        // Two pairs that share a hash only wait for each other needlessly.
+        entityManager
+                .createNativeQuery("select 1 from (select pg_advisory_xact_lock("
+                        + "hashtextextended('library entry ' || ?1 || ' ' || ?2, 499))) as locked")
+                .setParameter(1, String.valueOf(userId))
+                .setParameter(2, String.valueOf(titleId))
+                .getResultList();
+    }
+
+    @Override
     public boolean lockAndRefresh(WatchlistItem item) {
         if (entityManager.getLockMode(item) == LockModeType.PESSIMISTIC_WRITE) {
             // Taken here earlier in this transaction; the mode is reset when

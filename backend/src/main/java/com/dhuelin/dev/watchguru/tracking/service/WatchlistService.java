@@ -86,6 +86,7 @@ public class WatchlistService {
     public WatchlistItem add(Long userId, TitleType titleType, long providerId, WatchStatus status) {
         AppUser user = requireUser(userId);
         Title title = catalog.importTitle(titleType, providerId);
+        items.lockPlace(userId, title.getId());
 
         return items.findByUserIdAndTitleId(userId, title.getId())
                 .orElseGet(() -> items.save(new WatchlistItem(user, title, status)));
@@ -105,6 +106,7 @@ public class WatchlistService {
     public boolean addFromSync(Long userId, TitleType titleType, long tmdbId, String originRef) {
         AppUser user = requireUser(userId);
         Title title = catalog.importTitle(titleType, tmdbId);
+        items.lockPlace(userId, title.getId());
         if (items.findByUserIdAndTitleId(userId, title.getId()).isPresent()) {
             return false;
         }
@@ -219,6 +221,7 @@ public class WatchlistService {
                     "title " + titleId + " is a series; log its episodes");
         }
 
+        items.lockPlace(userId, titleId);
         boolean seenBefore = watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(userId, titleId);
 
         WatchEvent event = new WatchEvent(user, title, watchedAt == null ? Instant.now() : watchedAt);
@@ -235,7 +238,7 @@ public class WatchlistService {
             // Somebody who logs a film by hand means to keep track of it: it
             // belongs under Watched, not only in History (#407). A sync or an
             // import makes its own entry before it gets here.
-            item = entryFor(userId, title, WatchStatus.COMPLETED);
+            item = new WatchlistItem(user, title, WatchStatus.COMPLETED);
         }
         if (item == null) {
             return event;
@@ -299,6 +302,7 @@ public class WatchlistService {
                 .orElseThrow(() -> NotFoundException.of("Episode", episodeId));
         Instant when = watchedAt == null ? Instant.now() : watchedAt;
 
+        items.lockPlace(userId, episode.getTitle().getId());
         EpisodeWatch existing = episodeWatches.findByUserIdAndEpisodeId(userId, episodeId).orElse(null);
         // An undated tick (a series set to Watched, #168) is replaced by the
         // first dated viewing rather than counted beside it: it is the same
@@ -359,7 +363,7 @@ public class WatchlistService {
             if (origin != WatchOrigin.MANUAL) {
                 return;
             }
-            item = entryFor(userId, title, WatchStatus.WATCHING);
+            item = new WatchlistItem(requireUser(userId), title, WatchStatus.WATCHING);
         }
         // Asked of the entry as it is now, under its lock: a series set to
         // Watched a moment ago must not be reopened by a sync that read it
@@ -396,40 +400,23 @@ public class WatchlistService {
      * Committed, where a statement sees what was committed while the one
      * before it waited.
      *
+     * <p>Marks, syncs and imports already wait for each other in
+     * {@link WatchlistItemRepository#lockPlace}; this lock is against what
+     * changes an entry without it, such as setting its status.
+     *
      * <p>Per entry and not per person, so a long sync holds up marks of the
      * title it is writing only. The order of locks: the entry's lock is the
-     * last one a transaction takes. A first mark that waited in
-     * {@link #entryFor} holds the person's lock while it waits for the
-     * entry's; nothing takes the two the other way round, so never call
-     * {@code entryFor} after this.
+     * last one a transaction takes, after {@code lockPlace} and never before.
      *
      * <p>A new entry needs none: nobody else can see it before this
-     * transaction commits. Other first marks by hand wait in
-     * {@code entryFor}; an add, a sync or an import that makes the entry at
-     * the same moment does not, and one of the two fails on the unique key.
+     * transaction commits, and whoever would make one waits in
+     * {@code lockPlace}.
      *
      * @return false if the entry was removed while this waited. It is then
      *         as if it had never been in the library.
      */
     private boolean inTurn(WatchlistItem item) {
         return item.getId() == null || items.lockAndRefresh(item);
-    }
-
-    /**
-     * The library entry for a title, new and unsaved if there is none.
-     *
-     * <p>Under the person's row lock, and read again inside it: two first
-     * marks by hand of one title arriving together (two devices) would
-     * otherwise both find nothing and both insert, and the loser would fail
-     * on the unique key and take its viewing with it. An entry found on that
-     * second read is taken {@linkplain #inTurn in turn} like any other.
-     */
-    private WatchlistItem entryFor(Long userId, Title title, WatchStatus status) {
-        AppUser user = users.findByIdForUpdate(userId)
-                .orElseThrow(() -> NotFoundException.of("User", userId));
-        return items.findByUserIdAndTitleId(userId, title.getId())
-                .filter(this::inTurn)
-                .orElseGet(() -> new WatchlistItem(user, title, status));
     }
 
     /** Aired and watched episodes of a series' main run; zeroes when nothing has aired. */
@@ -567,6 +554,7 @@ public class WatchlistService {
 
     private BulkMarkResult markAll(AppUser user, Title title, List<Episode> upTo, Instant when) {
         Long userId = user.getId();
+        items.lockPlace(userId, title.getId());
         // One query for what is already watched, rather than a lookup per
         // episode: this runs over a whole series.
         Set<Long> alreadyWatched = episodeWatches.findWatchedEpisodeIdSet(userId, title.getId());
