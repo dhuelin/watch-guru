@@ -213,6 +213,12 @@ public class ImportService {
                 }
                 continue;
             }
+            if (row.episodeId() == null && row.row().isEpisode()) {
+                // Its episode could not be looked for (see placed).
+                failed++;
+                unwritten.add(row.row().titleText());
+                continue;
+            }
             try {
                 if (writer.write(user, row)) {
                     imported++;
@@ -245,7 +251,7 @@ public class ImportService {
         try {
             return matcher.placeEpisodes(rows, COMMIT_LOOKUPS, COMMIT_LOOKUP_TIME);
         } catch (RuntimeException e) {
-            // Rows without their episode are skipped by the writer.
+            // Rows still without their episode are reported as not written.
             log.warn("Could not look for the episodes of picked series: {}", e.toString());
             return rows;
         }

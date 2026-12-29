@@ -213,7 +213,10 @@ public class WatchlistService {
 
         if (title.getTitleType() == TitleType.TV_SERIES) {
             // A viewing of a series is one of an episode (#445).
-            throw new IllegalArgumentException("title " + titleId + " is a series; log its episodes");
+            // A 4xx: the apps' queues drop what the server will never take.
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "title " + titleId + " is a series; log its episodes");
         }
 
         boolean seenBefore = watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(userId, titleId);

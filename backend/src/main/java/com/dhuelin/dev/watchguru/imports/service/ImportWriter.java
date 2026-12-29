@@ -13,6 +13,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.lists.ListStore;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.SameViewing;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
@@ -56,6 +57,7 @@ public class ImportWriter {
     private final EpisodeRepository episodes;
     private final ListStore lists;
     private final SameViewing sameViewing;
+    private final WatchEventRepository watchEvents;
     private final Clock clock;
 
     public ImportWriter(WatchlistService watchlist,
@@ -64,8 +66,10 @@ public class ImportWriter {
                         EpisodeRepository episodes,
                         ListStore lists,
                         SameViewing sameViewing,
+                        WatchEventRepository watchEvents,
                         Clock clock) {
         this.sameViewing = sameViewing;
+        this.watchEvents = watchEvents;
         this.watchlist = watchlist;
         this.items = items;
         this.titles = titles;
@@ -188,15 +192,28 @@ public class ImportWriter {
      * library and its rating, and no viewing. A viewing without an episode is
      * a film's, and would count as one in History and Statistics (#445).
      *
-     * <p>A Netflix row is one evening and never a whole series. One that gets
-     * here comes from an app that did not yet send the episode back.
+     * <p>A Netflix row is one evening and never a whole series, nor is a row
+     * with a season. One that gets here comes from an app that did not yet
+     * send the episode back, or from a file that names no episode.
+     *
+     * <p>A series with viewings that is not in the library was taken out of
+     * it, and stays out. One that was only ever rated leaves no trace when it
+     * is removed, so the same file adds it again.
      */
     private boolean writeSeries(AppUser user, Title series, WatchlistItem held, ImportRow row) {
-        if (row.sourceRef() != null && row.sourceRef().startsWith("netflix:")) {
+        if ((row.sourceRef() != null && row.sourceRef().startsWith("netflix:")) || row.seasonNumber() != null) {
             return false;
         }
         if (held != null) {
             applyRating(held, row.rating());
+            if (held.getStatus() != WatchStatus.WATCHLIST) {
+                return false;
+            }
+            held.transitionTo(WatchStatus.COMPLETED);
+            items.save(held);
+            return true;
+        }
+        if (watchEvents.existsByUserIdAndTitleId(user.getId(), series.getId())) {
             return false;
         }
         WatchlistItem fresh = new WatchlistItem(user, series, WatchStatus.COMPLETED);

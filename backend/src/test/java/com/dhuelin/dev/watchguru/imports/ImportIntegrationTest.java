@@ -444,6 +444,30 @@ class ImportIntegrationTest {
     }
 
     @Test
+    @DisplayName("a rated series moves on from the Watchlist, and one taken out of the library stays out")
+    void wholeSeriesInAndOutOfTheLibrary() {
+        MatchedRow rated = MatchedRow.matched(
+                new com.dhuelin.dev.watchguru.imports.domain.ImportRow(
+                        "imdb:series", seriesName, null, null, null, null, null, null, null,
+                        new java.math.BigDecimal("9")),
+                series.getId(), seriesName, null, null, null);
+        items.save(new com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem(user, series,
+                com.dhuelin.dev.watchguru.tracking.domain.WatchStatus.WATCHLIST));
+
+        assertThat(imports.commit(user, List.of(rated)).imported()).isEqualTo(1);
+        assertThat(items.findByUserIdAndTitleId(user.getId(), series.getId())).get()
+                .extracting(item -> item.getStatus())
+                .isEqualTo(com.dhuelin.dev.watchguru.tracking.domain.WatchStatus.COMPLETED);
+
+        String csv = "Title,Date\n\"" + seriesName + ": Season 5: Ozymandias\",9/16/13\n";
+        imports.commit(user, accepted(imports.preview(user, csv, 0)));
+        items.delete(items.findByUserIdAndTitleId(user.getId(), series.getId()).orElseThrow());
+
+        assertThat(imports.commit(user, List.of(rated)).skipped()).isEqualTo(1);
+        assertThat(items.findByUserIdAndTitleId(user.getId(), series.getId())).isEmpty();
+    }
+
+    @Test
     @DisplayName("a Netflix episode from an app that does not send the episode back changes nothing")
     void netflixRowWithoutItsEpisode() {
         MatchedRow bare = MatchedRow.matched(
