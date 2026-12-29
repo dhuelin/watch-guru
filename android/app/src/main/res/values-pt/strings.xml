@@ -41,10 +41,18 @@
     <string name="action_ok">OK</string>
 
     <string name="empty_up_next">Nada em andamento. Comece uma série e ela aparecerá aqui.</string>
+    <string name="action_find_something">Encontrar algo para assistir</string>
+    <string name="start_from_watchlist">Comece algo de Quero ver</string>
     <string name="title_history">Histórico</string>
     <string name="empty_history">Nada assistido ainda. Marcar um episódio o mostrará aqui.</string>
+    <string name="empty_history_filtered">Nenhuma exibição corresponde a essa busca.</string>
     <string name="action_view_history">Histórico de exibição</string>
     <string name="empty_library">Nada acompanhado ainda. Busque um filme ou série para começar.</string>
+    <string name="empty_library_watchlist">Nada em Quero ver</string>
+    <string name="empty_library_watching">Nada que você esteja assistindo</string>
+    <string name="empty_library_watched">Nada assistido</string>
+    <string name="empty_library_on_hold">Nada pausado</string>
+    <string name="empty_library_dropped">Nada abandonado</string>
     <string name="empty_search">Nenhum resultado para \"%1$s\".</string>
     <string name="search_hint">Buscar filmes e séries</string>
     <string name="search_prompt">Busque algo para assistir.</string>
@@ -374,10 +382,9 @@
     <string name="notifications_unavailable">Não foi possível carregar os ajustes de notificação.</string>
     <string name="widget_description">O que assistir a seguir, para marcar sem abrir o app.</string>
     <string name="widget_up_next">A seguir</string>
-    <string name="widget_mark_watched">Assistido</string>
     <string name="widget_signed_out">Entre para ver o que vem a seguir.</string>
     <string name="widget_nothing_next">Nada esperando. Toque para encontrar algo.</string>
-    <string name="widget_offline">Sem conexão. Melhor não mostrar nada do que mostrar algo errado.</string>
+    <string name="widget_offline">Sem conexão. Toque para abrir o Watch Guru.</string>
     <string name="widget_unavailable">Não foi possível carregar agora.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
     <!-- Coming up widget and the round Watched button (#281). -->
@@ -385,6 +392,13 @@
     <string name="widget_coming_up_description">Novos episódios das séries que você acompanha, por dia.</string>
     <string name="widget_nothing_coming_up">Nada em breve.</string>
     <string name="widget_cd_mark_watched">Marcar %1$s de %2$s como assistido</string>
+    <string name="widget_marked">Assistido</string>
+    <string name="widget_refused">Não aplicado</string>
+    <string name="widget_still_watched">Continua assistido</string>
+    <string name="widget_cd_undo">Desfazer: %1$s de %2$s assistido</string>
+    <string name="widget_preview_series">Sua série</string>
+    <string name="widget_preview_episode">T2 E5</string>
+    <string name="widget_preview_episode_later">T1 E3</string>
 
     <!-- Season and episode listing. The progress line exists twice rather
          than once with a clause appended: a language that orders the clause
@@ -889,6 +903,8 @@
     <string name="taste_stamp_want">QUERO VER</string>
     <string name="taste_summary_title">Sua biblioteca está pronta</string>
     <string name="taste_summary_line">Você gosta de %1$s.</string>
+    <string name="taste_still_title">Ainda está assistindo a alguma destas?</string>
+    <string name="taste_still_body">Toque nas que você ainda está assistindo e elas vão para A seguir. Abra uma lá para marcar até onde você viu.</string>
     <string name="taste_count_seen">Assistido</string>
     <string name="taste_count_want">Quero ver</string>
     <string name="taste_top_genres">Seus gêneros favoritos</string>
@@ -1302,4 +1318,42 @@
     <string name="email_signin_error_account_conflict">Este e-mail já tem uma conta. Entre com a Apple ou o Google, como da primeira vez.</string>
     <string name="email_signin_error_too_many_sign_in">Muitas tentativas. Tente novamente mais tarde ou redefina sua senha.</string>
     <string name="email_signin_error_generic">Não foi possível entrar. Tente novamente.</string>
+
+    <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
+    <plurals name="watched_question_episodes">
+        <item quantity="one">Marcar %1$d episódio de %2$s como assistido?</item>
+        <item quantity="many">Marcar %1$d de episódios de %2$s como assistidos?</item>
+        <item quantity="other">Marcar %1$d episódios de %2$s como assistidos?</item>
+    </plurals>
+    <plurals name="watched_question_titles">
+        <item quantity="one">Marcar %1$d título como assistido?</item>
+        <item quantity="many">Marcar %1$d de títulos como assistidos?</item>
+        <item quantity="other">Marcar %1$d títulos como assistidos?</item>
+    </plurals>
+    <plurals name="watched_question_titles_episodes">
+        <item quantity="one">Incluindo %1$d episódio que você ainda não marcou.</item>
+        <item quantity="many">Incluindo %1$d de episódios que você ainda não marcou.</item>
+        <item quantity="other">Incluindo %1$d episódios que você ainda não marcou.</item>
+    </plurals>
+    <plurals name="season_unwatched_question">
+        <item quantity="one">Marcar %1$d episódio da temporada %2$d como não assistido?</item>
+        <item quantity="many">Marcar %1$d de episódios da temporada %2$d como não assistidos?</item>
+        <item quantity="other">Marcar %1$d episódios da temporada %2$d como não assistidos?</item>
+    </plurals>
+    <plurals name="specials_unwatched_question">
+        <item quantity="one">Marcar %1$d especial como não assistido?</item>
+        <item quantity="many">Marcar %1$d de especiais como não assistidos?</item>
+        <item quantity="other">Marcar %1$d especiais como não assistidos?</item>
+    </plurals>
+    <string name="watched_question_series">Marcar todos os episódios de %1$s como assistidos?</string>
+    <string name="watched_question_titles_series">Em uma série, são todos os episódios exibidos até agora.</string>
+    <string name="action_mark_season_unwatched">Marcar temporada como não assistida</string>
+    <string name="season_unwatched_message">O que você assistiu também sai do histórico, com suas notas. Não é possível desfazer.</string>
+    <plurals name="snackbar_marked_episodes">
+        <item quantity="one">%1$d episódio de %2$s marcado como assistido</item>
+        <item quantity="many">%1$d de episódios de %2$s marcados como assistidos</item>
+        <item quantity="other">%1$d episódios de %2$s marcados como assistidos</item>
+    </plurals>
+    <string name="remove_from_library_question">Remover %1$s da sua biblioteca?</string>
+    <string name="remove_from_library_message">O status e a sua nota vão junto. Seu histórico de exibição é mantido.</string>
 </resources>

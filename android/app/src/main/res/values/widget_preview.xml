@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The colours of the samples the launcher shows in its list of widgets (#417),
+  the same values as ui/theme/Theme.kt: the launcher draws those samples itself
+  and cannot ask Compose. The dark half is in values-night.
+-->
+<resources>
+    <color name="widget_preview_background">#FFF7F2FA</color>
+    <color name="widget_preview_text">#FF1C1B1F</color>
+    <color name="widget_preview_secondary">#FF484455</color>
+    <color name="widget_preview_primary">#FF711CD6</color>
+    <color name="widget_preview_on_primary">#FFFFFFFF</color>
+    <color name="widget_preview_poster">#FFE3E2E7</color>
+</resources>

@@ -16,12 +16,15 @@ struct LibraryEntryView: View {
     /// Whether an add is on its way: nothing to change yet, since the server
     /// gives the entry the id a status or a rating is written to.
     let adding: TitleDetailModel.Adding
+    /// How many episodes "Watched" would tick (#168): none for a film.
+    let episodesLeft: Int?
     let add: () -> Void
     let setStatus: (Int64, UpdateWatchlistItem.Status) -> Void
     let setRating: (Int64, Int?) -> Void
     let remove: (Int64) -> Void
 
     @State private var confirmingRemoval = false
+    @State private var watchedRequest: WatchedRequest?
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -34,6 +37,7 @@ struct LibraryEntryView: View {
                     }
                 }
                 .pickerStyle(.menu)
+                .asksBeforeWatched($watchedRequest)
 
                 rating(entry)
 
@@ -118,7 +122,17 @@ struct LibraryEntryView: View {
     private func statusBinding(_ entry: LibraryEntry) -> Binding<UpdateWatchlistItem.Status> {
         Binding(
             get: { UpdateWatchlistItem.Status(rawValue: entry.status.rawValue) ?? .watchlist },
-            set: { setStatus(entry.itemId, $0) }
+            set: { status in
+                // The menu shows what the entry says, so Cancel needs nothing.
+                // Asked without a number while that is not known.
+                guard status == .completed, episodesLeft.map({ $0 > 1 }) ?? true else {
+                    setStatus(entry.itemId, status)
+                    return
+                }
+                watchedRequest = WatchedRequest(
+                    question: WatchedQuestion(titles: 1, name: title.primaryTitle, episodes: episodesLeft)
+                ) { setStatus(entry.itemId, status) }
+            }
         )
     }
 

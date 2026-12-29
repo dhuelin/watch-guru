@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.detail
 
+import dev.huelin.watchguru.ui.components.askForRating
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -54,6 +55,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.CastMemberResponse
@@ -67,7 +69,10 @@ import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.ConfirmDialog
 import dev.huelin.watchguru.ui.components.RefusedSnackbar
+import dev.huelin.watchguru.ui.components.WatchedDialog
+import dev.huelin.watchguru.ui.components.WatchedQuestion
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.TitleDetailSkeleton
 import dev.huelin.watchguru.ui.components.UiState
@@ -86,6 +91,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import dev.huelin.watchguru.data.UsageEvent
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -114,6 +122,22 @@ fun TitleDetailScreen(
         UsageEvent.Tip.EPISODES,
         ready = seasons?.seasons.orEmpty().any { season -> season.episodes.any { it.aired } },
     )
+
+    // A film rated high (#430). A moment later, so that somebody still choosing
+    // between the stars is not interrupted; leaving the screen or another
+    // rating calls it off.
+    val filmRatedHigh by viewModel.filmRatedHigh.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(filmRatedHigh) {
+        val moment = filmRatedHigh ?: return@LaunchedEffect
+        try {
+            delay(2.seconds)
+        } finally {
+            viewModel.filmRatedHighSeen(moment)
+        }
+        askForRating(context, lifecycle)
+    }
 
     val catchUpOffer by viewModel.catchUpOffer.collectAsStateWithLifecycle()
     // By id, so the sheet reads the current state from the list and a mark
@@ -146,6 +170,25 @@ fun TitleDetailScreen(
         }
     }
 
+    // Several episodes marked with one tap: how many, and the way back (#415).
+    val marked by viewModel.marked.collectAsStateWithLifecycle()
+    val markedMessage = marked?.let {
+        pluralStringResource(R.plurals.snackbar_marked_episodes, it.ids.size, it.ids.size, it.title)
+    }
+    val undoLabel = stringResource(R.string.action_undo)
+    LaunchedEffect(marked) {
+        val offer = marked ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(
+            message = markedMessage.orEmpty(),
+            actionLabel = undoLabel,
+            withDismissAction = true,
+            duration = SnackbarDuration.Long,
+        )
+        // Only once it has been read or used, not when the screen went away
+        // under it (turned, unfolded): the offer comes back with the screen.
+        if (result == SnackbarResult.ActionPerformed) viewModel.undo(offer) else viewModel.undoShown(offer)
+    }
+
     RefusedSnackbar(refused, snackbar, onTold = viewModel::refusalShown)
 
     // What could not be read in a tunnel is read on the way out of it.
@@ -161,6 +204,44 @@ fun TitleDetailScreen(
     }
     LaunchedEffect(openEpisode) { if (openEpisode != null) lastOpenEpisode = openEpisode }
     val openTitle = (title as? UiState.Content)?.value
+
+    // What is asked first (#415): one tap would change more than can be seen.
+    var askWatched by rememberSaveable { mutableStateOf<Long?>(null) }
+    askWatched?.takeIf { openTitle != null }?.let { itemId ->
+        WatchedDialog(
+            question = WatchedQuestion(1, openTitle?.primaryTitle.orEmpty(), viewModel.episodesLeft()),
+            onConfirm = { viewModel.setStatus(itemId, UpdateWatchlistItem.Status.COMPLETED) },
+            onDismiss = { askWatched = null },
+        )
+    }
+    var askRemoval by rememberSaveable { mutableStateOf<Long?>(null) }
+    askRemoval?.takeIf { openTitle != null }?.let { itemId ->
+        ConfirmDialog(
+            title = stringResource(R.string.remove_from_library_question, openTitle?.primaryTitle.orEmpty()),
+            text = stringResource(R.string.remove_from_library_message),
+            action = stringResource(R.string.action_remove_from_library),
+            onConfirm = { viewModel.removeFromLibrary(itemId) },
+            onDismiss = { askRemoval = null },
+            destructive = true,
+        )
+    }
+    var askSeason by rememberSaveable { mutableStateOf<Int?>(null) }
+    val seasonCount = seasons?.seasons.orEmpty().firstOrNull { it.seasonNumber == askSeason }
+        ?.episodes.orEmpty().count { it.watched }
+    askSeason?.takeIf { seasonCount > 0 }?.let { number ->
+        ConfirmDialog(
+            title = if (number == 0) {
+                pluralStringResource(R.plurals.specials_unwatched_question, seasonCount, seasonCount)
+            } else {
+                pluralStringResource(R.plurals.season_unwatched_question, seasonCount, seasonCount, number)
+            },
+            text = stringResource(R.string.season_unwatched_message),
+            action = stringResource(R.string.action_mark_unwatched),
+            onConfirm = { viewModel.unmarkSeason(number) },
+            onDismiss = { askSeason = null },
+            destructive = true,
+        )
+    }
     val sheetOpen = (openEpisode != null && openTitle != null) || loggedEpisode != null
 
     Scaffold(
@@ -204,9 +285,17 @@ fun TitleDetailScreen(
                 onLogFilm = viewModel::logFilmWatched,
                 onDismissFilmLog = viewModel::clearFilmLog,
                 onAddToLibrary = { viewModel.addToLibrary(state.value) },
-                onStatus = viewModel::setStatus,
+                onStatus = { itemId, status ->
+                    // Asked without a number while that is not known.
+                    val left = viewModel.episodesLeft()
+                    if (status == UpdateWatchlistItem.Status.COMPLETED && (left == null || left > 1)) {
+                        askWatched = itemId
+                    } else {
+                        viewModel.setStatus(itemId, status)
+                    }
+                },
                 onRating = viewModel::setRating,
-                onRemoveFromLibrary = viewModel::removeFromLibrary,
+                onRemoveFromLibrary = { askRemoval = it },
                 onMarkNext = viewModel::markNextEpisodeWatched,
                 onSelectSeason = viewModel::selectSeason,
                 onToggleEpisode = { episode ->
@@ -214,6 +303,7 @@ fun TitleDetailScreen(
                 },
                 onMarkUpTo = { episode -> viewModel.markUpTo(episode.id) },
                 onMarkSeason = viewModel::markSeason,
+                onUnmarkSeason = { askSeason = it },
                 onOpenEpisode = { episode -> openEpisodeId = episode.id },
                 onEpisodeGesture = episodeTip::used,
                 episodeTip = {
@@ -289,6 +379,7 @@ private fun TitleDetailContent(
     onToggleEpisode: (EpisodeResponse) -> Unit,
     onMarkUpTo: (EpisodeResponse) -> Unit,
     onMarkSeason: (Int) -> Unit,
+    onUnmarkSeason: (Int) -> Unit,
     onOpenEpisode: (EpisodeResponse) -> Unit,
     onEpisodeGesture: () -> Unit,
     episodeTip: @Composable () -> Unit,
@@ -437,6 +528,7 @@ private fun TitleDetailContent(
                     onToggleEpisode = onToggleEpisode,
                     onMarkUpTo = onMarkUpTo,
                     onMarkSeason = onMarkSeason,
+                    onUnmarkSeason = onUnmarkSeason,
                     onOpenEpisode = onOpenEpisode,
                     onEpisodeGesture = onEpisodeGesture,
                     tip = episodeTip,

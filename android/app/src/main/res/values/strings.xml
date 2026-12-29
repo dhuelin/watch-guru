@@ -40,10 +40,18 @@
     <string name="action_ok">OK</string>
 
     <string name="empty_up_next">Nothing on the go. Start a series and it will show up here.</string>
+    <string name="action_find_something">Find something to watch</string>
+    <string name="start_from_watchlist">Start something from your Watchlist</string>
     <string name="title_history">History</string>
     <string name="empty_history">Nothing watched yet. Marking an episode will show it here.</string>
+    <string name="empty_history_filtered">No viewing matches that search.</string>
     <string name="action_view_history">Viewing history</string>
     <string name="empty_library">Nothing tracked yet. Search for a film or series to get started.</string>
+    <string name="empty_library_watchlist">Nothing on your watchlist</string>
+    <string name="empty_library_watching">Nothing you\'re watching</string>
+    <string name="empty_library_watched">Nothing watched</string>
+    <string name="empty_library_on_hold">Nothing on hold</string>
+    <string name="empty_library_dropped">Nothing dropped</string>
     <string name="empty_search">No results for \"%1$s\".</string>
     <string name="search_hint">Search films and series</string>
     <string name="search_prompt">Search for something to watch.</string>
@@ -368,10 +376,9 @@
     <string name="notifications_unavailable">Notification settings could not be loaded.</string>
     <string name="widget_description">What to watch next, markable without opening the app.</string>
     <string name="widget_up_next">Up next</string>
-    <string name="widget_mark_watched">Watched</string>
     <string name="widget_signed_out">Sign in to see what is next.</string>
     <string name="widget_nothing_next">Nothing waiting. Tap to find something.</string>
-    <string name="widget_offline">No connection. Showing nothing rather than something wrong.</string>
+    <string name="widget_offline">Offline. Tap to open Watch Guru.</string>
     <string name="widget_unavailable">Could not load this just now.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
     <!-- Coming up widget and the round Watched button (#281). -->
@@ -379,6 +386,16 @@
     <string name="widget_coming_up_description">New episodes of the series you follow, by day.</string>
     <string name="widget_nothing_coming_up">Nothing coming up.</string>
     <string name="widget_cd_mark_watched">Mark %1$s of %2$s watched</string>
+    <!-- A widget row right after a tap, in place of the episode: it is watched, the server refused that, or an undo did not work. -->
+    <string name="widget_marked">Watched</string>
+    <string name="widget_refused">Not applied</string>
+    <string name="widget_still_watched">Still watched</string>
+    <!-- What the button reads out while a mark can be taken back: "Undo: season 2, episode 5 of Severance watched". -->
+    <string name="widget_cd_undo">Undo: %1$s of %2$s watched</string>
+    <!-- The sample row in the launcher's list of widgets, in place of a series name. -->
+    <string name="widget_preview_series">Your series</string>
+    <string name="widget_preview_episode">S2 E5</string>
+    <string name="widget_preview_episode_later">S1 E3</string>
 
     <!-- Season and episode listing. The progress line exists twice rather
          than once with a clause appended: a language that orders the clause
@@ -873,6 +890,8 @@
     <string name="taste_stamp_want">WATCHLIST</string>
     <string name="taste_summary_title">Your library is ready</string>
     <string name="taste_summary_line">You like %1$s.</string>
+    <string name="taste_still_title">Still watching any of these?</string>
+    <string name="taste_still_body">Tap the ones you\'re in the middle of and they go to Up Next. Open one there to mark how far you are.</string>
     <string name="taste_count_seen">Watched</string>
     <string name="taste_count_want">Watchlist</string>
     <string name="taste_top_genres">Your top genres</string>
@@ -1267,4 +1286,36 @@
     <string name="email_signin_error_account_conflict">This email already has an account. Sign in with Apple or Google, the way you first did.</string>
     <string name="email_signin_error_too_many_sign_in">Too many tries. Try again later, or reset your password.</string>
     <string name="email_signin_error_generic">Couldn\'t sign in. Please try again.</string>
+
+    <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
+    <plurals name="watched_question_episodes">
+        <item quantity="one">Mark %1$d episode of %2$s watched?</item>
+        <item quantity="other">Mark %1$d episodes of %2$s watched?</item>
+    </plurals>
+    <plurals name="watched_question_titles">
+        <item quantity="one">Mark %1$d title watched?</item>
+        <item quantity="other">Mark %1$d titles watched?</item>
+    </plurals>
+    <plurals name="watched_question_titles_episodes">
+        <item quantity="one">Including %1$d episode you have not marked yet.</item>
+        <item quantity="other">Including %1$d episodes you have not marked yet.</item>
+    </plurals>
+    <plurals name="season_unwatched_question">
+        <item quantity="one">Mark %1$d episode of season %2$d unwatched?</item>
+        <item quantity="other">Mark %1$d episodes of season %2$d unwatched?</item>
+    </plurals>
+    <plurals name="specials_unwatched_question">
+        <item quantity="one">Mark %1$d special unwatched?</item>
+        <item quantity="other">Mark %1$d specials unwatched?</item>
+    </plurals>
+    <string name="watched_question_series">Mark all episodes of %1$s watched?</string>
+    <string name="watched_question_titles_series">For a series, that is every episode aired so far.</string>
+    <string name="action_mark_season_unwatched">Mark season unwatched</string>
+    <string name="season_unwatched_message">The viewings go from your history, with your ratings and notes. This cannot be undone.</string>
+    <plurals name="snackbar_marked_episodes">
+        <item quantity="one">Marked %1$d episode of %2$s watched</item>
+        <item quantity="other">Marked %1$d episodes of %2$s watched</item>
+    </plurals>
+    <string name="remove_from_library_question">Remove %1$s from your library?</string>
+    <string name="remove_from_library_message">Its status and your rating go with it. Your viewing history is kept.</string>
 </resources>

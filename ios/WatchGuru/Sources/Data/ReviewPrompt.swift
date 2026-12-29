@@ -3,7 +3,9 @@ import Foundation
 /// When to ask for an App Store rating (#255): at a happy moment, rarely.
 ///
 /// A happy moment is closing the log sheet after rating an episode 4 stars or
-/// more (8 of 10), or with a streak of a week or longer. Even then the app
+/// more (8 of 10), or with a streak of a week or longer; rating a film that
+/// high; or marking the last episode there is of a series on Up Next, once its
+/// Undo has gone (#430). Even then the app
 /// only asks when somebody has used it for a while (3 days, 10 logged
 /// viewings), not within 120 days of the last ask, and once per version. The
 /// system adds its own cap (three times a year) and may show nothing at all;
@@ -39,7 +41,9 @@ struct ReviewPrompt {
         static let lastVersion = "reviewPrompt.lastVersion"
     }
 
-    /// Counts one logged viewing: every log sheet shown, however it closes.
+    /// Counts one viewing the user recorded in the app (`OfflineClient`). The
+    /// widget's button runs in a process of its own and is not counted yet.
+    /// A season or a catch-up is one action and counts once.
     func record() {
         if defaults.object(forKey: Key.firstSeen) == nil {
             defaults.set(now(), forKey: Key.firstSeen)
@@ -51,9 +55,15 @@ struct ReviewPrompt {
     /// task, never in the middle of a binge (Next). Answering yes files the
     /// ask, whether or not the system then shows anything.
     func shouldAsk(rating: Int?, streak: Int?) -> Bool {
+        guard (rating ?? 0) >= Self.happyRating || (streak ?? 0) >= Self.happyStreak else { return false }
+        return shouldAsk()
+    }
+
+    /// The same at a moment that is happy by itself: a series watched to its
+    /// end, a film rated high.
+    func shouldAsk() -> Bool {
         let today = now()
-        let happy = (rating ?? 0) >= Self.happyRating || (streak ?? 0) >= Self.happyStreak
-        guard happy, defaults.integer(forKey: Key.logs) >= Self.minimumLogs else { return false }
+        guard defaults.integer(forKey: Key.logs) >= Self.minimumLogs else { return false }
         guard let firstSeen = defaults.object(forKey: Key.firstSeen) as? Date,
               today.timeIntervalSince(firstSeen) >= Double(Self.minimumDaysInstalled) * 86_400
         else { return false }

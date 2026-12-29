@@ -18,6 +18,7 @@ struct RootView: View {
 
     var body: some View {
         tabs
+        .environment(\.openSearch, { tab = .search })
         // Changes waiting to sync show at the bottom of each tab
         // (`syncStatus()`), not above the whole tab view (#231).
         // On every return to the foreground, not on a timer: the moment worth
@@ -101,6 +102,10 @@ struct RootView: View {
         // pushed rather than a sheet, so it never collides with one already up.
         .onChange(of: DeepLinks.shared.pendingSharedList, initial: true) { _, link in
             if link != nil { tab = .library }
+        }
+        // A Friends profile, from its page on the web (#428).
+        .onChange(of: DeepLinks.shared.pendingProfile, initial: true) { _, handle in
+            if handle != nil { tab = .friends }
         }
         // ⌘1 to ⌘5 switch tabs on an iPad keyboard, listed when ⌘ is held,
         // as in Apple's own tabbed apps (#234).

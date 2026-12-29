@@ -22,6 +22,10 @@ final class HomeModel {
     /// once dismissed, or when nothing was watched.
     private(set) var wrap: MonthlyWrapResponse?
 
+    /// How often a series was watched to its last aired episode from here and
+    /// left so: a moment to ask for a rating of the app (#430).
+    private(set) var seriesFinished = 0
+
     private let client: WatchGuruClient
     private let offline: OfflineClient
     /// Called after a mark the server accepted, so other screens can catch up.
@@ -40,7 +44,21 @@ final class HomeModel {
     /// an episode that was just marked: the accidental rewatch again.
     private var loadGeneration = 0
 
-    func load() async {
+    /// Up Next has answered, with nothing: also while it is asked again.
+    var nothingOnTheGo: Bool {
+        if case .empty = state { return true }
+        return state.value?.isEmpty == true
+    }
+
+    /// Up Next is being read again, with what it had still on screen.
+    var isReading: Bool {
+        if case .refreshing = state { return true }
+        return false
+    }
+
+    /// - Parameter quiet: leaves an empty Up Next as it is until the answer
+    ///   is there.
+    func load(quiet: Bool = true) async {
         loadGeneration += 1
         let generation = loadGeneration
         let known = marked
@@ -53,7 +71,10 @@ final class HomeModel {
             }
         }
         let before = state
-        let previous = state.value
+        // The empty screen stays while it is read again, as the cards do: it
+        // has a shelf to scroll and a sheet to open (#416), and this runs on
+        // its own every few minutes.
+        let previous = nothingOnTheGo ? (quiet ? [] : nil) : state.value
         if let previous {
             state = .refreshing(previous)
         } else {
@@ -80,7 +101,10 @@ final class HomeModel {
                 if let previous {
                     state = Self.shown(previous, without: known)
                 } else {
-                    state = before
+                    // After the taste setup what was there is not true any
+                    // more: still to be read, which it is when the screen
+                    // is back.
+                    state = quiet ? before : .loading
                 }
                 return
             }
@@ -153,7 +177,11 @@ final class HomeModel {
         // Queued counts too: the mark will reach the server, and the undo
         // flushes the queue first so the unmark lands after it.
         let offline = offline
-        undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle)) {
+        // Not while it waits for a connection, where nothing could be shown.
+        let finished = written == .sent && entry.watchedEpisodes + 1 == entry.airedEpisodes
+        undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle), kept: { [weak self] in
+            if finished { self?.seriesFinished += 1 }
+        }) {
             await offline.unmark([episodeId])
         }
         if written == .sent {

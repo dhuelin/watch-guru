@@ -22,11 +22,8 @@ import dev.huelin.watchguru.data.offline.AndroidFileStore
 import dev.huelin.watchguru.data.offline.FileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.SnapshotCache
-import dev.huelin.watchguru.widget.updateAllWidgets
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import dev.huelin.watchguru.data.review.ReviewPrompt
+import dev.huelin.watchguru.widget.widgetDependencies
 import kotlinx.serialization.json.Json
 import javax.inject.Singleton
 
@@ -99,15 +96,19 @@ object AuthModule {
         analytics: Analytics,
         profileEvents: ProfileEvents,
     ): OfflineRepository {
-        // Fire and forget, on a scope that outlives whichever screen made the
-        // write: the user may well be leaving the app at that moment, and a
-        // redraw cancelled by their own navigation is the widget going stale
-        // for no reason. Failures are swallowed -- the launcher may have no
-        // widget placed at all, and that is not an error.
-        val redrawWidgets = { widgetScope.launch { runCatching { updateAllWidgets(context) } } }
+        // Fire and forget: the widgets read again on a scope of their own,
+        // which outlives whichever screen made the write. The user may well be
+        // leaving the app at that moment, to look at the home screen.
+        // Looked up at each write rather than injected: the widgets read
+        // through the repository being built here.
+        val redrawWidgets = { context.widgetDependencies().widgets().refreshSoon() }
+        val reviewPrompt = ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME)
         return OfflineRepository(
             network, cache, queue,
-            onUsage = analytics::log,
+            onUsage = { event ->
+                analytics.log(event)
+                if (event.isViewing) reviewPrompt.record()
+            },
             onSynced = { outcome ->
                 // What waited has reached the server, or never will: either
                 // way Up Next, the Library and the widget no longer show what
@@ -122,13 +123,4 @@ object AuthModule {
             onWrite = { redrawWidgets() },
         )
     }
-
-    /**
-     * Where a widget redraw runs.
-     *
-     * Deliberately not a `@Provides`: nothing else should get hold of a scope
-     * with no lifecycle. It exists because updating a widget is suspending and
-     * the thing that triggers it -- a write completing -- is not.
-     */
-    private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }

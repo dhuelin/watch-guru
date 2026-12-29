@@ -75,6 +75,7 @@ import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
+import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SelectionMark
@@ -82,6 +83,7 @@ import dev.huelin.watchguru.ui.components.SelectionTopBar
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.WatchedDialog
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.rememberGestureTip
@@ -93,6 +95,7 @@ import dev.huelin.watchguru.ui.theme.style
 fun LibraryScreen(
     onOpenTitle: (TitleId) -> Unit,
     onOpenLists: () -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
@@ -112,6 +115,15 @@ fun LibraryScreen(
             snackbarHostState.showSnackbar(failureText)
             viewModel.dismissActionFailure()
         }
+    }
+
+    val question by viewModel.question.collectAsStateWithLifecycle()
+    question?.let {
+        WatchedDialog(
+            question = it,
+            onConfirm = { viewModel.applyToSelection(QuickStatus.WATCHED) },
+            onDismiss = viewModel::dismissQuestion,
+        )
     }
 
     // Back leaves selection before it leaves the screen.
@@ -139,7 +151,7 @@ fun LibraryScreen(
                 SelectionTopBar(
                     count = ticked.size,
                     onClose = viewModel::clearSelection,
-                    onSet = viewModel::applyToSelection,
+                    onSet = viewModel::chose,
                 )
             } else {
                 TopAppBar(
@@ -249,6 +261,7 @@ fun LibraryScreen(
                     }
 
                     else -> PullScrollable {
+                        val status = filter
                         if (animeOnly) {
                             // The library has titles, just no anime among them.
                             FullScreenMessage(
@@ -257,10 +270,21 @@ fun LibraryScreen(
                                 actionLabel = stringResource(R.string.action_show_all),
                                 onAction = { viewModel.setAnimeOnly(false) },
                             )
+                        } else if (status != null) {
+                            // Nor is it the library that is empty here, only
+                            // this status.
+                            FullScreenMessage(
+                                icon = Icons.Outlined.FilterAlt,
+                                message = stringResource(emptyLabelFor(status)),
+                                actionLabel = stringResource(R.string.action_show_all),
+                                onAction = { viewModel.setFilter(null) },
+                            )
                         } else {
                             FullScreenMessage(
                                 icon = Icons.Outlined.VideoLibrary,
                                 message = stringResource(R.string.empty_library),
+                                actionLabel = stringResource(R.string.action_find_something),
+                                onAction = onOpenSearch,
                             )
                         }
                     }
@@ -529,6 +553,15 @@ private fun labelFor(status: WatchlistControllerApi.StatusListWatchlist): Int = 
     WatchlistControllerApi.StatusListWatchlist.COMPLETED -> R.string.status_completed
     WatchlistControllerApi.StatusListWatchlist.ON_HOLD -> R.string.status_on_hold
     WatchlistControllerApi.StatusListWatchlist.DROPPED -> R.string.status_dropped
+}
+
+/** What to say when the library holds nothing with [status]. */
+private fun emptyLabelFor(status: WatchlistControllerApi.StatusListWatchlist): Int = when (status) {
+    WatchlistControllerApi.StatusListWatchlist.WATCHLIST -> R.string.empty_library_watchlist
+    WatchlistControllerApi.StatusListWatchlist.WATCHING -> R.string.empty_library_watching
+    WatchlistControllerApi.StatusListWatchlist.COMPLETED -> R.string.empty_library_watched
+    WatchlistControllerApi.StatusListWatchlist.ON_HOLD -> R.string.empty_library_on_hold
+    WatchlistControllerApi.StatusListWatchlist.DROPPED -> R.string.empty_library_dropped
 }
 
 /**

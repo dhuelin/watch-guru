@@ -78,6 +78,7 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SelectionMark
@@ -86,6 +87,7 @@ import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.WatchedDialog
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.navigation.TitleId
@@ -140,6 +142,15 @@ fun SearchScreen(
     // Back leaves selection before it leaves the screen.
     BackHandler(enabled = selection != null) { viewModel.clearSelection() }
 
+    val question by viewModel.question.collectAsStateWithLifecycle()
+    question?.let {
+        WatchedDialog(
+            question = it,
+            onConfirm = { viewModel.applyToSelection(QuickStatus.WATCHED) },
+            onDismiss = viewModel::dismissQuestion,
+        )
+    }
+
     // A tap opens, or ticks while selecting; a long press starts selecting.
     fun tapOn(hit: SearchHit) {
         if (selection != null) viewModel.toggleSelection(hit) else viewModel.open(hit)
@@ -187,7 +198,7 @@ fun SearchScreen(
                 SelectionTopBar(
                     count = ticked.size,
                     onClose = viewModel::clearSelection,
-                    onSet = viewModel::applyToSelection,
+                    onSet = viewModel::chose,
                 )
             }
         },

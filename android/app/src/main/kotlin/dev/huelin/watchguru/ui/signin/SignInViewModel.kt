@@ -102,6 +102,15 @@ class SignInViewModel @Inject constructor(
         // token it already knows as the same device.
         if (_state.value == AuthState.SignedIn) registerDevice()
 
+        // Found out while no screen was there, by the widgets' own reading
+        // (#417). Said now, and acknowledged: left standing, it would be
+        // reported over the next session.
+        if (_state.value == AuthState.SignedOut && sessionEvents.expired.value) {
+            localData.forgetSession()
+            _state.value = AuthState.Failed(R.string.signin_session_expired)
+            sessionEvents.acknowledge()
+        }
+
         // A renewal refused mid-request clears the tokens on a background
         // thread. Without this the app would stay on the signed-in screens and
         // 401 quietly on every one of them.
@@ -122,8 +131,10 @@ class SignInViewModel @Inject constructor(
                     analytics.signedOut()
                     localData.forgetSession()
                     _state.value = AuthState.Failed(R.string.signin_session_expired)
-                    sessionEvents.acknowledge()
                 }
+                // Also when nobody is signed in: it is about a session that
+                // is over, never about the one begun next.
+                if (expired) sessionEvents.acknowledge()
             }
         }
     }

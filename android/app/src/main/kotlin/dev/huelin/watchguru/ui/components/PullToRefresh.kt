@@ -5,7 +5,7 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -78,11 +78,13 @@ fun PullToRefresh(
 @Composable
 fun PullScrollable(content: @Composable () -> Unit) {
     // The height is passed down explicitly: inside a vertical scroll the
-    // content would get unbounded height and lose its centring.
+    // content would get unbounded height and lose its centring. As the least
+    // it gets, not all of it: on a phone held sideways, or with large text, a
+    // message with a button is taller than what is left, and scrolls (#416).
     BoxWithConstraints(Modifier.fillMaxSize()) {
         val height = maxHeight
         Box(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-            Box(Modifier.fillMaxWidth().height(height)) { content() }
+            Box(Modifier.fillMaxWidth().heightIn(min = height), propagateMinConstraints = true) { content() }
         }
     }
 }

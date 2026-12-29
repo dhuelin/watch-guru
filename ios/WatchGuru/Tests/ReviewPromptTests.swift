@@ -82,4 +82,14 @@ struct ReviewPromptTests {
         clock.advance(days: 200)
         #expect(!prompt().shouldAsk(rating: 9, streak: nil))
     }
+
+    @Test("a moment that is happy by itself keeps to the same limits")
+    func finishedSeries() {
+        use(logs: 9)
+        #expect(!prompt().shouldAsk())
+        prompt().record()
+        #expect(prompt().shouldAsk())
+        #expect(!prompt().shouldAsk())
+        #expect(!prompt().shouldAsk(rating: 10, streak: 30))
+    }
 }

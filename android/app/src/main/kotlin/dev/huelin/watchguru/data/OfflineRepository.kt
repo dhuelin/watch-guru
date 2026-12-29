@@ -31,6 +31,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -218,6 +219,22 @@ class OfflineRepository(
     }
 
     suspend fun upNext(limit: Int = 20): ApiResult<List<UpNextResponse>> {
+        val result = upNextNow(limit)
+        if (result is ApiResult.Failure.Offline) keptUpNext()?.let { return ApiResult.Success(it) }
+        return result
+    }
+
+    /**
+     * Up Next as it was last seen, less what a waiting mark has dealt with;
+     * null when there is no copy. The home screen widget shows it through a
+     * failure of any kind (#417): nobody can press Retry there, so the
+     * alternative is an apology that stays for hours.
+     */
+    fun keptUpNext(): List<UpNextResponse>? =
+        cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))?.let { withoutWaiting(it) }
+
+    /** Up Next from the server, or the failure to get it. */
+    suspend fun upNextNow(limit: Int = 20): ApiResult<List<UpNextResponse>> {
         val started = generation
         val asked = recent.moment()
         val result = network.upNext(limit)
@@ -240,10 +257,6 @@ class OfflineRepository(
                 current
             }
             return ApiResult.Success(withoutWaiting(current, waiting))
-        }
-        if (result is ApiResult.Failure.Offline) {
-            cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))
-                ?.let { return ApiResult.Success(withoutWaiting(it)) }
         }
         return result
     }
@@ -291,24 +304,24 @@ class OfflineRepository(
 
     /**
      * The release calendar between two days, for the Coming up widget (#281).
-     *
-     * Network first and the last answer when offline, like [upNext], so a
-     * phone without signal still shows the week ahead; the widget drops the
-     * days that have passed.
+     * What it says is kept, for [keptComingUp].
      */
-    suspend fun comingUp(from: LocalDate, to: LocalDate): ApiResult<List<ComingUpResponse>> {
+    suspend fun comingUpNow(from: LocalDate, to: LocalDate): ApiResult<List<ComingUpResponse>> {
         val started = generation
         val result = network.comingUp(from, to)
         if (result is ApiResult.Success) {
             keep(started, SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()), result.value)
-            return result
-        }
-        if (result is ApiResult.Failure.Offline) {
-            cached(SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()))
-                ?.let { return ApiResult.Success(it) }
         }
         return result
     }
+
+    /**
+     * The calendar as it was last read, so a phone without signal still shows
+     * the week ahead; null when there is no copy. The widget drops the days
+     * that have passed.
+     */
+    fun keptComingUp(): List<ComingUpResponse>? =
+        cached(SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()))
 
     /**
      * Marks an episode watched, queueing it if there is no network.
@@ -331,6 +344,7 @@ class OfflineRepository(
         source: UsageEvent.EpisodeSource,
         onSent: (eventId: Long) -> Unit = {},
     ): Written {
+        marks.merge(titleId, 1, Int::plus)
         // Minted here, before the first attempt, and reused by every replay of
         // it: a reference made at send time would be a new one each try, which
         // is the same as having none.
@@ -422,24 +436,139 @@ class OfflineRepository(
         ) { network.unmarkEpisode(episodeId) }
     }
 
+    /**
+     * Several episodes unticked, and perhaps a status put back: one change to
+     * whoever makes it (#415), and one turn here. Sent one by one, each with a
+     * turn of its own, a tap made meanwhile slipped in between and the rest
+     * then went over it.
+     *
+     * Once the connection goes, what is left waits in the queue together. The
+     * first refusal ends it.
+     *
+     * @param episodeIds in the order they are sent
+     * @param status the library entry and what it goes back to, sent last
+     * @param usage reported once, if any of it was done
+     */
+    suspend fun takeBack(
+        episodeIds: List<Long>,
+        status: Pair<Long, UpdateWatchlistItem.Status>? = null,
+        usage: UsageEvent? = null,
+    ): Together = withContext(NonCancellable) {
+        val user = generation
+        val steps: List<(Long) -> PendingMutation> =
+            episodeIds.map { episode -> { id: Long -> PendingMutation.UnmarkEpisode(id, episode) } } +
+                listOfNotNull(
+                    status?.let { (item, name) ->
+                        { id: Long -> PendingMutation.UpdateLibraryItem(id, item, name.name, rating = null, clearRating = null) }
+                    },
+                )
+        // Whatever comes of it, these viewings are none, as in [unmarkEpisode].
+        episodeIds.forEach(recent::forget)
+        val outcome = if (queue.pending().isNotEmpty()) {
+            together(steps, 0, queued(user, emptyList(), steps, sendSoon = true))
+        } else {
+            turn.withLock { together(user, steps) }
+        }
+        if (outcome.done > 0) usage?.let(onUsage)
+        outcome
+    }
+
+    private suspend fun together(user: Int, steps: List<(Long) -> PendingMutation>): Together {
+        if (queue.pending().isNotEmpty()) {
+            return together(steps, 0, queued(user, emptyList(), steps, sendSoon = true))
+        }
+        for ((done, step) in steps.withIndex()) {
+            if (generation != user) return Together(done, SIGNED_OUT)
+            val result = patient { replay(step(0)) }
+            when {
+                result.arrived -> Unit
+                result is ApiResult.Failure.Offline ->
+                    return together(steps, done, queued(user, emptyList(), steps.drop(done), sendSoon = false))
+                else -> {
+                    if (done > 0) onWrite()
+                    return Together(done, Written.Failed(result as ApiResult.Failure))
+                }
+            }
+        }
+        onWrite()
+        return Together(steps.size, Written.Sent)
+    }
+
+    /** All of them, unless whoever made them had signed out: then only those [sent]. */
+    private fun together(steps: List<*>, sent: Int, queued: Written) =
+        Together(if (queued is Written.Failed) sent else steps.size, queued)
+
+    /**
+     * How often a status has been chosen for a library entry, or it was
+     * removed, on any screen and from the tap on. An undo that puts a status
+     * back does not go over one chosen since (#415).
+     */
+    fun statusesAsked(itemId: Long): Int = statuses[itemId] ?: 0
+
+    /** A status chosen without this repository, as Search does it. */
+    fun statusChosen(itemId: Long) {
+        statuses.merge(itemId, 1, Int::plus)
+    }
+
+    /**
+     * How often episodes of this title have been marked, on any screen. A
+     * mark takes up a series that was on hold, so an undo of an older one
+     * does not put On hold back (#415).
+     */
+    fun marksMade(titleId: Long): Int = marks[titleId] ?: 0
+
+    private val statuses = ConcurrentHashMap<Long, Int>()
+    private val marks = ConcurrentHashMap<Long, Int>()
+
+    /**
+     * How several changes made as one went.
+     *
+     * @param done how many of them the server has or the queue holds, from
+     *   the first on; none of them when [written] says that nobody is signed
+     *   in any more
+     */
+    data class Together(val done: Int, val written: Written)
+
+    /**
+     * Takes back one viewing by its history entry, as the app's own Undo does:
+     * unmarking the episode would erase earlier viewings of it too.
+     *
+     * Not queued. An undo that arrives hours later is not one, and the entry
+     * can be deleted in History at any time.
+     */
+    suspend fun undoMark(eventId: Long, episodeId: Long): ApiResult<Unit> =
+        withContext(NonCancellable) {
+            network.deleteWatchEvent(eventId).also {
+                if (it is ApiResult.Success) {
+                    // The next mark of the episode is a new viewing.
+                    recent.forget(episodeId)
+                    onWrite()
+                }
+            }
+        }
+
     /** @param titleId the series, so Up Next can leave it out while this waits. */
-    suspend fun markWatchedUpTo(episodeId: Long, titleId: Long): Written =
-        write(
+    suspend fun markWatchedUpTo(episodeId: Long, titleId: Long): Written {
+        marks.merge(titleId, 1, Int::plus)
+        return write(
             UsageEvent.EPISODES_CAUGHT_UP,
             build = { id -> PendingMutation.MarkWatchedUpTo(id, episodeId, titleId) },
         ) {
             network.markWatchedUpTo(episodeId)
                 .also { if (it.arrived) accepted(PendingMutation.MarkWatchedUpTo(0, episodeId, titleId)) }
         }
+    }
 
-    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written =
-        write(
+    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written {
+        marks.merge(titleId, 1, Int::plus)
+        return write(
             UsageEvent.SEASON_WATCHED,
             build = { id -> PendingMutation.MarkSeasonWatched(id, titleId, seasonNumber) },
         ) {
             network.markSeasonWatched(titleId, seasonNumber)
                 .also { if (it.arrived) accepted(PendingMutation.MarkSeasonWatched(0, titleId, seasonNumber)) }
         }
+    }
 
     /** @param source where the add was made, for analytics. */
     suspend fun addToLibrary(request: AddToWatchlist, source: UsageEvent.AddSource): Written {
@@ -468,8 +597,9 @@ class OfflineRepository(
         update: UpdateWatchlistItem,
         mediaType: UsageEvent.MediaType? = null,
         source: UsageEvent.AddSource? = null,
-    ): Written =
-        write(
+    ): Written {
+        if (update.status != null) statuses.merge(itemId, 1, Int::plus)
+        return write(
             listOfNotNull(
                 update.rating?.let { UsageEvent.titleRated(it.toDouble()) },
                 if (update.status == UpdateWatchlistItem.Status.WATCHLIST && mediaType != null && source != null) {
@@ -488,13 +618,16 @@ class OfflineRepository(
                 )
             },
         ) { network.updateLibraryItem(itemId, update) }
+    }
 
     /** @param wasOnWatchlist counted as a Watchlist removal rather than a title removal. */
-    suspend fun removeFromLibrary(itemId: Long, mediaType: UsageEvent.MediaType, wasOnWatchlist: Boolean): Written =
-        write(
+    suspend fun removeFromLibrary(itemId: Long, mediaType: UsageEvent.MediaType, wasOnWatchlist: Boolean): Written {
+        statuses.merge(itemId, 1, Int::plus)
+        return write(
             if (wasOnWatchlist) UsageEvent.watchlistRemoved(mediaType) else UsageEvent.titleRemoved(mediaType),
             build = { id -> PendingMutation.RemoveFromLibrary(id, itemId) },
         ) { network.removeFromLibrary(itemId) }
+    }
 
     /**
      * Sends whatever is queued.
@@ -580,6 +713,16 @@ class OfflineRepository(
         _lost.value = 0
     }
 
+    /**
+     * The session is over: what the home screen widgets last showed goes, so
+     * that it cannot come back for whoever signs in next (#417). What waits
+     * to be sent and the library stay for the same person's return.
+     */
+    fun dropWidgetLists() = synchronized(snapshots) {
+        cache.evict(SnapshotCache.UP_NEXT)
+        cache.evict(SnapshotCache.COMING_UP)
+    }
+
     /** Long enough that two phones cannot collide, short enough for the field. */
     private fun newClientRef(): String = java.util.UUID.randomUUID().toString()
 
@@ -656,11 +799,18 @@ class OfflineRepository(
         usage: List<UsageEvent>,
         build: (Long) -> PendingMutation,
         sendSoon: Boolean,
+    ): Written = queued(user, usage, listOf(build), sendSoon)
+
+    private fun queued(
+        user: Int,
+        usage: List<UsageEvent>,
+        builds: List<(Long) -> PendingMutation>,
+        sendSoon: Boolean,
     ): Written {
         // Under the lock a sign-out clears the queue under, so the two cannot
         // cross.
         synchronized(snapshots) {
-            if (generation == user) queue.enqueue(build) else null
+            if (generation == user) builds.forEach { queue.enqueue(it) } else null
         } ?: return SIGNED_OUT
         _pending.value = queue.pending().size
         onWrite()

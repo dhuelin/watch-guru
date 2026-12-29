@@ -13,9 +13,11 @@ import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.data.LayoutStore
+import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.WatchedQuestion
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.TitleId
 import kotlinx.coroutines.FlowPreview
@@ -41,6 +43,7 @@ private const val DEBOUNCE_MS = 300L
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
+    private val offline: OfflineRepository,
     private val layoutStore: LayoutStore,
     private val analytics: Analytics,
 ) : ViewModel() {
@@ -315,6 +318,25 @@ class SearchViewModel @Inject constructor(
         _selection.value = null
     }
 
+    /** The question before the ticked results are set to Watched (#415). */
+    private val _question = MutableStateFlow<WatchedQuestion?>(null)
+    val question: StateFlow<WatchedQuestion?> = _question.asStateFlow()
+
+    fun dismissQuestion() {
+        _question.value = null
+    }
+
+    /** One of the bar's buttons: asks first where a series would lose its place. */
+    fun chose(status: QuickStatus) {
+        val hits = _selection.value?.values?.toList() ?: return
+        val question = if (status == QuickStatus.WATCHED) {
+            WatchedQuestion.of(hits) { hit -> _added.value[hit.providerId]?.value ?: hit.library?.status?.value }
+        } else {
+            null
+        }
+        if (question == null) applyToSelection(status) else _question.value = question
+    }
+
     /**
      * Gives every ticked result one of the quick statuses, adding those not
      * yet in the library.
@@ -338,6 +360,7 @@ class SearchViewModel @Inject constructor(
                 _adding.value = _adding.value + hit.providerId
                 val itemId = hit.library?.itemId
                 val result = if (itemId != null) {
+                    offline.statusChosen(itemId)
                     repository.updateLibraryItem(itemId, update).also {
                         if (it is ApiResult.Success && status.status == WatchlistItemResponse.Status.WATCHLIST) {
                             analytics.log(
@@ -356,8 +379,12 @@ class SearchViewModel @Inject constructor(
                     when (val added = repository.addToLibrary(request)) {
                         is ApiResult.Success -> {
                             countAdded(hit, status.status)
-                            if (added.value.status == status.status) added
-                            else repository.updateLibraryItem(added.value.id, update)
+                            if (added.value.status == status.status) {
+                                added
+                            } else {
+                                offline.statusChosen(added.value.id)
+                                repository.updateLibraryItem(added.value.id, update)
+                            }
                         }
                         is ApiResult.Failure -> added
                     }

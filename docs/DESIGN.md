@@ -369,6 +369,8 @@ contradicting itself.
 | `ON_HOLD` | On hold | Pausiert | En pausa | En pause | Pausado |
 | `DROPPED` | Dropped | Abgebrochen | Abandonado | Abandonné | Abandonado |
 | Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
+| The whole series, from its long press on iOS (#415) | Mark all episodes watched | Alle Folgen als gesehen markieren | Marcar todos los episodios como vistos | Marquer tous les épisodes comme vus | Marcar todos os episódios como assistidos |
+| Take a finished season back (#415), after a question | Mark season unwatched | Staffel als ungesehen markieren | Marcar temporada como no vista | Marquer la saison comme non vue | Marcar temporada como não assistida |
 | Save for later | Add to watchlist | Auf die Merkliste | Añadir a pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
 | Up Next | Up Next | Als Nächstes | A continuación | À suivre | A seguir |
 | Place in a series (#289, #347): every screen and widget, read in full by VoiceOver and TalkBack ("season 2, episode 5"); a range in one season is S2 E1–E8 | S2 E5 | S2 F5 | T2 E5 | S2 É5 | T2 E5 |
@@ -407,6 +409,12 @@ Every list has four states, a paged one a fifth, and all are designed. A
 spinner over a blank screen is not a loading state; it is the absence of one.
 
 - **Empty** — says why it is empty and offers the action that fills it.
+  Where only watching something fills it (Library, Coming Up, History,
+  Statistics, a new list), that action is **Find something to watch**, which
+  opens Search. Where a filter left nothing, it is **Show all**, and the
+  filters stay on screen. Up Next has the most to offer, as the first screen
+  after the taste setup (#416): the series on the Watchlist to start, or
+  **Bring your history** when there are none.
 - **Loading** — skeleton rows at the real row height, so nothing jumps when
   data lands. Cached content shows immediately and refreshes underneath.
   Screens that aren't lists get a placeholder of their own shape: the title
@@ -468,6 +476,34 @@ stays on screen (#413). The rules, the same in both apps (`TitlePage` and
   back.
 - **On Up Next** the tick stays until the next episode has taken the card
   over; a card is never live again on an episode just marked.
+
+### Many episodes with one tap (#415)
+
+"Watched" on a series ticks every aired episode of it (#168). One tap can so
+change hundreds of episodes and lose the place somebody had reached, so:
+
+- **It asks first when more than one episode would be ticked**, and says how
+  many: "Mark 62 episodes of Severance watched?" For a selection: "Mark 5
+  titles watched?", with the number of episodes. Films, finished series and
+  the last episode of a series go without a question. Search does not know how
+  far a series is, so it asks for one that is Watching, On hold or Dropped,
+  without a number.
+- **On the title screen an Undo follows**, for the series, a season and "Mark
+  all up to here". It unticks exactly what the tap ticked, and puts the status
+  back unless another one was chosen since: a series on hold is on hold again.
+  A Watched series with new episodes ends as Watching, since Watched would
+  tick them again. In the Library and in Search the
+  question is the protection; they do not know which episodes were ticked.
+- **It is one change on its way.** All of it goes to the server in one turn,
+  so what is tapped while the Undo is running comes after it.
+- **Before the episodes have been read** the title screen asks without a
+  number, and there is no Undo: it does not know what would be ticked.
+- **On Android the offer to mark what came before takes the place of the
+  Undo**: one snackbar, one question.
+- **"Mark season unwatched" is the way back later**, on a season with nothing
+  left to mark. It takes the viewings out of the history with it, so it asks
+  and has no Undo.
+- **Removing a title asks first** on the title screen, in both apps.
 
 ## Changes made offline
 
@@ -560,8 +596,38 @@ Known costs of these rules, accepted for now:
   mark made on the widget can be lost, or a change that was sent can be
   sent once more (which does no harm).
 
-Not yet: sending what waits while the app is closed, such as a mark made
-from a widget that had to wait. It goes the next time the app is opened.
+While the app is closed: on Android a mark made on the widget goes as soon as
+there is a connection, and whatever else waits goes along every few hours while
+a widget is on the home screen (#417). Without a widget, and on iOS, it goes the
+next time the app is opened.
+
+## Marking on the Android widget
+
+The rules of the title screen, on a surface that has neither a snackbar nor a
+Retry (#417; `WidgetTicks`, `UpNextRows`):
+
+- **The row answers with the tap**: "Watched" in place of the episode, also
+  when Android had ended the app in between, and Undo in the button's place
+  once the server has the mark. After about eight seconds, or as long as the
+  phone's own setting for the time to take action asks for, the next episode
+  takes the row over. Its button does nothing for the first second, since it
+  is where Undo was.
+- **Rows keep their places** once one has been marked, until the next round or
+  the next look at the app. The server puts the series watched last on top;
+  under a finger that would be another series' button.
+- **A second tap is never a second viewing.** While a row speaks of a mark it
+  offers Undo and no check. A list more than five minutes old is read again
+  before a mark is made from it, since Plex or another phone may have recorded
+  the episode; if so, the row moves on and nothing is sent.
+- **Refused, it says so**: "Not applied", and the button is back. An undo that
+  did not work says "Still watched" and can be tried again.
+- **Undo deletes that one history entry**, as the app's Undo does. A mark that
+  waits for a connection has none yet, so it has no Undo.
+- **One round button in 48 dp**, a check or an arrow back, on every size with
+  room for it, so that the text beside it never moves. It used to be a pill
+  that said "Watched", which is the state and not the action.
+- **An old list is better than an apology.** Any failure shows the last list
+  there is; the message is for a phone that never had one.
 
 ## Motion
 
@@ -599,9 +665,9 @@ These should differ, and a reviewer should not file bugs about them:
 |---|---|---|
 | Navigation | `NavigationStack`, large titles | Bottom bar, predictive back |
 | Row actions | Swipe actions, context menus; a full trailing swipe marks watched (the leading edge belongs to going back) | Swipe from the start edge marks watched; swipe-to-dismiss with undo snackbar deletes |
-| Confirmation | `.confirmationDialog` | Snackbar with undo |
+| Confirmation | `.confirmationDialog` | `ConfirmDialog` (an `AlertDialog`) for what cannot be undone or changes more than can be seen, a snackbar with Undo for the rest |
 | Sharing | Share sheet | Android share sheet |
-| Widgets | Up Next and Coming up (#281). WidgetKit; small, medium, large, extra large, and the lock screen (rectangular, circular, inline) and StandBy; artwork desaturated on a tinted home screen | Up Next and Coming up (#281). Glance, resizable, dynamic colour; Coming up redraws after midnight |
+| Widgets | Up Next and Coming up (#281). WidgetKit; small, medium, large, extra large, and the lock screen (rectangular, circular, inline) and StandBy; artwork desaturated on a tinted home screen | Up Next and Coming up (#281). Glance, resizable, dynamic colour; both read again every few hours, Coming up also after midnight (#417) |
 | Theming | Semantic system colours plus the brand roles in the asset catalog, each with an Increase Contrast variant | Material 3 roles from the brand palette; wallpaper colours if chosen in Profile |
 
 Someone holding both phones should recognise the same product and, if they

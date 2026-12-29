@@ -9,7 +9,9 @@ import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.SocialProfileResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.SocialCodes
 import dev.huelin.watchguru.data.SocialRepository
+import dev.huelin.watchguru.data.socialCode
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.navigation.Routes
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -74,8 +76,11 @@ class UserProfileViewModel @Inject constructor(
     /**
      * Back on screen: one's own profile after an edit, or counts after
      * following somebody from a list opened here. What is shown stays if it fails.
+     * A profile that needed the caller to have one first is asked for again.
      */
     fun returned() {
+        val refused = (_profile.value as? UiState.Error)?.failure
+        if (refused?.socialCode == SocialCodes.PROFILE_REQUIRED) return load()
         if (_busy.value || _profile.value !is UiState.Content) return
         viewModelScope.launch {
             val fresh = social.profile(handle)

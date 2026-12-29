@@ -250,9 +250,7 @@ struct TasteDeckStep: View {
                 .foregroundStyle(.secondary)
             }
             if model.unsaved > 0 {
-                Label("Some answers could not be saved. Check your connection.", systemImage: "wifi.exclamationmark")
-                    .font(.footnote)
-                    .foregroundStyle(Color.caution)
+                TasteUnsavedLine()
             }
         }
         .multilineTextAlignment(.center)

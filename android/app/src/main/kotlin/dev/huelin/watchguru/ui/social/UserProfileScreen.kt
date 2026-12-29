@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -57,6 +58,10 @@ import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.SocialProfileResponse
+import dev.huelin.watchguru.data.SocialCodes
+import dev.huelin.watchguru.data.socialCode
+import dev.huelin.watchguru.ui.components.ConfirmDialog
+import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.UiState
@@ -179,7 +184,20 @@ fun UserProfileScreen(
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (val state = profile) {
-            is UiState.Error -> SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
+            // Reached from a link (#428) by somebody without a profile of
+            // their own, which seeing anybody's needs: it is made from here,
+            // and this one shows on the way back.
+            is UiState.Error -> if (state.failure.socialCode == SocialCodes.PROFILE_REQUIRED) {
+                FullScreenMessage(
+                    icon = Icons.Outlined.Groups,
+                    message = stringResource(R.string.social_intro_body),
+                    modifier = modifier,
+                    actionLabel = stringResource(R.string.social_create_profile),
+                    onAction = onEditOwn,
+                )
+            } else {
+                SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
+            }
             is UiState.Content -> Profile(
                 user = state.value,
                 busy = busy,
@@ -425,28 +443,6 @@ private fun Profile(
             }
         }
     }
-}
-
-@Composable
-private fun ConfirmDialog(
-    title: String,
-    text: String?,
-    action: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    destructive: Boolean = false,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = text?.let { { Text(it) } },
-        confirmButton = {
-            TextButton(onClick = { onDismiss(); onConfirm() }) {
-                Text(action, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
 }
 
 /**

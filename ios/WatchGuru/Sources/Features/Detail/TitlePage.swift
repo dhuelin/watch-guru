@@ -28,6 +28,15 @@ enum TitleChange: Equatable, Sendable {
         }
     }
 
+    /// Whether episodes are ticked with it.
+    var ticks: Bool {
+        switch self {
+        case .episode(_, let watched): watched
+        case .upTo, .season: true
+        case .status, .rating, .added, .removed: false
+        }
+    }
+
     /// Whether it is about the library entry, rather than the episodes.
     var changesEntry: Bool {
         switch self {

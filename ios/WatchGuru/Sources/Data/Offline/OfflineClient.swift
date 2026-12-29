@@ -68,6 +68,8 @@ actor OfflineClient {
     private var recent = RecentMarks()
     /// How long a change waits for an answer; see ``patient(_:)``.
     private let patience: Duration
+    /// Told of each viewing the user recorded, sent or queued (#430).
+    private let onViewing: @Sendable () -> Void
 
     init(
         client: WatchGuruClient,
@@ -76,7 +78,8 @@ actor OfflineClient {
         feed: WidgetFeedStore = WidgetFeedStore(),
         comingUpFeed: ComingUpFeedStore = ComingUpFeedStore(),
         artwork: WidgetArtwork = WidgetArtwork(),
-        patience: Duration = OfflineClient.patience
+        patience: Duration = OfflineClient.patience,
+        onViewing: @escaping @Sendable () -> Void = {}
     ) {
         self.client = client
         self.cache = cache
@@ -85,6 +88,7 @@ actor OfflineClient {
         self.comingUpFeed = comingUpFeed
         self.artwork = artwork
         self.patience = patience
+        self.onViewing = onViewing
     }
 
     // MARK: - Reads
@@ -275,7 +279,7 @@ actor OfflineClient {
         case .sent, .queued: advanceWidget(past: episodeId)
         case .failed: break
         }
-        return counted(written, .episodeWatched(source))
+        return viewing(written, .episodeWatched(source))
     }
 
     /// Logs a film, on the date the user says they watched it.
@@ -293,7 +297,7 @@ actor OfflineClient {
         } queueing: { id in
             .logFilmWatched(id: id, titleId: titleId, watchedAt: watchedAt, clientRef: clientRef)
         }
-        return counted(written, .filmWatched)
+        return viewing(written, .filmWatched)
     }
 
     /// Unticks episodes for an undo (#224).
@@ -304,11 +308,91 @@ actor OfflineClient {
     ///
     /// - Returns: false if the server refused any of them.
     func unmark(_ episodeIds: [Int64]) async -> Bool {
-        var worked = true
-        for id in episodeIds {
-            if case .failed = await unmarkEpisode(episodeId: id) { worked = false }
+        await takeBack(episodeIds).done == episodeIds.count
+    }
+
+    /// How often a status has been chosen for each library entry, or it was
+    /// removed, on any screen. An undo that puts a status back does not go
+    /// over one chosen since (#415). Readable without waiting, so that a tick
+    /// shows with the tap.
+    nonisolated let statusChoices = StatusChoices()
+
+    /// How several changes made as one went.
+    struct Together: Equatable, Sendable {
+        /// How many of them the server has or the queue holds, from the
+        /// first on.
+        let done: Int
+        let written: Written
+    }
+
+    /// Several episodes unticked, and perhaps a status put back: one change
+    /// to whoever makes it (#415), and one turn here. Sent one by one, each
+    /// with a turn of its own, a tap made meanwhile slipped in between and
+    /// the rest then went over it.
+    ///
+    /// Once the connection goes, what is left waits in the queue together.
+    /// The first refusal ends it.
+    ///
+    /// - Parameters:
+    ///   - episodeIds: in the order they are sent.
+    ///   - status: the library entry and what it goes back to, sent last.
+    func takeBack(
+        _ episodeIds: [Int64],
+        status: (itemId: Int64, status: UpdateWatchlistItem.Status)? = nil
+    ) async -> Together {
+        var steps: [@Sendable (Int64) -> PendingMutation] = episodeIds.map { episode -> @Sendable (Int64) -> PendingMutation in
+            { id in .unmarkEpisode(id: id, episodeId: episode) }
         }
-        return worked
+        if let status {
+            steps.append { id in
+                .updateLibraryItem(
+                    id: id, itemId: status.itemId, status: status.status.rawValue, rating: nil, clearRating: nil)
+            }
+        }
+        guard !steps.isEmpty else { return Together(done: 0, written: .sent) }
+        // Whatever comes of it, these viewings are none, as in `unmarkEpisode`.
+        for episode in episodeIds { recent.forget(episodeId: episode) }
+        let user = generation
+        let all = steps
+        // Not cancelled with its caller, like every write.
+        return await Task { await together(all, by: user) }.value
+    }
+
+    private func together(_ steps: [@Sendable (Int64) -> PendingMutation], by user: Int) async -> Together {
+        if let kept = joined(steps, by: user) { return kept }
+        let finished = await leaving?()
+        defer { finished?() }
+        await enter()
+        defer { leave() }
+        // Whoever had the turn left something behind, as in `written`.
+        if let kept = joined(steps, by: user) { return kept }
+        for (done, step) in steps.enumerated() {
+            guard generation == user else { return Together(done: done, written: .signedOut) }
+            let mutation = step(0)
+            let failure = await patient { [self] in await replay(mutation) }
+            guard generation == user else { return Together(done: done, written: .signedOut) }
+            if Self.arrived(failure) {
+                accepted(mutation)
+            } else if let failure, failure.unanswered {
+                // Just tried, so no run is asked for.
+                for left in steps[done...] { queue.enqueue(left) }
+                onQueued?(queue.pending().count)
+                return Together(done: steps.count, written: .queued)
+            } else if let failure {
+                return Together(done: done, written: .failed(failure))
+            }
+        }
+        return Together(done: steps.count, written: .sent)
+    }
+
+    /// All of them behind those that wait, when any do.
+    private func joined(_ steps: [@Sendable (Int64) -> PendingMutation], by user: Int) -> Together? {
+        guard generation == user else { return Together(done: 0, written: .signedOut) }
+        guard let first = steps.first, queue.enqueueBehindWaiting(first) != nil else { return nil }
+        for step in steps.dropFirst() { queue.enqueue(step) }
+        onQueued?(queue.pending().count)
+        kick()
+        return Together(done: steps.count, written: .queued)
     }
 
     func unmarkEpisode(episodeId: Int64) async -> Written {
@@ -333,7 +417,7 @@ actor OfflineClient {
             .markWatchedUpTo(id: id, episodeId: episodeId, titleId: titleId)
         }
         leaveOutOfWidget(titleId, after: written)
-        return counted(written, .episodesCaughtUp)
+        return viewing(written, .episodesCaughtUp)
     }
 
     func markSeasonWatched(titleId: Int64, seasonNumber: Int) async -> Written {
@@ -344,7 +428,7 @@ actor OfflineClient {
             .markSeasonWatched(id: id, titleId: titleId, seasonNumber: seasonNumber)
         }
         leaveOutOfWidget(titleId, after: written)
-        return counted(written, .seasonWatched)
+        return viewing(written, .seasonWatched)
     }
 
     /// - Parameter forceStatus: make the requested status win over an entry
@@ -388,6 +472,7 @@ actor OfflineClient {
         let item = try await client.addToLibrary(request)
         guard forceStatus, let wanted = request.status, item.status.rawValue != wanted.rawValue,
               let update = UpdateWatchlistItem.Status(rawValue: wanted.rawValue) else { return }
+        statusChoices.add(item.id)
         _ = try await client.updateLibraryItem(itemId: item.id, UpdateWatchlistItem(status: update))
     }
 
@@ -400,6 +485,16 @@ actor OfflineClient {
         case .failed: break
         }
         return written
+    }
+
+    /// ``counted(_:_:)`` for something watched, which also counts towards
+    /// "has used the app for a while" (`ReviewPrompt`).
+    private func viewing(_ written: Written, _ event: UsageAnalytics.Event) -> Written {
+        switch written {
+        case .sent, .queued: onViewing()
+        case .failed: break
+        }
+        return counted(written, event)
     }
 
     /// Changes what the user has recorded about a title they added.
@@ -418,6 +513,7 @@ actor OfflineClient {
         mediaType: UsageAnalytics.MediaType? = nil,
         source: UsageAnalytics.AddSource? = nil
     ) async -> Written {
+        if update.status != nil { statusChoices.add(itemId) }
         let client = client
         let written = await write {
             _ = try await client.updateLibraryItem(itemId: itemId, update)
@@ -442,6 +538,7 @@ actor OfflineClient {
     func removeFromLibrary(
         itemId: Int64, mediaType: UsageAnalytics.MediaType, wasOnWatchlist: Bool
     ) async -> Written {
+        statusChoices.add(itemId)
         comingUpFetchedAt = nil
         let client = client
         let written = await write {
@@ -1029,5 +1126,20 @@ actor OfflineClient {
         } catch {
             return error
         }
+    }
+}
+
+/// Counts how often a status was chosen, by library entry.
+final class StatusChoices: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var counts: [Int64: Int] = [:]
+
+    func count(of itemId: Int64) -> Int {
+        lock.withLock { counts[itemId, default: 0] }
+    }
+
+    func add(_ itemId: Int64) {
+        lock.withLock { counts[itemId, default: 0] += 1 }
     }
 }

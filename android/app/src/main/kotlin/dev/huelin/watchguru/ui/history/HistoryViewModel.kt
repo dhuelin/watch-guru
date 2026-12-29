@@ -94,6 +94,14 @@ class HistoryViewModel @Inject constructor(
     private val _range = MutableStateFlow(DateRange.any())
     val range: StateFlow<DateRange> = _range.asStateFlow()
 
+    /**
+     * A filter has been used on this screen. From then on the filters stay
+     * whatever they leave: a search without a match used to take the search
+     * box with it, and with that the only way back (#416).
+     */
+    private val _narrowed = MutableStateFlow(false)
+    val narrowed: StateFlow<Boolean> = _narrowed.asStateFlow()
+
     /** For the filter row and the edit sheet's picker. */
     private val _services = MutableStateFlow<List<StreamingServiceResponse>>(emptyList())
     val services: StateFlow<List<StreamingServiceResponse>> = _services.asStateFlow()
@@ -217,17 +225,20 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun setQuery(query: String) {
+        _narrowed.value = true
         _query.value = query
     }
 
     fun setType(type: HistoryType) {
         if (_type.value == type) return
+        _narrowed.value = true
         _type.value = type
         refresh()
     }
 
     fun setService(serviceId: Long?) {
         if (_serviceId.value == serviceId) return
+        _narrowed.value = true
         _serviceId.value = serviceId
         refresh()
     }
@@ -235,7 +246,17 @@ class HistoryViewModel @Inject constructor(
     /** Scopes the timeline to a span of days, or to all of them. */
     fun setRange(range: DateRange) {
         if (_range.value == range) return
+        _narrowed.value = true
         _range.value = range
+        refresh()
+    }
+
+    /** Every filter off, from the message that nothing matches. */
+    fun showAll() {
+        _query.value = ""
+        _type.value = HistoryType.ALL
+        _serviceId.value = null
+        _range.value = DateRange.any()
         refresh()
     }
 

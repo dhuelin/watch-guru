@@ -58,11 +58,30 @@ function viewingLine(v) {
   return "Film";
 }
 
-function stores(env) {
-  const links = [];
-  if (env.APP_STORE_URL) links.push(`<a class="button" href="${escape(env.APP_STORE_URL)}">App Store</a>`);
-  if (env.PLAY_URL) links.push(`<a class="button" href="${escape(env.PLAY_URL)}">Google Play</a>`);
-  return links.join("");
+/** The one way to the app, whatever the visitor holds: /get picks the store (get.js). */
+function getButton(env, src) {
+  return `<a class="button" href="/get?src=${src}">${isPublic(env) ? "Get Watch Guru" : "See Watch Guru"}</a>`;
+}
+
+/** Whether any store listing can be opened by everybody; until then no page offers an install. */
+function isPublic(env) {
+  return Boolean(env.APP_STORE_URL || env.PLAY_URL);
+}
+
+/** The phones the app can be installed on today. */
+function availability(env) {
+  if (!isPublic(env)) return "Coming to iPhone and Android.";
+  if (env.APP_STORE_URL && env.PLAY_URL) return "Free for iPhone and Android.";
+  return env.APP_STORE_URL ? "Free for iPhone, coming to Android." : "Free for Android, coming to iPhone.";
+}
+
+/**
+ * Safari's own banner on top of the page, once the App Store listing is live:
+ * it opens the app at `link` for somebody who has it.
+ */
+function smartBanner(env, link) {
+  const id = /\/id(\d+)/.exec(env.APP_STORE_URL ?? "")?.[1];
+  return id ? `\n<meta name="apple-itunes-app" content="app-id=${id}, app-argument=${escape(link)}">` : "";
 }
 
 /** The whole page. `origin` is the site's own origin, for canonical and OG URLs. */
@@ -73,6 +92,7 @@ export function renderProfile(profile, env, origin) {
   const favourites = (profile.favourites ?? []).slice(0, 4);
   const recent = profile.recent ?? [];
   const url = `${origin}/u/${encodeURIComponent(profile.handle)}`;
+  const deepLink = `watchguru://profiles/${encodeURIComponent(profile.handle)}`;
 
   const summary = [
     count(stats.films, "film", "films"),
@@ -116,7 +136,7 @@ export function renderProfile(profile, env, origin) {
 <meta name="color-scheme" content="dark light">
 <title>${name} (@${handle}) on Watch Guru</title>
 <meta name="description" content="${escape(description)}">
-<link rel="canonical" href="${escape(url)}">
+<link rel="canonical" href="${escape(url)}">${smartBanner(env, deepLink)}
 <link rel="icon" href="/icon.png">
 <link rel="stylesheet" href="/styles.css">
 <meta property="og:type" content="profile">
@@ -138,13 +158,15 @@ export function renderProfile(profile, env, origin) {
     <h1>${name}</h1>
     <p class="handle">@${handle}</p>
   </header>
+  <aside class="cta" aria-labelledby="follow">
+    <h2 id="follow">Follow ${name} on Watch Guru</h2>
+    <p>Always know which episode you’re on. ${availability(env)}</p>
+    <div class="stores">${getButton(env, "profile")}</div>
+    <p class="phone-only">Already have the app? <a href="${escape(deepLink)}">Open this profile</a></p>
+  </aside>
   <ul class="stats" aria-label="Stats">${statTiles}</ul>
   ${favouriteSection}
   ${recentSection}
-  <aside class="cta">
-    <p>Track what you watch and see what your friends are watching.</p>
-    <div class="stores">${stores(env)}</div>
-  </aside>
 </main>
 <footer><a href="https://moonwiselabs.com/watch-guru">Watch Guru</a> · <a href="https://moonwiselabs.com">Moonwise Labs</a></footer>
 </body>
@@ -154,7 +176,8 @@ export function renderProfile(profile, env, origin) {
 /**
  * The page a shared list's link opens (#295). Reading a list needs sign-in,
  * so the page only hands over to the app (or the store); it shows nothing of
- * the list itself.
+ * the list itself. The button into the app is for phones, where the app can
+ * be: on a computer it would do nothing.
  */
 export function renderListInvite(token, env, origin) {
   const deepLink = `watchguru://lists/shared/${encodeURIComponent(token)}`;
@@ -166,7 +189,7 @@ export function renderListInvite(token, env, origin) {
 <meta name="color-scheme" content="dark light">
 <meta name="robots" content="noindex">
 <title>A list on Watch Guru</title>
-<meta name="description" content="Open this list in Watch Guru.">
+<meta name="description" content="Open this list in Watch Guru.">${smartBanner(env, deepLink)}
 <link rel="icon" href="/icon.png">
 <link rel="stylesheet" href="/styles.css">
 <meta property="og:type" content="website">
@@ -182,10 +205,11 @@ export function renderListInvite(token, env, origin) {
 <main class="notice">
   <img src="/icon.png" alt="" width="96" height="96">
   <h1>Someone shared a list with you</h1>
-  <p>Open it in Watch Guru. You need to be signed in to see it.</p>
-  <div class="stores"><a class="button primary" href="${escape(deepLink)}">Open in Watch Guru</a></div>
-  ${stores(env) ? `<p>Don’t have the app yet?</p>
-  <div class="stores secondary">${stores(env)}</div>` : ""}
+  <p class="phone-only">Open it in Watch Guru. You need to be signed in to see it.</p>
+  <div class="stores phone-only"><a class="button primary" href="${escape(deepLink)}">Open in Watch Guru</a></div>
+  <p class="phone-only">Don’t have the app yet?</p>
+  <p class="computer-only">Open this link on your phone to see it in Watch Guru.</p>
+  <div class="stores secondary">${getButton(env, "list")}</div>
 </main>
 </body>
 </html>`;

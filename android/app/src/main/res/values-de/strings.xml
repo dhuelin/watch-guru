@@ -50,10 +50,18 @@
     <string name="action_ok">OK</string>
 
     <string name="empty_up_next">Nichts angefangen. Starte eine Serie, dann erscheint sie hier.</string>
+    <string name="action_find_something">Etwas zum Schauen finden</string>
+    <string name="start_from_watchlist">Starte etwas von deiner Merkliste</string>
     <string name="title_history">Verlauf</string>
     <string name="empty_history">Noch nichts gesehen. Markiere eine Folge, dann steht sie hier.</string>
+    <string name="empty_history_filtered">Keine Sichtung passt zu dieser Suche.</string>
     <string name="action_view_history">Verlauf ansehen</string>
     <string name="empty_library">Noch nichts verfolgt. Suche einen Film oder eine Serie, um anzufangen.</string>
+    <string name="empty_library_watchlist">Nichts auf deiner Merkliste</string>
+    <string name="empty_library_watching">Nichts, was du gerade schaust</string>
+    <string name="empty_library_watched">Nichts gesehen</string>
+    <string name="empty_library_on_hold">Nichts pausiert</string>
+    <string name="empty_library_dropped">Nichts abgebrochen</string>
     <string name="empty_search">Keine Ergebnisse für \"%1$s\".</string>
     <string name="search_hint">Filme und Serien suchen</string>
     <string name="search_prompt">Suche etwas zum Schauen.</string>
@@ -318,10 +326,9 @@
     <string name="notifications_unavailable">Die Benachrichtigungseinstellungen konnten nicht geladen werden.</string>
     <string name="widget_description">Was als Nächstes dran ist, markierbar ohne die App zu öffnen.</string>
     <string name="widget_up_next">Als Nächstes</string>
-    <string name="widget_mark_watched">Gesehen</string>
     <string name="widget_signed_out">Melde dich an, um zu sehen, was als Nächstes dran ist.</string>
     <string name="widget_nothing_next">Nichts offen. Tippe, um etwas zu finden.</string>
-    <string name="widget_offline">Keine Verbindung. Lieber nichts anzeigen als etwas Falsches.</string>
+    <string name="widget_offline">Offline. Tippe, um Watch Guru zu öffnen.</string>
     <string name="widget_unavailable">Das konnte gerade nicht geladen werden.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
     <!-- Coming up widget and the round Watched button (#281). -->
@@ -329,6 +336,13 @@
     <string name="widget_coming_up_description">Neue Folgen deiner Serien, nach Tag.</string>
     <string name="widget_nothing_coming_up">Nichts in Sicht.</string>
     <string name="widget_cd_mark_watched">%1$s von %2$s als gesehen markieren</string>
+    <string name="widget_marked">Gesehen</string>
+    <string name="widget_refused">Nicht übernommen</string>
+    <string name="widget_still_watched">Weiterhin gesehen</string>
+    <string name="widget_cd_undo">Rückgängig: %1$s von %2$s gesehen</string>
+    <string name="widget_preview_series">Deine Serie</string>
+    <string name="widget_preview_episode">S2 F5</string>
+    <string name="widget_preview_episode_later">S1 F3</string>
 
     <!-- Staffeln und Folgen. -->
     <string name="season_specials">Specials</string>
@@ -813,6 +827,8 @@
     <string name="taste_stamp_want">MERKLISTE</string>
     <string name="taste_summary_title">Deine Bibliothek ist bereit</string>
     <string name="taste_summary_line">Du magst %1$s.</string>
+    <string name="taste_still_title">Schaust du davon noch etwas?</string>
+    <string name="taste_still_body">Tippe auf die Serien, bei denen du mittendrin bist, dann kommen sie zu „Als Nächstes“. Öffne sie dort und markiere, wie weit du bist.</string>
     <string name="taste_count_seen">Gesehen</string>
     <string name="taste_count_want">Merkliste</string>
     <string name="taste_top_genres">Deine Top-Genres</string>
@@ -1207,4 +1223,36 @@
     <string name="email_signin_error_account_conflict">Zu dieser E-Mail gibt es schon ein Konto. Melde dich wie beim ersten Mal mit Apple oder Google an.</string>
     <string name="email_signin_error_too_many_sign_in">Zu viele Versuche. Versuch es später noch einmal oder setze dein Passwort zurück.</string>
     <string name="email_signin_error_generic">Die Anmeldung hat nicht geklappt. Bitte versuch es noch einmal.</string>
+
+    <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
+    <plurals name="watched_question_episodes">
+        <item quantity="one">%1$d Folge von %2$s als gesehen markieren?</item>
+        <item quantity="other">%1$d Folgen von %2$s als gesehen markieren?</item>
+    </plurals>
+    <plurals name="watched_question_titles">
+        <item quantity="one">%1$d Titel als gesehen markieren?</item>
+        <item quantity="other">%1$d Titel als gesehen markieren?</item>
+    </plurals>
+    <plurals name="watched_question_titles_episodes">
+        <item quantity="one">Das schließt %1$d Folge ein, die du noch nicht markiert hast.</item>
+        <item quantity="other">Das schließt %1$d Folgen ein, die du noch nicht markiert hast.</item>
+    </plurals>
+    <plurals name="season_unwatched_question">
+        <item quantity="one">%1$d Folge von Staffel %2$d als ungesehen markieren?</item>
+        <item quantity="other">%1$d Folgen von Staffel %2$d als ungesehen markieren?</item>
+    </plurals>
+    <plurals name="specials_unwatched_question">
+        <item quantity="one">%1$d Special als ungesehen markieren?</item>
+        <item quantity="other">%1$d Specials als ungesehen markieren?</item>
+    </plurals>
+    <string name="watched_question_series">Alle Folgen von %1$s als gesehen markieren?</string>
+    <string name="watched_question_titles_series">Bei einer Serie sind das alle bisher ausgestrahlten Folgen.</string>
+    <string name="action_mark_season_unwatched">Staffel als ungesehen markieren</string>
+    <string name="season_unwatched_message">Damit verschwinden auch die Einträge im Verlauf, mit deinen Bewertungen und Notizen. Das lässt sich nicht rückgängig machen.</string>
+    <plurals name="snackbar_marked_episodes">
+        <item quantity="one">%1$d Folge von %2$s als gesehen markiert</item>
+        <item quantity="other">%1$d Folgen von %2$s als gesehen markiert</item>
+    </plurals>
+    <string name="remove_from_library_question">%1$s aus der Bibliothek entfernen?</string>
+    <string name="remove_from_library_message">Status und Bewertung werden mit entfernt. Dein Verlauf bleibt erhalten.</string>
 </resources>

@@ -74,11 +74,16 @@ struct FriendsView: View {
         .task { await load() }
         // Somebody just blocked leaves the feed and the results.
         .onChange(of: session.socialRevision) { Task { await load() } }
+        // A profile somebody's web page linked to (#428).
+        .onChange(of: DeepLinks.shared.pendingProfile, initial: true) { openLinkedProfile() }
+        .onChange(of: state.value?.profile?.handle) { openLinkedProfile() }
         .navigationDestination(item: $openList) { destination in
             PeopleListView(kind: destination.kind, handle: destination.handle)
         }
         .navigationDestination(item: $openTitle) { TitleDetailView(titleId: $0) }
-        .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
+        // By handle: a link (#428) can swap one open profile for another, and a
+        // reused screen would act on the new person under the old one's data.
+        .navigationDestination(item: $openUser) { UserProfileView(handle: $0).id($0) }
         .navigationDestination(isPresented: $openRecommendations) {
             RecommendationsView { Task { await load() } }
         }
@@ -450,6 +455,15 @@ struct FriendsView: View {
                 }
             }
         }
+    }
+
+    /// Shows the profile a link asked for. It waits while the caller has no
+    /// profile of their own: nobody's can be seen without one, so the
+    /// invitation to make one comes first and the link's profile after it.
+    private func openLinkedProfile() {
+        guard state.value?.profile != nil, let handle = DeepLinks.shared.pendingProfile else { return }
+        DeepLinks.shared.pendingProfile = nil
+        openUser = handle
     }
 
     private func load() async {

@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.home
 
+import dev.huelin.watchguru.ui.components.askForRating
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.tween
@@ -25,10 +26,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.PlayCircle
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarViewWeek
@@ -65,6 +63,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -90,7 +89,6 @@ import dev.huelin.watchguru.api.models.MonthlyWrapResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.ui.components.CheckCircleButton
 import dev.huelin.watchguru.ui.components.ErrorView
-import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.PullScrollable
@@ -106,10 +104,12 @@ import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.markAction
 import dev.huelin.watchguru.ui.components.refuse
+import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.data.UsageEvent
 import kotlinx.coroutines.delay
+import androidx.compose.ui.platform.LocalContext
 
 /**
  * Up Next: what to put on now.
@@ -122,6 +122,7 @@ import kotlinx.coroutines.delay
 @Composable
 fun HomeScreen(
     onOpenTitle: (TitleId) -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
     comingUpViewModel: ComingUpViewModel = hiltViewModel(),
 ) {
@@ -132,6 +133,7 @@ fun HomeScreen(
     val window by comingUpViewModel.window.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
     val wrap by viewModel.wrap.collectAsStateWithLifecycle()
+    val filling by viewModel.filling.collectAsStateWithLifecycle()
     val lastMarked by viewModel.lastMarked.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val refused by viewModel.refused.collectAsStateWithLifecycle()
@@ -171,6 +173,7 @@ fun HomeScreen(
         stringResource(R.string.snackbar_marked_watched, EpisodePlace.short(it.episodeCode, LocalResources.current), it.title)
     }
     val undoLabel = stringResource(R.string.action_undo)
+    val context = LocalContext.current
     LaunchedEffect(lastMarked) {
         if (markedText == null) return@LaunchedEffect
         val result = snackbarHostState.showSnackbar(
@@ -181,7 +184,13 @@ fun HomeScreen(
         )
         when (result) {
             SnackbarResult.ActionPerformed -> viewModel.undoLastMark()
-            SnackbarResult.Dismissed -> viewModel.dismissLastMark()
+            SnackbarResult.Dismissed -> {
+                // The end of a series, and nobody took it back (#430). Not when
+                // it went to make room for word of something that failed.
+                val calm = viewModel.refused.value == null && viewModel.failure.value == null
+                if (lastMarked?.finished == true && calm) askForRating(context, lifecycleOwner.lifecycle)
+                viewModel.dismissLastMark()
+            }
         }
     }
 
@@ -197,6 +206,19 @@ fun HomeScreen(
         }
     }
     RefusedSnackbar(refused, snackbarHostState, onTold = viewModel::refusalShown)
+
+    // Here rather than in the empty screen that offers it: the first rows of
+    // an import put cards on Up Next, and would take the dialog away with the
+    // empty screen while the rest is still being read.
+    var bringingHistory by rememberSaveable { mutableStateOf(false) }
+    if (bringingHistory) {
+        BringHistoryDialog(
+            onDismiss = {
+                bringingHistory = false
+                viewModel.refresh()
+            },
+        )
+    }
 
     Scaffold(
         snackbarHost = { RoomySnackbarHost(snackbarHostState) },
@@ -239,6 +261,7 @@ fun HomeScreen(
                         layout = layout,
                         window = window,
                         onOpen = { onOpenTitle(TitleId(it.first.titleId)) },
+                        onOpenSearch = onOpenSearch,
                         modifier = Modifier.fillMaxSize(),
                     )
                     comingUp is UiState.Error -> PullScrollable {
@@ -257,7 +280,8 @@ fun HomeScreen(
             onRefresh = viewModel::refresh,
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
-            val content = upNext.contentOrNull()
+            // An empty list on its way to being read again is still empty.
+            val content = upNext.contentOrNull()?.takeIf { it.isNotEmpty() }
             when {
                 content != null -> UpNextShelves(
                     entries = content,
@@ -269,7 +293,7 @@ fun HomeScreen(
                     modifier = Modifier.fillMaxSize(),
                 )
 
-                upNext is UiState.Loading -> SkeletonList(posterWidth = 64.dp)
+                upNext is UiState.Loading || filling -> SkeletonList(posterWidth = 64.dp)
 
                 upNext is UiState.Error -> PullScrollable {
                     ErrorView(
@@ -278,24 +302,18 @@ fun HomeScreen(
                     )
                 }
 
-                // Last month's wrap still shows with nothing on the go. It
-                // scrolls with the message rather than share a fixed
-                // screen height with it, so landscape and large text
-                // keep the Share button in reach.
-                else -> wrap?.let {
-                    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
-                        MonthlyWrapCard(it, onDismiss = viewModel::dismissWrap, modifier = Modifier.padding(16.dp))
-                        FullScreenMessage(
-                            icon = Icons.Outlined.PlayCircle,
-                            message = stringResource(R.string.empty_up_next),
-                        )
-                    }
-                } ?: PullScrollable {
-                    FullScreenMessage(
-                        icon = Icons.Outlined.PlayCircle,
-                        message = stringResource(R.string.empty_up_next),
-                    )
-                }
+                else -> EmptyUpNext(
+                    onOpenTitle = onOpenTitle,
+                    onOpenSearch = onOpenSearch,
+                    onBringHistory = { bringingHistory = true },
+                    reading = upNext is UiState.Refreshing,
+                    // Last month's wrap still shows with nothing on the go.
+                    top = wrap?.let {
+                        {
+                            MonthlyWrapCard(it, onDismiss = viewModel::dismissWrap, modifier = Modifier.padding(16.dp))
+                        }
+                    },
+                )
             }
         }
     }

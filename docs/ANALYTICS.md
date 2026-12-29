@@ -85,7 +85,10 @@ consent allows collection; after sign-out only `app_language` is kept.
 after sign-in, so a `sign_up` or `login` logged at once would land while
 collection is still off. Both apps hold it (and a sign-in error) until this
 launch's consent step answers, then send it if the answer allows analytics
-and drop it if not.
+and drop it if not. The same for the taste setup's opening and its end: the
+consent form comes after a new account's setup (#232, #418), and
+`taste_setup_finished` is a step of the funnel below. The swipes in between
+are not held; where consent is required, a new account's are not counted.
 
 The offline writes are counted where they happen (`OfflineRepository`,
 `OfflineClient`), so a mark from Up Next, a title screen and a swipe all count,
@@ -157,7 +160,7 @@ is Firebase's app-instance id, which the reset above and sign-out delete.
 Because of this, people in the EEA who decline are not in the numbers at all,
 and on a fresh install nothing is counted before the consent step, which runs
 after sign-in. The sign-in itself is held until then (above), so a new user's
-`sign_up` is still counted when they agree. Read the reports with that in mind.
+`sign_up` and taste setup are still counted when they agree. Read the reports with that in mind.
 
 ## Debug builds send nothing
 
