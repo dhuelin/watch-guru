@@ -459,11 +459,32 @@ class ImportIntegrationTest {
                 .extracting(item -> item.getStatus())
                 .isEqualTo(com.dhuelin.dev.watchguru.tracking.domain.WatchStatus.COMPLETED);
 
+        // Put back by hand, it stays where it was put.
+        var item = items.findByUserIdAndTitleId(user.getId(), series.getId()).orElseThrow();
+        item.transitionTo(com.dhuelin.dev.watchguru.tracking.domain.WatchStatus.WATCHLIST);
+        items.save(item);
+        assertThat(imports.commit(user, List.of(rated)).skipped()).isEqualTo(1);
+        assertThat(items.findByUserIdAndTitleId(user.getId(), series.getId())).get()
+                .extracting(found -> found.getStatus())
+                .isEqualTo(com.dhuelin.dev.watchguru.tracking.domain.WatchStatus.WATCHLIST);
+
         String csv = "Title,Date\n\"" + seriesName + ": Season 5: Ozymandias\",9/16/13\n";
         imports.commit(user, accepted(imports.preview(user, csv, 0)));
         items.delete(items.findByUserIdAndTitleId(user.getId(), series.getId()).orElseThrow());
 
         assertThat(imports.commit(user, List.of(rated)).skipped()).isEqualTo(1);
+        assertThat(items.findByUserIdAndTitleId(user.getId(), series.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a row that names a season and no episode is named in the summary, and changes nothing")
+    void seasonAlone() {
+        String csv = "title,type,season,watched_at\n" + seriesName + ",series,5,2024-01-15\n";
+
+        ImportService.Result result = imports.commit(user, accepted(imports.preview(user, csv, 0)));
+
+        assertThat(result.failed()).isEqualTo(1);
+        assertThat(result.problems().getFirst()).contains(seriesName);
         assertThat(items.findByUserIdAndTitleId(user.getId(), series.getId())).isEmpty();
     }
 

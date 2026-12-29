@@ -206,7 +206,8 @@ public class ImportWriter {
         }
         if (held != null) {
             applyRating(held, row.rating());
-            if (held.getStatus() != WatchStatus.WATCHLIST) {
+            // Put back on the Watchlist by hand, it has a start: it stays there.
+            if (held.getStatus() != WatchStatus.WATCHLIST || held.getStartedAt() != null) {
                 return false;
             }
             held.transitionTo(WatchStatus.COMPLETED);
@@ -216,7 +217,8 @@ public class ImportWriter {
         if (watchEvents.existsByUserIdAndTitleId(user.getId(), series.getId())) {
             return false;
         }
-        WatchlistItem fresh = new WatchlistItem(user, series, WatchStatus.COMPLETED);
+        WatchlistItem fresh = new WatchlistItem(user, series, WatchStatus.WATCHLIST);
+        fresh.transitionTo(WatchStatus.COMPLETED);
         fresh.setOrigin(WatchOrigin.FILE_IMPORT);
         fresh.setOriginRef(row.sourceRef());
         applyRating(items.save(fresh), row.rating());

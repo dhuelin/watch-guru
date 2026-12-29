@@ -213,8 +213,9 @@ public class ImportService {
                 }
                 continue;
             }
-            if (row.episodeId() == null && row.row().isEpisode()) {
-                // Its episode could not be looked for (see placed).
+            if (row.episodeId() == null && row.row().seasonNumber() != null) {
+                // Its episode could not be looked for (see placed), or the
+                // file names a season alone, which is no viewing of anything.
                 failed++;
                 unwritten.add(row.row().titleText());
                 continue;
