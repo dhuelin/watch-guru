@@ -50,7 +50,7 @@ rating: never a title, an id, a search term or a handle. Buckets: results
 | `user_followed` | A follow (or follow request) sent | – |
 | `share` (Google's standard, without an item id) | A link handed to the target picked in the share sheet | `content_type` = `title` / `profile` / `list` (`title` is iOS only for now: Android has no title share yet) |
 | `share_card` | A share card handed to the target picked in the share sheet (#257) | `card_type` = `stats` / `favourites` / `log` / `monthly_wrap` |
-| `notification_opened` | The app opened from a push (iOS only until Android has push, #37) | `type` = `new_episode` / `other` |
+| `notification_opened` | The app opened from a push | `type` = `new_episode` / `other` |
 | `settings_changed` | Region, streaming services, notifications changed. The app language is the system's setting, so it is a user property instead | `setting` = `region` / `streaming_services` / `notifications` |
 | `error_shown` | An error the person saw, counted each time it shows (a screen that fails twice counts twice) | `area` = `sign_in`, `sync`, `import`, `network` (a screen that could not load) |
 | `tip_shown` / `tip_closed` | A one-time tip for a hidden gesture (#336) on screen for the first time / gone for good, closed or because its gesture was used while it showed. A gesture found before its tip showed counts nothing | `tip` = `episodes` / `library`; on `tip_closed` also `reason` = `closed` / `used` |

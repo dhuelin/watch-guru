@@ -74,6 +74,9 @@ object Routes {
     const val SHARED_LIST_WEB_LINK_SLASH = "https://watchguru.moonwiselabs.com/l/{token}/"
     /** A series, from a widget (#226, #281); opens under Home. */
     const val TITLE_DEEP_LINK = "watchguru://titles/{titleId}"
+    /** The same with one of its episodes open, from a notification (#422). */
+    const val EPISODE_DEEP_LINK = "watchguru://titles/{titleId}/episodes/{episodeId}"
+    const val ARG_EPISODE_ID = "episodeId"
     /** Coming up on Home, from its widget (#281). MainActivity picks the half. */
     const val COMING_UP_DEEP_LINK = "watchguru://coming-up"
 

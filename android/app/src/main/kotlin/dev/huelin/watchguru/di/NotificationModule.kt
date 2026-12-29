@@ -1,26 +1,55 @@
 package dev.huelin.watchguru.di
 
+import dagger.Binds
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
+import dev.huelin.watchguru.data.DeviceRegistrar
+import dev.huelin.watchguru.data.LocalDataCleaner
 import dev.huelin.watchguru.data.PushTokens
-import dev.huelin.watchguru.data.UnavailablePushTokens
+import dev.huelin.watchguru.data.SessionEnd
+import dev.huelin.watchguru.data.SessionRepository
+import dev.huelin.watchguru.data.TokenStore
+import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.push.FirebasePushTokens
+import dev.huelin.watchguru.ui.notifications.NotificationAskPreferences
+import dev.huelin.watchguru.ui.notifications.NotificationAskStore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import javax.inject.Singleton
 
-/**
- * Where push tokens come from.
- *
- * A module of its own, and a one-line one, because this is the single binding
- * that changes when #37 lands: swapping [UnavailablePushTokens] for a Firebase
- * implementation is the whole of the client-side work, and keeping it here
- * means nothing else has to be found and edited to do it.
- */
+/** Where this install's push address comes from, and who tells the backend about it. */
 @Module
 @InstallIn(SingletonComponent::class)
-object NotificationModule {
+abstract class NotificationModule {
 
-    @Provides
-    @Singleton
-    fun pushTokens(): PushTokens = UnavailablePushTokens()
+    @Binds
+    abstract fun pushTokens(firebase: FirebasePushTokens): PushTokens
+
+    @Binds
+    abstract fun askStore(preferences: NotificationAskPreferences): NotificationAskStore
+
+    companion object {
+        @Provides
+        @Singleton
+        fun deviceRegistrar(tokens: PushTokens, repository: WatchGuruRepository) =
+            DeviceRegistrar(tokens, repository, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+
+        @Provides
+        @Singleton
+        fun sessionEnd(
+            tokens: TokenStore,
+            devices: DeviceRegistrar,
+            sessions: SessionRepository,
+            localData: LocalDataCleaner,
+        ) = SessionEnd(
+            tokens,
+            devices,
+            sessions,
+            localData::clear,
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
+    }
 }

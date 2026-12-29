@@ -7,6 +7,7 @@ import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.analytics.CrashReporting
 import dev.huelin.watchguru.data.ApiFailureReporter
 import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.push.EpisodeNotifications
 import javax.inject.Inject
 
 @HiltAndroidApp
@@ -25,5 +26,7 @@ class WatchGuruApplication : Application() {
         // since have been withdrawn or expired (docs/ANALYTICS.md).
         analytics.applyStoredConsent()
         analytics.setProperty(UsageEvent.UserProperty.APP_LANGUAGE, getString(R.string.content_language))
+        // At every start, so its name in Android's settings follows the language.
+        EpisodeNotifications.createChannel(this)
     }
 }

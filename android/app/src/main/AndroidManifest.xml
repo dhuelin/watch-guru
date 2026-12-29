@@ -82,6 +82,18 @@
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
             android:value="false" />
+        <!--
+          Notifications (#422). An install is addressed by its Firebase
+          installation id, which has taken the place of registration tokens;
+          the backend sends to that. It signs up only once notifications are
+          allowed (DeviceRegistrar), never by itself.
+        -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"
@@ -219,6 +231,14 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/coming_up_widget_info" />
         </receiver>
+        <!-- A new episode, from the backend by way of Google (#422). -->
+        <service
+            android:name=".push.WatchGuruMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <!-- Share cards (#257): the PNG in the cache, handed to the app picked in the share sheet. -->
         <provider
             android:name=".ui.share.ShareCardFileProvider"

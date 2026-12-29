@@ -317,6 +317,8 @@
     <string name="notifications_new_episodes">Neue Folgen</string>
     <string name="notifications_new_episodes_detail">Lass dich benachrichtigen, wenn eine neue Folge einer Serie erscheint, die du schaust.</string>
     <string name="notifications_permission_needed">Android erlaubt Watch Guru noch keine Benachrichtigungen. Bis du sie erlaubst, bleibt das hier aus.</string>
+    <string name="notifications_card_title">Neue Folgen nicht verpassen</string>
+    <string name="notifications_card_message">Watch Guru kann dich benachrichtigen, wenn eine neue Folge einer Serie erscheint, die du schaust.</string>
     <string name="action_allow_notifications">Benachrichtigungen erlauben</string>
     <string name="notifications_no_devices">Dieses Gerät ist noch nicht für Benachrichtigungen registriert, hier kann also nichts ankommen.</string>
     <string name="notifications_series_detail">Diese Serien benachrichtigen dich nicht. Stummschalten kannst du eine Serie auf ihrer eigenen Seite; schalte sie hier wieder ein, um das aufzuheben.</string>

@@ -104,7 +104,7 @@ fun WatchGuruNavHost(
                     onOpenSearch = openSearch,
                 )
             }
-            titleDetail(TopLevelDestination.HOME, navController, deepLink = Routes.TITLE_DEEP_LINK)
+            titleDetail(TopLevelDestination.HOME, navController, deepLinks = listOf(Routes.TITLE_DEEP_LINK, Routes.EPISODE_DEEP_LINK))
         }
 
         navigation(
@@ -196,7 +196,7 @@ private fun NavHostController.openTitle(tab: TopLevelDestination, titleId: Title
 private fun NavGraphBuilder.titleDetail(
     tab: TopLevelDestination,
     navController: NavHostController,
-    deepLink: String? = null,
+    deepLinks: List<String> = emptyList(),
 ) {
     val openQuiz: (Long) -> Unit = { navController.navigate(Routes.quiz(tab, it)) }
     val writeQuiz: (Long) -> Unit = { navController.navigate(Routes.writeQuiz(tab, it)) }
@@ -207,8 +207,15 @@ private fun NavGraphBuilder.titleDetail(
     }
     composable(
         route = Routes.titleDetailPattern(tab),
-        arguments = listOf(navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType }),
-        deepLinks = listOfNotNull(deepLink?.let { pattern -> navDeepLink { uriPattern = pattern } }),
+        arguments = listOf(
+            navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType },
+            // Only a notification's link names one.
+            navArgument(Routes.ARG_EPISODE_ID) {
+                type = NavType.LongType
+                defaultValue = -1L
+            },
+        ),
+        deepLinks = deepLinks.map { pattern -> navDeepLink { uriPattern = pattern } },
     ) {
         TitleDetailScreen(
             onBack = { navController.popBackStack() },

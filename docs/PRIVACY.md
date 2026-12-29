@@ -88,7 +88,8 @@ while (never for good, and never from search). Nobody else sees them.
 **A notification token, if you turn notifications on.** An identifier issued by
 Apple or Google so that a new-episode notice can reach your device. It identifies the
 installation, not you, and it is deleted when you turn notifications off or
-sign out.
+sign out. Up to Android 12, Android has notifications on for every app from the
+start, so there it is issued when you sign in, until you turn them off.
 
 **Connections you set up yourself.** If you connect a media server (Plex,
 Jellyfin, Emby) the service stores the webhook address it calls, which is
@@ -312,8 +313,13 @@ receives what its ads software collects on your device, never anything from
 your Watch Guru account.
 
 **Google (Firebase)**, for the usage statistics and crash reports described above, as a
-processor working on our behalf. It never receives anything from your Watch
-Guru account.
+processor working on our behalf. For these it never receives anything from your
+Watch Guru account.
+
+**Apple and Google, to deliver notifications**, only while you have them turned
+on: Apple for an iPhone or iPad, Google (Firebase Cloud Messaging) for an
+Android phone. Each receives your notification token and what the notification
+says: the series and episode, and the address of its picture.
 
 **Resend**, which delivers the sign-up and password-reset mails, as a
 processor working on our behalf. It receives your email address and the
