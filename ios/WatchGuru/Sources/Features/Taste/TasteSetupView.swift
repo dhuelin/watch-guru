@@ -82,14 +82,25 @@ struct TasteSetupView: View {
         guard let model else { return }
         session.libraryFilling = true
         Task { [session] in
+            // Not for long: without a connection every answer takes its three
+            // tries, and Home would be a skeleton with nothing to press.
+            let patience = Task {
+                try await Task.sleep(for: .seconds(5))
+                await Self.reloadHome(session)
+            }
             await model.drain()
-            // Home lists what is in the library; the deck just changed it.
-            session.watchRevision += 1
-            // Lets Home start, so that it goes from waiting to loading.
-            await Task.yield()
-            session.libraryFilling = false
+            patience.cancel()
+            await Self.reloadHome(session)
             await model.finish()
         }
+    }
+
+    private static func reloadHome(_ session: Session) async {
+        // Home lists what is in the library; the deck just changed it.
+        session.watchRevision += 1
+        // Lets Home start, so that it goes from waiting to loading.
+        await Task.yield()
+        session.libraryFilling = false
     }
 }
 

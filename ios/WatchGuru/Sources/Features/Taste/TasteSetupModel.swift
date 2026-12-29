@@ -57,8 +57,8 @@ final class TasteSetupModel {
     /// A suggestion, not a limit: after this many the taste is usable.
     let suggested = 30
 
-    /// Told on the summary when an answer changed the library, so that Up
-    /// Next is read behind it and is there when the setup closes (#416).
+    /// Told when "still watching" changed the library, so that Up Next is
+    /// read behind the setup and is there when it closes (#416).
     @ObservationIgnored var onLibraryChanged: (@MainActor () -> Void)?
 
     private var seenKeys: Set<String> = []

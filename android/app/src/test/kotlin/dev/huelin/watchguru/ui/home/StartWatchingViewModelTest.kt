@@ -3,6 +3,7 @@ package dev.huelin.watchguru.ui.home
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -28,6 +29,7 @@ class StartWatchingViewModelTest {
 
     private val main = StandardTestDispatcher()
 
+    private val events = ProfileEvents()
     private var saved = listOf<WatchlistItemResponse>()
     private var online = true
     private val asked = mutableListOf<WatchlistControllerApi.StatusListWatchlist?>()
@@ -50,6 +52,7 @@ class StartWatchingViewModelTest {
             streaming = unused(), trakt = unused(), plex = unused(), imports = unused(), notifications = unused(),
             io = Dispatchers.Unconfined,
         ),
+        events,
     )
 
     private fun saved(
@@ -73,6 +76,23 @@ class StartWatchingViewModelTest {
 
     @After
     fun tearDown() = Dispatchers.resetMain()
+
+    @Test
+    fun `nothing from before the taste setup is said after it`() = runTest(main) {
+        val viewModel = viewModel()
+        viewModel.load()
+        advanceUntilIdle()
+        assertEquals(emptyList<TitleResponse>(), viewModel.series.value)
+
+        saved = listOf(saved(1))
+        events.profileChanged()
+        advanceUntilIdle()
+        assertNull(viewModel.series.value)
+
+        viewModel.load()
+        advanceUntilIdle()
+        assertEquals(listOf(1L), viewModel.series.value?.map { it.id })
+    }
 
     @Test
     fun `offers the series on the Watchlist, not its films`() = runTest(main) {

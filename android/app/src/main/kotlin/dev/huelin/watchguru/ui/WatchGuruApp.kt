@@ -186,7 +186,9 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     val tasteChecked by taste.checked.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { ads.prepare(context.findActivity()) }
     LaunchedEffect(tasteChecked, tasteOpen) {
-        if (tasteChecked && !tasteOpen) ads.gather(context.findActivity())
+        // Read now, not as they were when this was drawn: the next person to
+        // sign in is looked up from the start.
+        if (taste.checked.value && !taste.open.value) ads.gather(context.findActivity())
     }
 
     val navController = rememberNavController()

@@ -80,7 +80,10 @@ final class HomeModel {
                 if let previous {
                     state = .content(previous)
                 } else {
-                    state = before
+                    // After the taste setup what was there is not true any
+                    // more: still to be read, which it is when the screen
+                    // is back.
+                    state = quiet ? before : .loading
                 }
                 return
             }

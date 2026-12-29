@@ -6,11 +6,13 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import javax.inject.Inject
@@ -24,6 +26,7 @@ import javax.inject.Inject
 @HiltViewModel
 class StartWatchingViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
+    profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     /** Null until the first answer, so that the screen settles once. */
@@ -31,6 +34,18 @@ class StartWatchingViewModel @Inject constructor(
     val series: StateFlow<List<TitleResponse>?> = _series.asStateFlow()
 
     private var loading: Job? = null
+
+    init {
+        // The taste setup has just filled the Watchlist: what was offered
+        // before it is not the answer any more, and would show for a moment
+        // as "nothing". Up Next reads itself again and then asks here.
+        viewModelScope.launch {
+            profileEvents.changes.drop(1).collect {
+                loading?.cancel()
+                _series.value = null
+            }
+        }
+    }
 
     fun load() {
         loading?.cancel()

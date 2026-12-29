@@ -125,8 +125,9 @@ class HomeViewModel @Inject constructor(
      * list goes stale the moment an episode is marked anywhere else -- on
      * another phone, from the widget, on the detail screen -- and a stale card
      * is how a second tap on "Mark watched" became an accidental rewatch.
+     *
+     * @param quiet leaves an empty Up Next as it is until the answer is there
      */
-    /** @param quiet leaves an empty Up Next as it is until the answer is there */
     fun refresh(quiet: Boolean = true) {
         // The newest request wins. Resuming while a load is in flight would
         // otherwise run two, and the slower one would land last.

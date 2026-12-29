@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.yield
 
 /** The steps of the taste setup, in order. */
@@ -356,17 +357,23 @@ class TasteViewModel @Inject constructor(
     fun close(skipped: Boolean) {
         profileEvents.filling(true)
         viewModelScope.launch {
-            try {
-                queue?.join()
+            val arrived = try {
                 // Screens that list the library reload: the deck just changed
                 // it. Not before its last answers have arrived, or an empty
-                // Up Next would stay empty.
+                // Up Next would stay empty; but not for long either, since
+                // without a connection every answer takes its three tries.
+                val arrived = withTimeoutOrNull(FILLING_MS) { queue?.join() } != null || queue == null
                 profileEvents.profileChanged()
                 // Lets them start, so that they go straight from waiting to
                 // loading.
                 yield()
+                arrived
             } finally {
                 profileEvents.filling(false)
+            }
+            if (!arrived) {
+                queue?.join()
+                profileEvents.profileChanged()
             }
             repository.finish()
         }
@@ -384,4 +391,9 @@ class TasteViewModel @Inject constructor(
     }
 
     fun key(card: TasteCard) = "${card.titleType.value}:${card.providerId}"
+
+    private companion object {
+        /** How long Home waits for the last answers before it shows what there is. */
+        const val FILLING_MS = 5_000L
+    }
 }

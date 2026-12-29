@@ -150,6 +150,29 @@ struct FirstStepsTests {
         #expect(home.nothingOnTheGo)
     }
 
+    @Test("left while it is read after the taste setup, it is still to be read")
+    func cutShort() async {
+        let home = home()
+        await home.load()
+        let gate = Gate()
+        server.answers { request in
+            await gate.pass()
+            return StubServer.usual(request)
+        }
+        let again = Task { await home.load(quiet: false) }
+        await gate.reached()
+        again.cancel()
+        gate.open()
+        await again.value
+        // Not "nothing on the go", and not a spinner nobody will stop.
+        #expect(!home.nothingOnTheGo)
+        #expect(!home.isReading)
+
+        server.answers { StubServer.usual($0) }
+        await home.load()
+        #expect(home.nothingOnTheGo)
+    }
+
     @Test("filters that leave nothing can all be taken off at once")
     func historyShowsAll() async {
         server.answers { _ in StubServer.Answer(status: 200, body: Data("[]".utf8)) }
