@@ -376,10 +376,9 @@
     <string name="notifications_unavailable">Notification settings could not be loaded.</string>
     <string name="widget_description">What to watch next, markable without opening the app.</string>
     <string name="widget_up_next">Up next</string>
-    <string name="widget_mark_watched">Watched</string>
     <string name="widget_signed_out">Sign in to see what is next.</string>
     <string name="widget_nothing_next">Nothing waiting. Tap to find something.</string>
-    <string name="widget_offline">No connection. Showing nothing rather than something wrong.</string>
+    <string name="widget_offline">Offline. Tap to open Watch Guru.</string>
     <string name="widget_unavailable">Could not load this just now.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
     <!-- Coming up widget and the round Watched button (#281). -->
@@ -387,6 +386,16 @@
     <string name="widget_coming_up_description">New episodes of the series you follow, by day.</string>
     <string name="widget_nothing_coming_up">Nothing coming up.</string>
     <string name="widget_cd_mark_watched">Mark %1$s of %2$s watched</string>
+    <!-- A widget row right after a tap, in place of the episode: it is watched, the server refused that, or an undo did not work. -->
+    <string name="widget_marked">Watched</string>
+    <string name="widget_refused">Not applied</string>
+    <string name="widget_still_watched">Still watched</string>
+    <!-- What the button reads out while a mark can be taken back: "Undo: season 2, episode 5 of Severance watched". -->
+    <string name="widget_cd_undo">Undo: %1$s of %2$s watched</string>
+    <!-- The sample row in the launcher's list of widgets, in place of a series name. -->
+    <string name="widget_preview_series">Your series</string>
+    <string name="widget_preview_episode">S2 E5</string>
+    <string name="widget_preview_episode_later">S1 E3</string>
 
     <!-- Season and episode listing. The progress line exists twice rather
          than once with a clause appended: a language that orders the clause

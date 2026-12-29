@@ -63,4 +63,11 @@ class RowsThatFitTest {
     fun `always at least one row`() {
         assertEquals(1, rowsThatFit(60.dp, headingHeight(2f), 80.dp))
     }
+
+    @Test
+    fun `Up next lists a second series as soon as there is room for it`() {
+        assertEquals(1, upNextRowsThatFit(155.dp, fontScale = 1f))
+        assertEquals(2, upNextRowsThatFit(165.dp, fontScale = 1f))
+        assertEquals(1, upNextRowsThatFit(165.dp, fontScale = 2f))
+    }
 }
