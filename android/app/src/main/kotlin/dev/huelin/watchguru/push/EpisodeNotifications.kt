@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.provider.Settings
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import dev.huelin.watchguru.MainActivity
@@ -17,6 +18,15 @@ import dev.huelin.watchguru.R
 object EpisodeNotifications {
 
     private const val CHANNEL = "new-episodes"
+
+    private const val EXTRA_OPENED = "dev.huelin.watchguru.NOTIFICATION"
+
+    /**
+     * Whether [intent] is a tap on one of these, for the statistics. The widgets
+     * open the same links, and Recents repeats the intent an app was started with.
+     */
+    fun opened(intent: Intent?): Boolean = intent != null && intent.getBooleanExtra(EXTRA_OPENED, false) &&
+        intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0
 
     /** One id for all: the tag, one per episode, tells them apart. */
     private const val ID = 1
@@ -31,6 +41,21 @@ object EpisodeNotifications {
         context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
     }
 
+    /** Whether a new episode would be shown: the app may notify, and its one channel is on. */
+    fun allowed(context: Context): Boolean {
+        val notifications = NotificationManagerCompat.from(context)
+        return notifications.areNotificationsEnabled() &&
+            notifications.getNotificationChannel(CHANNEL)?.importance != NotificationManager.IMPORTANCE_NONE
+    }
+
+    /** Android's own page for what stands in the way: the channel, or the whole app. */
+    fun androidSettings(context: Context): Intent =
+        if (NotificationManagerCompat.from(context).areNotificationsEnabled()) {
+            Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_CHANNEL_ID, CHANNEL)
+        } else {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+        }.putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+
     // Asked for by areNotificationsEnabled, which lint does not know.
     @SuppressLint("MissingPermission")
     fun show(context: Context, news: EpisodeNews, still: Bitmap?) {
@@ -41,9 +66,13 @@ object EpisodeNotifications {
             0,
             // Explicit, so no other app can answer it. Told apart from the
             // next one by its address.
-            Intent(Intent.ACTION_VIEW, Uri.parse(news.deepLink), context, MainActivity::class.java),
+            Intent(Intent.ACTION_VIEW, Uri.parse(news.deepLink), context, MainActivity::class.java)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                .putExtra(EXTRA_OPENED, true),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
+        // No group of its own: Android stacks an app's notifications from the
+        // fourth on, and with a few a day nothing more is needed.
         val notification = NotificationCompat.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_widget_tv)
             .setContentTitle(news.title)

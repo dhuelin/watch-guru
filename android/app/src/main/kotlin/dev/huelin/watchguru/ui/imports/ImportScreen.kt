@@ -168,6 +168,7 @@ fun ImportScreen(
 
             is ImportStage.Finished -> Finished(
                 result = current.result,
+                snackbar = snackbarHostState,
                 onAnother = viewModel::startOver,
                 onDone = onBack,
                 modifier = Modifier.padding(padding),
@@ -585,6 +586,7 @@ private fun AmbiguousRow(
 @Composable
 private fun Finished(
     result: ImportResultResponse,
+    snackbar: SnackbarHostState,
     onAnother: () -> Unit,
     onDone: () -> Unit,
     modifier: Modifier = Modifier,
@@ -617,7 +619,7 @@ private fun Finished(
         if (result.problems.isNotEmpty()) {
             Notes(stringResource(R.string.import_problems_title), result.problems)
         }
-        notificationAskCard(ready = result.imported > 0)?.invoke(Modifier.padding(top = 24.dp))
+        notificationAskCard(ready = result.imported > 0, snackbar = snackbar)?.invoke(Modifier.padding(top = 24.dp))
         Button(onClick = onDone, modifier = Modifier.padding(top = 32.dp)) {
             Text(stringResource(R.string.action_done))
         }

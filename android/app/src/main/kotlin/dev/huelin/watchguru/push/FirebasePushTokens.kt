@@ -32,21 +32,24 @@ class FirebasePushTokens @Inject constructor(
 
     private val prefs by lazy { context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE) }
 
-    override fun allowed(): Boolean = NotificationManagerCompat.from(context).areNotificationsEnabled()
+    override fun allowed(): Boolean = EpisodeNotifications.allowed(context)
 
     override suspend fun current(): String? = withFirebase {
         FirebaseMessaging.getInstance().register().result()
         FirebaseInstallations.getInstance().id.result()
     }
 
-    override fun registered(): String? = prefs.getString(KEY_REGISTERED, null)
+    override var known: String?
+        get() = prefs.getString(KEY_KNOWN, null)
+        set(value) = prefs.edit().putString(KEY_KNOWN, value).apply()
 
-    override fun setRegistered(token: String?) {
-        prefs.edit().putString(KEY_REGISTERED, token).apply()
-    }
+    override var listening: Boolean
+        get() = prefs.getBoolean(KEY_LISTENING, false)
+        set(value) = prefs.edit().putBoolean(KEY_LISTENING, value).apply()
+
+    override fun clearShown() = NotificationManagerCompat.from(context).cancelAll()
 
     override suspend fun retire() {
-        NotificationManagerCompat.from(context).cancelAll()
         withFirebase { FirebaseMessaging.getInstance().unregister().result() }
     }
 
@@ -75,7 +78,8 @@ class FirebasePushTokens @Inject constructor(
 
     private companion object {
         const val FILE_NAME = "push"
-        const val KEY_REGISTERED = "registered"
+        const val KEY_KNOWN = "known"
+        const val KEY_LISTENING = "listening"
         const val TIMEOUT_MS = 20_000L
     }
 }

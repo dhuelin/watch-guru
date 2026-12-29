@@ -88,7 +88,8 @@ while (never for good, and never from search). Nobody else sees them.
 **A notification token, if you turn notifications on.** An identifier issued by
 Apple or Google so that a new-episode notice can reach your device. It identifies the
 installation, not you, and it is deleted when you turn notifications off or
-sign out.
+sign out. Up to Android 12, Android has notifications on for every app from the
+start, so there it is issued when you sign in, until you turn them off.
 
 **Connections you set up yourself.** If you connect a media server (Plex,
 Jellyfin, Emby) the service stores the webhook address it calls, which is

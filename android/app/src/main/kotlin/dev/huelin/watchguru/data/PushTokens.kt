@@ -22,12 +22,22 @@ interface PushTokens {
      */
     suspend fun current(): String?
 
-    /** The address the backend was last given, or null. Asks nobody. */
-    fun registered(): String?
+    /**
+     * The address the backend may know, or null. Kept from just before it is
+     * sent until the backend has said it is gone, so that an answer lost on
+     * the way never leaves one behind there that this phone has forgotten.
+     */
+    var known: String?
 
-    /** Keeps what the backend was last given; null once it has forgotten it. */
-    fun setRegistered(token: String?)
+    /**
+     * Whether what arrives is for the person signed in now. Kept on the phone,
+     * so that a sign-out counts at once and without a network.
+     */
+    var listening: Boolean
 
-    /** Signs this install off at the push service, and clears what it has shown. */
+    /** Takes back what has been shown. */
+    fun clearShown()
+
+    /** Signs this install off at the push service. */
     suspend fun retire()
 }

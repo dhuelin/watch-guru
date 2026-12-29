@@ -18,12 +18,10 @@ import javax.inject.Inject
 /** Behind [NotificationAskCard] and [rememberNotificationPermission]. */
 @HiltViewModel
 class NotificationAskViewModel @Inject constructor(
-    @ApplicationContext context: Context,
+    private val store: NotificationAskStore,
     private val repository: WatchGuruRepository,
     private val devices: DeviceRegistrar,
 ) : ViewModel() {
-
-    private val prefs = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
 
     private val _offer = MutableStateFlow(false)
     /** Whether asking makes sense: the server can reach Android, and nobody has said no. */
@@ -33,29 +31,43 @@ class NotificationAskViewModel @Inject constructor(
 
     /** Finds out whether to offer it; asks the server at most once per screen. */
     fun look() {
-        if (looked || prefs.getBoolean(KEY_CLOSED, false)) return
+        if (looked || store.closed) return
         looked = true
         viewModelScope.launch {
             val settings = repository.notificationSettings().valueOrNull()
             // Offline, say: the next look asks again.
             if (settings == null) looked = false
             _offer.value = settings != null && settings.reachesAndroid && settings.enabled &&
-                !prefs.getBoolean(KEY_CLOSED, false)
+                !store.closed
         }
     }
 
     /** "Not now", or a no to Android itself. The bell and Settings still ask. */
     fun close() {
-        prefs.edit().putBoolean(KEY_CLOSED, true).apply()
+        store.closed = true
         _offer.value = false
     }
 
     /** Whether it was closed, here or on another screen since. */
-    fun closed(): Boolean = prefs.getBoolean(KEY_CLOSED, false)
+    fun closed(): Boolean = store.closed
 
     fun register() {
         viewModelScope.launch { devices.register() }
     }
+}
+
+/** Whether the card has been answered on this phone; a value in tests. */
+interface NotificationAskStore {
+    var closed: Boolean
+}
+
+class NotificationAskPreferences @Inject constructor(@ApplicationContext context: Context) : NotificationAskStore {
+
+    private val prefs = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+
+    override var closed: Boolean
+        get() = prefs.getBoolean(KEY_CLOSED, false)
+        set(value) = prefs.edit().putBoolean(KEY_CLOSED, value).apply()
 
     private companion object {
         // The same file as the gesture tips: this device's settings.

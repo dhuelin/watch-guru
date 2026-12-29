@@ -2,8 +2,6 @@ package dev.huelin.watchguru.ui.notifications
 
 import android.Manifest
 import android.content.Context
-import android.content.Intent
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.material3.SnackbarDuration
@@ -18,10 +16,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.core.app.NotificationManagerCompat
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.push.EpisodeNotifications
 
 /**
  * Whether Android lets this app notify, and the way to ask it.
@@ -34,7 +32,7 @@ import dev.huelin.watchguru.R
 @Stable
 class NotificationPermission internal constructor(private val context: Context) {
 
-    var allowed by mutableStateOf(notificationsAllowed(context))
+    var allowed by mutableStateOf(EpisodeNotifications.allowed(context))
         private set
 
     /** Asked, and the answer was no. */
@@ -61,7 +59,7 @@ class NotificationPermission internal constructor(private val context: Context) 
 
     /** Android's settings are the other place this changes. */
     internal fun update() {
-        val now = notificationsAllowed(context)
+        val now = EpisodeNotifications.allowed(context)
         val news = now && !allowed
         allowed = now
         if (now) denied = false
@@ -71,14 +69,9 @@ class NotificationPermission internal constructor(private val context: Context) 
     }
 
     fun openAndroidSettings() {
-        context.startActivity(
-            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName),
-        )
+        context.startActivity(EpisodeNotifications.androidSettings(context))
     }
 }
-
-private fun notificationsAllowed(context: Context) =
-    NotificationManagerCompat.from(context).areNotificationsEnabled()
 
 /**
  * This screen's [NotificationPermission], which registers the phone once the

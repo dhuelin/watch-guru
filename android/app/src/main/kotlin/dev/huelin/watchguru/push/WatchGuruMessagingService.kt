@@ -23,9 +23,9 @@ class WatchGuruMessagingService : FirebaseMessagingService() {
     @Inject lateinit var tokens: TokenStore
 
     override fun onMessageReceived(message: RemoteMessage) {
-        // Sent before a sign-out that could not reach the backend: what one
-        // person watches is not for whoever holds the phone now.
-        if (tokens.tokens() == null) return
+        // Sent for somebody who has signed out where the backend could not be
+        // told: what one person watches is not for whoever holds the phone now.
+        if (tokens.tokens() == null || !devices.registered) return
         val news = EpisodeNews.from(message.data) ?: return
         val still = runBlocking {
             withTimeoutOrNull(STILL_TIMEOUT_MS) {

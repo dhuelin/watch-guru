@@ -2,11 +2,17 @@ package dev.huelin.watchguru.data
 
 import dev.huelin.watchguru.api.models.NotificationSettingsResponse
 import dev.huelin.watchguru.api.models.RegisterDevice
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
-import javax.inject.Inject
-import javax.inject.Singleton
+import java.util.concurrent.ConcurrentHashMap
 
 /** Whether the backend can reach Android phones at all; an older one does not say. */
 val NotificationSettingsResponse.reachesAndroid: Boolean
@@ -24,14 +30,24 @@ val NotificationSettingsResponse.reachesAndroid: Boolean
  * it. Without it the backend's quiet hours would be Greenwich's for everybody,
  * and a user in Auckland would be woken at four in the afternoon.
  */
-@Singleton
-class DeviceRegistrar @Inject constructor(
+class DeviceRegistrar(
     private val tokens: PushTokens,
     private val repository: WatchGuruRepository,
+    /**
+     * As long as the app: a screen that closes a moment after its switch was
+     * moved must not leave the backend half told.
+     */
+    private val scope: CoroutineScope,
 ) {
 
     /** One at a time: an answer read before a switch moved must not undo what followed it. */
     private val lock = Mutex()
+
+    /** The registrations under way, which a sign-out does not wait for. */
+    private val registering = ConcurrentHashMap.newKeySet<Job>()
+
+    /** Whether this phone is registered and what arrives is shown. */
+    val registered: Boolean get() = tokens.known != null && tokens.listening
 
     /**
      * Brings the backend in line with this phone: registered while
@@ -43,34 +59,44 @@ class DeviceRegistrar @Inject constructor(
      *
      * @return whether this phone is registered now
      */
-    suspend fun register(): Boolean = lock.withLock {
+    suspend fun register(): Boolean = whileSignedIn {
         if (!tokens.allowed()) {
             forget()
-            return@withLock false
+            return@whileSignedIn false
         }
-        val settings = repository.notificationSettings().valueOrNull() ?: return@withLock false
+        val settings = repository.notificationSettings().valueOrNull() ?: return@whileSignedIn false
         if (!settings.enabled) {
             forget()
-            return@withLock false
+            return@whileSignedIn false
         }
         // Nothing would ever be sent, so there is no address to ask for.
-        if (!settings.reachesAndroid) return@withLock false
-        val token = tokens.current() ?: return@withLock false
+        if (!settings.reachesAndroid) return@whileSignedIn false
+        val token = tokens.current() ?: return@whileSignedIn false
         send(token)
-    }
+    } ?: false
 
     /**
      * The push service has given this install another address. Until the
      * backend knows it, everything it sends goes nowhere.
      */
     suspend fun moved(token: String) {
-        lock.withLock {
-            val before = tokens.registered()
+        whileSignedIn {
             // Not registered: signed out, or a registration that is under way
             // and sends the address itself.
-            if (before == null || before == token || !tokens.allowed()) return
-            send(token)
+            if (registered && tokens.known != token && tokens.allowed()) send(token)
         }
+    }
+
+    /**
+     * From now on nothing that arrives is shown, and what was shown is gone.
+     * At once and without a network: the end of a session on a phone that
+     * somebody else may pick up next.
+     */
+    fun silence() {
+        tokens.listening = false
+        registering.forEach { it.cancel() }
+        tokens.listening = false
+        tokens.clearShown()
     }
 
     /**
@@ -79,12 +105,31 @@ class DeviceRegistrar @Inject constructor(
      *
      * This has to happen while the session still exists -- it is an
      * authenticated call about the caller's own device -- which is why
-     * sign-out runs it before clearing the token rather than after.
+     * sign-out runs it before clearing the token rather than after. It goes
+     * on when the caller stops waiting.
      */
-    suspend fun unregister() = lock.withLock { forget() }
+    suspend fun unregister() {
+        silence()
+        scope.async { lock.withLock { forget() } }.await()
+    }
+
+    /** Null when a sign-out came in between. */
+    private suspend fun <T> whileSignedIn(block: suspend () -> T): T? {
+        val work = scope.async(start = CoroutineStart.LAZY) { lock.withLock { block() } }
+        registering += work
+        work.invokeOnCompletion { registering -= work }
+        return try {
+            work.await()
+        } catch (e: CancellationException) {
+            // This work's own end, or the caller's?
+            currentCoroutineContext().ensureActive()
+            null
+        }
+    }
 
     private suspend fun send(token: String): Boolean {
-        val before = tokens.registered()
+        val before = tokens.known
+        tokens.known = token
         val sent = repository.registerDevice(
             RegisterDevice(
                 platform = RegisterDevice.Platform.ANDROID,
@@ -95,19 +140,21 @@ class DeviceRegistrar @Inject constructor(
                 timeZone = ZoneId.systemDefault().id,
             )
         ) is ApiResult.Success
+        currentCoroutineContext().ensureActive()
         if (!sent) return false
-        tokens.setRegistered(token)
+        tokens.listening = true
         // The old address is this same phone.
         if (before != null && before != token) repository.unregisterDevice(before)
         return true
     }
 
     private suspend fun forget() {
-        val token = tokens.registered() ?: return
+        val token = tokens.known ?: return
+        tokens.listening = false
         // The backend first: at sign-out the time for this is short, and the
         // session it needs is about to end. One it did not hear is said again
-        // at the next launch.
-        if (repository.unregisterDevice(token) is ApiResult.Success) tokens.setRegistered(null)
+        // the next time somebody is signed in here.
+        if (repository.unregisterDevice(token) is ApiResult.Success) tokens.known = null
         tokens.retire()
     }
 }

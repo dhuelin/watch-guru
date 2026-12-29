@@ -21,7 +21,7 @@ import dev.huelin.watchguru.api.models.TraktStatusResponse
 import dev.huelin.watchguru.data.ApiLog
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.CoilDataCleaner
-import dev.huelin.watchguru.data.PushTokens
+import dev.huelin.watchguru.data.DeviceRegistrar
 import dev.huelin.watchguru.data.TokenStore
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.di.AuthStack
@@ -50,7 +50,7 @@ class DiagnosticsViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val repository: WatchGuruRepository,
     private val tokens: TokenStore,
-    private val pushTokens: PushTokens,
+    private val devices: DeviceRegistrar,
     private val analytics: Analytics,
     private val crashReporting: CrashReporting,
     private val ads: AdsConsent,
@@ -171,7 +171,7 @@ class DiagnosticsViewModel @Inject constructor(
                     R.string.diagnostics_notifications,
                     Row.Value.Word(if (notifications) R.string.diagnostics_allowed else R.string.diagnostics_not_allowed),
                 ),
-                yesNo(R.string.diagnostics_push_token, pushTokens.registered() != null),
+                yesNo(R.string.diagnostics_push_token, devices.registered),
                 // The backend's switch (#214), as last read: off explains "no
                 // banner" before consent or fill do.
                 yesNo(R.string.diagnostics_ads_switch, adsSwitch.enabled.value),

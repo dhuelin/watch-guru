@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import dev.huelin.watchguru.api.apis.CastControllerApi
 import dev.huelin.watchguru.api.apis.NotificationControllerApi
 import dev.huelin.watchguru.api.models.NotificationSettingsResponse
+import dev.huelin.watchguru.api.models.SeriesNotificationResponse
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
@@ -252,13 +253,16 @@ class TitleDetailViewModelTest {
 
     private val events = ProfileEvents()
 
-    private fun open() = TitleDetailViewModel(
+    private fun open(episodeId: Long? = null) = TitleDetailViewModel(
         repository = network,
         offline = offline,
         services = MyServices(files, json),
         castRepository = CastRepository(casts, Dispatchers.Unconfined),
         profileEvents = events,
-        savedStateHandle = SavedStateHandle(mapOf(Routes.ARG_TITLE_ID to TitlePageTest.TITLE)),
+        savedStateHandle = SavedStateHandle(
+            mapOf(Routes.ARG_TITLE_ID to TitlePageTest.TITLE) +
+                listOfNotNull(episodeId?.let { Routes.ARG_EPISODE_ID to it }),
+        ),
     )
 
     private fun test(body: suspend TestScope.(TitleDetailViewModel) -> Unit) = runTest(main) {
@@ -273,6 +277,14 @@ class TitleDetailViewModelTest {
 
     private val TitleDetailViewModel.entry: LibraryEntry?
         get() = (title.value as UiState.Content).value.library
+
+    @Test
+    fun `a notification's link opens its episode, and other ways in open none`() = runTest(main) {
+        assertEquals(102L, open(episodeId = 102L).linkedEpisodeId)
+        assertNull(open(episodeId = -1L).linkedEpisodeId)
+        assertNull(open().linkedEpisodeId)
+        advanceUntilIdle()
+    }
 
     // MARK: - The bell (#422)
 
@@ -292,6 +304,9 @@ class TitleDetailViewModelTest {
             reachable = listOf(NotificationSettingsResponse.Reachable.ANDROID),
         )
         assertEquals(true, bell(on))
+        val muted = SeriesNotificationResponse(titleId = TitlePageTest.TITLE, titleName = "Severance", newEpisodes = false)
+        assertEquals(false, bell(on.copy(series = listOf(muted))))
+        assertEquals(true, bell(on.copy(series = listOf(muted.copy(titleId = TitlePageTest.TITLE + 1)))))
     }
 
     @Test

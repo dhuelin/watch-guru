@@ -106,6 +106,7 @@ import dev.huelin.watchguru.ui.components.markAction
 import dev.huelin.watchguru.ui.components.refuse
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.notifications.notificationAskCard
+import dev.huelin.watchguru.ui.notifications.rememberListStateBelow
 import java.time.LocalDate
 import dev.huelin.watchguru.ui.components.reviewPrompt
 import dev.huelin.watchguru.ui.navigation.TitleId
@@ -258,7 +259,10 @@ fun HomeScreen(
                 modifier = Modifier.fillMaxSize().padding(padding),
             ) {
                 val days = comingUp.contentOrNull()
-                val card = notificationAskCard(ready = days?.keys?.any { !it.isBefore(LocalDate.now()) } == true)
+                val card = notificationAskCard(
+                    ready = days?.keys?.any { !it.isBefore(LocalDate.now()) } == true,
+                    snackbar = snackbarHostState,
+                )
                 when {
                     days != null -> ComingUpContent(
                         byDay = days,
@@ -290,7 +294,10 @@ fun HomeScreen(
             // From the first episode marked: before that, what there is to be
             // notified about is not there yet.
             val context = LocalContext.current
-            val card = notificationAskCard(ready = remember(content) { content != null && reviewPrompt(context).hasRecorded() })
+            val card = notificationAskCard(
+                ready = remember(content) { content != null && reviewPrompt(context).hasRecorded() },
+                snackbar = snackbarHostState,
+            )
             when {
                 content != null -> UpNextShelves(
                     entries = content,
@@ -415,6 +422,7 @@ private fun UpNextShelves(
     val queue = entries.drop(HERO_COUNT)
 
     LazyColumn(
+        state = rememberListStateBelow(card),
         modifier = modifier,
         contentPadding = PaddingValues(top = 8.dp, bottom = 16.dp),
     ) {

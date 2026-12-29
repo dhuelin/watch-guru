@@ -107,6 +107,7 @@ class SignInViewModel @Inject constructor(
         // reported over the next session.
         if (_state.value == AuthState.SignedOut && sessionEvents.expired.value) {
             localData.forgetSession()
+            devices.silence()
             _state.value = AuthState.Failed(R.string.signin_session_expired)
             sessionEvents.acknowledge()
         }
@@ -130,6 +131,7 @@ class SignInViewModel @Inject constructor(
                     // not counted as this one.
                     analytics.signedOut()
                     localData.forgetSession()
+                    devices.silence()
                     _state.value = AuthState.Failed(R.string.signin_session_expired)
                 }
                 // Also when nobody is signed in: it is about a session that

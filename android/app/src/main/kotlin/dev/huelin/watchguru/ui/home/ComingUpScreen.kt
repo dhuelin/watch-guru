@@ -67,6 +67,7 @@ import dev.huelin.watchguru.data.ComingUpLayout
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.notifications.rememberListStateBelow
 import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.ui.theme.positive
 import java.time.DayOfWeek
@@ -134,6 +135,7 @@ private fun ComingUpList(
     val tomorrowLabel = stringResource(R.string.coming_up_tomorrow)
 
     LazyColumn(
+        state = rememberListStateBelow(card),
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -234,6 +236,7 @@ private fun ComingUpWeek(
     }
 
     LazyColumn(
+        state = rememberListStateBelow(card),
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -313,6 +316,7 @@ private fun ComingUpMonth(
     }
 
     LazyColumn(
+        state = rememberListStateBelow(card),
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
