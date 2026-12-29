@@ -83,6 +83,7 @@ class OfflineRepositoryTest {
         val calls = mutableListOf<String>()
         val marks = mutableListOf<LogEpisodeWatched>()
         var upNext = emptyList<UpNextResponse>()
+        var library = emptyList<WatchlistItemResponse>()
 
         /** How many changes were with the server at one moment, at most. */
         var mostAtOnce = 0
@@ -160,6 +161,20 @@ class OfflineRepositoryTest {
                 updateWatchlistItem.rating?.let { "rated ${it.toInt()}" },
             ).joinToString(" ")
             return server.respond("update $itemId $said") { item(itemId) }
+        }
+
+        override suspend fun removeFromWatchlist(itemId: Long): Response<Unit> =
+            server.respond("remove $itemId") { }
+
+        override suspend fun listWatchlist(
+            status: WatchlistControllerApi.StatusListWatchlist?,
+            page: Int?,
+            size: Int?,
+        ): Response<List<WatchlistItemResponse>> {
+            if (!server.online) throw IOException("no route to host")
+            val answer = server.library.filter { status == null || it.status.value == status.value }
+            server.listHeld?.await()
+            return Response.success(answer)
         }
     }
 
@@ -861,6 +876,61 @@ class OfflineRepositoryTest {
 
         assertEquals(listOf(1L), queue.pending().map { it.id })
         assertEquals(1, repository.pending.value)
+    }
+
+    // MARK: - The Library while something waits (#413)
+
+    private suspend fun library(status: WatchlistControllerApi.StatusListWatchlist? = null) =
+        (repository.library(status) as ApiResult.Success).value
+
+    @Test
+    fun `a title removed offline stays away, and a status set offline stays set`() = test {
+        server.library = listOf(item(1), item(2), item(3))
+        library()
+        server.online = false
+        repository.removeFromLibrary(1, UsageEvent.MediaType.TV, wasOnWatchlist = false)
+        repository.updateLibraryItem(
+            2,
+            UpdateWatchlistItem(status = UpdateWatchlistItem.Status.DROPPED, rating = 8.toBigDecimal()),
+        )
+
+        // From the last list kept, and from the server before it has them.
+        for (online in listOf(false, true)) {
+            server.online = online
+            val shown = library()
+            assertEquals(listOf(2L, 3L), shown.map { it.id })
+            assertEquals(WatchlistItemResponse.Status.DROPPED, shown.first().status)
+            assertEquals(8, shown.first().userRating?.toInt())
+            assertEquals(item(3).status, shown.last().status)
+        }
+        assertEquals(2, repository.pending.value)
+    }
+
+    @Test
+    fun `under a filter, a title whose waiting status does not match is left out`() = test {
+        server.library = listOf(item(1), item(2))
+        val filter = WatchlistControllerApi.StatusListWatchlist.valueOf(item(1).status.name)
+        server.online = false
+        repository.updateLibraryItem(1, UpdateWatchlistItem(status = UpdateWatchlistItem.Status.DROPPED))
+        server.online = true
+        assertEquals(listOf(2L), library(filter).map { it.id })
+    }
+
+    @Test
+    fun `a removal sent while the list was on its way is not undone by it`() = test {
+        server.library = listOf(item(1), item(2))
+        server.online = false
+        repository.removeFromLibrary(1, UsageEvent.MediaType.TV, wasOnWatchlist = false)
+        server.online = true
+        server.listHeld = CompletableDeferred()
+        val list = async { library() }
+        runCurrent()
+
+        repository.sync()
+        assertEquals(0, repository.pending.value)
+        server.listHeld?.complete(Unit)
+
+        assertEquals(listOf(2L), list.await().map { it.id })
     }
 
     private suspend fun upNextIds(): List<Long> =
