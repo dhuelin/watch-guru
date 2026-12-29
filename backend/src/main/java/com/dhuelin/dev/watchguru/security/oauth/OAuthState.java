@@ -50,7 +50,8 @@ public class OAuthState {
      * without one (#556). Kept here and nowhere else: the code and the state
      * travel through a browser and the app's URL scheme, and the verifier is
      * what makes a code caught on the way useless to whoever caught it. Gone
-     * with the row when the state is redeemed or expires.
+     * with the row when the state is redeemed, or when an expired row is
+     * purged (the Trakt sync job does that every few hours).
      */
     @Column(name = "code_verifier", length = 128)
     private String codeVerifier;

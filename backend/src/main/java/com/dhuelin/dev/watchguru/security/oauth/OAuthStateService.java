@@ -38,6 +38,12 @@ public class OAuthStateService {
 
     /** A flow that was redeemed: who started it, and its PKCE verifier if it had one. */
     public record Redeemed(Long userId, String codeVerifier) {
+
+        /** Never the verifier: a record prints every field, and records end up in logs. */
+        @Override
+        public String toString() {
+            return "Redeemed[userId=" + userId + "]";
+        }
     }
 
     /** @return the state to send to the provider; only its hash is kept */

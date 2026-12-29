@@ -144,6 +144,17 @@ class TraktClientTest {
     }
 
     @Test
+    @DisplayName("a revoke Trakt refuses does not stop the disconnect")
+    void refusedRevokeIsNotFatal() {
+        server.expect(requestTo(AUTH + "/oauth/revoke"))
+                .andRespond(withStatus(HttpStatus.UNAUTHORIZED));
+
+        client.revoke("access-1");
+
+        server.verify();
+    }
+
+    @Test
     @DisplayName("a blank client secret is not sent")
     void doesNotSendABlankSecret() {
         client = clientFor(AUTH, "  ");

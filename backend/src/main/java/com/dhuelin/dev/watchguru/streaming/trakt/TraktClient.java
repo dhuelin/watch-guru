@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpStatusCodeException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.net.URI;
 import java.time.Instant;
@@ -111,9 +112,34 @@ public class TraktClient {
                     .body(revocation(accessToken))
                     .retrieve()
                     .toBodilessEntity();
+        } catch (RestClientResponseException e) {
+            int code = e.getStatusCode().value();
+            if (code >= 400 && code < 500 && code != 408 && code != 429) {
+                // RFC 7009: revoking a token that is already invalid is a 200,
+                // so a 4xx here is Trakt refusing this application -- possibly
+                // because it wants a client secret this deployment has none of
+                // (#556). Every disconnect then leaves its token live at Trakt,
+                // against what the privacy policy says.
+                log.error("Trakt refused revoking a token with {}. Check the Trakt application: client id{} "
+                        + "(docs/TRAKT.md#renewal).", code, secretHint());
+            } else {
+                log.warn("Could not revoke a Trakt token: {}", e.toString());
+            }
         } catch (RestClientException e) {
             log.warn("Could not revoke a Trakt token: {}", e.toString());
         }
+    }
+
+    /**
+     * What to add to a refusal about the secret: with none set, Trakt may
+     * want one for renewal and revoke, which its documentation leaves open
+     * (#556).
+     */
+    private String secretHint() {
+        return properties.hasClientSecret()
+                ? " and secret"
+                : "; no client secret is set, and Trakt may want one for renewal and revoke "
+                        + "(ask for it in the Production access request, then set WATCH_GURU_TRAKT_CLIENT_SECRET)";
     }
 
     private Map<String, String> revocation(String accessToken) {
@@ -279,9 +305,9 @@ public class TraktClient {
             if (failure.isApplicationRefused()) {
                 // Every connection fails the same way until this is fixed,
                 // and no user can fix it: make it findable in the log.
-                log.error("{}. Check the Trakt application: client id (and secret, if one is set), the redirect URI "
+                log.error("{}. Check the Trakt application: client id{}, the redirect URI "
                         + "registered for it, and that Trakt still lists it as approved "
-                        + "(docs/TRAKT.md).", failure.getMessage());
+                        + "(docs/TRAKT.md#renewal).", failure.getMessage(), secretHint());
             }
             throw failure;
         }

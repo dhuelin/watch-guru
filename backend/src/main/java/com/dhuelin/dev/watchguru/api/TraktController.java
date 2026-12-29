@@ -32,8 +32,9 @@ import java.util.Optional;
  * server calls us and we hold nothing of theirs; here they authorise us to read
  * their history, and this service holds an access token on their behalf. That
  * token is sealed with a key from the deployment's configuration and never
- * reaches either app -- which is also why the OAuth exchange happens on the
- * server: a client secret shipped in two app binaries is not a secret.
+ * reaches either app, which is why the OAuth exchange happens on the server.
+ * Sign-in uses PKCE (#556): the verifier stays on the server, so a code caught
+ * on its way through the browser or the app's URL scheme cannot be exchanged.
  *
  * <p>The flow is: {@code authorize} returns a Trakt URL (on auth.trakt.tv);
  * the app opens it in a browser session; Trakt redirects to the callback,
