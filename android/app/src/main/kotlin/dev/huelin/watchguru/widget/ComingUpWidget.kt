@@ -42,6 +42,8 @@ import dev.huelin.watchguru.MainActivity
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.OfflineRepository
+import dev.huelin.watchguru.data.TokenStore
 import dev.huelin.watchguru.ui.home.ComingUpGroup
 import java.time.LocalDate
 import java.time.ZoneId
@@ -62,24 +64,23 @@ class ComingUpWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        val today = LocalDate.now()
-        val state = loadComingUpWidgetState(context, today)
-        val posters = (state as? ComingUpWidgetState.Ready)
-            ?.let { ready -> WidgetArtwork.posters(context, ready.releases.take(MaximumRows).map { it.first.posterUrl }) }
-            .orEmpty()
-        val appearance = context.widgetDependencies().appearance()
+        val dependencies = context.widgetDependencies()
+        val widgets = dependencies.widgets()
+        widgets.awaitComingUp()
         scheduleMidnightRedraw(context)
 
         provideContent {
-            val wallpaperColours by appearance.wallpaperColours.collectAsState()
+            // Collected, not read once: see [WidgetContents].
+            val content by widgets.comingUp.shown.collectAsState()
+            val wallpaperColours by dependencies.appearance().wallpaperColours.collectAsState()
             GlanceTheme(colors = widgetColors(wallpaperColours)) {
-                Content(state, today, posters)
+                content?.let { Content(it.state, it.artwork) }
             }
         }
     }
 
     @Composable
-    private fun Content(state: ComingUpWidgetState, today: LocalDate, posters: Map<String, Bitmap>) {
+    private fun Content(state: ComingUpWidgetState, posters: Map<String, Bitmap>) {
         val context = LocalContext.current
         val wide = LocalSize.current.width >= 200.dp
         val tall = LocalSize.current.height >= 180.dp
@@ -121,13 +122,13 @@ class ComingUpWidget : GlanceAppWidget() {
                         val newDay = index == 0 || shown[index - 1].first.airDate != release.first.airDate
                         ReleaseRow(
                             release = release,
-                            day = if (newDay) dayLabel(context, release.first.airDate, today) else "",
+                            day = if (newDay) dayLabel(context, release.first.airDate, state.today) else "",
                             poster = release.first.posterUrl?.let { posters[it] },
                             tall = tall,
                         )
                     }
                 } else {
-                    NextRelease(state.releases.first(), today, posters)
+                    NextRelease(state.releases.first(), state.today, posters)
                 }
             }
         }
@@ -266,22 +267,31 @@ sealed interface ComingUpWidgetState {
     data object SignedOut : ComingUpWidgetState
     data object Empty : ComingUpWidgetState
     data class Unavailable(val offline: Boolean) : ComingUpWidgetState
-    /** One row per series per day, in day order, today's first. */
-    data class Ready(val releases: List<ComingUpGroup>) : ComingUpWidgetState
+    /**
+     * One row per series per day, in day order, today's first.
+     *
+     * @param today the day the rows were picked for, and "Today" is said of
+     */
+    data class Ready(val releases: List<ComingUpGroup>, val today: LocalDate) : ComingUpWidgetState
 }
 
-suspend fun loadComingUpWidgetState(context: Context, today: LocalDate): ComingUpWidgetState {
-    val dependencies = context.widgetDependencies()
-    if (dependencies.tokens().tokens() == null) return ComingUpWidgetState.SignedOut
-
-    return when (val result = dependencies.offline().comingUp(today, today.plusDays(ComingUpWidget.DAYS - 1))) {
-        is ApiResult.Success -> comingUpRows(result.value, today)
-            .let { if (it.isEmpty()) ComingUpWidgetState.Empty else ComingUpWidgetState.Ready(it) }
-
-        ApiResult.Failure.Offline -> ComingUpWidgetState.Unavailable(offline = true)
-        is ApiResult.Failure -> ComingUpWidgetState.Unavailable(offline = false)
-    }
+/** Reads the week ahead; without an answer, what is left of the last one. */
+internal suspend fun readComingUp(offline: OfflineRepository, tokens: TokenStore): WidgetReading<ComingUpWidgetState> {
+    if (tokens.tokens() == null) return WidgetReading(ComingUpWidgetState.SignedOut, fresh = true)
+    val today = LocalDate.now()
+    val result = offline.comingUpNow(today, today.plusDays(ComingUpWidget.DAYS - 1))
+    if (result is ApiResult.Success) return WidgetReading(result.value.toState(today), fresh = true)
+    if (tokens.tokens() == null) return WidgetReading(ComingUpWidgetState.SignedOut, fresh = true)
+    return WidgetReading(
+        offline.keptComingUp()?.toState(today)
+            ?: ComingUpWidgetState.Unavailable(offline = result is ApiResult.Failure.Offline),
+        fresh = false,
+    )
 }
+
+private fun List<ComingUpResponse>.toState(today: LocalDate): ComingUpWidgetState =
+    comingUpRows(this, today)
+        .let { if (it.isEmpty()) ComingUpWidgetState.Empty else ComingUpWidgetState.Ready(it, today) }
 
 /**
  * The calendar's rows from today on: a series' episodes on one day are one row,
@@ -367,4 +377,14 @@ private const val MIDNIGHT_SLACK_MS = 60_000L
 /** The manifest's way in to [ComingUpWidget]. */
 class ComingUpWidgetReceiver : GlanceAppWidgetReceiver() {
     override val glanceAppWidget: GlanceAppWidget get() = ComingUpWidget()
+
+    override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
+        super.onUpdate(context, appWidgetManager, appWidgetIds)
+        WidgetRefreshWorker.schedule(context)
+    }
+
+    override fun onDisabled(context: Context) {
+        super.onDisabled(context)
+        WidgetRefreshWorker.stopIfUnused(context)
+    }
 }

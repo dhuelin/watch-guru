@@ -42,6 +42,7 @@ import androidx.glance.semantics.semantics
 import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
+import androidx.glance.unit.ColorProvider
 import dev.huelin.watchguru.MainActivity
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.data.EpisodePlace
@@ -58,18 +59,12 @@ import dev.huelin.watchguru.data.EpisodePlace
  *
  * Poster-first like the app (#281): the small size is the episode's still
  * with the text over it, the wider sizes put the poster beside each row, and
- * progress is a bar. Images come through [WidgetArtwork], decoded before the
- * content is composed.
+ * progress is a bar. What it shows is held by [HomeScreenWidgets] and
+ * collected in the content, so a change reaches a widget that is being drawn
+ * as well as one that is not (#417).
  */
 class UpNextWidget : GlanceAppWidget() {
 
-    /**
-     * Three sizes rather than one that stretches.
-     *
-     * `Responsive` asks for the content once per size and lets the launcher
-     * pick, which is what makes resizing instant instead of a round trip
-     * through `provideGlance`.
-     */
     /**
      * The real size, not a bucket: the large size lists as many rows as fit
      * the height the user gave it, since a clipped last row reads as a
@@ -78,41 +73,37 @@ class UpNextWidget : GlanceAppWidget() {
     override val sizeMode = SizeMode.Exact
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
-        // Loaded before provideContent, not inside it: the content lambda is
-        // recomposed and must stay free of suspending work.
-        val state = loadUpNextWidgetState(context, limit = MaximumRows)
-        val artwork = (state as? UpNextWidgetState.Ready)?.let { ready ->
-            val first = ready.entries.first()
-            Artwork(
-                posters = WidgetArtwork.posters(context, ready.entries.map { it.posterUrl }),
-                still = WidgetArtwork.load(context, first.stillUrl, still = true),
-            )
-        } ?: Artwork(emptyMap(), null)
-        val appearance = context.widgetDependencies().appearance()
+        val dependencies = context.widgetDependencies()
+        val widgets = dependencies.widgets()
+        widgets.awaitUpNext()
 
         provideContent {
             // Collected rather than read once: while the widget's session is
             // alive, a redraw recomposes this content without running
             // provideGlance again, and a value read above would be stale.
-            val wallpaperColours by appearance.wallpaperColours.collectAsState()
+            val content by widgets.upNext.shown.collectAsState()
+            val marks by widgets.ticks.marks.collectAsState()
+            val wallpaperColours by dependencies.appearance().wallpaperColours.collectAsState()
             GlanceTheme(colors = widgetColors(wallpaperColours)) {
-                Content(state, artwork)
+                content?.let { Content(it.state, marks, it.artwork) }
             }
         }
     }
 
-    /** Decoded images, by poster URL, and the first episode's still. */
-    private class Artwork(val posters: Map<String, Bitmap>, val still: Bitmap?) {
-        fun poster(entry: UpNextWidgetEntry): Bitmap? = entry.posterUrl?.let { posters[it] }
-    }
-
     @Composable
-    private fun Content(state: UpNextWidgetState, artwork: Artwork) {
+    private fun Content(state: UpNextWidgetState, marks: List<WidgetMark>, artwork: UpNextArtwork) {
         val context = LocalContext.current
         val wide = LocalSize.current.width >= 200.dp
         val tall = LocalSize.current.height >= 180.dp
-        val first = (state as? UpNextWidgetState.Ready)?.entries?.first()
-        val onStill = first != null && !wide && artwork.still != null
+        val rows = when (state) {
+            is UpNextWidgetState.Ready -> upNextRows(state.entries, marks)
+            // The last episode of the last series: its row still offers Undo.
+            is UpNextWidgetState.Empty -> upNextRows(emptyList(), marks)
+            else -> emptyList()
+        }
+        val first = rows.firstOrNull()?.entry
+        val still = first?.stillUrl?.let { artwork.stills[it] }
+        val onStill = !wide && still != null
 
         Box(
             modifier = GlanceModifier
@@ -129,35 +120,33 @@ class UpNextWidget : GlanceAppWidget() {
                     }
                 ),
         ) {
-            if (onStill) StillBackground(artwork.still)
+            if (!wide && still != null) StillBackground(still)
             Column(
                 modifier = GlanceModifier.fillMaxSize().padding(12.dp),
                 verticalAlignment = if (onStill) Alignment.Bottom else Alignment.Top,
             ) {
-                when (state) {
-                    is UpNextWidgetState.SignedOut -> WidgetMessage(R.string.widget_signed_out)
-                    is UpNextWidgetState.Empty -> WidgetMessage(R.string.widget_nothing_next)
-                    is UpNextWidgetState.Unavailable -> WidgetMessage(
+                when {
+                    // Narrow and tall still gets the single episode: the
+                    // list needs the width for its buttons.
+                    rows.isNotEmpty() && tall && wide -> {
+                        WidgetHeading(context.getString(R.string.widget_up_next))
+                        val fontScale = context.resources.configuration.fontScale
+                        // Two lines of text and the 4 dp bar with its 4 dp gap,
+                        // or the button, which is as high as the poster.
+                        val row = rowHeight(48.dp, textSp = 14f + 12f, extra = 8.dp, gap = 10.dp, fontScale = fontScale)
+                        val fit = rowsThatFit(LocalSize.current.height, heading = headingHeight(fontScale), row = row)
+                        rows.take(fit.coerceAtMost(MAXIMUM_ROWS)).forEach { shown ->
+                            Spacer(GlanceModifier.height(10.dp))
+                            ListRow(shown, shown.entry.posterUrl?.let { artwork.posters[it] })
+                        }
+                    }
+                    rows.isNotEmpty() && wide -> Medium(rows.first(), first?.posterUrl?.let { artwork.posters[it] })
+                    rows.isNotEmpty() -> Small(rows.first(), onStill)
+                    state is UpNextWidgetState.SignedOut -> WidgetMessage(R.string.widget_signed_out)
+                    state is UpNextWidgetState.Unavailable -> WidgetMessage(
                         if (state.offline) R.string.widget_offline else R.string.widget_unavailable
                     )
-
-                    is UpNextWidgetState.Ready -> when {
-                        // Narrow and tall still gets the single episode: the
-                        // list needs the width for its buttons.
-                        tall && wide -> {
-                            WidgetHeading(context.getString(R.string.widget_up_next))
-                            val fontScale = context.resources.configuration.fontScale
-                            // Two lines of text and the 4 dp bar with its 4 dp gap.
-                            val row = rowHeight(48.dp, textSp = 14f + 12f, extra = 8.dp, gap = 10.dp, fontScale = fontScale)
-                            val fit = rowsThatFit(LocalSize.current.height, heading = headingHeight(fontScale), row = row)
-                            state.entries.take(fit.coerceAtMost(MaximumRows)).forEach { entry ->
-                                Spacer(GlanceModifier.height(10.dp))
-                                ListRow(entry, artwork.poster(entry))
-                            }
-                        }
-                        wide -> Medium(state.entries.first(), artwork.poster(state.entries.first()))
-                        else -> Small(state.entries.first(), onStill)
-                    }
+                    else -> WidgetMessage(R.string.widget_nothing_next)
                 }
             }
         }
@@ -180,14 +169,28 @@ class UpNextWidget : GlanceAppWidget() {
         )
     }
 
-    /** Small: series, episode and progress, over the still when there is one. */
+    /**
+     * Small: series, episode and progress, over the still when there is one.
+     * The button joins them where the height has room for its 48 dp.
+     */
     @Composable
-    private fun ColumnScope.Small(entry: UpNextWidgetEntry, onStill: Boolean) {
+    private fun ColumnScope.Small(row: UpNextRow, onStill: Boolean) {
         val context = LocalContext.current
-        WidgetHeading(context.getString(R.string.widget_up_next), onImage = onStill)
-        if (!onStill) Spacer(GlanceModifier.defaultWeight())
+        val roomForButton = LocalSize.current.height >= 150.dp
+        if (roomForButton) {
+            Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Box(modifier = GlanceModifier.defaultWeight()) {
+                    WidgetHeading(context.getString(R.string.widget_up_next), onImage = onStill)
+                }
+                RowAction(row, onImage = onStill)
+            }
+        } else {
+            WidgetHeading(context.getString(R.string.widget_up_next), onImage = onStill)
+        }
+        // With the button the text goes to the bottom, over the scrim.
+        if (!onStill || roomForButton) Spacer(GlanceModifier.defaultWeight())
         Text(
-            text = entry.title,
+            text = row.entry.title,
             maxLines = 2,
             style = TextStyle(
                 color = if (onStill) OnImage else GlanceTheme.colors.onBackground,
@@ -195,25 +198,17 @@ class UpNextWidget : GlanceAppWidget() {
                 fontWeight = FontWeight.Bold,
             ),
         )
-        Text(
-            text = episodeLine(context, entry),
-            // Read short, heard in full (#381).
-            modifier = GlanceModifier.semantics { contentDescription = episodeLine(context, entry, spoken = true) },
-            maxLines = 1,
-            style = TextStyle(
-                color = if (onStill) OnImageSecondary else GlanceTheme.colors.onSurfaceVariant,
-                fontSize = 12.sp,
-            ),
-        )
+        EpisodeText(row, if (onStill) OnImageSecondary else GlanceTheme.colors.onSurfaceVariant)
         Spacer(GlanceModifier.height(6.dp))
-        WidgetProgress(entry.progress, onImage = onStill)
+        WidgetProgress(row.entry.progress, onImage = onStill)
     }
 
-    /** Medium: the poster, the episode, progress and the Watched button. */
+    /** Medium: the poster, the episode and progress, and the button beside them. */
     @Composable
-    private fun Medium(entry: UpNextWidgetEntry, poster: Bitmap?) {
+    private fun Medium(row: UpNextRow, poster: Bitmap?) {
         val context = LocalContext.current
-        Row(modifier = GlanceModifier.fillMaxSize()) {
+        val entry = row.entry
+        Row(modifier = GlanceModifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
             WidgetPoster(poster, width = 52.dp)
             Spacer(GlanceModifier.width(12.dp))
             Column(modifier = GlanceModifier.defaultWeight()) {
@@ -227,46 +222,34 @@ class UpNextWidget : GlanceAppWidget() {
                         fontWeight = FontWeight.Bold,
                     ),
                 )
+                EpisodeText(row, GlanceTheme.colors.onSurfaceVariant)
+                Spacer(GlanceModifier.height(6.dp))
+                WidgetProgress(entry.progress)
+                Spacer(GlanceModifier.height(2.dp))
                 Text(
-                    text = episodeLine(context, entry),
-                    // Read short, heard in full (#381).
-                    modifier = GlanceModifier.semantics { contentDescription = episodeLine(context, entry, spoken = true) },
+                    // getQuantityString rather than getString: Glance has
+                    // no pluralStringResource, and this is the same label
+                    // the app's own progress bars carry.
+                    text = context.resources.getQuantityString(
+                        R.plurals.cd_progress,
+                        entry.airedEpisodes,
+                        entry.watchedEpisodes,
+                        entry.airedEpisodes,
+                    ),
                     maxLines = 1,
-                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
+                    style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
                 )
-                Spacer(GlanceModifier.defaultWeight())
-                Row(
-                    modifier = GlanceModifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(modifier = GlanceModifier.defaultWeight()) {
-                        WidgetProgress(entry.progress)
-                        Spacer(GlanceModifier.height(2.dp))
-                        Text(
-                            // getQuantityString rather than getString: Glance has
-                            // no pluralStringResource, and this is the same label
-                            // the app's own progress bars carry.
-                            text = context.resources.getQuantityString(
-                                R.plurals.cd_progress,
-                                entry.airedEpisodes,
-                                entry.watchedEpisodes,
-                                entry.airedEpisodes,
-                            ),
-                            maxLines = 1,
-                            style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 11.sp),
-                        )
-                    }
-                    Spacer(GlanceModifier.width(8.dp))
-                    MarkWatchedButton(entry, compact = false)
-                }
             }
+            Spacer(GlanceModifier.width(4.dp))
+            RowAction(row)
         }
     }
 
     /** Large: one series per row, each with its own button. */
     @Composable
-    private fun ListRow(entry: UpNextWidgetEntry, poster: Bitmap?) {
+    private fun ListRow(row: UpNextRow, poster: Bitmap?) {
         val context = LocalContext.current
+        val entry = row.entry
         Row(
             modifier = GlanceModifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically,
@@ -289,76 +272,114 @@ class UpNextWidget : GlanceAppWidget() {
                             fontWeight = FontWeight.Bold,
                         ),
                     )
-                    Text(
-                        text = episodeLine(context, entry),
-                        // Read short, heard in full (#381).
-                        modifier = GlanceModifier.semantics { contentDescription = episodeLine(context, entry, spoken = true) },
-                        maxLines = 1,
-                        style = TextStyle(color = GlanceTheme.colors.onSurfaceVariant, fontSize = 12.sp),
-                    )
+                    EpisodeText(row, GlanceTheme.colors.onSurfaceVariant)
                     Spacer(GlanceModifier.height(4.dp))
                     WidgetProgress(entry.progress)
                 }
             }
-            Spacer(GlanceModifier.width(8.dp))
-            MarkWatchedButton(entry, compact = true)
+            Spacer(GlanceModifier.width(4.dp))
+            RowAction(row)
         }
     }
 
+    /** The episode, or for a few seconds what the tap on it did. */
+    @Composable
+    private fun EpisodeText(row: UpNextRow, colour: ColorProvider) {
+        val context = LocalContext.current
+        Text(
+            text = rowLine(context, row),
+            // Read short, heard in full (#381).
+            modifier = GlanceModifier.semantics { contentDescription = rowLine(context, row, spoken = true) },
+            maxLines = 1,
+            style = TextStyle(color = colour, fontSize = 12.sp),
+        )
+    }
+
     /**
-     * The mark button: a pill with "Watched", or a round check on the large
-     * size where four rows share the width.
+     * What a row's button does now: mark the episode, or take the mark back.
      *
-     * A `Box` rather than Glance's `Button`, so the tap target is the whole
-     * shape and its colours come from the theme above rather than from a
-     * component with its own idea of them.
+     * Every state keeps the 48 dp, the least a finger needs, so that the text
+     * beside it stays put. The round button inside is smaller.
      */
     @Composable
-    private fun MarkWatchedButton(entry: UpNextWidgetEntry, compact: Boolean) {
+    private fun RowAction(row: UpNextRow, onImage: Boolean = false) {
         val context = LocalContext.current
-        val action = actionRunCallback<MarkWatchedAction>(MarkWatchedAction.parameters(entry))
-        if (compact) {
-            Box(
+        val eventId = row.mark?.eventId
+        when {
+            eventId != null -> Box(
                 modifier = GlanceModifier
-                    .size(36.dp)
-                    .background(GlanceTheme.colors.primary)
-                    .cornerRadius(18.dp)
-                    .clickable(action),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    provider = ImageProvider(R.drawable.ic_widget_check),
-                    contentDescription = context.getString(
-                        R.string.widget_cd_mark_watched, EpisodePlace.spoken(entry.episodeCode, context.resources), entry.title,
-                    ),
-                    colorFilter = ColorFilter.tint(GlanceTheme.colors.onPrimary),
-                    modifier = GlanceModifier.size(18.dp),
-                )
-            }
-        } else {
-            Box(
-                modifier = GlanceModifier
-                    .background(GlanceTheme.colors.primary)
-                    .cornerRadius(16.dp)
-                    .padding(horizontal = 14.dp, vertical = 8.dp)
-                    .clickable(action),
+                    .height(48.dp)
+                    .clickable(actionRunCallback<UndoMarkAction>(UndoMarkAction.parameters(row.entry, eventId)))
+                    .padding(horizontal = 8.dp)
+                    .semantics {
+                        contentDescription = context.getString(
+                            R.string.widget_cd_undo,
+                            EpisodePlace.spoken(row.entry.episodeCode, context.resources),
+                            row.entry.title,
+                        )
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 Text(
-                    text = context.getString(R.string.widget_mark_watched),
+                    text = context.getString(R.string.action_undo),
+                    maxLines = 1,
                     style = TextStyle(
-                        color = GlanceTheme.colors.onPrimary,
-                        fontSize = 12.sp,
+                        color = if (onImage) OnImage else GlanceTheme.colors.primary,
+                        fontSize = 14.sp,
                         fontWeight = FontWeight.Medium,
                     ),
                 )
             }
+
+            row.mark == null || row.mark.mayBeMarked -> Box(
+                modifier = GlanceModifier
+                    .size(48.dp)
+                    .clickable(actionRunCallback<MarkWatchedAction>(MarkWatchedAction.parameters(row.entry))),
+                contentAlignment = Alignment.Center,
+            ) {
+                CheckCircle(
+                    fill = GlanceTheme.colors.primary,
+                    check = GlanceTheme.colors.onPrimary,
+                    description = context.getString(
+                        R.string.widget_cd_mark_watched,
+                        EpisodePlace.spoken(row.entry.episodeCode, context.resources),
+                        row.entry.title,
+                    ),
+                )
+            }
+
+            // On its way back: not watched, and not to be marked just yet.
+            row.mark.phase == WidgetMark.Phase.UNDOING -> Spacer(GlanceModifier.size(48.dp))
+
+            // Watched, and nothing to press: the line beside it says so.
+            else -> Box(modifier = GlanceModifier.size(48.dp), contentAlignment = Alignment.Center) {
+                CheckCircle(
+                    fill = GlanceTheme.colors.secondaryContainer,
+                    check = GlanceTheme.colors.onSecondaryContainer,
+                    description = null,
+                )
+            }
         }
     }
 
-    private companion object {
+    @Composable
+    private fun CheckCircle(fill: ColorProvider, check: ColorProvider, description: String?) {
+        Box(
+            modifier = GlanceModifier.size(36.dp).background(fill).cornerRadius(18.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Image(
+                provider = ImageProvider(R.drawable.ic_widget_check),
+                contentDescription = description,
+                colorFilter = ColorFilter.tint(check),
+                modifier = GlanceModifier.size(18.dp),
+            )
+        }
+    }
+
+    internal companion object {
         /** What the large size shows, and so what is worth loading at all. */
-        const val MaximumRows = 4
+        const val MAXIMUM_ROWS = 4
     }
 }
 
@@ -372,4 +393,18 @@ internal fun episodeLine(context: Context, entry: UpNextWidgetEntry, spoken: Boo
     return entry.episodeName
         ?.let { context.getString(R.string.widget_episode_named, place, it) }
         ?: place
+}
+
+/** The second line of a row: the episode, or what became of the tap on it. */
+private fun rowLine(context: Context, row: UpNextRow, spoken: Boolean = false): String {
+    val place = if (spoken) {
+        EpisodePlace.spoken(row.entry.episodeCode, context.resources)
+    } else {
+        EpisodePlace.short(row.entry.episodeCode, context.resources)
+    }
+    return when (row.mark?.phase) {
+        WidgetMark.Phase.SENDING, WidgetMark.Phase.MARKED -> context.getString(R.string.widget_marked, place)
+        WidgetMark.Phase.REFUSED -> context.getString(R.string.widget_refused, place)
+        WidgetMark.Phase.UNDOING, null -> episodeLine(context, row.entry, spoken)
+    }
 }

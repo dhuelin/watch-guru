@@ -20,8 +20,8 @@ import androidx.compose.ui.platform.LocalContext
  * "3 changes waiting to sync" stay put with full signal. The system says when
  * the connection is back, so nothing here polls.
  *
- * Only while the app is in use. Sending what a widget queued while the app is
- * closed needs scheduled work, which is another change.
+ * Only while the app is in use. What a widget queued while the app is closed
+ * is sent by [dev.huelin.watchguru.widget.WidgetRefreshWorker].
  */
 @Composable
 fun OnNetworkReturn(onReturn: () -> Unit) {

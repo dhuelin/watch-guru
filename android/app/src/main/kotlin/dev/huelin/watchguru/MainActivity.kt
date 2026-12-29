@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -23,6 +24,7 @@ import dev.huelin.watchguru.ui.signin.SignInViewModel
 import dev.huelin.watchguru.ui.theme.WatchGuruTheme
 import dev.huelin.watchguru.ui.update.UpdateGate
 import dev.huelin.watchguru.ui.update.UpdateViewModel
+import dev.huelin.watchguru.widget.HomeScreenWidgets
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -30,6 +32,7 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var appearanceStore: AppearanceStore
     @Inject lateinit var homePrefs: HomePrefs
+    @Inject lateinit var widgets: HomeScreenWidgets
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Edge to edge before setContent, so the first frame already accounts
@@ -65,6 +68,16 @@ class MainActivity : ComponentActivity() {
             val welcomeShowing = authState != AuthState.SignedIn && authState != AuthState.Checking
             val barsDark = darkTheme || welcomeShowing
 
+            // The home screen follows the session at once (#417): what a
+            // widget shows of one person must not outlast their sign-out.
+            LaunchedEffect(authState) {
+                when (authState) {
+                    AuthState.SignedIn -> widgets.signedIn()
+                    AuthState.SignedOut, is AuthState.Failed -> widgets.signedOut()
+                    else -> Unit
+                }
+            }
+
             // Again whenever that changes: by default the bar icons follow the
             // system, which leaves dark icons on a dark app when the phone is
             // light and the app was set to dark.
@@ -90,6 +103,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        widgets.appOpened()
     }
 
     private fun showComingUpIfAsked(intent: Intent?) {

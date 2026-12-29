@@ -2,54 +2,14 @@ package dev.huelin.watchguru.widget
 
 import android.content.Context
 import dagger.hilt.EntryPoint
-import dev.huelin.watchguru.data.AppearanceStore
 import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
+import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.AppearanceStore
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.TokenStore
-
-/**
- * What the widget draws.
- *
- * Three states, not a nullable list: signed out is not the same as an empty
- * library, and neither is the same as "we could not reach anything". A widget
- * that renders all three as a blank rectangle is the most common way this
- * feature is got wrong -- see the acceptance criteria on #20, which ask for a
- * prompt when signed out rather than an error.
- */
-sealed interface UpNextWidgetState {
-    data object SignedOut : UpNextWidgetState
-    data object Empty : UpNextWidgetState
-    data class Unavailable(val offline: Boolean) : UpNextWidgetState
-    data class Ready(val entries: List<UpNextWidgetEntry>) : UpNextWidgetState
-}
-
-/**
- * One row.
- *
- * A widget-shaped copy of the API model rather than the model itself: what the
- * widget needs is a handful of fields, and depending on the generated type here would
- * mean every regeneration of the client is a change to the widget's contract
- * with itself.
- */
-data class UpNextWidgetEntry(
-    val titleId: Long,
-    val episodeId: Long,
-    val title: String,
-    val episodeCode: String,
-    val episodeName: String?,
-    val watchedEpisodes: Int,
-    val airedEpisodes: Int,
-    /** The series poster and the episode's still, as TMDB URLs (#281). */
-    val posterUrl: String? = null,
-    val stillUrl: String? = null,
-) {
-    /** Watched share of the aired episodes, 0 to 1. */
-    val progress: Float
-        get() = if (airedEpisodes > 0) (watchedEpisodes.toFloat() / airedEpisodes).coerceIn(0f, 1f) else 0f
-}
 
 /**
  * The app's own singletons, reached from a widget.
@@ -66,43 +26,54 @@ interface WidgetDependencies {
     fun offline(): OfflineRepository
     fun tokens(): TokenStore
     fun appearance(): AppearanceStore
+    fun widgets(): HomeScreenWidgets
 }
 
 fun Context.widgetDependencies(): WidgetDependencies =
     EntryPointAccessors.fromApplication(applicationContext, WidgetDependencies::class.java)
 
 /**
- * Loads what the widget shows, at most [limit] rows.
+ * Reads what the Up Next widget shows, at most [limit] rows.
  *
  * Signed-in is decided by the presence of a session rather than by a 401 from
  * the server: asking first costs a request that is certain to fail, and on a
  * home screen that request happens every time the widget refreshes.
+ *
+ * A failure of any kind shows the last list there is (#417). Nothing on the
+ * home screen can be retried by hand, and the next refresh may be hours away.
  */
-suspend fun loadUpNextWidgetState(context: Context, limit: Int): UpNextWidgetState {
-    val dependencies = context.widgetDependencies()
-    if (dependencies.tokens().tokens() == null) return UpNextWidgetState.SignedOut
-
-    return when (val result = dependencies.offline().upNext(limit = limit)) {
-        is ApiResult.Success -> result.value
-            .map { entry ->
-                UpNextWidgetEntry(
-                    titleId = entry.titleId,
-                    episodeId = entry.nextEpisodeId,
-                    title = entry.primaryTitle,
-                    episodeCode = entry.nextEpisodeCode,
-                    episodeName = entry.nextEpisodeName,
-                    watchedEpisodes = entry.watchedEpisodes,
-                    airedEpisodes = entry.airedEpisodes,
-                    posterUrl = entry.posterUrl,
-                    stillUrl = entry.nextEpisodeStillUrl ?: entry.posterUrl,
-                )
-            }
-            .let { if (it.isEmpty()) UpNextWidgetState.Empty else UpNextWidgetState.Ready(it) }
-
-        ApiResult.Failure.Offline -> UpNextWidgetState.Unavailable(offline = true)
-        // Including Unauthorised: the session was refused rather than absent,
-        // and telling somebody to sign in when they are signed in and the
-        // server is unhappy sends them somewhere that will not help.
-        is ApiResult.Failure -> UpNextWidgetState.Unavailable(offline = false)
-    }
+internal suspend fun readUpNext(
+    offline: OfflineRepository,
+    tokens: TokenStore,
+    limit: Int,
+): WidgetReading<UpNextWidgetState> {
+    if (tokens.tokens() == null) return WidgetReading(UpNextWidgetState.SignedOut, fresh = true)
+    // As many as the app asks for, although fewer are drawn: the answer is
+    // also the copy the app opens on without a connection.
+    val result = offline.upNextNow()
+    if (result is ApiResult.Success) return WidgetReading(result.value.toState(limit), fresh = true)
+    // The renewal may have been refused just now, which ends the session. Any
+    // other refusal leaves them signed in, and telling them to sign in would
+    // send them somewhere that will not help.
+    if (tokens.tokens() == null) return WidgetReading(UpNextWidgetState.SignedOut, fresh = true)
+    return WidgetReading(
+        offline.keptUpNext()?.toState(limit)
+            ?: UpNextWidgetState.Unavailable(offline = result is ApiResult.Failure.Offline),
+        fresh = false,
+    )
 }
+
+private fun List<UpNextResponse>.toState(limit: Int): UpNextWidgetState =
+    if (isEmpty()) UpNextWidgetState.Empty else UpNextWidgetState.Ready(take(limit).map { it.toEntry() })
+
+private fun UpNextResponse.toEntry() = UpNextWidgetEntry(
+    titleId = titleId,
+    episodeId = nextEpisodeId,
+    title = primaryTitle,
+    episodeCode = nextEpisodeCode,
+    episodeName = nextEpisodeName,
+    watchedEpisodes = watchedEpisodes,
+    airedEpisodes = airedEpisodes,
+    posterUrl = posterUrl,
+    stillUrl = nextEpisodeStillUrl ?: posterUrl,
+)
