@@ -135,10 +135,19 @@ public class NewEpisodeNotifier {
             } else {
                 // Nothing accepted it. Give the claim back, or this episode is
                 // marked announced forever and the user never hears about it.
-                recorder.release(claimed.batch());
+                release(claimed);
             }
         }
         return sent;
+    }
+
+    /** One that cannot be given back must not cost the ones after it. */
+    private void release(Claimed claimed) {
+        try {
+            recorder.release(claimed.batch());
+        } catch (RuntimeException e) {
+            log.error("Could not give back the claim {}: its episodes count as announced", claimed.batch(), e);
+        }
     }
 
     /** What one scan sends: the devices, and what is claimed for them. */
@@ -197,20 +206,29 @@ public class NewEpisodeNotifier {
         // Over the cap nothing is claimed, so it is announced tomorrow rather
         // than lost -- as long as it is still inside the lookback window,
         // which is what that window is for.
-        List<Claimed> claimed = new ArrayList<>();
-        for (EpisodeAnnouncement announcement : due) {
-            if (claimed.size() >= remaining) {
-                break;
-            }
-            Map<String, PushMessage> messages = new HashMap<>();
+        //
+        // Every message is written before the first claim: a claim is
+        // committed at once, and nothing after it may fail unsent.
+        List<EpisodeAnnouncement> now = due.subList(0, Math.min(remaining, due.size()));
+        List<Map<String, PushMessage>> messages = new ArrayList<>();
+        for (EpisodeAnnouncement announcement : now) {
+            Map<String, PushMessage> byLanguage = new HashMap<>();
             for (DeviceToken device : registered) {
-                messages.computeIfAbsent(languageOf(device), language -> messageIn(language, announcement));
+                byLanguage.computeIfAbsent(languageOf(device), language -> messageIn(language, announcement));
             }
+            messages.add(byLanguage);
+        }
+        List<Claimed> claimed = new ArrayList<>();
+        for (int i = 0; i < now.size(); i++) {
             try {
-                claimed.add(new Claimed(recorder.claim(user, announcement.episodes()), messages));
+                claimed.add(new Claimed(recorder.claim(user, now.get(i).episodes()), messages.get(i)));
             } catch (DataIntegrityViolationException e) {
                 // Another scan claimed these first: already announced.
-                log.debug("Already announced {} to user {}", announcement.titleName(), userId);
+                log.debug("Already announced {} to user {}", now.get(i).titleName(), userId);
+            } catch (RuntimeException e) {
+                // What is claimed still goes out; the rest is due next time.
+                log.warn("Could not claim an announcement for user {}: {}", userId, e.toString());
+                break;
             }
         }
         return claimed.isEmpty() ? null : new Due(registered, claimed);

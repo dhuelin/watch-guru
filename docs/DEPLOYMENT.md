@@ -437,7 +437,7 @@ What a phone registers is its Firebase installation id. Google has retired
 registration tokens in favour of it, so `POST /me/devices` takes that as the
 token, and the app needs `firebase-messaging` 25.1.2 or later,
 `firebase_messaging_installation_id_enabled` set to `true` in its manifest, and
-`onRegistered` in place of `onNewToken`. An old registration token is refused.
+`onRegistered` in place of `onNewToken`.
 
 **Check it.** Setting a secret restarts the backend. The log then says nothing
 about a missing key, the settings answer names the platform in `reachable`, and
