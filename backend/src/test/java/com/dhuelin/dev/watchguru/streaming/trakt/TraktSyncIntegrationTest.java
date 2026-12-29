@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.trakt;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
@@ -263,6 +264,9 @@ class TraktSyncIntegrationTest {
         assertThat(result.failed()).isEqualTo(1);
         assertThat(result.problems()).hasSize(1);
         assertThat(reload(account).getLastSyncError()).contains("could not be matched");
+        // Kept with its values, so each app reads it in its own language (#540).
+        assertThat(Words.in("de", () -> reload(account).getLastSyncError()))
+                .isEqualTo(Words.sayIn("de", "sync.unmatched", 1, result.problems().getFirst()));
         // Still connected: the connection worked, the catalogue did not have it.
         assertThat(reload(account).getStatus()).isEqualTo(LinkStatus.CONNECTED);
     }

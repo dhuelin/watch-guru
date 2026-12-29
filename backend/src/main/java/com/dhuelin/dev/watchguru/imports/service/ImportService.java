@@ -209,7 +209,7 @@ public class ImportService {
                 skipped++;
             } catch (RuntimeException e) {
                 failed++;
-                problems.add(row.row().titleText() + ": " + e.getMessage());
+                problems.add(Words.say("import.row_failed", row.row().titleText()));
                 log.warn("Import row failed for user {}: {}", user.getId(), e.toString());
             }
         }

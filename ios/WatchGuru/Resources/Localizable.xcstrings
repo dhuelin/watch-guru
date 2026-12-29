@@ -15100,7 +15100,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Garde ta liste « À voir » et ta watchlist Plex identiques, dans les deux sens. À l'activation, ce qui manque de chaque côté est ajouté et rien n'est retiré. Les titres que tu regardes ou as vus ne reviennent jamais dans « À voir »."
+            "value" : "Garde votre liste « À voir » et votre watchlist Plex identiques, dans les deux sens. À l'activation, ce qui manque de chaque côté est ajouté et rien n'est retiré. Les titres que vous regardez ou avez vus ne reviennent jamais dans « À voir »."
           }
         },
         "pt-BR" : {
@@ -15135,7 +15135,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Garde ta liste « À voir » et ta watchlist Trakt identiques, dans les deux sens. À l'activation, ce qui manque de chaque côté est ajouté et rien n'est retiré. Les titres que tu regardes ou as vus ne reviennent jamais dans « À voir »."
+            "value" : "Garde votre liste « À voir » et votre watchlist Trakt identiques, dans les deux sens. À l'activation, ce qui manque de chaque côté est ajouté et rien n'est retiré. Les titres que vous regardez ou avez vus ne reviennent jamais dans « À voir »."
           }
         },
         "pt-BR" : {
@@ -17324,7 +17324,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La plus grande partie de ta watchlist Plex a disparu d'un coup, donc rien n'a encore été retiré de « À voir ». Si elle manque toujours lors d'une synchronisation ultérieure, ce sera fait."
+            "value" : "La plus grande partie de votre watchlist Plex a disparu d'un coup, donc rien n'a encore été retiré de « À voir ». Si elle manque toujours lors d'une synchronisation ultérieure, ce sera fait."
           }
         },
         "pt-BR" : {
@@ -17359,7 +17359,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La plus grande partie de ta watchlist Trakt a disparu d'un coup, donc rien n'a encore été retiré de « À voir ». Si elle manque toujours lors d'une synchronisation ultérieure, ce sera fait."
+            "value" : "La plus grande partie de votre watchlist Trakt a disparu d'un coup, donc rien n'a encore été retiré de « À voir ». Si elle manque toujours lors d'une synchronisation ultérieure, ce sera fait."
           }
         },
         "pt-BR" : {
@@ -28397,7 +28397,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Certains titres de ta watchlist Trakt sont introuvables et ont été ignorés."
+            "value" : "Certains titres de votre watchlist Trakt sont introuvables et ont été ignorés."
           }
         },
         "pt-BR" : {
@@ -36762,7 +36762,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ta watchlist Plex est pleine, donc certains titres n'ont pas pu y être ajoutés. Rien n'a été retiré de ta liste « À voir » ici."
+            "value" : "Votre watchlist Plex est pleine, donc certains titres n'ont pas pu y être ajoutés. Rien n'a été retiré de votre liste « À voir » ici."
           }
         },
         "pt-BR" : {
@@ -36797,7 +36797,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ta watchlist Trakt est pleine, donc certains titres n'ont pas pu y être ajoutés. Rien n'a été retiré de ta liste « À voir » ici."
+            "value" : "Votre watchlist Trakt est pleine, donc certains titres n'ont pas pu y être ajoutés. Rien n'a été retiré de votre liste « À voir » ici."
           }
         },
         "pt-BR" : {

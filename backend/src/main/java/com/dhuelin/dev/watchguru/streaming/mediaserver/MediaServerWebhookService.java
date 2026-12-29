@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.mediaserver;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
@@ -119,12 +120,14 @@ public class MediaServerWebhookService {
         SyncRun run = syncRuns.save(new SyncRun(account));
         ImportRow row = event.get().row();
         try {
-            return record(account, row, run);
+            // Kept, because whoever reads what this says has a language and a server has none.
+            return Words.kept(() -> record(account, row, run));
         } catch (RuntimeException e) {
-            run.fail(e.getMessage());
+            String message = Words.kept(
+                    () -> Words.say("sync.delivery.failed", adapter.displayName(), row.titleText()));
+            run.fail(message);
             syncRuns.save(run);
-            noteOnLink(account, adapter.displayName() + " sent \"" + row.titleText()
-                    + "\", and recording it failed: " + e.getMessage(), LinkStatus.ERROR);
+            noteOnLink(account, message, LinkStatus.ERROR);
             log.warn("A {} delivery failed for link {}: {}", adapter.slug(), account.getId(), e.toString());
             throw e;
         }
@@ -168,8 +171,7 @@ public class MediaServerWebhookService {
             run.setItemsImported(written ? 1 : 0);
             run.setItemsFailed(written ? 0 : 1);
             if (!written) {
-                run.setErrorMessage("Matched " + match.titleName()
-                        + ", but the episode this delivery names is not in the catalogue.");
+                run.setErrorMessage(Words.say("sync.delivery.no_episode", match.titleName()));
             }
             run.finish();
             syncRuns.save(run);

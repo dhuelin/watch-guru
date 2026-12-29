@@ -7,6 +7,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.SeasonRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncRun;
@@ -235,7 +236,10 @@ class MediaServerWebhookIntegrationTest {
             assertThat(run.getErrorMessage()).isNotBlank();
         });
         LinkedStreamingAccount link = link(service);
-        assertThat(link.getLastSyncError()).isNotBlank();
+        assertThat(link.getLastSyncError()).contains(unknown).doesNotContainPattern("\\p{Cntrl}");
+        // The matcher's reason, in the language of whoever reads it (#540).
+        assertThat(Words.in("de", link::getLastSyncError)).contains(unknown)
+                .isNotEqualTo(link.getLastSyncError()).doesNotContainPattern("\\p{Cntrl}");
         // The connection itself is fine -- it delivered. Saying otherwise would
         // send the user to re-paste a URL that works.
         assertThat(link.getStatus()).isEqualTo(LinkStatus.CONNECTED);
