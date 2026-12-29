@@ -95,7 +95,7 @@ class FcmChannel implements PushChannel {
             return resultOf(answer);
         } catch (RestClientException e) {
             log.warn("Google's push service was not reached: {}", e.getClass().getSimpleName());
-            return PushSender.Result.TEMPORARY_FAILURE;
+            return PushSender.Result.UNAVAILABLE;
         }
     }
 
@@ -163,7 +163,9 @@ class FcmChannel implements PushChannel {
         } else {
             log.warn("Google's push service could not take a message: {} {}", answer.status(), answer.code());
         }
-        return PushSender.Result.TEMPORARY_FAILURE;
+        // A 429 is the project's quota: the same for every device.
+        return answer.status() == 429 || answer.status() >= 500
+                ? PushSender.Result.UNAVAILABLE : PushSender.Result.TEMPORARY_FAILURE;
     }
 
     private synchronized String accessToken() {

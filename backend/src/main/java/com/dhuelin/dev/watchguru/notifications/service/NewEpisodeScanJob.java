@@ -14,9 +14,7 @@ import java.util.Arrays;
  * Runs the new-episode scan on a schedule.
  *
  * <p>A separate bean from {@link NewEpisodeNotifier} rather than a method on
- * it, and not for tidiness: {@code scanUser} is transactional, and a call from
- * one method of a bean to another bypasses the proxy that makes it so. The
- * loop lives here so that each user's scan actually gets its transaction.
+ * it: this is when and for whom, that is what one person hears.
  *
  * <p>Hourly. Air dates in the catalogue are dates, not times, so there is no
  * minute to be punctual to; what the schedule really decides is how soon after

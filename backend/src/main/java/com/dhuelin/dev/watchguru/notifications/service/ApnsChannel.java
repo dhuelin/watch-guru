@@ -45,6 +45,8 @@ class ApnsChannel implements PushChannel {
      * hour, and more than one new one within twenty minutes.
      */
     private static final Duration TOKEN_LIFETIME = Duration.ofMinutes(40);
+    /** And not renewed before this. */
+    private static final Duration TOKEN_MIN_AGE = Duration.ofMinutes(20);
 
     private final NotificationProperties.Apns properties;
     private final Duration expiry;
@@ -76,9 +78,8 @@ class ApnsChannel implements PushChannel {
     @Override
     public PushSender.Result send(DeviceToken device, PushMessage message) {
         Answer answer = post(device, message);
-        if ("ExpiredProviderToken".equals(answer.reason())) {
+        if ("ExpiredProviderToken".equals(answer.reason()) && renewIfOldEnough()) {
             // The machine slept, or its clock moved: once more with a new one.
-            renew();
             answer = post(device, message);
         }
         return resultOf(answer, device);
@@ -156,7 +157,9 @@ class ApnsChannel implements PushChannel {
         } else if (answer.status() != 0) {
             log.warn("Apple's push service could not take a message: {} {}", answer.status(), answer.reason());
         }
-        return PushSender.Result.TEMPORARY_FAILURE;
+        // A 429 is about one device that was told too much, not about the service.
+        return answer.status() == 0 || answer.status() >= 500
+                ? PushSender.Result.UNAVAILABLE : PushSender.Result.TEMPORARY_FAILURE;
     }
 
     private synchronized String providerToken() {
@@ -164,6 +167,20 @@ class ApnsChannel implements PushChannel {
             renew();
         }
         return providerToken;
+    }
+
+    /**
+     * Apple refuses a server that changes its token more than once in 20
+     * minutes, and a younger one it calls expired means a wrong clock here,
+     * which a new one does not mend.
+     */
+    private synchronized boolean renewIfOldEnough() {
+        if (signedAt != null && clock.instant().isBefore(signedAt.plus(TOKEN_MIN_AGE))) {
+            log.error("Apple's push service calls a new token expired: check this server's clock");
+            return false;
+        }
+        renew();
+        return true;
     }
 
     private synchronized void renew() {

@@ -4,5 +4,7 @@
 -- request to say in which language, and somebody's phone and tablet need not
 -- agree. Null is English, which is also what every device registered before
 -- this has until its next launch.
+SET LOCAL lock_timeout = '5s';
+
 ALTER TABLE device_token
     ADD COLUMN language VARCHAR(8);

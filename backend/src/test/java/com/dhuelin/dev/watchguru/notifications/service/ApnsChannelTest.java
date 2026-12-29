@@ -127,11 +127,16 @@ class ApnsChannelTest {
     @DisplayName("a token Apple calls too old is renewed, and the message sent once more")
     void renewsAnExpiredToken() {
         ApnsChannel channel = channel();
+        String expired = "{\"reason\":\"ExpiredProviderToken\"}";
         server.expect(requestTo(APPLE + "/3/device/abc123"))
-                .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON)
-                        .body("{\"reason\":\"ExpiredProviderToken\"}"));
+                .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON).body(expired));
+        server.expect(requestTo(APPLE + "/3/device/abc123"))
+                .andRespond(withStatus(HttpStatus.FORBIDDEN).contentType(MediaType.APPLICATION_JSON).body(expired));
         server.expect(requestTo(APPLE + "/3/device/abc123")).andRespond(withSuccess());
 
+        // Signed a moment ago: Apple allows no new one yet.
+        assertThat(channel.send(device, MESSAGE)).isEqualTo(PushSender.Result.TEMPORARY_FAILURE);
+        clock.move(Duration.ofMinutes(21));
         assertThat(channel.send(device, MESSAGE)).isEqualTo(PushSender.Result.DELIVERED);
         server.verify();
     }
@@ -154,7 +159,7 @@ class ApnsChannelTest {
         assertThat(answered(HttpStatus.FORBIDDEN, "{\"reason\":\"InvalidProviderToken\"}"))
                 .isEqualTo(PushSender.Result.TEMPORARY_FAILURE);
         assertThat(answered(HttpStatus.SERVICE_UNAVAILABLE, "not json"))
-                .isEqualTo(PushSender.Result.TEMPORARY_FAILURE);
+                .isEqualTo(PushSender.Result.UNAVAILABLE);
     }
 
     @Test
@@ -164,7 +169,7 @@ class ApnsChannelTest {
         server.expect(requestTo(APPLE + "/3/device/abc123")).andRespond(request -> {
             throw new IOException("connection reset");
         });
-        assertThat(channel.send(device, MESSAGE)).isEqualTo(PushSender.Result.TEMPORARY_FAILURE);
+        assertThat(channel.send(device, MESSAGE)).isEqualTo(PushSender.Result.UNAVAILABLE);
     }
 
     @Test

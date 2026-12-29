@@ -105,6 +105,8 @@ class NewEpisodeNotifierIntegrationTest {
         final List<PushMessage> sent = new ArrayList<>();
         final List<String> tokens = new ArrayList<>();
         Result nextResult = Result.DELIVERED;
+        /** What happens elsewhere while a message is on its way. */
+        Runnable meanwhile = () -> { };
         Set<DevicePlatform> reached = EnumSet.allOf(DevicePlatform.class);
 
         @Override
@@ -116,12 +118,17 @@ class NewEpisodeNotifierIntegrationTest {
         public Result send(DeviceToken device, PushMessage message) {
             sent.add(message);
             tokens.add(device.getToken());
+            meanwhile.run();
+            if (device.getToken().startsWith("broken-")) {
+                throw new IllegalStateException("one device's trouble");
+            }
             return nextResult;
         }
 
         void reset() {
             sent.clear();
             tokens.clear();
+            meanwhile = () -> { };
             nextResult = Result.DELIVERED;
             reached = EnumSet.allOf(DevicePlatform.class);
         }
@@ -457,6 +464,46 @@ class NewEpisodeNotifierIntegrationTest {
         notifier.scanUser(user.getId());
 
         assertThat(devices.findByUserId(user.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a device that is gone is asked once, not for every announcement")
+    void deadTokensAreAskedOnce() {
+        episode(series, 1, 1, today());
+        episode(followedSeries("Second Series"), 1, 1, today());
+        sender.nextResult = PushSender.Result.TOKEN_INVALID;
+
+        assertThat(notifier.scanUser(user.getId())).isZero();
+        assertThat(sender.sent).hasSize(1);
+    }
+
+    @Test
+    @DisplayName("while a message is on its way nothing of the user's is locked and no transaction is open")
+    void sendsOutsideTheTransaction() {
+        episode(series, 1, 1, today());
+        List<Boolean> open = new ArrayList<>();
+        sender.meanwhile = () -> {
+            open.add(org.springframework.transaction.support.TransactionSynchronizationManager
+                    .isActualTransactionActive());
+            jdbc.queryForList("select id from app_user where id = ? for update nowait", user.getId());
+        };
+
+        assertThat(notifier.scanUser(user.getId())).isEqualTo(1);
+        assertThat(open).containsExactly(false);
+    }
+
+    @Test
+    @DisplayName("trouble with one device neither keeps it from the others nor sends it to them twice")
+    void oneBrokenDevice() {
+        episode(series, 1, 1, today());
+        settings.register(user, "broken-" + user.getId(), DevicePlatform.ANDROID);
+
+        assertThat(notifier.scanUser(user.getId())).isEqualTo(1);
+        assertThat(sender.tokens).contains("device-" + user.getId());
+
+        sender.reset();
+        assertThat(notifier.scanUser(user.getId())).isZero();
+        assertThat(sender.sent).isEmpty();
     }
 
     @Test

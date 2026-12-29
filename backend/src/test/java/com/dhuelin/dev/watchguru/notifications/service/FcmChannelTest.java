@@ -169,7 +169,7 @@ class FcmChannelTest {
         assertThat(answered(HttpStatus.BAD_REQUEST, "{\"error\":{\"code\":400,\"status\":\"INVALID_ARGUMENT\"}}"))
                 .isEqualTo(PushSender.Result.TEMPORARY_FAILURE);
         assertThat(answered(HttpStatus.SERVICE_UNAVAILABLE, "not json"))
-                .isEqualTo(PushSender.Result.TEMPORARY_FAILURE);
+                .isEqualTo(PushSender.Result.UNAVAILABLE);
     }
 
     @Test
@@ -177,7 +177,7 @@ class FcmChannelTest {
     void noAccessToken() {
         FcmChannel channel = channel();
         server.expect(requestTo(TOKENS + "/token")).andRespond(withStatus(HttpStatus.BAD_REQUEST));
-        assertThat(channel.send(device, MESSAGE)).isEqualTo(PushSender.Result.TEMPORARY_FAILURE);
+        assertThat(channel.send(device, MESSAGE)).isEqualTo(PushSender.Result.UNAVAILABLE);
     }
 
     @Test

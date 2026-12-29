@@ -13,6 +13,15 @@ public interface PushSender {
      */
     boolean reaches(DevicePlatform platform);
 
+    /**
+     * Whether it is worth trying right now. False for a while after a push
+     * service has stopped answering, so that one outage does not cost every
+     * user of a scan its time limit; what is due then stays due.
+     */
+    default boolean available(DevicePlatform platform) {
+        return reaches(platform);
+    }
+
     Result send(DeviceToken device, PushMessage message);
 
     /**
@@ -24,7 +33,10 @@ public interface PushSender {
      */
     enum Result {
         DELIVERED,
+        /** This message did not get through; nothing is known about the next. */
         TEMPORARY_FAILURE,
+        /** The service did not answer, or says it cannot now: the same for every device. */
+        UNAVAILABLE,
         TOKEN_INVALID
     }
 }
