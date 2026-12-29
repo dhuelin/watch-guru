@@ -37155,7 +37155,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Votre modification de %@ n'a pas pu être appliquée."
+            "value" : "Votre modification concernant %@ n'a pas pu être appliquée."
           }
         },
         "pt-BR" : {

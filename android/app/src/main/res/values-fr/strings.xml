@@ -426,7 +426,7 @@
     <string name="cd_add_title_to_library">Ajouter %1$s à votre bibliothèque</string>
     <string name="title_up_next">À suivre</string>
     <string name="change_refused">Votre modification n\'a pas pu être appliquée.</string>
-    <string name="change_refused_episode">Votre modification de %1$s n\'a pas pu être appliquée.</string>
+    <string name="change_refused_episode">Votre modification concernant %1$s n\'a pas pu être appliquée.</string>
     <string name="snackbar_marked_watched">%1$s de %2$s marqué comme vu</string>
     <string name="action_undo">Annuler</string>
     <string name="snackbar_entry_deleted">%1$s supprimé de votre historique</string>

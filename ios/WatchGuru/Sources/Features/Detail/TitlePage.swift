@@ -17,6 +17,17 @@ enum TitleChange: Equatable, Sendable {
     case added
     case removed
 
+    /// One value picked out of several, where the last one picked holds.
+    enum Choice { case status, rating }
+
+    var choice: Choice? {
+        switch self {
+        case .status: .status
+        case .rating: .rating
+        default: nil
+        }
+    }
+
     /// Whether it is about the library entry, rather than the episodes.
     var changesEntry: Bool {
         switch self {

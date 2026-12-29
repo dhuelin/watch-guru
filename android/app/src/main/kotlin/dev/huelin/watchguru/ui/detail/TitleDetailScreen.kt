@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.detail
 
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -37,7 +38,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -165,7 +165,7 @@ fun TitleDetailScreen(
 
     Scaffold(
         // An open sheet covers this one, and shows the message itself.
-        snackbarHost = { if (!sheetOpen) SnackbarHost(snackbar) },
+        snackbarHost = { if (!sheetOpen) RoomySnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text((title as? UiState.Content)?.value?.primaryTitle.orEmpty()) },

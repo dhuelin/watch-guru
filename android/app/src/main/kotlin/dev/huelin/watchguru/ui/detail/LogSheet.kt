@@ -1,7 +1,7 @@
 package dev.huelin.watchguru.ui.detail
 
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -198,7 +198,7 @@ fun LogSheet(
             }
             Actions(next = logged.next, marking = marking, onDone = close, onMarkNext = onMarkNext)
         }
-        SnackbarHost(snackbar)
+        RoomySnackbarHost(snackbar)
     }
 }
 

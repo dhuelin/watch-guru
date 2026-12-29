@@ -517,6 +517,35 @@ class TitleDetailViewModelTest {
     }
 
     @Test
+    fun `one Retry for several goes in the order they were made`() = test { screen ->
+        refuses = { it.startsWith("status") }
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.ON_HOLD)
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.DROPPED)
+        advanceUntilIdle()
+        val refused = checkNotNull(screen.refused.value)
+
+        refuses = { false }
+        refused.retry()
+        advanceUntilIdle()
+        assertEquals(LibraryEntry.Status.DROPPED, status)
+    }
+
+    @Test
+    fun `Retry does not go over what was chosen instead`() = test { screen ->
+        refuses = { it.startsWith("status") }
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.DROPPED)
+        advanceUntilIdle()
+        val refused = checkNotNull(screen.refused.value)
+
+        refuses = { false }
+        screen.setStatus(TitlePageTest.ITEM, UpdateWatchlistItem.Status.ON_HOLD)
+        advanceUntilIdle()
+        refused.retry()
+        advanceUntilIdle()
+        assertEquals(LibraryEntry.Status.ON_HOLD, status)
+    }
+
+    @Test
     fun `Retry marks nothing the server has taken after all`() = test { screen ->
         refuses = { it.startsWith("mark") }
         takesItAnyway = true
@@ -622,6 +651,34 @@ class TitleDetailViewModelTest {
     }
 
     @Test
+    fun `a first read that failed half-way is made up for`() = test {
+        refuses = { it == "seasons" }
+        val screen = open()
+        advanceUntilIdle()
+        assertNull(screen.seasons.value)
+
+        refuses = { false }
+        screen.makeUpForReads()
+        advanceUntilIdle()
+        assertEquals(setOf(101L), screen.ticked)
+    }
+
+    @Test
+    fun `a read that began before the connection was back is made up for`() = test { screen ->
+        refuses = { it == "seasons" }
+        titleHeld = CompletableDeferred()
+        screen.load()
+        runCurrent()
+        // Back, with the old read still under way.
+        screen.makeUpForReads()
+        watched += 102L
+        launch { titleHeld?.complete(Unit) }
+        refuses = { call -> (call == "seasons").also { if (it) refuses = { false } } }
+        advanceUntilIdle()
+        assertEquals(setOf(101L, 102L), screen.ticked)
+    }
+
+    @Test
     fun `a title opened while the queue adds it gets its entry`() {
         status = null
         test { before ->
@@ -667,6 +724,19 @@ class TitleDetailViewModelTest {
         listOf(102L, 103L, 201L).forEach { screen.toggleEpisode(it, currentlyWatched = false) }
         runCurrent()
         held?.complete(Unit)
+        advanceUntilIdle()
+        assertEquals(before + 1, events.watches.value)
+    }
+
+    @Test
+    fun `they are told of the ticks before one that was refused, and not of that one`() = test { screen ->
+        val before = events.watches.value
+        refuses = { it == "mark 103" }
+        listOf(102L, 103L).forEach { screen.toggleEpisode(it, currentlyWatched = false) }
+        advanceUntilIdle()
+        assertEquals(before + 1, events.watches.value)
+
+        screen.toggleEpisode(103, currentlyWatched = false)
         advanceUntilIdle()
         assertEquals(before + 1, events.watches.value)
     }

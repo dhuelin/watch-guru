@@ -1,7 +1,9 @@
 package dev.huelin.watchguru.ui.detail
 
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -64,7 +66,14 @@ fun EpisodeDetailSheet(
     snackbar: SnackbarHostState,
 ) {
     val haptics = LocalHapticFeedback.current
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        // Never half open: the message of a refused mark is at its lower end.
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+    ) {
         Column(
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -148,7 +157,7 @@ fun EpisodeDetailSheet(
                 },
             )
         }
-        SnackbarHost(snackbar)
+        RoomySnackbarHost(snackbar)
     }
 }
 

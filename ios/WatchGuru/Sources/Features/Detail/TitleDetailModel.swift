@@ -99,6 +99,10 @@ final class TitleDetailModel {
     @ObservationIgnored private var owed = Read.nothing
     /// Whether the queue sent something of this title during `reading`.
     @ObservationIgnored private var overtaken = false
+    /// Whether the connection came back during `reading`.
+    @ObservationIgnored private var onceMore = false
+    /// How often a status and a rating have been accepted.
+    @ObservationIgnored private var choices: [TitleChange.Choice: Int] = [:]
 
     private enum Read: Int {
         case nothing, watched, everything
@@ -134,8 +138,12 @@ final class TitleDetailModel {
     /// Without this, a title whose reload was lost in a tunnel stayed on what
     /// the app had worked out for itself until the screen was left.
     func makeUpForReads() async {
-        guard owed != .nothing else { return }
-        await read(owed)?.value
+        if owed != .nothing {
+            await read(owed)?.value
+        } else if inHand != .nothing {
+            // Begun before the connection was back: it may still fail.
+            onceMore = true
+        }
     }
 
     /// Returns once nothing is being read any more. For tests, which have no
@@ -167,12 +175,18 @@ final class TitleDetailModel {
         inHand = now
         owed = .nothing
         overtaken = false
+        onceMore = false
         let task = Task {
             let done = said == nil ? await readFirst() : await readAgain(everything: now == .everything)
             guard !Task.isCancelled else { return }
             if !done { owed = Read.most(owed, now) }
             inHand = .nothing
-            if done, overtaken { read(.everything) }
+            if !done, onceMore {
+                read(owed)
+            } else if done, overtaken, !waits {
+                // While more waits here, the end of the queue brings it.
+                read(.everything)
+            }
         }
         reading = task
         return task
@@ -298,7 +312,9 @@ final class TitleDetailModel {
     ///   - episode: the code of the episode it is about, for the message if
     ///     it is refused.
     ///   - owes: what to read once the server has it.
-    ///   - retry: does the same again, if it is still to be done.
+    ///   - retry: does the same again, if it is still to be done. Holds the
+    ///     model, until the banner has gone: the refusal may arrive when the
+    ///     screen has been left, and its Retry has to work all the same.
     private func make(
         _ change: TitleChange,
         owes: Read,
@@ -313,6 +329,9 @@ final class TitleDetailModel {
         let still = written == .queued ? await offline.waiting() : []
         // The first, which is this one: they are settled in order.
         if let index = underway.firstIndex(of: change) { underway.remove(at: index) }
+        if let choice = change.choice {
+            if case .failed = written {} else { choices[choice, default: 0] += 1 }
+        }
         switch written {
         case .sent:
             kept.append(change)
@@ -323,7 +342,13 @@ final class TitleDetailModel {
             // Signed out meanwhile: nothing to tell whoever comes next.
             break
         case .failed:
-            undo?.refused(episode, retry: retry)
+            let choice = change.choice
+            let made = choice.flatMap { choices[$0] }
+            undo?.refused(episode) { [self] in
+                // Not over what the user has chosen instead meanwhile.
+                guard choice.flatMap({ choices[$0] }) == made else { return }
+                await retry()
+            }
         }
         show()
         if case .failed = written {} else { untold = true }
@@ -427,7 +452,7 @@ final class TitleDetailModel {
             // itself looks broken.
             notifyNewEpisodes = previous
             guard error != .unauthorised else { return }
-            undo?.refused(nil) { [weak self] in await self?.setNotifyNewEpisodes(on) }
+            undo?.refused(nil) { [self] in await setNotifyNewEpisodes(on) }
         }
     }
 
@@ -459,9 +484,9 @@ final class TitleDetailModel {
             .episode(id: episode.id, watched: watched),
             owes: .watched,
             episode: episode.code,
-            retry: { [weak self] in
-                guard let self, self.isTicked(episode.id) == episode.watched else { return }
-                await self.toggleEpisode(episode, offerCatchUp: offerCatchUp)
+            retry: { [self] in
+                guard isTicked(episode.id) == episode.watched else { return }
+                await toggleEpisode(episode, offerCatchUp: offerCatchUp)
             }
         ) {
             watched
@@ -492,7 +517,7 @@ final class TitleDetailModel {
         let written = await make(
             .upTo(episodeId: episode.id),
             owes: .watched,
-            retry: { [weak self] in await self?.markUpTo(episode) }
+            retry: { [self] in await markUpTo(episode) }
         ) {
             await offline.markWatchedUpTo(episodeId: episode.id, titleId: titleId)
         }
@@ -517,7 +542,7 @@ final class TitleDetailModel {
         let written = await make(
             .season(season.seasonNumber),
             owes: .watched,
-            retry: { [weak self] in await self?.markSeason(season) }
+            retry: { [self] in await markSeason(season) }
         ) {
             await offline.markSeasonWatched(titleId: titleId, seasonNumber: season.seasonNumber)
         }
@@ -658,7 +683,7 @@ final class TitleDetailModel {
     /// something to change that does not exist.
     func addToLibrary(_ title: TitleResponse) async {
         // Added already, and the button has not gone yet.
-        guard adding == .no else { return }
+        guard adding == .no, state.value?.library == nil else { return }
         let request = AddToWatchlist(
             providerId: title.providerId,
             titleType: AddToWatchlist.TitleType(rawValue: title.titleType.rawValue) ?? .movie
@@ -666,7 +691,7 @@ final class TitleDetailModel {
         let written = await make(
             .added,
             owes: .everything,
-            retry: { [weak self] in await self?.addToLibrary(title) }
+            retry: { [self] in await addToLibrary(title) }
         ) {
             await offline.addToLibrary(request, source: .details)
         }
@@ -703,7 +728,7 @@ final class TitleDetailModel {
         _ = await make(
             .removed,
             owes: .everything,
-            retry: { [weak self] in await self?.removeFromLibrary(itemId: itemId) }
+            retry: { [self] in await removeFromLibrary(itemId: itemId) }
         ) {
             await offline.removeFromLibrary(
                 itemId: itemId,
@@ -718,7 +743,7 @@ final class TitleDetailModel {
         _ = await make(
             change,
             owes: .everything,
-            retry: { [weak self] in await self?.updateEntry(itemId: itemId, update, showing: change) }
+            retry: { [self] in await updateEntry(itemId: itemId, update, showing: change) }
         ) {
             await offline.updateLibraryItem(itemId: itemId, update, mediaType: type, source: .details)
         }
@@ -769,9 +794,9 @@ final class TitleDetailModel {
             owes: .watched,
             episode: code,
             // This episode, not whichever is next by then.
-            retry: { [weak self] in
-                guard let self, !self.isTicked(next) else { return }
-                await self.logEpisode(next, code: code, name: name)
+            retry: { [self] in
+                guard !isTicked(next) else { return }
+                await logEpisode(next, code: code, name: name)
             }
         ) {
             await offline.markEpisodeWatched(episodeId: next, titleId: titleId, source: .details)

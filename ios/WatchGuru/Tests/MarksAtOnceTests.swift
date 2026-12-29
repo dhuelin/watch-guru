@@ -194,6 +194,37 @@ struct MarksAtOnceTests {
         #expect(undo.current?.retry != nil)
     }
 
+    @Test("Retry works after the screen has been left")
+    func retryAfterLeaving() async throws {
+        let series = SeriesOnServer()
+        var model: TitleDetailModel? = await screen(series)
+        server.answers { $0.line == StubServer.Path.mark ? .status(422) : series.answer($0) }
+        let episode = try row(102, on: #require(model))
+        await model?.toggleEpisode(episode)
+        await model?.settled()
+        model = nil
+
+        server.answers { series.answer($0) }
+        let retry = try #require(undo.current?.retry)
+        await retry()
+        #expect(series.watched == [101, 102])
+    }
+
+    @Test("Retry does not go over what was chosen instead")
+    func retryAfterAnotherChoice() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        server.answers { $0.line == SeriesOnServer.Path.update ? .status(422) : series.answer($0) }
+        await model.setStatus(itemId: SeriesOnServer.itemId, status: .dropped)
+        let retry = try #require(undo.current?.retry)
+
+        server.answers { series.answer($0) }
+        await model.setStatus(itemId: SeriesOnServer.itemId, status: .onHold)
+        await retry()
+        await model.settled()
+        #expect(model.state.value?.library?.status == .onHold)
+    }
+
     @Test("several refusals are told as one, and Retry makes them all again")
     func severalRefusals() async throws {
         let series = SeriesOnServer()

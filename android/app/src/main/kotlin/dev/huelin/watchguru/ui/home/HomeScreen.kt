@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.home
 
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.animation.core.updateTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.ExitTransition
@@ -54,7 +55,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -199,7 +199,7 @@ fun HomeScreen(
     RefusedSnackbar(refused, snackbarHostState, onTold = viewModel::refusalShown)
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { RoomySnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 // Named for what it shows rather than for the tab: "Home" says

@@ -55,6 +55,8 @@ final class UndoCenter {
     /// VoiceOver or Switch Control on it stays until dismissed or replaced,
     /// since a timed control is one those users may never reach.
     private static let shownFor: Duration = .seconds(6)
+    /// One with a Retry says more, and what it says is news.
+    private static let refusalShownFor: Duration = .seconds(10)
     /// Offers kept for shake after their banner has gone. Older ones drop.
     private static let kept = 20
 
@@ -194,7 +196,7 @@ final class UndoCenter {
         hideTask?.cancel()
         guard !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return }
         hideTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.shownFor)
+            try? await Task.sleep(for: offer.retry == nil ? Self.shownFor : Self.refusalShownFor)
             guard !Task.isCancelled else { return }
             self?.hide(offer.id)
         }

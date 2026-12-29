@@ -33,6 +33,7 @@ import java.time.LocalTime
 import java.time.ZoneId
 import javax.inject.Inject
 import kotlin.math.roundToInt
+import kotlin.reflect.KClass
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -181,6 +182,12 @@ class TitleDetailViewModel @Inject constructor(
     /** Whether the queue sent something of this title during [reading]. */
     private var overtaken = false
 
+    /** Whether the connection came back during [reading]. */
+    private var onceMore = false
+
+    /** How often a status and a rating have been accepted, by kind. */
+    private val choices = mutableMapOf<KClass<out TitleChange>, Int>()
+
     private enum class Read { NOTHING, WATCHED, EVERYTHING }
 
     init {
@@ -217,7 +224,11 @@ class TitleDetailViewModel @Inject constructor(
      * the app had worked out for itself until the screen was left.
      */
     fun makeUpForReads() {
-        if (owed != Read.NOTHING) read(owed)
+        when {
+            owed != Read.NOTHING -> read(owed)
+            // Begun before the connection was back: it may still fail.
+            inHand != Read.NOTHING -> onceMore = true
+        }
     }
 
     /**
@@ -236,10 +247,15 @@ class TitleDetailViewModel @Inject constructor(
         owed = Read.NOTHING
         reading = viewModelScope.launch {
             overtaken = false
+            onceMore = false
             val done = if (said == null) readFirst() else readAgain(now == Read.EVERYTHING)
             if (!done) owed = maxOf(owed, now)
             inHand = Read.NOTHING
-            if (done && overtaken) read(Read.EVERYTHING)
+            when {
+                !done && onceMore -> read(owed)
+                // While more waits here, the end of the queue brings it.
+                done && overtaken && !waits -> read(Read.EVERYTHING)
+            }
         }
     }
 
@@ -370,6 +386,10 @@ class TitleDetailViewModel @Inject constructor(
         val written = write()
         // The first, which is this one: they are settled in order.
         underway.remove(change)
+        val kind = change::class
+        if (written !is OfflineRepository.Written.Failed && (change is TitleChange.Status || change is TitleChange.Rating)) {
+            choices[kind] = (choices[kind] ?: 0) + 1
+        }
         when (written) {
             OfflineRepository.Written.Sent -> kept = kept + change
             OfflineRepository.Written.Queued -> {
@@ -377,7 +397,11 @@ class TitleDetailViewModel @Inject constructor(
                 // Unless the queue has been sent in the meantime.
                 waits = said?.changesIn(offline.waiting()).orEmpty().isNotEmpty()
             }
-            is OfflineRepository.Written.Failed -> refuse(Refused(episode, retry = retry))
+            is OfflineRepository.Written.Failed -> {
+                val choice = choices[kind]
+                // Not over what the user has chosen instead meanwhile.
+                refuse(Refused(episode) { if (choices[kind] == choice) retry() })
+            }
         }
         show()
         if (written !is OfflineRepository.Written.Failed) untold = true
@@ -581,7 +605,7 @@ class TitleDetailViewModel @Inject constructor(
      */
     fun addToLibrary(title: TitleResponse) {
         // Added already, and the button has not gone yet.
-        if (_adding.value != Adding.NO) return
+        if (_adding.value != Adding.NO || _title.value.contentOrNull()?.library != null) return
         val request = AddToWatchlist(
             providerId = title.providerId,
             titleType = AddToWatchlist.TitleType.valueOf(title.titleType.value),

@@ -384,7 +384,7 @@ contradicting itself.
 | Likes on what you watched (#186) | Likes | „Gefällt mir“-Angaben | Me gusta | J'aime | Curtidas |
 | Changes not yet on the server (#14) | 3 changes waiting to sync | 3 Änderungen warten auf Synchronisierung | 3 cambios pendientes de sincronizar | 3 modifications en attente de synchronisation | 3 alterações esperando sincronização |
 | Changes that were given up (#412), shown until answered with OK | 2 changes could not be applied | 2 Änderungen konnten nicht übernommen werden | 2 cambios no se pudieron aplicar | 2 modifications n'ont pas pu être appliquées | 2 alterações não puderam ser aplicadas |
-| One change the server refused (#414), with Retry | Your change to S1 E3 could not be applied. | Deine Änderung an S1 F3 konnte nicht übernommen werden. | Tu cambio en T1 E3 no se pudo aplicar. | Votre modification de S1 É3 n'a pas pu être appliquée. | Sua alteração em T1 E3 não pôde ser aplicada. |
+| One change the server refused (#414), with Retry | Your change to S1 E3 could not be applied. | Deine Änderung an S1 F3 konnte nicht übernommen werden. | Tu cambio en T1 E3 no se pudo aplicar. | Votre modification concernant S1 É3 n'a pas pu être appliquée. | Sua alteração em T1 E3 não pôde ser aplicada. |
 | Mark up to here | Mark all up to here |
 | Empty library | Nothing tracked yet. Search for a film or series to get started. |
 | Empty search | No results for "{query}". |

@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.components
 
+import androidx.compose.ui.semantics.disabled
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
@@ -170,23 +171,25 @@ fun CheckCircleButton(
         label = "content",
     )
     OutlinedIconButton(
+        // Takes the taps while it is ticked, too: a disabled button lets them
+        // through to the card under it, and a double tap opened the title.
         onClick = {
-            haptics.confirm()
-            onClick()
+            if (!ticked) {
+                haptics.confirm()
+                onClick()
+            }
         },
-        enabled = !ticked,
         modifier = modifier
             .semantics {
                 contentDescription = label
                 if (done) stateDescription = watched
+                if (ticked) disabled()
             }
             .size(48.dp),
         border = if (filled) null else BorderStroke(1.5.dp, scheme.primary.copy(alpha = 0.45f)),
         colors = IconButtonDefaults.outlinedIconButtonColors(
             containerColor = container,
             contentColor = content,
-            disabledContainerColor = container,
-            disabledContentColor = content,
         ),
     ) {
         Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.scale(scale))
