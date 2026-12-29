@@ -361,8 +361,9 @@ key.
 
 Every build keeps the `.aab` as a workflow artifact. On a release tag it is
 also put on the GitHub release for that tag as a plain file, named
-`watch-guru-<version>-<versionCode>.aab`, and uploaded to the Play track in
-`PLAY_TRACK` (default `internal`) once `PLAY_SERVICE_ACCOUNT_JSON` is set on
+`watch-guru-<version>-<versionCode>.aab`. A tag's build and a manual or
+nightly one are uploaded to the Play track in `PLAY_TRACK` (default
+`internal`) once `PLAY_SERVICE_ACCOUNT_JSON` is set on
 `android-release`. The first upload for a package has to go through the Play
 Console by hand. While the app is still a draft in Play (before its first
 review), Play takes only draft releases: set the variable
@@ -387,7 +388,9 @@ Play's internal testing track gets a build:
 A merge to `main` builds the bundle but does not upload it. A `dev` build
 talks to the live backend, so a feature that needs a new endpoint works in it
 only after the next deploy from `main`. Unlike iOS `dev` builds, nothing marks
-one as testing only: promote only a tag's build to a wider track.
+one as testing only: promote only a tag's build to a wider track. And
+`PLAY_TRACK` applies to every upload, nightly ones included: leave it on
+`internal`, or turn the nightly off before changing it.
 
 ### The Play service account, once
 
