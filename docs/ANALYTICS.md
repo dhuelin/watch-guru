@@ -227,6 +227,10 @@ Three sources, each answering something the others can't:
   see how many install but never sign in.
 - **Active accounts, 7 and 30 days** (backend): the real audience. 7 ÷ 30 is
   how sticky the app is; under about 20 % means people try it and leave.
+- **People who logged by hand, per week** (backend, `loggedByHand`): the main
+  number on the owner's dashboard (ops.huelin.dev). People with at least one
+  manual watch event made that week; syncs, imports, watchlist adds and
+  episodes ticked without a date do not count.
 - **Episodes and films marked watched per week, by how** (backend): manual marks are the
   core habit; imports and syncs show which switcher paths work.
 - **New-user funnel** (GA4: `sign_up` → `taste_setup_finished` →
@@ -251,6 +255,10 @@ Once:
    `security add-generic-password -s watch-guru-admin-stats -a "$USER" -w '<key>'`
 
 Then `tools/stats.sh` prints the summary, `tools/stats.sh --json` the JSON.
+
+The owner's dashboard (dhuelin/huelin-ops) reads the same endpoint with the same
+key every few hours and keeps three weekly counts: `loggedByHand`, `signUps` and
+`active`. Change the key in both places; keep those names, or change them there too.
 
 ### The Looker Studio report (once)
 

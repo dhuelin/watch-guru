@@ -63,8 +63,13 @@ public class UsageStats {
             Map<String, Long> syncRunsLast7DaysByStatus) {
     }
 
-    /** One ISO week (Monday, UTC). Watched counts are watch events, split by how they were made. */
-    public record Week(LocalDate weekOf, long signUps, long active, Map<String, Long> watchedByOrigin) {
+    /**
+     * One ISO week (Monday, UTC). Watched counts are watch events, split by how
+     * they were made; {@code loggedByHand} is the people behind the manual ones,
+     * counted by when they logged, not by when they watched.
+     */
+    public record Week(
+            LocalDate weekOf, long signUps, long active, long loggedByHand, Map<String, Long> watchedByOrigin) {
     }
 
     @Transactional(readOnly = true)
@@ -133,6 +138,10 @@ public class UsageStats {
                     // the last few weeks are complete; older weeks read low.
                     count("SELECT count(DISTINCT user_id) FROM refresh_token WHERE issued_at >= ? AND issued_at < ?",
                             from, to),
+                    count("""
+                            SELECT count(DISTINCT user_id) FROM watch_event
+                            WHERE origin = 'MANUAL' AND created_at >= ? AND created_at < ?
+                            """, from, to),
                     grouped("""
                             SELECT lower(origin), count(*) FROM watch_event
                             WHERE created_at >= ? AND created_at < ?
