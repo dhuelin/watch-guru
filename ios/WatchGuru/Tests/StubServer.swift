@@ -168,35 +168,28 @@ final class Gate: @unchecked Sendable {
     private var isOpen = false
     private var arrived = 0
     private var held: [CheckedContinuation<Void, Never>] = []
-    private var watchers: [(count: Int, continuation: CheckedContinuation<Void, Never>)] = []
 
     /// Returns once the gate is open.
     func pass() async {
         await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let resumed: [CheckedContinuation<Void, Never>] = lock.withLock {
+            let through: Bool = lock.withLock {
                 arrived += 1
-                var resumed = watchers.filter { $0.count <= arrived }.map { $0.continuation }
-                watchers.removeAll { $0.count <= arrived }
-                if isOpen {
-                    resumed.append(continuation)
-                } else {
-                    held.append(continuation)
-                }
-                return resumed
+                if !isOpen { held.append(continuation) }
+                return isOpen
             }
-            resumed.forEach { $0.resume() }
+            if through { continuation.resume() }
         }
     }
 
     /// Returns once `count` have come to the gate, open or shut.
+    ///
+    /// Looks again and again rather than wait to be called: a request that
+    /// never comes must end the test at its time limit, and a test that waits
+    /// for a call cannot be ended. One of those held a whole run until the
+    /// machine was taken away, with nothing in the log to say which it was.
     func reached(_ count: Int = 1) async {
-        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
-            let already: Bool = lock.withLock {
-                if arrived >= count { return true }
-                watchers.append((count: count, continuation: continuation))
-                return false
-            }
-            if already { continuation.resume() }
+        while lock.withLock({ arrived < count }) {
+            do { try await Task.sleep(for: .milliseconds(2)) } catch { return }
         }
     }
 
