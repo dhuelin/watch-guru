@@ -136,6 +136,12 @@ class OfflineRepository(
      */
     val lost: StateFlow<Int> = _lost.asStateFlow()
 
+    /**
+     * The changes that wait, oldest first, for a screen that shows them
+     * before the server does (#413).
+     */
+    fun waiting(): List<PendingMutation> = queue.pending()
+
     /** The user has been told. */
     fun lostShown() {
         queue.lostShown()
@@ -157,6 +163,9 @@ class OfflineRepository(
         status: WatchlistControllerApi.StatusListWatchlist? = null,
     ): ApiResult<List<WatchlistItemResponse>> {
         val started = generation
+        // Read before the list as well: a change sent while the pages were on
+        // their way is in the queue no more, and perhaps not in the list.
+        val waiting = queue.pending()
         val result = everyPage(LIBRARY_PAGE_SIZE, LIBRARY_MAX_PAGES, WatchlistItemResponse::id) { page ->
             network.library(status, page, LIBRARY_PAGE_SIZE)
         }
@@ -169,13 +178,43 @@ class OfflineRepository(
                     keep(started, SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()), result.value)
                 }
             }
-            return result
+            return ApiResult.Success(withWaiting(result.value, waiting, status))
         }
         if (result is ApiResult.Failure.Offline && status == null) {
             withContext(io) { cached(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) }
-                ?.let { return ApiResult.Success(it) }
+                ?.let { return ApiResult.Success(withWaiting(it, waiting, status)) }
         }
         return result
+    }
+
+    /**
+     * The library with the changes that wait already in it (#413): without
+     * them a title removed on the train was back on the next visit to the
+     * Library, and a status set there had gone back.
+     *
+     * Only what the user changed about an entry. How far they are through a
+     * series is counted by the server and follows once it has the marks.
+     */
+    private fun withWaiting(
+        items: List<WatchlistItemResponse>,
+        before: List<PendingMutation>,
+        filter: WatchlistControllerApi.StatusListWatchlist?,
+    ): List<WatchlistItemResponse> {
+        val waiting = (before + queue.pending()).distinct()
+        if (waiting.isEmpty()) return items
+        val removed = waiting.filterIsInstance<PendingMutation.RemoveFromLibrary>().mapTo(HashSet()) { it.itemId }
+        val updates = waiting.filterIsInstance<PendingMutation.UpdateLibraryItem>().groupBy { it.itemId }
+        return items.filterNot { it.id in removed }.mapNotNull { item ->
+            val changed = updates[item.id].orEmpty().fold(item) { entry, update ->
+                entry.copy(
+                    status = update.status
+                        ?.let { name -> WatchlistItemResponse.Status.entries.firstOrNull { it.name == name } }
+                        ?: entry.status,
+                    userRating = if (update.clearRating == true) null else update.rating?.toBigDecimal() ?: entry.userRating,
+                )
+            }
+            changed.takeIf { filter == null || filter.value == it.status.value }
+        }
     }
 
     suspend fun upNext(limit: Int = 20): ApiResult<List<UpNextResponse>> {

@@ -23,8 +23,12 @@ final class UndoCenter {
         let message: String
         /// False for a note: no button, nothing to take back.
         var undoable = true
-        /// The note that an undo failed, drawn as an error.
+        /// A note that something did not work, drawn as an error.
         var isError = false
+        /// Does again what was refused; nil for no such button.
+        var retry: (@MainActor () async -> Void)?
+        /// What was refused, to tell a second refusal of it from another.
+        var about: String?
 
         static func == (a: Offer, b: Offer) -> Bool { a.id == b.id }
     }
@@ -51,6 +55,8 @@ final class UndoCenter {
     /// VoiceOver or Switch Control on it stays until dismissed or replaced,
     /// since a timed control is one those users may never reach.
     private static let shownFor: Duration = .seconds(6)
+    /// One with a Retry says more, and what it says is news.
+    private static let refusalShownFor: Duration = .seconds(10)
     /// Offers kept for shake after their banner has gone. Older ones drop.
     private static let kept = 20
 
@@ -72,10 +78,15 @@ final class UndoCenter {
             undoManager.setActionName(String(localized: "Mark watched"))
             registered.append(id)
         }
-        AccessibilityNotification.Announcement(
-            String(localized: "\(message). Undo is available.")
-        ).post()
-        show(offer)
+        // Not over a refusal: in a run of ticks the next one to be accepted
+        // would take away the word about the one that was not, and its Retry
+        // (#414). Shake still undoes this one.
+        if current?.retry == nil {
+            AccessibilityNotification.Announcement(
+                String(localized: "\(message). Undo is available.")
+            ).post()
+            show(offer)
+        }
         trim()
     }
 
@@ -85,6 +96,49 @@ final class UndoCenter {
     func notify(_ message: String) {
         AccessibilityNotification.Announcement(message).post()
         show(Offer(message: message, undoable: false))
+    }
+
+    /// Says that the server would not take a change (#414), and offers to
+    /// make it again. The screen has gone back to what it was, which without
+    /// a word looks like a tap that never happened.
+    ///
+    /// While another refusal is still on screen the two become one, about
+    /// both: a second message in place of the first would hide that change,
+    /// and its Retry with it.
+    ///
+    /// - Parameters:
+    ///   - code: the one episode it was about, or nil.
+    ///   - title: its series, on a screen that shows several.
+    ///   - retry: makes the change again, if it is still to be made.
+    func refused(_ code: String?, of title: String = "", retry: @escaping @MainActor () async -> Void) {
+        var code = code
+        var again = retry
+        if let earlier = current, let first = earlier.retry {
+            if earlier.about != UndoMessages.refused(code, of: title) { code = nil }
+            again = {
+                // Both now, in the order they were made; neither waits for
+                // the server to answer the other.
+                let one = Task { await first() }
+                let two = Task { await retry() }
+                await one.value
+                await two.value
+            }
+        }
+        var spoken = AttributedString(String(
+            localized: "\(UndoMessages.refused(code, of: title, spoken: true)) You can try again."))
+        // VoiceOver is still reading the button that was pressed.
+        spoken.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(spoken).post()
+        UINotificationFeedbackGenerator().notificationOccurred(.error)
+        let message = UndoMessages.refused(code, of: title)
+        show(Offer(message: message, undoable: false, isError: true, retry: again, about: message))
+    }
+
+    /// The banner's Retry.
+    func retryFromBanner(_ offer: Offer) {
+        hide(offer.id)
+        guard let retry = offer.retry else { return }
+        Task { await retry() }
     }
 
     /// The banner's Undo: through the undo manager when this is its newest
@@ -142,7 +196,7 @@ final class UndoCenter {
         hideTask?.cancel()
         guard !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return }
         hideTask = Task { [weak self] in
-            try? await Task.sleep(for: Self.shownFor)
+            try? await Task.sleep(for: offer.retry == nil ? Self.shownFor : Self.refusalShownFor)
             guard !Task.isCancelled else { return }
             self?.hide(offer.id)
         }
@@ -191,37 +245,56 @@ private struct UndoBanner: View {
     let offer: UndoCenter.Offer
     let center: UndoCenter
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The banner on one line, or as tall as its words need (#414): what
+    /// went wrong has to be readable to the end, in German and at the
+    /// largest text size too.
     var body: some View {
-        HStack(spacing: 12) {
-            Image(systemName: offer.isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
-                .foregroundStyle(offer.isError ? Color.negative : Color.accentColor)
-                .accessibilityHidden(true)
-            Text(offer.message)
-                .font(.subheadline)
-                .lineLimit(2)
-                .frame(maxWidth: .infinity, alignment: .leading)
-            if offer.undoable {
-                Button("Undo") { center.undoFromBanner(offer.id) }
-                    .font(.subheadline.weight(.semibold))
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            } else {
-                Button {
-                    center.hide(offer.id)
-                } label: {
-                    Image(systemName: "xmark")
-                        .frame(minWidth: 44, minHeight: 44)
-                        .contentShape(Rectangle())
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 0) {
+                    words(lines: nil)
+                        .padding(.top, 10)
+                        .padding(.trailing, 8)
+                    HStack(spacing: 12) {
+                        action
+                        Spacer(minLength: 0)
+                        dismiss
+                    }
                 }
-                .foregroundStyle(.secondary)
-                .accessibilityLabel("Dismiss")
+            } else if offer.isError {
+                ViewThatFits(in: .horizontal) {
+                    HStack(spacing: 12) {
+                        icon
+                        words(lines: nil)
+                        action
+                        dismiss
+                    }
+                    HStack(alignment: .top, spacing: 12) {
+                        icon.frame(minHeight: 44)
+                        VStack(alignment: .leading, spacing: 0) {
+                            words(lines: nil).frame(minHeight: 44)
+                            action
+                        }
+                        dismiss
+                    }
+                }
+            } else {
+                HStack(spacing: 12) {
+                    icon
+                    words(lines: 2)
+                    action
+                    dismiss
+                }
             }
         }
         .padding(.leading, 16)
         .padding(.trailing, 8)
         .padding(.vertical, 4)
         .frame(minHeight: 52)
-        .floatingGlass(in: Capsule(), fallbackShadow: 12)
+        // A capsule while it is one line high, and no egg when it is more.
+        .floatingGlass(in: RoundedRectangle(cornerRadius: 26, style: .continuous), fallbackShadow: 12)
         .accessibilityElement(children: .contain)
         // VoiceOver's scrub gesture and a named action, since the swipe
         // below is not something VoiceOver can perform.
@@ -233,6 +306,53 @@ private struct UndoBanner: View {
                 if value.translation.height > 20 { center.hide(offer.id) }
             }
         )
+    }
+
+    private var icon: some View {
+        Image(systemName: offer.isError ? "exclamationmark.circle.fill" : "checkmark.circle.fill")
+            .foregroundStyle(offer.isError ? Color.negative : Color.accentColor)
+            .accessibilityHidden(true)
+    }
+
+    private func words(lines: Int?) -> some View {
+        Text(offer.message)
+            .font(.subheadline)
+            .lineLimit(lines)
+            .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    /// Undo or Retry, or nothing for a note.
+    @ViewBuilder private var action: some View {
+        if offer.undoable {
+            Button("Undo") { center.undoFromBanner(offer.id) }
+                .modifier(BannerAction())
+        } else if offer.retry != nil {
+            Button("Retry") { center.retryFromBanner(offer) }
+                .modifier(BannerAction())
+        }
+    }
+
+    @ViewBuilder private var dismiss: some View {
+        if !offer.undoable {
+            Button {
+                center.hide(offer.id)
+            } label: {
+                Image(systemName: "xmark")
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .foregroundStyle(.secondary)
+            .accessibilityLabel("Dismiss")
+        }
+    }
+}
+
+private struct BannerAction: ViewModifier {
+    func body(content: Content) -> some View {
+        content
+            .font(.subheadline.weight(.semibold))
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -252,5 +372,16 @@ enum UndoMessages {
         title.isEmpty
             ? String(localized: "Marked \(count) episodes watched")
             : String(localized: "Marked \(count) episodes of \(title) watched")
+    }
+
+    /// "Your change to S2 E3 could not be applied.", with the series on a
+    /// screen that shows several, or without an episode "Your change could
+    /// not be applied." Applied, not saved: a change that waits for a
+    /// connection is called saved (docs/DESIGN.md, "Changes made offline").
+    static func refused(_ code: String?, of title: String = "", spoken: Bool = false) -> String {
+        guard let code else { return String(localized: "Your change could not be applied.") }
+        let place = spoken ? EpisodePlace.spoken(code) : EpisodePlace.short(code)
+        let what = title.isEmpty ? place : "\(title) · \(place)"
+        return String(localized: "Your change to \(what) could not be applied.")
     }
 }

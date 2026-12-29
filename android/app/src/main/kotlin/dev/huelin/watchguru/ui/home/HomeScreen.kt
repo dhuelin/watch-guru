@@ -1,6 +1,13 @@
 package dev.huelin.watchguru.ui.home
 
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
+import androidx.compose.animation.core.updateTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.ExitTransition
 import android.content.res.Resources
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -33,6 +40,7 @@ import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.selected
 import dev.huelin.watchguru.data.ComingUpLayout
@@ -44,7 +52,6 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
@@ -85,6 +92,7 @@ import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
+import dev.huelin.watchguru.ui.components.RefusedSnackbar
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
@@ -94,6 +102,7 @@ import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.markAction
+import dev.huelin.watchguru.ui.components.refuse
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.card
@@ -125,6 +134,7 @@ fun HomeScreen(
     val filling by viewModel.filling.collectAsStateWithLifecycle()
     val lastMarked by viewModel.lastMarked.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
+    val refused by viewModel.refused.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
     val lifecycleOwner = LocalLifecycleOwner.current
 
@@ -166,7 +176,8 @@ fun HomeScreen(
         val result = snackbarHostState.showSnackbar(
             message = markedText,
             actionLabel = undoLabel,
-            duration = SnackbarDuration.Short,
+            // Up Next is where accidental marks happen: time to notice one.
+            duration = SnackbarDuration.Long,
         )
         when (result) {
             SnackbarResult.ActionPerformed -> viewModel.undoLastMark()
@@ -174,13 +185,18 @@ fun HomeScreen(
         }
     }
 
+    val haptics = LocalHapticFeedback.current
     val failureText = failure?.let { failureMessage(it) }
     LaunchedEffect(failure) {
         if (failureText != null) {
+            haptics.refuse()
+            // Not after the undo of the mark before it has had its time.
+            snackbarHostState.currentSnackbarData?.dismiss()
             snackbarHostState.showSnackbar(failureText)
             viewModel.dismissFailure()
         }
     }
+    RefusedSnackbar(refused, snackbarHostState, onTold = viewModel::refusalShown)
 
     // Here rather than in the empty screen that offers it: the first rows of
     // an import put cards on Up Next, and would take the dialog away with the
@@ -196,7 +212,7 @@ fun HomeScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { RoomySnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 // Named for what it shows rather than for the tab: "Home" says
@@ -353,6 +369,9 @@ private fun LayoutMenu(layout: ComingUpLayout, onSelect: (ComingUpLayout) -> Uni
 /** How many series get a large card: enough to swipe through, few enough that the queue is in reach. */
 private const val HERO_COUNT = 5
 
+/** Slow enough to see one episode make way for the next. */
+private const val EPISODE_FADE_MILLIS = 350
+
 /** How often an open Up Next re-reads itself, to pick up server-side syncs. */
 private const val QUIET_REFRESH_MILLIS = 120_000L
 
@@ -406,10 +425,11 @@ private fun UpNextShelves(
                     items(hero, key = { it.titleId }) { entry ->
                         UpNextHeroCard(
                             entry = entry,
-                            busy = entry.titleId in marking,
+                            done = entry.nextEpisodeId in marking,
                             onOpen = { onOpen(entry) },
                             onMarkWatched = { onMarkWatched(entry, UsageEvent.EpisodeSource.UP_NEXT) },
-                            modifier = Modifier.width(cardWidth),
+                            // A finished series leaves where it can be seen.
+                            modifier = Modifier.animateItem().width(cardWidth),
                         )
                     }
                 }
@@ -425,12 +445,13 @@ private fun UpNextShelves(
             itemsIndexed(queue, key = { _, entry -> entry.titleId }) { index, entry ->
                 UpNextQueueRow(
                     entry = entry,
-                    busy = entry.titleId in marking,
+                    done = entry.nextEpisodeId in marking,
                     first = index == 0,
                     last = index == queue.lastIndex,
                     onOpen = { onOpen(entry) },
                     onMarkWatched = { onMarkWatched(entry, UsageEvent.EpisodeSource.UP_NEXT) },
                     onSwiped = { onMarkWatched(entry, UsageEvent.EpisodeSource.SWIPE) },
+                    modifier = Modifier.animateItem(),
                 )
             }
         }
@@ -445,74 +466,32 @@ private fun UpNextShelves(
 @Composable
 private fun UpNextHeroCard(
     entry: UpNextResponse,
-    busy: Boolean,
+    done: Boolean,
     onOpen: () -> Unit,
     onMarkWatched: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val markLabel = stringResource(R.string.cd_mark_next_episode, EpisodePlace.spoken(entry.nextEpisodeCode, LocalResources.current), entry.primaryTitle)
-    val episodeName = entry.nextEpisodeName
+    val watched = entry.watchedWith(done)
     RowCard(
         onClick = onOpen,
-        modifier = modifier.markAction(enabled = !busy, label = markLabel, onAction = onMarkWatched),
+        modifier = modifier.markAction(enabled = !done, label = markLabel, onAction = onMarkWatched),
     ) {
         Box {
-            Still(url = entry.nextEpisodeStillUrl, fallbackUrl = entry.posterUrl, title = entry.primaryTitle)
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0.35f to Color.Transparent,
-                            1f to Color.Black.copy(alpha = 0.85f),
-                        ),
-                    ),
-            )
-            Text(
-                text = EpisodePlace.short(entry.nextEpisodeCode, LocalResources.current),
-                style = MaterialTheme.typography.labelMedium,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    // Said once, in the episode name line, not twice. With no
-                    // name there is no such line, so the badge says it.
-                    .then(if (episodeName != null) Modifier.clearAndSetSemantics {} else Modifier)
-                    .padding(12.dp)
-                    .clip(RoundedCornerShape(8.dp))
-                    .background(Color.Black.copy(alpha = 0.55f))
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-            )
-            Column(
-                modifier = Modifier
-                    .align(Alignment.BottomStart)
-                    .padding(start = 14.dp, end = 72.dp, bottom = 14.dp),
-            ) {
-                Text(
-                    text = entry.primaryTitle,
-                    style = MaterialTheme.typography.titleLarge,
-                    fontWeight = FontWeight.Bold,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                // The code is on the badge in the corner, so this line only
-                // names the episode; TalkBack still hears code and name.
-                if (episodeName != null) {
-                    val episodeLine = queueEpisodeLine(entry, LocalResources.current, spoken = true)
-                    Text(
-                        text = episodeName,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = Color.White.copy(alpha = 0.85f),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.semantics { contentDescription = episodeLine },
-                    )
-                }
-            }
+            // The next episode fades in over the last one, so the change is
+            // seen: the same series on a card that merely blinked read as
+            // nothing having happened (#414).
+            val episode = updateTransition(entry, label = "next episode")
+            episode.AnimatedContent(
+                contentKey = { it.nextEpisodeId },
+                transitionSpec = {
+                    fadeIn(tween(EPISODE_FADE_MILLIS)) togetherWith ExitTransition.KeepUntilTransitionsFinished
+                },
+            ) { shown -> HeroEpisode(shown) }
             CheckCircleButton(
                 filled = true,
-                busy = busy,
+                done = done,
+                leaving = episode.currentState.nextEpisodeId != episode.targetState.nextEpisodeId,
                 label = markLabel,
                 onClick = onMarkWatched,
                 modifier = Modifier
@@ -524,16 +503,81 @@ private fun UpNextHeroCard(
             val progressLabel = pluralStringResource(
                 R.plurals.cd_progress,
                 entry.airedEpisodes,
-                entry.watchedEpisodes,
+                watched,
                 entry.airedEpisodes,
             )
             ProgressStrip(
-                fraction = entry.watchedEpisodes.toFloat() / entry.airedEpisodes,
+                fraction = watched.toFloat() / entry.airedEpisodes,
                 modifier = Modifier.semantics { contentDescription = progressLabel },
             )
         }
     }
 }
+
+/** What the large card says about its episode: the still, its place, its name. */
+@Composable
+private fun HeroEpisode(entry: UpNextResponse) {
+    val episodeName = entry.nextEpisodeName
+    Box {
+        Still(url = entry.nextEpisodeStillUrl, fallbackUrl = entry.posterUrl, title = entry.primaryTitle)
+        Box(
+            modifier = Modifier
+                .matchParentSize()
+                .background(
+                    Brush.verticalGradient(
+                        0.35f to Color.Transparent,
+                        1f to Color.Black.copy(alpha = 0.85f),
+                    ),
+                ),
+        )
+        Text(
+            text = EpisodePlace.short(entry.nextEpisodeCode, LocalResources.current),
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.Bold,
+            color = Color.White,
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                // Said once, in the episode name line, not twice. With no
+                // name there is no such line, so the badge says it.
+                .then(if (episodeName != null) Modifier.clearAndSetSemantics {} else Modifier)
+                .padding(12.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color.Black.copy(alpha = 0.55f))
+                .padding(horizontal = 8.dp, vertical = 4.dp),
+        )
+        Column(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .padding(start = 14.dp, end = 72.dp, bottom = 14.dp),
+        ) {
+            Text(
+                text = entry.primaryTitle,
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            // The code is on the badge in the corner, so this line only
+            // names the episode; TalkBack still hears code and name.
+            if (episodeName != null) {
+                val episodeLine = queueEpisodeLine(entry, LocalResources.current, spoken = true)
+                Text(
+                    text = episodeName,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = Color.White.copy(alpha = 0.85f),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.semantics { contentDescription = episodeLine },
+                )
+            }
+        }
+    }
+}
+
+/** How many are watched, with the one just marked already among them. */
+private fun UpNextResponse.watchedWith(done: Boolean): Int =
+    if (done) minOf(watchedEpisodes + 1, airedEpisodes) else watchedEpisodes
 
 /**
  * One series in the queue under the cards: a small poster, the episode, how
@@ -543,13 +587,15 @@ private fun UpNextHeroCard(
 @Composable
 private fun UpNextQueueRow(
     entry: UpNextResponse,
-    busy: Boolean,
+    done: Boolean,
     first: Boolean,
     last: Boolean,
     onOpen: () -> Unit,
     onMarkWatched: () -> Unit,
     onSwiped: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val watched = entry.watchedWith(done)
     val markLabel = stringResource(R.string.cd_mark_next_episode, EpisodePlace.spoken(entry.nextEpisodeCode, LocalResources.current), entry.primaryTitle)
     val corner = 18.dp
     val shape = RoundedCornerShape(
@@ -561,10 +607,10 @@ private fun UpNextQueueRow(
     // A swipe from the start edge marks the episode too, through the same
     // call as the button, so it gets the same undo snackbar.
     SwipeToMark(
-        enabled = !busy,
+        enabled = !done,
         onSwipe = onSwiped,
         shape = shape,
-        modifier = Modifier.padding(horizontal = 16.dp),
+        modifier = modifier.padding(horizontal = 16.dp),
     ) {
         Column(
             modifier = Modifier
@@ -572,7 +618,7 @@ private fun UpNextQueueRow(
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.card)
                 .clickable(onClick = onOpen)
-                .markAction(enabled = !busy, label = markLabel, onAction = onMarkWatched),
+                .markAction(enabled = !done, label = markLabel, onAction = onMarkWatched),
         ) {
             Row(
                 modifier = Modifier
@@ -604,12 +650,12 @@ private fun UpNextQueueRow(
                     val progressLabel = pluralStringResource(
                         R.plurals.cd_progress,
                         entry.airedEpisodes,
-                        entry.watchedEpisodes,
+                        watched,
                         entry.airedEpisodes,
                     )
                     val hasProgress = entry.airedEpisodes > 0
                     LinearProgressIndicator(
-                        progress = { if (hasProgress) entry.watchedEpisodes.toFloat() / entry.airedEpisodes else 0f },
+                        progress = { if (hasProgress) watched.toFloat() / entry.airedEpisodes else 0f },
                         modifier = Modifier
                             .fillMaxWidth()
                             .padding(top = 8.dp)
@@ -623,7 +669,7 @@ private fun UpNextQueueRow(
 
                 CheckCircleButton(
                     filled = false,
-                    busy = busy,
+                    done = done,
                     label = markLabel,
                     onClick = onMarkWatched,
                 )
