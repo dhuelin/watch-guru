@@ -73,7 +73,7 @@ fun QuizListScreen(
     val canWrite by viewModel.canWrite.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val level by viewModel.level.collectAsStateWithLifecycle()
-    ReloadOnReturn(viewModel::load)
+    ReloadOnReturn(viewModel::returned)
     val titleId = viewModel.titleId
 
     Scaffold(

@@ -60,6 +60,8 @@ class FriendsViewModel @Inject constructor(
     private val _feed = MutableStateFlow<UiState<List<FeedItemResponse>>>(UiState.Loading)
     val feed: StateFlow<UiState<List<FeedItemResponse>>> = _feed.asStateFlow()
     private var feedNext: String? = null
+    /** Pages of the feed on screen. */
+    private var feedPages = 0
     /** Bumped by every fresh load, so a page that arrives after one is dropped rather than appended. */
     private var feedGeneration = 0
 
@@ -104,22 +106,34 @@ class FriendsViewModel @Inject constructor(
         viewModelScope.launch { social.peopleChanges.drop(1).collect { load() } }
     }
 
-    fun load() {
+    fun load() = reload(returning = false)
+
+    /**
+     * Back on screen. Somebody who read past the first page keeps their place:
+     * a fresh first page would take the rows away under them. A pull starts over.
+     */
+    fun returned() = reload(returning = true)
+
+    private fun reload(returning: Boolean) {
         // A title added here may have been removed elsewhere since.
         _wanted.update { wanted -> wanted.filterValues { it == WantState.ADDING } }
         _loads.update { it + 1 }
         viewModelScope.launch {
             try {
-                val current = _status.value
-                if (current is UiState.Content) _status.value = UiState.Refreshing(current.value)
+                _status.value.contentOrNull()?.let { _status.value = UiState.Refreshing(it) }
                 _status.value = when (val result = social.status()) {
                     is ApiResult.Success -> UiState.Content(result.value)
-                    // Keep what is on screen when a background refresh fails.
-                    is ApiResult.Failure -> if (current is UiState.Content) current else UiState.Error(result)
+                    // Keep what is on screen when a background refresh fails,
+                    // also when another load is still under way.
+                    is ApiResult.Failure ->
+                        _status.value.contentOrNull()?.let { UiState.Content(it) } ?: UiState.Error(result)
                 }
                 val own = _status.value.contentOrNull()?.profile
+                // Left Friends: a profile made later starts with a fresh feed.
+                if (own == null) feedPages = 0
                 if (own != null && !own.hidden && own.guidelinesAccepted) {
-                    loadFeed()
+                    val keepFeed = returning && (feedPages > 1 || _feedMore.value == FeedMore.LOADING)
+                    if (!keepFeed) loadFeed()
                     loadNewestRecommendation(own.unseenRecommendations)
                 }
             } finally {
@@ -227,6 +241,7 @@ class FriendsViewModel @Inject constructor(
         when (result) {
             is ApiResult.Success -> {
                 feedNext = result.value.next
+                feedPages = 1
                 _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
                 // The fresh page knows the likes that were settled before it
                 // was asked for; any tap since, or still on its way, stays ahead.
@@ -259,6 +274,7 @@ class FriendsViewModel @Inject constructor(
             val shown = (_feed.value as? UiState.Content)?.value
             if (result is ApiResult.Success && shown != null) {
                 feedNext = result.value.next
+                feedPages++
                 _feed.value = UiState.Content(shown + result.value.items)
                 _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
             } else {

@@ -50,6 +50,9 @@ class QuizListViewModel @Inject constructor(
     private var nextPage = 0
     private var exhausted = false
     private var loadingMore = false
+
+    /** The end of the list came into view while it was read again: the next page is asked for after. */
+    private var moreWanted = false
     private var generation = 0
 
     /** A pull to refresh in flight, with the rows still on screen (#343). */
@@ -77,29 +80,56 @@ class QuizListViewModel @Inject constructor(
     /** The order asked of the server: the server's own for the list of all quizzes. */
     private val sortParam get() = if (titleId == null) null else _sort.value
 
-    /** Loads the first page again; what is shown stays until it is there, so a score taken meanwhile appears. */
-    fun load() {
+    /** Loads the first page again; what is shown stays until it is there. */
+    fun load() = read(pages = 1)
+
+    /**
+     * Back on the list: every page shown is read again, so the place in it is
+     * kept and a score taken meanwhile appears.
+     */
+    fun returned() = read(pages = nextPage.coerceAtLeast(1))
+
+    private fun read(pages: Int) {
         val gen = ++generation
-        nextPage = 0
-        exhausted = false
+        // A page on its way to rows still shown is dropped here, and asked for again after.
+        moreWanted = loadingMore && _items.value is UiState.Content
         loadingMore = false
         if (_items.value is UiState.Error) _items.value = UiState.Loading
         _refreshing.value = _items.value is UiState.Content || _items.value is UiState.Empty
         viewModelScope.launch {
-            val result = social.quizzes(titleId, 0, sortParam, _level.value)
-            if (gen != generation) return@launch
-            _refreshing.value = false
-            when (result) {
-                is ApiResult.Success -> {
-                    nextPage = 1
-                    exhausted = result.value.size < QUIZ_PAGE_SIZE
-                    _items.value = if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
+            // By id: a row that moves between two pages meanwhile is there once.
+            val rows = LinkedHashMap<Long, QuizSummaryResponse>()
+            var page = 0
+            var last = false
+            var failure: ApiResult.Failure? = null
+            while (page < pages && !last && failure == null) {
+                val result = social.quizzes(titleId, page, sortParam, _level.value)
+                if (gen != generation) return@launch
+                when (result) {
+                    is ApiResult.Success -> {
+                        result.value.forEach { rows[it.id] = it }
+                        last = result.value.size < QUIZ_PAGE_SIZE
+                        page++
+                    }
+                    is ApiResult.Failure -> failure = result
                 }
-                is ApiResult.Failure -> if (_items.value !is UiState.Content) _items.value = UiState.Error(result)
             }
+            _refreshing.value = false
+            val failed = failure
+            if (failed != null) {
+                // Rows already shown stay, and so does where their next page starts.
+                if (_items.value !is UiState.Content) _items.value = UiState.Error(failed)
+                return@launch
+            }
+            nextPage = page
+            exhausted = last
+            _items.value = if (rows.isEmpty()) UiState.Empty else UiState.Content(rows.values.toList())
+            if (moreWanted) loadMore()
         }
         viewModelScope.launch {
-            val own = (social.recentStatus() as? ApiResult.Success)?.value?.profile
+            // Not known just now: the button stays as it was.
+            val status = social.recentStatus() as? ApiResult.Success ?: return@launch
+            val own = status.value.profile
             // Not for "only me": nobody else could see the quiz.
             _canWrite.value = own != null && own.guidelinesAccepted && !own.hidden &&
                 own.visibility != dev.huelin.watchguru.api.models.Visibility.ONLY_ME
@@ -108,8 +138,13 @@ class QuizListViewModel @Inject constructor(
 
     fun loadMore() {
         val shown = (_items.value as? UiState.Content)?.value ?: return
-        // Not while the first page loads again: its answer resets the paging.
-        if (exhausted || loadingMore || _refreshing.value) return
+        // Not while the list is read again: its answer resets the paging.
+        if (_refreshing.value) {
+            moreWanted = true
+            return
+        }
+        if (exhausted || loadingMore) return
+        moreWanted = false
         loadingMore = true
         val gen = generation
         viewModelScope.launch {

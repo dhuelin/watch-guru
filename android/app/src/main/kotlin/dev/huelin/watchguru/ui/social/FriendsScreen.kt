@@ -128,7 +128,7 @@ fun FriendsScreen(
     val snackbarHostState = remember { SnackbarHostState() }
     val uriHandler = LocalUriHandler.current
 
-    ReloadOnReturn(viewModel::load)
+    ReloadOnReturn(viewModel::returned)
 
     val failureText = actionFailure?.let { socialFailureMessage(it) }
     LaunchedEffect(failureText) {
