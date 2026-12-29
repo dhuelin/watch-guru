@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 
@@ -52,9 +53,7 @@ final class LetterboxdZip {
         boolean anyList = files.keySet().stream().anyMatch(path -> path.startsWith(LISTS));
         if (diary == null && watched == null && watchlist == null && !anyList) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(), List.of(
-                    "That ZIP is neither Letterboxd's export (diary.csv, watched.csv, watchlist.csv or a "
-                            + "lists/ folder; Settings → Import & Export) nor TV Time's "
-                            + "(tracking-prod-records-v2.csv, tracking-prod-records.csv)."));
+                    Words.say("import.zip.neither")));
         }
 
         List<ImportRow> rows = new ArrayList<>();
@@ -105,7 +104,7 @@ final class LetterboxdZip {
 
         List<String> notes = new ArrayList<>();
         if (wanted > 0) {
-            notes.add(ImportLimits.grouped(wanted) + " film(s) from your Letterboxd watchlist go to your Watchlist.");
+            notes.add(Words.say("import.letterboxd.watchlist", wanted));
         }
         int listed = 0;
         int listsRead = 0;
@@ -128,10 +127,12 @@ final class LetterboxdZip {
             problems.unsaid(parsed.unsaid());
         }
         if (listsRead > 0) {
-            notes.add(ImportLimits.grouped(listed) + " film(s) from " + ImportLimits.grouped(listsRead)
-                    + " Letterboxd list(s) go to lists of the same names.");
+            // Two counts in one sentence: the films pick its form, the
+            // lists its key.
+            notes.add(Words.say(listsRead == 1 ? "import.letterboxd.from_one_list" : "import.letterboxd.from_lists",
+                    listed, listsRead));
         }
-        notes.add("Reviews and likes are not imported.");
+        notes.add(Words.say("import.letterboxd.not_imported"));
         return new ImportParser.Parsed(ImportSource.LETTERBOXD, rows, problems, notes);
     }
 
@@ -139,7 +140,7 @@ final class LetterboxdZip {
                                                ImportLimits limits) {
         ImportParser.Parsed parsed = ImportParser.read(csv, name, limits);
         if (parsed.source() != ImportSource.LETTERBOXD) {
-            problems.add(name + " is not in Letterboxd's format and was left out.");
+            problems.add(Words.say("import.letterboxd.not_its_format", name));
             return new ImportParser.Parsed(parsed.source(), List.of(), List.of());
         }
         parsed.problems().forEach(problem -> problems.add(name + ": " + problem));

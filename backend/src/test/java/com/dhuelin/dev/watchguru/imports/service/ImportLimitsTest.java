@@ -420,10 +420,10 @@ class ImportLimitsTest {
 
         assertThat(ImportParser.parseZip(zip("watchlist.csv", watchlist.toString(), "lists/best.csv",
                 list.toString())).notes()).contains(
-                "1,000 film(s) from your Letterboxd watchlist go to your Watchlist.",
-                "1,000 film(s) from 1 Letterboxd list(s) go to lists of the same names.");
+                "1,000 films from your Letterboxd watchlist go to your Watchlist.",
+                "1,000 films from 1 Letterboxd list go to a list of the same name.");
         assertThat(ImportParser.parse(list.toString()).notes())
-                .containsExactly("1,000 film(s) go to your list \"Best\" and none is marked watched.");
+                .containsExactly("1,000 films go to your list \"Best\" and none is marked watched.");
     }
 
     @Test
@@ -538,7 +538,7 @@ class ImportLimitsTest {
         assertThat(parsed.rows().getFirst().sourceRef()).hasSize(255);
         assertThat(parsed.problems()).hasSize(2);
         assertThat(parsed.problems().getFirst())
-                .isEqualTo("1 row(s) have a list name or an id too long to import and are left out.");
+                .isEqualTo("1 row has a list name or an id too long to import and is left out.");
     }
 
     @Test
@@ -553,7 +553,7 @@ class ImportLimitsTest {
 
         assertThat(parsed.rows()).extracting(ImportRow::titleText).containsExactly("Heat");
         assertThat(parsed.problems())
-                .containsExactly("1 row(s) have a list name or an id too long to import and are left out.");
+                .containsExactly("1 row has a list name or an id too long to import and is left out.");
     }
 
     @Test
@@ -590,7 +590,7 @@ class ImportLimitsTest {
         assertThat(more.problems().getLast()).isEqualTo("And 2 more like these.");
 
         assertThat(ImportParser.parse(IMDB + EPISODE.formatted("An Episode").repeat(51)).problems())
-                .hasSize(51).last().isEqualTo("And 1 more like these.");
+                .hasSize(51).last().isEqualTo("And 1 more like this.");
         assertThat(ImportParser.parse(IMDB + EPISODE.formatted("An Episode").repeat(1_250)).problems())
                 .hasSize(51).last().isEqualTo("And 1,200 more like these.");
 
@@ -648,7 +648,7 @@ class ImportLimitsTest {
                 .satisfies(row -> assertThat(row.listName()).isEqualTo("n".repeat(100)));
         assertThat(parsed.problems()).singleElement().asString().startsWith("n".repeat(80) + "…, line ");
         assertThat(parsed.notes()).containsExactly(
-                "1 film(s) go to your list \"" + "n".repeat(80) + "…\" and none is marked watched.");
+                "1 film goes to your list \"" + "n".repeat(80) + "…\" and is not marked watched.");
     }
 
     @Test
@@ -691,7 +691,7 @@ class ImportLimitsTest {
                 List.of(film, row("r".repeat(256), "Not Counted", null, null)), List.of("Line 2: unreadable")), limits);
         assertThat(kept.rows()).containsExactly(film);
         assertThat(kept.problems()).containsExactly(
-                "2 row(s) have a list name or an id too long to import and are left out.", "Line 2: unreadable");
+                "2 rows have a list name or an id too long to import and are left out.", "Line 2: unreadable");
     }
 
     @Test

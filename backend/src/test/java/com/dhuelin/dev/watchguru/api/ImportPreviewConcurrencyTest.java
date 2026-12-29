@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
 import com.dhuelin.dev.watchguru.config.ImportProperties;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import com.dhuelin.dev.watchguru.imports.service.ImportService;
@@ -29,7 +30,8 @@ class ImportPreviewConcurrencyTest {
 
     private final CurrentUserService users = mock(CurrentUserService.class);
     private final ImportService imports = mock(ImportService.class);
-    private final ImportController controller = new ImportController(users, imports, mock(ImportProperties.class));
+    private final ImportController controller = new ImportController(users, imports, mock(ImportProperties.class),
+            mock(ContentLanguage.class));
 
     @Test
     void aPreviewBeyondTheCapIsTurnedAwayBeforeAnythingIsRead() {

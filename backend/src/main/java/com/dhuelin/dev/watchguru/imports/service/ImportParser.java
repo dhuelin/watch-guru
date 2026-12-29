@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 
@@ -133,7 +134,7 @@ public final class ImportParser {
 
     /** The line that stands for the lines not said. */
     static String more(long lines) {
-        return "And " + ImportLimits.grouped(lines) + " more like these.";
+        return Words.say("import.more", lines);
     }
 
     /**
@@ -158,8 +159,7 @@ public final class ImportParser {
         int leftOut = limits.leftOut() + whole.leftOut();
         if (leftOut > 0) {
             // First, so that it is not among the lines left out below.
-            problems.add(ImportLimits.grouped(leftOut)
-                    + " row(s) have a list name or an id too long to import and are left out.");
+            problems.add(Words.say("import.rows_too_long", leftOut));
         }
         long unsaid = parsed.unsaid() + lines(parsed.problems(), MAX_PROBLEMS, problems);
         if (unsaid > 0) {
@@ -188,12 +188,13 @@ public final class ImportParser {
      * has more of.
      */
     private static Parsed tooLarge(boolean zip, ImportLimits.TooLarge e) {
-        String file = zip ? "That ZIP file" : "That file";
-        String has = !zip ? "it has" : e.ofOneFile() ? "one of its files has" : "its files have";
-        // What somebody can do about the files of a ZIP together; nothing helps one file that has too much.
-        String whatNext = zip && !e.ofOneFile() ? " If it holds more than one export, import each on its own." : "";
-        return new Parsed(ImportSource.UNKNOWN, List.of(), List.of(file + " is too large to import"
-                + (e.getMessage() == null ? "." : ": " + has + " " + e.getMessage() + ".") + whatNext));
+        // Whole sentences for each case, so that every language can order
+        // them as it likes. The files of a ZIP together come with what
+        // somebody can do about it; nothing helps one file that has too much.
+        String which = !zip ? "file" : e.ofOneFile() ? "zip_one" : "zip_all";
+        return new Parsed(ImportSource.UNKNOWN, List.of(), List.of(e.getMessage() == null
+                ? Words.say("import.too_large." + which)
+                : Words.say("import.too_large." + which + ".has", e.getMessage())));
     }
 
     /** The start of a text and an ellipsis, where it is longer; never half a surrogate pair. */
@@ -217,20 +218,15 @@ public final class ImportParser {
         } catch (IllegalArgumentException e) {
             // ExportZip's own limits, in its own words.
             return new Parsed(ImportSource.UNKNOWN, List.of(),
-                    List.of("That ZIP file is too large to import: " + e.getMessage() + "."));
+                    List.of(Words.say("import.zip.too_large", e.getMessage())));
         } catch (java.io.IOException e) {
             // What the JDK says of a ZIP it cannot read ("invalid LOC
             // header") tells nobody what to do next.
             boolean locked = e instanceof java.util.zip.ZipException
                     && String.valueOf(e.getMessage()).contains("encrypted");
             return new Parsed(ImportSource.UNKNOWN, List.of(), List.of(locked
-                    ? "That ZIP is protected by a password, which this import cannot open. If it is TV Time's "
-                            + "export, the password came in a second email: unpack the ZIP with it, then zip its "
-                            + "files again without a password and pick that, or pick "
-                            + TvTimeExport.SERIES_FILE + " and " + TvTimeExport.FILMS_FILE
-                            + " one after the other."
-                    : "That ZIP file could not be read. It may be damaged or cut short: download or copy it "
-                            + "again. If you zipped it yourself, zip only the export's own folder."));
+                    ? Words.say("import.zip.locked", TvTimeExport.SERIES_FILE, TvTimeExport.FILMS_FILE)
+                    : Words.say("import.zip.unreadable")));
         }
         ImportLimits limits = new ImportLimits();
         try {
@@ -249,7 +245,7 @@ public final class ImportParser {
         // meant is theirs to say.
         if (holdsLetterboxdToo(files)) {
             List<String> problems = new ArrayList<>(tvTime.problems());
-            problems.add("This ZIP holds a Letterboxd export too, which was not read. Import that one on its own.");
+            problems.add(Words.say("import.zip.letterboxd_too"));
             return new Parsed(tvTime.source(), tvTime.rows(), problems, tvTime.notes(), tvTime.unsaid());
         }
         return tvTime;
@@ -328,7 +324,7 @@ public final class ImportParser {
         }
         List<List<String>> csv = CsvReader.parse(text, limits);
         if (csv.isEmpty()) {
-            return new Parsed(ImportSource.UNKNOWN, List.of(), List.of("The file is empty."));
+            return new Parsed(ImportSource.UNKNOWN, List.of(), List.of(Words.say("import.empty")));
         }
 
         // One CSV out of TV Time's export ZIP, picked on its own.
@@ -341,8 +337,7 @@ public final class ImportParser {
         ImportSource source = detect(header);
         if (source == ImportSource.UNKNOWN) {
             return new Parsed(source, List.of(), List.of(
-                    "Unrecognised columns: " + cut(String.join(", ", header), MAX_HEADER_SAID)
-                            + ". See docs/IMPORT.md for the formats this reads."));
+                    Words.say("import.columns_unknown", cut(String.join(", ", header), MAX_HEADER_SAID))));
         }
 
         Map<String, Integer> columns = index(header);
@@ -370,15 +365,13 @@ public final class ImportParser {
                 // One malformed line must not cost the user the other 400.
                 // Reported rather than swallowed: a row that vanished quietly
                 // is a row nobody knows to re-enter.
-                problems.add("Line " + (i + 1) + ": " + e.getMessage());
+                problems.add(Words.say("import.line", String.valueOf(i + 1), e.getMessage()));
             }
         }
         List<String> notes = wantsToWatch(source, columns, fileName)
-                ? List.of("Read as a watchlist (from the file's name): its titles go to your Watchlist "
-                        + "and none is marked watched.")
+                ? List.of(Words.say("import.read_as_watchlist"))
                 : imdbList != null
-                ? List.of("Read as an IMDb list: its titles go to your list \"" + imdbList
-                        + "\" (named after the file) and none is marked watched.")
+                ? List.of(Words.say("import.read_as_imdb_list", imdbList))
                 : List.of();
         return new Parsed(source, rows, problems, notes);
     }
@@ -416,7 +409,8 @@ public final class ImportParser {
         }
         String name = listName(fileName);
         // A download named by IMDb's list id or a random id says nothing.
-        return name.matches("(?i)ls\\d+|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}") ? "IMDb list" : name;
+        return name.matches("(?i)ls\\d+|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}")
+                ? Words.say("import.list_name.imdb") : name;
     }
 
     /** "Best of 2026" from "Best of 2026.csv" or "lists/best-of-2026.csv"; never blank. */
@@ -424,7 +418,7 @@ public final class ImportParser {
         String base = baseName(fileName);
         int dot = base.lastIndexOf('.');
         String name = (dot > 0 ? base.substring(0, dot) : base).strip();
-        return name.isEmpty() ? "Imported list" : name;
+        return name.isEmpty() ? Words.say("import.list_name.imported") : name;
     }
 
     private static String baseName(String fileName) {
@@ -490,8 +484,7 @@ public final class ImportParser {
         // is reported rather than guessed at.
         String titleType = value(columns, row, "title type");
         if (titleType != null && titleType.toLowerCase(Locale.ROOT).contains("episode")) {
-            throw new IllegalArgumentException(
-                    "\"" + title + "\" is an IMDb episode row, which names the episode but not its series");
+            throw new IllegalArgumentException(Words.say("import.imdb_episode_row", title));
         }
         // "Date Rated" is when they rated it, not when they watched it. It is
         // the closest thing an IMDb export has, and the preview says so rather
@@ -641,7 +634,7 @@ public final class ImportParser {
     private static String required(Map<String, Integer> columns, List<String> row, String name) {
         String value = blankToNull(value(columns, row, name));
         if (value == null) {
-            throw new IllegalArgumentException("no " + name);
+            throw new IllegalArgumentException(Words.say("import.no_column", name));
         }
         return value;
     }
@@ -699,7 +692,7 @@ public final class ImportParser {
         try {
             return LocalDate.parse(trimmed.length() > 10 ? trimmed.substring(0, 10) : trimmed);
         } catch (RuntimeException e) {
-            throw new IllegalArgumentException("unreadable date \"" + trimmed + "\"");
+            throw new IllegalArgumentException(Words.say("import.unreadable_date", trimmed));
         }
     }
 

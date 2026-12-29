@@ -368,7 +368,7 @@ class ImportParserTest {
         assertThat(unwatched.titleText()).isEqualTo("The Wild Robot");
         assertThat(unwatched.isWatchlistOnly()).isTrue();
         assertThat(unwatched.watchedAt()).isNull();
-        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 title(s) you had not watched"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 title you had not watched"));
     }
 
     @Test
@@ -399,7 +399,7 @@ class ImportParserTest {
 
         // Slime: episodes 1 and 2 watched, 3 not.
         assertThat(parsed.rows().stream().filter(r -> r.titleText().startsWith("That Time"))).hasSize(2);
-        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 watched special(s)"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 watched special is left out"));
         // Every ref distinct: it is what makes a second import a no-op.
         assertThat(parsed.rows().stream().map(ImportRow::sourceRef).distinct()).hasSize(parsed.rows().size());
     }
@@ -422,7 +422,7 @@ class ImportParserTest {
         ImportParser.Parsed parsed = ImportParser.parse("[" + show.formatted("a") + "," + show.formatted("b") + "]");
 
         assertThat(parsed.rows()).hasSize(1);
-        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 entr(ies) appear twice"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 entry appears twice"));
     }
 
     @Test
@@ -682,10 +682,10 @@ class ImportParserTest {
         assertThat(listed.listName()).isEqualTo("Kino");
         assertThat(listed.tmdbId()).isEqualTo(291805L);
 
-        assertThat(parsed.notes()).anyMatch(n -> n.contains("2 viewing(s) fall on 2 day(s)"));
-        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 movie(s) you had not watched"));
+        assertThat(parsed.notes()).anyMatch(n -> n.contains("2 viewings fall on 2 days"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 movie you had not watched"));
         assertThat(parsed.notes()).anyMatch(n -> n.contains("Kino"));
-        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("2 movie(s) appear twice"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("2 movies appear twice"));
     }
 
     @Test

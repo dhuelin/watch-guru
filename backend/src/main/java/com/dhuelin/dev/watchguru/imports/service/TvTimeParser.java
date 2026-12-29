@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import tools.jackson.core.JacksonException;
@@ -46,13 +47,11 @@ final class TvTimeParser {
             root = ImportLimits.json(text);
         } catch (JacksonException e) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(),
-                    List.of("That file looks like JSON but could not be read."));
+                    List.of(Words.say("import.json.unreadable")));
         }
         if (!root.isArray() || !looksLikeTvTime(root)) {
             return new ImportParser.Parsed(ImportSource.UNKNOWN, List.of(), List.of(
-                    "Unrecognised JSON. This reads the tvtime-movies and tvtime-series files "
-                            + "from TV Time Out, and TV Time's own export as the ZIP it came in; "
-                            + "see docs/IMPORT.md."));
+                    Words.say("import.json.unknown.tv_time")));
         }
 
         List<ImportRow> rows = new ArrayList<>();
@@ -70,7 +69,7 @@ final class TvTimeParser {
             } catch (ImportLimits.TooLarge e) {
                 throw e;
             } catch (RuntimeException e) {
-                problems.add("Entry " + index + ": " + e.getMessage());
+                problems.add(Words.say("import.entry", String.valueOf(index), e.getMessage()));
             }
         }
         // One row per ref: the apps key their lists on it, and a show TV Time
@@ -120,7 +119,7 @@ final class TvTimeParser {
         String title = ImportRow.cut(required(item, "title"));
         Long tvdb = tvdb(item.path("id"));
         if (tvdb == null) {
-            throw new IllegalArgumentException("\"" + title + "\" has no TVDB id.");
+            throw new IllegalArgumentException(Words.say("import.no_tvdb_id", title));
         }
         String imdb = imdb(item.path("id"));
 
@@ -181,7 +180,7 @@ final class TvTimeParser {
             try {
                 return LocalDate.parse(value.length() > 10 ? value.substring(0, 10) : value);
             } catch (DateTimeParseException again) {
-                throw new IllegalArgumentException("unreadable date \"" + value + "\"");
+                throw new IllegalArgumentException(Words.say("import.unreadable_date", value));
             }
         }
     }
@@ -211,7 +210,7 @@ final class TvTimeParser {
     private static String uuid(JsonNode item) {
         String uuid = required(item, "uuid");
         if (uuid.length() > MAX_UUID) {
-            throw new IllegalArgumentException("\"uuid\" is longer than " + MAX_UUID + " characters");
+            throw new IllegalArgumentException(Words.say("import.uuid_too_long", MAX_UUID));
         }
         return uuid;
     }
@@ -219,7 +218,7 @@ final class TvTimeParser {
     private static String required(JsonNode node, String field) {
         String value = text(node.path(field));
         if (value == null) {
-            throw new IllegalArgumentException("missing \"" + field + "\"");
+            throw new IllegalArgumentException(Words.say("import.missing_field", field));
         }
         return value;
     }
@@ -247,21 +246,18 @@ final class TvTimeParser {
         List<String> notes() {
             List<String> notes = new ArrayList<>();
             if (watchlistMovies + watchlistSeries > 0) {
-                notes.add((watchlistMovies + watchlistSeries) + " title(s) you had not watched yet "
-                        + "go to your Watchlist.");
+                notes.add(Words.say("import.tv_time.watchlist", watchlistMovies + watchlistSeries));
             }
             if (specials > 0) {
-                notes.add(specials + " watched special(s) are left out: TV Time and this app "
-                        + "number specials differently, so they cannot be matched safely.");
+                notes.add(Words.say("import.tv_time.specials", specials));
             }
             if (rewatches > 0) {
-                notes.add(rewatches + " title(s) or episode(s) were rewatched in TV Time. Each is "
-                        + "imported once.");
+                notes.add(Words.say("import.tv_time.rewatches", rewatches));
             }
             if (duplicates > 0) {
-                notes.add(duplicates + " entr(ies) appear twice in the file and are imported once.");
+                notes.add(Words.say("import.tv_time.duplicates", duplicates));
             }
-            notes.add("Favourites and TV Time's show status (stopped, up to date) are not imported.");
+            notes.add(Words.say("import.tv_time.not_imported"));
             return notes;
         }
     }

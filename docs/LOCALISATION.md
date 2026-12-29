@@ -270,9 +270,15 @@ new string uses them, never a synonym.
 5. Add the code to `watch-guru.catalog.content-languages` on the backend
    (`WATCH_GURU_CONTENT_LANGUAGES`, comma-separated), or the server answers
    that language with English.
-6. Run the shared check (see "The checkers"); the Translations workflow runs
+6. Translate the server's own sentences: copy
+   `backend/src/main/resources/words/words.properties` to
+   `words_<code>.properties` and add the code to `Words.LANGUAGES` (and to
+   `Words.ONE_FROM_ZERO` if none takes the singular there). `WordsTest` fails
+   while a sentence or one of its values is missing. A language that needs
+   more forms than `one` and `other` needs a rule in `Words` first.
+7. Run the shared check (see "The checkers"); the Translations workflow runs
    it on the pull request.
-7. Run `xcodegen generate` in `ios/` and commit the regenerated project, so
+8. Run `xcodegen generate` in `ios/` and commit the regenerated project, so
    `knownRegions` lists the new language.
 
 Plural classes are the one thing that is not mechanical. German uses the same
@@ -297,6 +303,40 @@ read "12 Okt. 2026" where German writes "12. Okt. 2026". They now use
 `ofLocalizedDate(FormatStyle.MEDIUM)`, which asks the locale for the whole
 arrangement. iOS had always used `.formatted(date: .abbreviated)` and was
 correct, so this was also the two apps rendering the same date differently.
+
+## What the server says itself
+
+Most text on the screen is the apps' own: the server sends a status, the app
+has the sentence. What an import found in a file is different. Only the
+server knows it, there are more than a hundred such sentences, and a new one
+should not need a new release of both apps. So the server writes them in the
+app's language (#424): the notes and problems of a preview, why a row found no
+title, and the name of a list the file does not name.
+
+- The language is the request's `Accept-Language`, as for the catalogue (see
+  below). `ImportController` sets it once around the work with `Words.in`, and
+  the code that has something to say calls `Words.say("import.…", values)`.
+- The sentences are in `backend/src/main/resources/words/`: `words.properties`
+  is English, `words_de.properties` and the others hold the same keys. **A new
+  sentence goes into every file**; `WordsTest` compares keys and values. The
+  shared translations check does not read these files.
+- A sentence that counts something has two keys, `….one` and `….other`; the
+  first number given picks between them, by the language's own rule (in French
+  and Portuguese none is `one`). Never "(s)".
+- Whole numbers are grouped the way the language does it. A line number or an
+  id is given as text, so that it is not.
+- Without a request, for English and for a language without a file, the
+  sentence is English.
+
+Two things follow from writing it on the server. A list's default name is
+stored in the language it was imported in and stays that way, like any name.
+And the same list imported again in another language gets a second default
+name, so it is another list.
+
+Not translated yet: what a sync says when it stops or finds nothing to match
+(`errorMessage`, `lastSyncError`). It is written by a job that has no request,
+so it has to be stored as a key with its values and put into words when it is
+read.
 
 ## The catalogue's own text
 
