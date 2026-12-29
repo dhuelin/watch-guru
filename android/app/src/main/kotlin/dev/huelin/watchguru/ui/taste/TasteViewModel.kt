@@ -53,6 +53,10 @@ class TasteViewModel @Inject constructor(
     private val _open = MutableStateFlow(false)
     val open: StateFlow<Boolean> = _open.asStateFlow()
 
+    /** Whether it is known if this account gets the setup; also after a failure. */
+    private val _checked = MutableStateFlow(false)
+    val checked: StateFlow<Boolean> = _checked.asStateFlow()
+
     private val _step = MutableStateFlow(TasteStep.WELCOME)
     val step: StateFlow<TasteStep> = _step.asStateFlow()
 
@@ -120,6 +124,9 @@ class TasteViewModel @Inject constructor(
             if (result is ApiResult.Success && result.value.onboardedAt == null && !_open.value) {
                 start(fromProfile = false)
             }
+            // After it was opened: what waits for an answer without a setup
+            // must not see one.
+            _checked.value = true
         }
     }
 
@@ -137,7 +144,7 @@ class TasteViewModel @Inject constructor(
         seenKeys.clear()
         _step.value = if (fromProfile) TasteStep.PICKS else TasteStep.WELCOME
         _open.value = true
-        analytics.log(UsageEvent.TASTE_SETUP_STARTED)
+        analytics.logOnceConsented(UsageEvent.TASTE_SETUP_STARTED)
         viewModelScope.launch {
             val result = repository.profile()
             if (result is ApiResult.Success) {
@@ -327,7 +334,8 @@ class TasteViewModel @Inject constructor(
             queue?.join()
             repository.finish()
         }
-        analytics.log(if (skipped) UsageEvent.TASTE_SETUP_SKIPPED else UsageEvent.TASTE_SETUP_FINISHED)
+        // The consent form comes after a new account's setup (#418).
+        analytics.logOnceConsented(if (skipped) UsageEvent.TASTE_SETUP_SKIPPED else UsageEvent.TASTE_SETUP_FINISHED)
         _open.value = false
         // Screens that list the library reload: the deck just changed it.
         profileEvents.profileChanged()

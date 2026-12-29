@@ -150,11 +150,6 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     val adsState by ads.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    // Consent is asked here, once signed in, rather than at launch: a consent
-    // form in front of the sign-in screen would be the first thing a new user
-    // ever sees of the app. Only the first call in a process does anything.
-    LaunchedEffect(Unit) { ads.gather(context.findActivity()) }
-
     // The number on the Friends tab: requests and recommendations waiting.
     val friendsBadge: FriendsBadgeViewModel = hiltViewModel()
     val friendsWaiting by friendsBadge.count.collectAsStateWithLifecycle()
@@ -181,6 +176,18 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     val taste: TasteViewModel = hiltViewModel()
     val tasteOpen by taste.open.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { taste.checkOnboarding() }
+
+    // Consent is asked here, once signed in, rather than at launch: a consent
+    // form in front of the sign-in screen would be the first thing a new user
+    // ever sees of the app. And after the taste setup, not over it (#418):
+    // the app shows something of itself before it asks. The status alone is
+    // read at once, without a form. Only the first call in a process does
+    // anything.
+    val tasteChecked by taste.checked.collectAsStateWithLifecycle()
+    LaunchedEffect(Unit) { ads.prepare(context.findActivity()) }
+    LaunchedEffect(tasteChecked, tasteOpen) {
+        if (tasteChecked && !tasteOpen) ads.gather(context.findActivity())
+    }
 
     val navController = rememberNavController()
     // MainActivity is singleTop: a watchguru:// link (a shared list, #295)

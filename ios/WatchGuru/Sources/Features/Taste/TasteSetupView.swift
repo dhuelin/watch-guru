@@ -58,7 +58,7 @@ struct TasteSetupView: View {
             if model == nil {
                 let created = TasteSetupModel(client: session.client)
                 model = created
-                UsageAnalytics.log(.tasteSetupStarted)
+                UsageAnalytics.logOnceConsented(.tasteSetupStarted)
                 await created.start()
             }
         }
@@ -72,7 +72,7 @@ struct TasteSetupView: View {
     /// afterwards: waiting for them first left the screen stuck on a slow or
     /// failing connection, with no other way out (#216).
     private func close(skipped: Bool) {
-        UsageAnalytics.log(skipped ? .tasteSetupSkipped : .tasteSetupFinished)
+        UsageAnalytics.logOnceConsented(skipped ? .tasteSetupSkipped : .tasteSetupFinished)
         onClose()
         guard let model else { return }
         Task { [session] in

@@ -12,6 +12,7 @@ import com.google.android.ump.UserMessagingPlatform
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.analytics.Analytics
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -64,6 +65,8 @@ class AdsConsent @Inject constructor(
     private val adsSwitch: AdsSwitch,
 ) {
     private val consent: ConsentInformation = UserMessagingPlatform.getConsentInformation(context)
+    private val preparing = AtomicBoolean(false)
+    private val prepared = CompletableDeferred<Unit>()
     private val gathering = AtomicBoolean(false)
     private val sdkStarted = AtomicBoolean(false)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -91,14 +94,16 @@ class AdsConsent @Inject constructor(
     }
 
     /**
-     * Asks UMP for this launch's consent status and shows its form if the user
-     * has to answer one. Safe to call repeatedly: only the first call in a
-     * process does anything.
+     * Asks UMP for this launch's consent status without showing anything, and
+     * applies it to analytics. Only the first call in a process does anything.
      *
-     * Needs an Activity because the form is a dialog over it.
+     * Apart from [gather], so that a new account's taste setup, which comes
+     * before any form (#418), is still counted where consent is not required:
+     * on a first install the stored status is unknown, and analytics stays
+     * off until something applies a real answer.
      */
-    fun gather(activity: Activity) {
-        if (!gathering.compareAndSet(false, true)) return
+    fun prepare(activity: Activity) {
+        if (!preparing.compareAndSet(false, true)) return
 
         val params = ConsentRequestParameters.Builder().apply {
             // Debug builds are asked as if they were in the EEA, so the consent
@@ -116,23 +121,41 @@ class AdsConsent @Inject constructor(
         consent.requestConsentInfoUpdate(
             activity,
             params,
-            {
-                UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
-                    if (formError != null) Log.w(TAG, "Consent form: ${formError.message}")
-                    afterConsent()
-                }
-            },
+            { statusKnown() },
             { requestError ->
-                Log.w(TAG, "Consent status: ${requestError.message}")
                 // A previous launch's answer still counts when this one cannot
                 // reach Google: canRequestAds() reads it from storage.
-                afterConsent()
+                Log.w(TAG, "Consent status: ${requestError.message}")
+                statusKnown()
             },
         )
 
         // Google's recommendation: a returning user who answered last time can
         // have ads while this launch's update is still in flight.
         if (adsSwitch.enabled.value && consent.canRequestAds()) startSdk()
+    }
+
+    private fun statusKnown() {
+        analytics.applyConsent(consent)
+        prepared.complete(Unit)
+    }
+
+    /**
+     * Shows UMP's form if the user has to answer one, once [prepare] knows.
+     * Only the first call in a process does anything.
+     *
+     * Needs an Activity because the form is a dialog over it. Suspends until
+     * the form can be shown, so that a call cancelled with its activity
+     * (turned while waiting) leaves it to the next one.
+     */
+    suspend fun gather(activity: Activity) {
+        prepare(activity)
+        prepared.await()
+        if (!gathering.compareAndSet(false, true)) return
+        UserMessagingPlatform.loadAndShowConsentFormIfRequired(activity) { formError ->
+            if (formError != null) Log.w(TAG, "Consent form: ${formError.message}")
+            afterConsent()
+        }
     }
 
     /** Reopens the consent form, for the row in Profile. */
