@@ -174,40 +174,6 @@ for advertising: the advertising identifier is not collected for it, it is
 not linked to Google's advertising products, and personalised advertising is
 switched off for it.
 
-**Your choice.** In the EEA, the UK and Switzerland the app asks, with Google's
-consent form, before any ad is requested, and you can change your answer at any
-time in **Profile → Ad privacy settings**. If you decline, Google may still
-show non-personalised or limited ads, which do not use your past activity to
-choose the ad. On iPhone and iPad, iOS also asks whether the app may use your
-advertising identifier for tracking; if you say no, it is not used, and you see
-the same number of ads. You can change that later in iOS Settings → Privacy &
-Security → Tracking.
-
-## Usage statistics
-
-To see which parts of the app are used and what to improve, the app counts
-how it is used with **Google Analytics for Firebase**: which screens are
-opened, and how often things like adding a title, marking an episode watched,
-taking a quiz or following someone happen. It records *that* something
-happened, never which title, which episode, what you searched or who you
-followed. Along with that, Google's software records the device model,
-operating system and app version, an approximate location it derives from
-your IP address (Google does not store the IP address itself), and a random
-identifier for this installation of the app.
-
-It is **not** linked to your Watch Guru account: no account id, email or
-name is sent, and the identifier is reset when you sign out. It is not used
-for advertising: the advertising identifier is not collected for it, it is
-not linked to Google's advertising products, and personalised advertising is
-switched off for it.
-
-Separately, the service counts in its own database how many accounts sign up,
-open the app and log something themselves each week. Only these totals, never
-anything about one person, are copied to our own private dashboard, which runs
-at Cloudflare. They stay there after an account is deleted, because they no
-longer belong to anyone. We do this on the basis of our legitimate interest in
-knowing whether the app is useful.
-
 **Your choice.** In the EEA, the UK and Switzerland, statistics are collected
 only if you agree, on Google's consent form that also covers the ads, to
 "Store and/or access information on a device"; you can change your answer at
@@ -219,7 +185,13 @@ and keeps it for 2 months, after which only aggregated reports remain. Google
 may process it in the United States, under the EU–US Data Privacy Framework
 and the standard contractual clauses in its data processing terms.
 
-
+**Totals from our own database.** Separately from Google's statistics, and for
+every account, the service counts in its own database how many accounts sign
+up, open the app and log something themselves each week. Only these totals,
+never anything about one person, are copied to our own private dashboard,
+which runs at Cloudflare. They stay there after an account is deleted, because
+they no longer belong to anyone. We do this on the basis of our legitimate
+interest in knowing whether the app is useful.
 
 ## Crash reports
 
