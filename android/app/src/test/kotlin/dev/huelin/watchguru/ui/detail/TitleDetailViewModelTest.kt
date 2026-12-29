@@ -664,6 +664,47 @@ class TitleDetailViewModelTest {
     }
 
     @Test
+    fun `an undo does not go over a status chosen on another screen`() = test { screen ->
+        screen.markSeason(1)
+        advanceUntilIdle()
+        offline.updateLibraryItem(TitlePageTest.ITEM, UpdateWatchlistItem(status = UpdateWatchlistItem.Status.DROPPED))
+        screen.undo(checkNotNull(screen.marked.value))
+        advanceUntilIdle()
+        assertEquals(LibraryEntry.Status.DROPPED, status)
+        assertEquals(setOf(101L), watched)
+    }
+
+    @Test
+    fun `an undo does not put On hold back for a series taken up again before`() {
+        status = LibraryEntry.Status.ON_HOLD
+        test { screen ->
+            held = CompletableDeferred()
+            screen.toggleEpisode(102, currentlyWatched = false)
+            runCurrent()
+            // Before anything was read again.
+            screen.markSeason(1)
+            runCurrent()
+            held?.complete(Unit)
+            advanceUntilIdle()
+            screen.undo(checkNotNull(screen.marked.value))
+            advanceUntilIdle()
+            assertEquals(setOf(101L, 102L), watched)
+            assertEquals(LibraryEntry.Status.WATCHING, status)
+        }
+    }
+
+    @Test
+    fun `the offer to mark what came before takes the place of an undo`() = test { screen ->
+        screen.markUpTo(102)
+        advanceUntilIdle()
+        assertNotNull(screen.marked.value)
+        screen.toggleEpisode(201, currentlyWatched = false)
+        advanceUntilIdle()
+        assertNotNull(screen.catchUpOffer.value)
+        assertNull(screen.marked.value)
+    }
+
+    @Test
     fun `an undo puts On hold back after a season and after all up to here`() {
         status = LibraryEntry.Status.ON_HOLD
         test { screen ->

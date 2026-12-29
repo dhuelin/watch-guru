@@ -28,6 +28,9 @@ sealed interface TitleChange {
     data class Rating(val rating: Int?) : TitleChange
     data object Added : TitleChange
     data object Removed : TitleChange
+
+    /** Whether episodes are ticked with it. */
+    val ticks: Boolean get() = this is UpTo || this is Season || (this is Episode && watched)
 }
 
 /**

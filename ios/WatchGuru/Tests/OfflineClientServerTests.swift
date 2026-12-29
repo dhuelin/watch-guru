@@ -531,6 +531,26 @@ struct OfflineClientServerTests {
         ])
     }
 
+    @Test("what is taken back together stops at sign-out")
+    func takeBackSignedOut() async {
+        let offline = self.offline
+        let gate = Gate()
+        server.answers { _ in
+            await gate.pass()
+            return .done
+        }
+        async let together = offline.takeBack([3, 2, 1])
+        await gate.reached()
+        await offline.clearLocalData()
+        gate.open()
+
+        // The rest would go out under whoever signs in next.
+        let outcome = await together
+        #expect(outcome.written == .failed(.unauthorised))
+        #expect(server.changes == [Path.unmark(3)])
+        #expect(queue.pending().isEmpty)
+    }
+
     @Test("what is taken back together stops at the first refusal and says how far it got")
     func takeBackRefused() async {
         let offline = self.offline

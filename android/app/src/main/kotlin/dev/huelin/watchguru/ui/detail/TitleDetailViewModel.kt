@@ -196,12 +196,6 @@ class TitleDetailViewModel @Inject constructor(
     /** How often a status and a rating have been accepted, by kind. */
     private val choices = mutableMapOf<KClass<out TitleChange>, Int>()
 
-    /**
-     * How often a status has been asked for here, from the tap on: an undo
-     * does not go over one chosen since, on its way or not (#415).
-     */
-    private var statusesAsked = 0
-
     private enum class Read { NOTHING, WATCHED, EVERYTHING }
 
     init {
@@ -608,8 +602,22 @@ class TitleDetailViewModel @Inject constructor(
         _marked.value = Marked(ids, _title.value.contentOrNull()?.primaryTitle.orEmpty(), before, asked)
     }
 
-    /** What the library entry says, before a change that may move it. */
-    private val statusNow: LibraryEntry.Status? get() = _title.value.contentOrNull()?.library?.status
+    /**
+     * What the library entry says, before a change that may move it. A tick
+     * takes the series on, which the entry shows only once it has been read
+     * again: a second one made before that must not remember On hold.
+     */
+    private val statusNow: LibraryEntry.Status?
+        get() {
+            val shown = _title.value.contentOrNull()?.library?.status
+            if (shown == null || shown == LibraryEntry.Status.COMPLETED) return shown
+            val last = (kept + underway).lastOrNull { it.ticks || it is TitleChange.Status }
+            return if (last?.ticks == true) LibraryEntry.Status.WATCHING else shown
+        }
+
+    /** How often a status has been chosen for this title, on any screen. */
+    private val statusesAsked: Int
+        get() = _title.value.contentOrNull()?.library?.let { offline.statusesAsked(it.itemId) } ?: 0
 
     /** Takes back what [marked] did, and nothing that was there before. */
     fun undo(marked: Marked) {
@@ -800,8 +808,8 @@ class TitleDetailViewModel @Inject constructor(
         change: TitleChange,
         then: (asked: Int) -> Unit = {},
     ) {
-        if (change is TitleChange.Status) statusesAsked += 1
-        val asked = statusesAsked
+        // This one included.
+        val asked = offline.statusesAsked(itemId) + 1
         val type = _title.value.contentOrNull()?.let { UsageEvent.MediaType.of(it.titleType.value) }
         viewModelScope.launch {
             val written = make(change, owes = Read.EVERYTHING, retry = { updateEntry(itemId, update, change, then) }) {

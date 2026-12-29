@@ -521,6 +521,48 @@ struct MarksAtOnceTests {
         #expect(model.state.value?.library?.status == .onHold)
     }
 
+    @Test("an undo does not put On hold back for a series taken up again before")
+    func undoAfterTakingUp() async throws {
+        let series = SeriesOnServer(status: .onHold)
+        let model = await screen(series)
+        // Quickly, before anything was read again.
+        let (one, two) = (try row(102, on: model), try row(103, on: model))
+        async let first: Void = model.toggleEpisode(one)
+        async let second: Void = model.toggleEpisode(two)
+        _ = await (first, second)
+        await model.settled()
+
+        try await takeBack(on: model) { series.watched.count == 2 }
+        #expect(series.status == .watching)
+        #expect(model.state.value?.library?.status == .watching)
+    }
+
+    @Test("an undo does not go over a status chosen on another screen")
+    func undoAfterAnotherScreen() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        await model.toggleEpisode(try row(102, on: model))
+        await model.settled()
+        _ = await offline.updateLibraryItem(
+            itemId: SeriesOnServer.itemId, UpdateWatchlistItem(status: .dropped))
+
+        try await takeBack(on: model) { series.watched == [101] }
+        #expect(series.status == .dropped)
+    }
+
+    @Test("an undo of the next episode closes its sheet")
+    func undoClosesSheet() async throws {
+        let series = SeriesOnServer(status: .onHold)
+        let model = await screen(series)
+        await model.markNextEpisodeWatched()
+        await model.settled()
+        #expect(model.loggedEpisode?.episodeId == 102)
+
+        try await takeBack(on: model) { series.status == .onHold }
+        #expect(series.watched == [101])
+        #expect(model.loggedEpisode == nil)
+    }
+
     @Test("how many episodes are left is not guessed before they are read")
     func episodesLeftUnknown() async {
         let series = SeriesOnServer()

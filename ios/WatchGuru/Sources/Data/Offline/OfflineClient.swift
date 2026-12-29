@@ -307,6 +307,12 @@ actor OfflineClient {
         await takeBack(episodeIds).done == episodeIds.count
     }
 
+    /// How often a status has been chosen for each library entry, or it was
+    /// removed, on any screen. An undo that puts a status back does not go
+    /// over one chosen since (#415). Readable without waiting, so that a tick
+    /// shows with the tap.
+    nonisolated let statusChoices = StatusChoices()
+
     /// How several changes made as one went.
     struct Together: Equatable, Sendable {
         /// How many of them the server has or the queue holds, from the
@@ -492,6 +498,7 @@ actor OfflineClient {
         mediaType: UsageAnalytics.MediaType? = nil,
         source: UsageAnalytics.AddSource? = nil
     ) async -> Written {
+        if update.status != nil { statusChoices.add(itemId) }
         let client = client
         let written = await write {
             _ = try await client.updateLibraryItem(itemId: itemId, update)
@@ -516,6 +523,7 @@ actor OfflineClient {
     func removeFromLibrary(
         itemId: Int64, mediaType: UsageAnalytics.MediaType, wasOnWatchlist: Bool
     ) async -> Written {
+        statusChoices.add(itemId)
         comingUpFetchedAt = nil
         let client = client
         let written = await write {
@@ -1103,5 +1111,20 @@ actor OfflineClient {
         } catch {
             return error
         }
+    }
+}
+
+/// Counts how often a status was chosen, by library entry.
+final class StatusChoices: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var counts: [Int64: Int] = [:]
+
+    func count(of itemId: Int64) -> Int {
+        lock.withLock { counts[itemId, default: 0] }
+    }
+
+    func add(_ itemId: Int64) {
+        lock.withLock { counts[itemId, default: 0] += 1 }
     }
 }

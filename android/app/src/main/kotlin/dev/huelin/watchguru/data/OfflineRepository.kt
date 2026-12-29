@@ -31,6 +31,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -451,7 +452,7 @@ class OfflineRepository(
         // Whatever comes of it, these viewings are none, as in [unmarkEpisode].
         episodeIds.forEach(recent::forget)
         val outcome = if (queue.pending().isNotEmpty()) {
-            Together(steps.size, queued(user, emptyList(), steps, sendSoon = true))
+            together(steps, 0, queued(user, emptyList(), steps, sendSoon = true))
         } else {
             turn.withLock { together(user, steps) }
         }
@@ -460,14 +461,16 @@ class OfflineRepository(
     }
 
     private suspend fun together(user: Int, steps: List<(Long) -> PendingMutation>): Together {
-        if (queue.pending().isNotEmpty()) return Together(steps.size, queued(user, emptyList(), steps, sendSoon = true))
+        if (queue.pending().isNotEmpty()) {
+            return together(steps, 0, queued(user, emptyList(), steps, sendSoon = true))
+        }
         for ((done, step) in steps.withIndex()) {
             if (generation != user) return Together(done, SIGNED_OUT)
             val result = patient { replay(step(0)) }
             when {
                 result.arrived -> Unit
                 result is ApiResult.Failure.Offline ->
-                    return Together(steps.size, queued(user, emptyList(), steps.drop(done), sendSoon = false))
+                    return together(steps, done, queued(user, emptyList(), steps.drop(done), sendSoon = false))
                 else -> {
                     if (done > 0) onWrite()
                     return Together(done, Written.Failed(result as ApiResult.Failure))
@@ -477,6 +480,19 @@ class OfflineRepository(
         onWrite()
         return Together(steps.size, Written.Sent)
     }
+
+    /** All of them, unless whoever made them had signed out: then only those [sent]. */
+    private fun together(steps: List<*>, sent: Int, queued: Written) =
+        Together(if (queued is Written.Failed) sent else steps.size, queued)
+
+    /**
+     * How often a status has been chosen for a library entry, or it was
+     * removed, on any screen and from the tap on. An undo that puts a status
+     * back does not go over one chosen since (#415).
+     */
+    fun statusesAsked(itemId: Long): Int = statuses[itemId] ?: 0
+
+    private val statuses = ConcurrentHashMap<Long, Int>()
 
     /**
      * How several changes made as one went.
@@ -533,8 +549,9 @@ class OfflineRepository(
         update: UpdateWatchlistItem,
         mediaType: UsageEvent.MediaType? = null,
         source: UsageEvent.AddSource? = null,
-    ): Written =
-        write(
+    ): Written {
+        if (update.status != null) statuses.merge(itemId, 1, Int::plus)
+        return write(
             listOfNotNull(
                 update.rating?.let { UsageEvent.titleRated(it.toDouble()) },
                 if (update.status == UpdateWatchlistItem.Status.WATCHLIST && mediaType != null && source != null) {
@@ -553,13 +570,16 @@ class OfflineRepository(
                 )
             },
         ) { network.updateLibraryItem(itemId, update) }
+    }
 
     /** @param wasOnWatchlist counted as a Watchlist removal rather than a title removal. */
-    suspend fun removeFromLibrary(itemId: Long, mediaType: UsageEvent.MediaType, wasOnWatchlist: Boolean): Written =
-        write(
+    suspend fun removeFromLibrary(itemId: Long, mediaType: UsageEvent.MediaType, wasOnWatchlist: Boolean): Written {
+        statuses.merge(itemId, 1, Int::plus)
+        return write(
             if (wasOnWatchlist) UsageEvent.watchlistRemoved(mediaType) else UsageEvent.titleRemoved(mediaType),
             build = { id -> PendingMutation.RemoveFromLibrary(id, itemId) },
         ) { network.removeFromLibrary(itemId) }
+    }
 
     /**
      * Sends whatever is queued.

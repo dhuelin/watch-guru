@@ -827,6 +827,24 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `what is taken back together stops at sign-out`() = test {
+        server.held = CompletableDeferred()
+        val together = async { repository.takeBack(listOf(3, 2, 1)) }
+        runCurrent()
+
+        repository.clearLocalData()
+        server.held?.complete(Unit)
+        advanceUntilIdle()
+
+        // The rest would go out under whoever signs in next.
+        val (done, written) = together.await()
+        assertEquals(1, done)
+        assertTrue(written is Written.Failed)
+        assertEquals(listOf("unmark 3"), server.calls)
+        assertTrue(queue.pending().isEmpty())
+    }
+
+    @Test
     fun `a run through the queue sends nothing more once the user has signed out`() = test {
         server.online = false
         repository.unmarkEpisode(1)
