@@ -14,6 +14,7 @@ import org.springframework.web.client.RestClientException;
 import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -51,24 +52,48 @@ public class TraktClient {
         this.properties = properties;
     }
 
-    /** Turns the code from the callback into a token pair. */
-    public TraktResponses.Token exchange(String code, String redirectUri) {
-        return token(Map.of(
-                "code", code,
-                "client_id", properties.clientId(),
-                "client_secret", properties.clientSecret(),
-                "redirect_uri", redirectUri,
-                "grant_type", "authorization_code"));
+    /**
+     * Turns the code from the callback into a token pair.
+     *
+     * @param codeVerifier the PKCE verifier whose challenge went on the
+     *                     authorisation (#556), or null for an authorisation
+     *                     that was started without one
+     */
+    public TraktResponses.Token exchange(String code, String redirectUri, String codeVerifier) {
+        Map<String, String> body = application();
+        body.put("code", code);
+        body.put("redirect_uri", redirectUri);
+        body.put("grant_type", "authorization_code");
+        if (codeVerifier != null) {
+            body.put("code_verifier", codeVerifier);
+        }
+        return token(body);
     }
 
     /** Renews an access token that is expiring, using the refresh token. */
     public TraktResponses.Token refresh(String refreshToken, String redirectUri) {
-        return token(Map.of(
-                "refresh_token", refreshToken,
-                "client_id", properties.clientId(),
-                "client_secret", properties.clientSecret(),
-                "redirect_uri", redirectUri,
-                "grant_type", "refresh_token"));
+        Map<String, String> body = application();
+        body.put("refresh_token", refreshToken);
+        body.put("redirect_uri", redirectUri);
+        body.put("grant_type", "refresh_token");
+        return token(body);
+    }
+
+    /**
+     * What names the application in a token call: the client id, and the
+     * client secret only when this deployment has one (#556).
+     *
+     * <p>Trakt issues new applications no secret and signs users in with PKCE
+     * instead, so a secret is the exception. Sending an empty one would be a
+     * wrong credential rather than a missing one.
+     */
+    private Map<String, String> application() {
+        Map<String, String> body = new LinkedHashMap<>();
+        body.put("client_id", properties.clientId());
+        if (properties.hasClientSecret()) {
+            body.put("client_secret", properties.clientSecret());
+        }
+        return body;
     }
 
     /**
@@ -83,15 +108,18 @@ public class TraktClient {
         try {
             client.post()
                     .uri(authUri("/oauth/revoke"))
-                    .body(Map.of(
-                            "token", accessToken,
-                            "client_id", properties.clientId(),
-                            "client_secret", properties.clientSecret()))
+                    .body(revocation(accessToken))
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientException e) {
             log.warn("Could not revoke a Trakt token: {}", e.toString());
         }
+    }
+
+    private Map<String, String> revocation(String accessToken) {
+        Map<String, String> body = application();
+        body.put("token", accessToken);
+        return body;
     }
 
     /**
@@ -251,7 +279,7 @@ public class TraktClient {
             if (failure.isApplicationRefused()) {
                 // Every connection fails the same way until this is fixed,
                 // and no user can fix it: make it findable in the log.
-                log.error("{}. Check the Trakt application: client id and secret, the redirect URI "
+                log.error("{}. Check the Trakt application: client id (and secret, if one is set), the redirect URI "
                         + "registered for it, and that Trakt still lists it as approved "
                         + "(docs/TRAKT.md).", failure.getMessage());
             }

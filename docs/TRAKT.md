@@ -17,9 +17,13 @@ ever stored, so it is stored the way one should be:
 - **Sealed with AES-GCM** under a key that lives in the deployment's
   configuration, never in the database. A dump of the database, without the
   key, yields nothing usable.
-- **Never sent to either app.** The OAuth exchange happens on the server
-  because it needs the client secret, and a secret shipped inside two app
-  binaries is not a secret.
+- **Never sent to either app.** The OAuth exchange happens on the server.
+  Sign-in uses PKCE (#556): the server makes a fresh code verifier for each
+  authorisation and keeps it with the state, and only its S256 challenge goes
+  on the link. The code and the state pass through the browser and the app's
+  URL scheme; without the verifier, a code caught there cannot be exchanged.
+  No client secret is needed (Trakt issues new applications none); one is
+  sent with the token calls only if `WATCH_GURU_TRAKT_CLIENT_SECRET` is set.
 - **Revoked at Trakt when you disconnect**, before it is deleted here — the
   other order would leave a live token at Trakt that nobody can revoke.
 - **Authenticated as well as encrypted**, so a row somebody edited in the
@@ -204,9 +208,11 @@ can no longer be exchanged", so their next renewal is refused (`invalid_grant`,
 
 Two settings, both in [`DEPLOYMENT.md`](DEPLOYMENT.md):
 
-- `WATCH_GURU_TRAKT_CLIENT_ID` and `WATCH_GURU_TRAKT_CLIENT_SECRET` from a
-  free Trakt application registration ([My Apps](https://developer.trakt.tv/apps)),
-  whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`.
+- `WATCH_GURU_TRAKT_CLIENT_ID` from a free Trakt application registration
+  ([My Apps](https://developer.trakt.tv/apps)), whose redirect URI must be
+  `<public base url>/api/v1/streaming/trakt/callback`.
+  `WATCH_GURU_TRAKT_CLIENT_SECRET` is optional: sign-in uses PKCE, and Trakt
+  gives a secret only when asked for one in the Production access request.
 - `WATCH_GURU_CREDENTIALS_SECRET`, the key that seals the tokens.
 
 ### What Trakt asks of the application
@@ -227,14 +233,13 @@ read on 26 December 2026:
   addresses are settings (`WATCH_GURU_TRAKT_AUTHORIZE_URL`,
   `WATCH_GURU_TRAKT_AUTH_BASE_URL`, `WATCH_GURU_TRAKT_BASE_URL`), so a later
   move needs no release.
-- **PKCE** is recommended by Trakt for apps that sign in on the device. Here
-  the code is exchanged on the server with the client secret, which never
-  reaches the apps. Trakt's guide: "The Client Secret is deprecated for user
-  sign-in and should only be used server to server", which is this case. Its
-  page on creating an app adds "Apps get no Client Secret by default", and
-  that a server which exchanges and renews tokens itself asks for one. Trakt
-  has said rules on PKCE and client secrets will follow, so read the
-  announcement again when they do.
+- **PKCE** is Trakt's way to sign users in ([PKCE guide](https://developer.trakt.tv/docs/pkce),
+  read 29 December 2026): "Apps get no Client Secret by default", and a secret
+  is only issued when asked for in the Production access request, after a
+  person at Trakt reviews it. Since #556 the server signs in with PKCE (S256)
+  and needs no secret: the verifier is made and kept on the server, the
+  challenge goes on the authorisation link, the verifier with the exchange.
+  Renewal and revoke send the client id (and the secret only if one is set).
 - **Development or Production.** From Trakt's page on creating an app: "Every
   app starts as a Development app: you and up to 16 people you invite can sign
   in". Anybody else can connect only once the application has Production
@@ -247,9 +252,13 @@ read on 26 December 2026:
 - Trakt limits how many community apps one account can connect. What somebody
   at that limit sees is not documented.
 
-Whether the GitHub account is linked and which kind of access the application
-has are not recorded here yet (26 December 2026). Write both down, with the
-date, when they are checked.
+State of Watch Guru's application, checked 29 December 2026: owned by the
+project owner's Trakt account, GitHub account linked and verified, a
+Development application (no Production access yet), no client secret, redirect
+URI `https://watch-guru-api.fly.dev/api/v1/streaming/trakt/callback`. The
+public notice Trakt asks for before Production ("uses Trakt but is not
+endorsed or certified by Trakt") is in the privacy policy, under "Who else
+sees it".
 
 ### Renewal
 
@@ -264,7 +273,7 @@ What a failed renewal shows as depends on what Trakt said:
 |---|---|---|
 | `invalid_grant`, or a 401 that names no error | *Trakt access has expired* | The user connects again. |
 | No answer, 408, 429, a 5xx, or an answer that cannot be read | *Trakt could not be reached*, and only once the token in hand has ended; until then the sync runs with it | The next sync asks again. |
-| Any other refusal (`invalid_client`, `invalid_request`, 403) | As the row above | Logged at ERROR with what to check: the secret, the registered redirect URI, whether the application is still approved. Reconnecting would not help, so nobody is asked to. |
+| Any other refusal (`invalid_client`, `invalid_request`, 403) | As the row above | Logged at ERROR with what to check: the client id (and secret, if set), the registered redirect URI, whether the application is still approved. Reconnecting would not help, so nobody is asked to. |
 
 ### Rotating the key
 

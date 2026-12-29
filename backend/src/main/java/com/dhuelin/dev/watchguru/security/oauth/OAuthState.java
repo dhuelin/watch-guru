@@ -45,11 +45,27 @@ public class OAuthState {
     @Column(name = "expires_at", nullable = false)
     private Instant expiresAt;
 
+    /**
+     * The PKCE code verifier of this authorisation, or null for a flow
+     * without one (#556). Kept here and nowhere else: the code and the state
+     * travel through a browser and the app's URL scheme, and the verifier is
+     * what makes a code caught on the way useless to whoever caught it. Gone
+     * with the row when the state is redeemed or expires.
+     */
+    @Column(name = "code_verifier", length = 128)
+    private String codeVerifier;
+
     public OAuthState(String stateHash, Long userId, String provider, Instant now, Instant expiresAt) {
         this.stateHash = stateHash;
         this.userId = userId;
         this.provider = provider;
         this.createdAt = now;
         this.expiresAt = expiresAt;
+    }
+
+    public OAuthState(String stateHash, Long userId, String provider, Instant now, Instant expiresAt,
+                      String codeVerifier) {
+        this(stateHash, userId, provider, now, expiresAt);
+        this.codeVerifier = codeVerifier;
     }
 }

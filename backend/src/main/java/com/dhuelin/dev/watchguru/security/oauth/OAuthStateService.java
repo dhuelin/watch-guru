@@ -36,16 +36,45 @@ public class OAuthStateService {
         this.clock = clock;
     }
 
+    /** A flow that was redeemed: who started it, and its PKCE verifier if it had one. */
+    public record Redeemed(Long userId, String codeVerifier) {
+    }
+
     /** @return the state to send to the provider; only its hash is kept */
     @Transactional
     public String issue(Long userId, String provider, Duration ttl) {
+        return issue(userId, provider, ttl, null);
+    }
+
+    /**
+     * As {@link #issue(Long, String, Duration)}, keeping a PKCE code verifier
+     * with the flow until it is redeemed (#556).
+     */
+    @Transactional
+    public String issue(Long userId, String provider, Duration ttl, String codeVerifier) {
+        String state = random();
+        states.save(new OAuthState(hash(state), userId, provider,
+                clock.instant(), clock.instant().plus(ttl), codeVerifier));
+        return state;
+    }
+
+    /**
+     * A new PKCE code verifier: 32 random bytes as base64url without padding,
+     * 43 characters from the alphabet RFC 7636 allows.
+     */
+    public static String newCodeVerifier() {
+        return random();
+    }
+
+    /** The S256 challenge of a verifier: base64url, without padding, of its SHA-256. */
+    public static String codeChallenge(String codeVerifier) {
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(sha256(codeVerifier));
+    }
+
+    private static String random() {
         byte[] material = new byte[STATE_BYTES];
         RANDOM.nextBytes(material);
-        String state = Base64.getUrlEncoder().withoutPadding().encodeToString(material);
-
-        states.save(new OAuthState(hash(state), userId, provider,
-                clock.instant(), clock.instant().plus(ttl)));
-        return state;
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(material);
     }
 
     /**
@@ -55,6 +84,14 @@ public class OAuthStateService {
      */
     @Transactional
     public Optional<Long> redeem(String state, String provider) {
+        return redeemFlow(state, provider).map(Redeemed::userId);
+    }
+
+    /**
+     * As {@link #redeem}, with the PKCE verifier the flow was issued with.
+     */
+    @Transactional
+    public Optional<Redeemed> redeemFlow(String state, String provider) {
         if (state == null || state.isBlank()) {
             return Optional.empty();
         }
@@ -67,7 +104,7 @@ public class OAuthStateService {
         return found
                 .filter(row -> row.getProvider().equals(provider))
                 .filter(row -> row.getExpiresAt().isAfter(clock.instant()))
-                .map(OAuthState::getUserId);
+                .map(row -> new Redeemed(row.getUserId(), row.getCodeVerifier()));
     }
 
     /**
@@ -100,9 +137,12 @@ public class OAuthStateService {
     }
 
     private static String hash(String state) {
+        return HexFormat.of().formatHex(sha256(state));
+    }
+
+    private static byte[] sha256(String value) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256")
-                    .digest(state.getBytes(StandardCharsets.UTF_8)));
+            return MessageDigest.getInstance("SHA-256").digest(value.getBytes(StandardCharsets.UTF_8));
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException("SHA-256 is unavailable", e);
         }

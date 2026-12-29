@@ -24,6 +24,7 @@ import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
@@ -33,9 +34,12 @@ import org.springframework.http.HttpStatus;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.HttpClientErrorException;
+import org.springframework.web.util.UriComponentsBuilder;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.util.Base64;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
@@ -66,7 +70,6 @@ import static org.mockito.Mockito.when;
 @TestPropertySource(properties = {
         "watch-guru.credentials.secret=c2l4dGVlbmJ5dGVzc2l4dGVlbmJ5dGVzc2l4dGVlbmI=",
         "watch-guru.trakt.client-id=test-client",
-        "watch-guru.trakt.client-secret=test-secret",
         "watch-guru.public-base-url=https://api.watch-guru.test"
 })
 class TraktSyncIntegrationTest {
@@ -141,6 +144,46 @@ class TraktSyncIntegrationTest {
     }
 
     @Test
+    @DisplayName("authorising uses PKCE: the exchange carries the verifier whose S256 challenge was on the link (#556)")
+    void authorisesWithPkce() throws Exception {
+        when(trakt.exchange(eq("the-code"), any(), any()))
+                .thenReturn(new TraktResponses.Token("access-token-1", "refresh-token-1",
+                        Duration.ofDays(90).toSeconds(), 0L, "public", "Bearer"));
+
+        var link = UriComponentsBuilder.fromUriString(
+                connections.authorizeUrl(user, "https://api.watch-guru.test")).build().getQueryParams();
+        String state = link.getFirst("state");
+        String challenge = link.getFirst("code_challenge");
+        assertThat(link.getFirst("code_challenge_method")).isEqualTo("S256");
+        assertThat(challenge).isNotBlank();
+
+        connections.complete(user, state, "the-code", "https://api.watch-guru.test");
+
+        ArgumentCaptor<String> verifier = ArgumentCaptor.forClass(String.class);
+        verify(trakt).exchange(eq("the-code"), eq("https://api.watch-guru.test" + TraktConnectionService.CALLBACK_PATH),
+                verifier.capture());
+        // RFC 7636: 43 to 128 characters of the unreserved set, and the
+        // challenge is base64url (no padding) of its SHA-256.
+        assertThat(verifier.getValue()).matches("[A-Za-z0-9\\-._~]{43,128}");
+        assertThat(verifier.getValue()).isNotEqualTo(state);
+        assertThat(link.toString()).doesNotContain(verifier.getValue());
+        String expected = Base64.getUrlEncoder().withoutPadding().encodeToString(
+                MessageDigest.getInstance("SHA-256").digest(verifier.getValue().getBytes(StandardCharsets.US_ASCII)));
+        assertThat(challenge).isEqualTo(expected);
+    }
+
+    @Test
+    @DisplayName("two authorisations get two different verifiers")
+    void eachAuthorisationHasItsOwnVerifier() {
+        var first = UriComponentsBuilder.fromUriString(
+                connections.authorizeUrl(user, "https://api.watch-guru.test")).build().getQueryParams();
+        var second = UriComponentsBuilder.fromUriString(
+                connections.authorizeUrl(user, "https://api.watch-guru.test")).build().getQueryParams();
+
+        assertThat(first.getFirst("code_challenge")).isNotEqualTo(second.getFirst("code_challenge"));
+    }
+
+    @Test
     @DisplayName("a callback whose state was never issued connects nothing")
     void refusesAForgedCallback() {
         assertThatThrownBy(() -> connections.complete(user, "not-a-real-state", "code", null))
@@ -165,7 +208,7 @@ class TraktSyncIntegrationTest {
         // token, and the state is spent so the sender cannot redeem it now.
         assertThat(accounts.findByUserIdAndStreamingServiceSlug(user.getId(), "trakt")).isEmpty();
         assertThat(accounts.findByUserIdAndStreamingServiceSlug(sender.getId(), "trakt")).isEmpty();
-        verify(trakt, never()).exchange(any(), any());
+        verify(trakt, never()).exchange(any(), any(), any());
         assertThatThrownBy(() -> connections.complete(sender, state, "the-code", null))
                 .isInstanceOf(TraktConnectionService.NotAvailableException.class);
     }
@@ -399,7 +442,7 @@ class TraktSyncIntegrationTest {
 
     /** As {@link #connect()}, with an access token good for this long. */
     private LinkedStreamingAccount connect(Duration accessTokenLife) {
-        when(trakt.exchange(eq("the-code"), any()))
+        when(trakt.exchange(eq("the-code"), any(), any()))
                 .thenReturn(new TraktResponses.Token("access-token-1", "refresh-token-1",
                         accessTokenLife.toSeconds(), 0L, "public", "Bearer"));
 

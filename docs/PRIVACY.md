@@ -249,7 +249,8 @@ the words you type into search. It does not send your identity, your account,
 or your history, so TMDB cannot see who asked or what you watched.
 
 **Trakt**, only if you connect it, and only your own account there. The
-connection reads your Trakt history into Watch Guru.
+connection reads your Trakt history into Watch Guru. Watch Guru uses Trakt but
+is not endorsed or certified by Trakt.
 
 **Plex**, only if you sign in with Plex, and only your own account there. The
 service asks plex.tv which servers you own and reads your own viewing history

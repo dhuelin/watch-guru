@@ -48,8 +48,12 @@ class TraktClientTest {
     }
 
     private TraktClient clientFor(String authBaseUrl) {
+        return clientFor(authBaseUrl, null);
+    }
+
+    private TraktClient clientFor(String authBaseUrl, String clientSecret) {
         TraktProperties properties = new TraktProperties(
-                "test-client", "test-secret", API, authBaseUrl, authBaseUrl + "/oauth/authorize", "",
+                "test-client", clientSecret, API, authBaseUrl, authBaseUrl + "/oauth/authorize", "",
                 100, 20, Duration.ofMinutes(10), Duration.ofSeconds(5), Duration.ofSeconds(15),
                 "watchguru://trakt/callback", 200, Duration.ofSeconds(1), Duration.ofHours(24));
         // As TraktClientConfig builds it: based on the API host, with the
@@ -72,9 +76,13 @@ class TraktClientTest {
                 .andExpect(jsonPath("$.grant_type").value("authorization_code"))
                 .andExpect(jsonPath("$.code").value("the-code"))
                 .andExpect(jsonPath("$.redirect_uri").value("https://api.watch-guru.test/callback"))
+                .andExpect(jsonPath("$.client_id").value("test-client"))
+                .andExpect(jsonPath("$.code_verifier").value("the-verifier"))
+                .andExpect(jsonPath("$.client_secret").doesNotExist())
                 .andRespond(withSuccess(TOKEN, MediaType.APPLICATION_JSON));
 
-        TraktResponses.Token token = client.exchange("the-code", "https://api.watch-guru.test/callback");
+        TraktResponses.Token token = client.exchange("the-code", "https://api.watch-guru.test/callback",
+                "the-verifier");
 
         assertThat(token.accessToken()).isEqualTo("access-2");
         assertThat(token.refreshToken()).isEqualTo("refresh-2");
@@ -88,6 +96,8 @@ class TraktClientTest {
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(jsonPath("$.grant_type").value("refresh_token"))
                 .andExpect(jsonPath("$.refresh_token").value("refresh-1"))
+                .andExpect(jsonPath("$.client_id").value("test-client"))
+                .andExpect(jsonPath("$.client_secret").doesNotExist())
                 .andRespond(withSuccess(TOKEN, MediaType.APPLICATION_JSON));
 
         assertThat(client.refresh("refresh-1", "https://api.watch-guru.test/callback").accessToken())
@@ -101,9 +111,47 @@ class TraktClientTest {
         server.expect(requestTo(AUTH + "/oauth/revoke"))
                 .andExpect(method(HttpMethod.POST))
                 .andExpect(jsonPath("$.token").value("access-1"))
+                .andExpect(jsonPath("$.client_id").value("test-client"))
+                .andExpect(jsonPath("$.client_secret").doesNotExist())
                 .andRespond(withSuccess());
 
         client.revoke("access-1");
+
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("a client secret, when one is set, goes with the token calls; an authorisation without a verifier sends none")
+    void sendsASecretOnlyWhenSet() {
+        client = clientFor(AUTH, "test-secret");
+        server.expect(requestTo(AUTH + "/oauth/token"))
+                .andExpect(jsonPath("$.client_secret").value("test-secret"))
+                .andExpect(jsonPath("$.code_verifier").doesNotExist())
+                .andRespond(withSuccess(TOKEN, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(AUTH + "/oauth/token"))
+                .andExpect(jsonPath("$.grant_type").value("refresh_token"))
+                .andExpect(jsonPath("$.client_secret").value("test-secret"))
+                .andRespond(withSuccess(TOKEN, MediaType.APPLICATION_JSON));
+        server.expect(requestTo(AUTH + "/oauth/revoke"))
+                .andExpect(jsonPath("$.client_secret").value("test-secret"))
+                .andRespond(withSuccess());
+
+        client.exchange("the-code", CALLBACK, null);
+        client.refresh("refresh-1", CALLBACK);
+        client.revoke("access-1");
+
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("a blank client secret is not sent")
+    void doesNotSendABlankSecret() {
+        client = clientFor(AUTH, "  ");
+        server.expect(requestTo(AUTH + "/oauth/token"))
+                .andExpect(jsonPath("$.client_secret").doesNotExist())
+                .andRespond(withSuccess(TOKEN, MediaType.APPLICATION_JSON));
+
+        client.refresh("refresh-1", CALLBACK);
 
         server.verify();
     }

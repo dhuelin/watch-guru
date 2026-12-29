@@ -192,8 +192,10 @@ watch-guru:
   public-base-url: ${WATCH_GURU_PUBLIC_BASE_URL:}
   trakt:
     # A Trakt application registration (free, but a person has to do it).
-    # Without both, connecting Trakt is refused up front rather than after the
-    # user has already authorised -- the worst place to find out.
+    # Without a client id, connecting Trakt is refused up front rather than
+    # after the user has already authorised -- the worst place to find out.
+    # The secret is optional: sign-in uses PKCE (#556), and Trakt issues new
+    # applications no secret.
     client-id: ${WATCH_GURU_TRAKT_CLIENT_ID:}
     client-secret: ${WATCH_GURU_TRAKT_CLIENT_SECRET:}
     # Trakt's two hosts (#489): every OAuth route is on auth.trakt.tv, the
