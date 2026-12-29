@@ -17,6 +17,9 @@ name: Release Android
 # other apps. Signing material and GOOGLE_WEB_CLIENT_ID live on the
 # android-release environment; the workflow file name must stay, because
 # versionCode is its run number.
+#
+# "Run workflow" on dev or main builds and uploads to Play's internal testing
+# track. android-nightly.yml starts it on dev every night the app changed.
 on:
   push:
     branches: [main]
@@ -44,6 +47,9 @@ jobs:
     secrets: inherit
     with:
       app-name: Watch Guru
+      # The shared job runs only on this branch or a v* tag, and checks a tag
+      # against it. dev only for a run started on dev (the nightly build).
+      release-branch: ${{ github.ref == 'refs/heads/dev' && 'dev' || 'main' }}
       package-name: dev.huelin.watchguru
       signing-env-prefix: WATCHGURU
       version-code-property: watchguru.versionCode

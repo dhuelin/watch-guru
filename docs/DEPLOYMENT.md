@@ -1,6 +1,6 @@
 # Build, test and deployment
 
-Seven GitHub workflows. The build ones are path-filtered so a change to
+The GitHub workflows. The build ones are path-filtered so a change to
 one component does not spin up another's toolchain, which matters most for
 iOS, since macOS runner minutes cost several times a Linux minute.
 
@@ -11,7 +11,7 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 | `ios.yml` | PR that is not a draft, touching `ios/**`, the `tools/check-*.py` it runs, or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag, *Run workflow* (by hand or from `android-nightly.yml`) | Signed App Bundle; on a tag or *Run workflow*, uploaded to Play when configured; on a tag, also a GitHub release with the `.aab` attached |
-| `android-nightly.yml` | nightly, 01:37 UTC | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
+| `android-nightly.yml` | nightly, scheduled for 01:37 UTC | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
 | `release-ios.yml` | *Run workflow* (by hand or from `ios-nightly.yml`), a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
 | `ios-nightly.yml` | nightly, 01:17 UTC | Starts *Release iOS* on `dev` if the iOS app changed since the last `dev` build |
 | `branch-name.yml` | every PR | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
@@ -373,9 +373,10 @@ the console, then delete the variable once the app is out of draft.
 
 Play's internal testing track gets a build:
 
-- **nightly** at 01:37 UTC (02:37 in Zurich in winter, 03:37 in summer):
+- **nightly**, scheduled for 01:37 UTC (GitHub often starts it hours later):
   `android-nightly.yml` checks whether `dev` changed `android/`, `VERSION`,
-  `release-android.yml` or `tools/check-android-release.sh` since the last
+  `release-android.yml` or `tools/check-android-release.sh` (tests and the
+  README aside) since the last
   `dev` build that ran to the end, and only then starts *Run workflow* on
   `dev`. As on iOS, a failed build is not retried until the next change or a
   manual run, and the schedule runs from the default branch's copy.
@@ -519,9 +520,7 @@ bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.
                           (release-android.yml)
 ```
 
-- **dev** is meant to be the default branch (Settings → General → Default
-  branch); as of December 2026 it is still `main`.
-  All work branches off it and merges back
+- **dev** is the default branch. All work branches off it and merges back
   into it, named `feature/<topic>` or `bugfix/<topic>`; the *Branch name*
   check (`.github/workflows/branch-name.yml`) fails any other name.
   Squash-merging into `dev` is fine. Merging does not build iOS: TestFlight
@@ -538,9 +537,10 @@ bugfix/<topic>  ─┴─▶ dev ──(release PR)──▶ main ──(tag v1.
   be auto-deleted.
 - There is no hotfix shortcut to `main`: an urgent fix goes into `dev` as a
   `bugfix/…` branch and reaches `main` with the next release pull request.
-- Manual runs ("Run workflow") of *Deploy backend* and *Release Android* do
-  nothing unless started from `main` or a `v*` tag, because the branch picker
-  starts on `dev`.
+- Manual runs ("Run workflow") of *Deploy backend* do nothing unless started
+  from `main` or a `v*` tag, because the branch picker starts on `dev`.
+  *Release Android* also runs from `dev`, and uploads to Play's internal
+  testing track.
 
 ### Keeping CI runs down (issue #199)
 
