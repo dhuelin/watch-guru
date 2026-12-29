@@ -8,11 +8,13 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.analytics.Analytics
+import dev.huelin.watchguru.data.ApiFailureReporter
 import dev.huelin.watchguru.data.CoilDataCleaner
 import dev.huelin.watchguru.data.GoogleSignIn
 import dev.huelin.watchguru.data.LocalDataCleaner
 import dev.huelin.watchguru.data.MyServices
 import dev.huelin.watchguru.data.OfflineRepository
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.SessionEvents
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
@@ -95,13 +97,30 @@ object AuthModule {
         queue: MutationQueue,
         @ApplicationContext context: Context,
         analytics: Analytics,
-    ): OfflineRepository = OfflineRepository(network, cache, queue, onUsage = analytics::log) {
+        profileEvents: ProfileEvents,
+    ): OfflineRepository {
         // Fire and forget, on a scope that outlives whichever screen made the
         // write: the user may well be leaving the app at that moment, and a
         // redraw cancelled by their own navigation is the widget going stale
         // for no reason. Failures are swallowed -- the launcher may have no
         // widget placed at all, and that is not an error.
-        widgetScope.launch { runCatching { updateAllWidgets(context) } }
+        val redrawWidgets = { widgetScope.launch { runCatching { updateAllWidgets(context) } } }
+        return OfflineRepository(
+            network, cache, queue,
+            onUsage = analytics::log,
+            onSynced = { outcome ->
+                // What waited has reached the server, or never will: either
+                // way Up Next, the Library and the widget no longer show what
+                // is true (#412). A run that moved nothing changes nothing.
+                if (outcome.sent > 0 || outcome.dropped > 0) {
+                    profileEvents.watchesChanged()
+                    redrawWidgets()
+                }
+                // Counted, never described: which change it was stays here.
+                if (outcome.lost > 0) ApiFailureReporter.report("sync.lost", outcome.lost)
+            },
+            onWrite = { redrawWidgets() },
+        )
     }
 
     /**

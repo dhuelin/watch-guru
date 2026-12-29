@@ -123,9 +123,23 @@ final class HomeModel {
         undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle)) {
             await offline.unmark([episodeId])
         }
-        if written == .sent {
+        switch written {
+        case .sent:
             onWatched?()
             await load()
+        case .queued:
+            // The card goes (#412): one that stayed was tapped again and
+            // became a rewatch. Taken from what is on screen rather than by
+            // a reload, which asks the network first and, on the connection
+            // that has just failed, takes its time; later reloads leave the
+            // episode out for as long as its mark waits. The card comes back
+            // with the next episode once the mark has been sent.
+            if let shown = state.value {
+                let left = shown.filter { $0.nextEpisodeId != entry.nextEpisodeId }
+                state = left.isEmpty ? .empty : .content(left)
+            }
+        case .failed:
+            break
         }
     }
 }

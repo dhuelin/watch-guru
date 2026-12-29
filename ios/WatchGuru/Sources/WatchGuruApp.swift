@@ -164,6 +164,19 @@ final class Session {
     /// at the bottom of each tab. Read on every return to the foreground.
     var pendingChanges = 0
 
+    /// Changes that waited and were given up (#412): the server refused
+    /// them, or kept failing on them for a day. Rare, and never silent:
+    /// shown at the bottom of each tab until the person has seen it. The
+    /// count is kept with the queue, so it is still owed after a run that
+    /// nobody was there to see the end of.
+    var lostChanges = 0
+
+    /// The person has seen the notice.
+    func lostChangesSeen() {
+        lostChanges = 0
+        Task { await offline.lostShown() }
+    }
+
     /// Bumped after blocking somebody, so the lists and the feed behind the
     /// profile stop showing them without a pull to refresh.
     var socialRevision = 0
@@ -172,6 +185,24 @@ final class Session {
     /// Friends tab. Refreshed on every return to the foreground and whenever
     /// the Friends screen loads.
     var friendsBadge = 0
+
+    /// What a run through the queue means for the screens.
+    ///
+    /// - Parameter lost: every change given up that the person has not been
+    ///   told about, this run's included.
+    private func synced(_ outcome: SyncEngine.Outcome, waiting: Int, lost: Int) {
+        pendingChanges = waiting
+        // What waited has reached the server, or never will: either way Up
+        // Next, the Library and an open title no longer show what is true.
+        // A run that moved nothing changes nothing.
+        if outcome.sent > 0 || outcome.dropped > 0 { watchRevision += 1 }
+        guard outcome.lost > 0 else { return }
+        lostChanges = lost
+        // Counted, never described: which change it was stays on the phone.
+        // One code for all of them, so they are one entry in the console
+        // rather than one for each count.
+        CrashReporting.recordNonFatal("sync.lost", code: 0, count: outcome.lost)
+    }
 
     /// Asks the server what is waiting in Friends. Quietly keeps the last
     /// count when it cannot.
@@ -231,7 +262,14 @@ final class Session {
         // may hold changes that would otherwise be replayed against whoever
         // signs in next -- attributing one person's viewing to another.
         signIn.onSignedOut = { @Sendable [weak self] in
-            Task { await offline.clearLocalData() }
+            // The queue and the kept lists first, then what the sync line
+            // said about them: a run that ended a moment ago must not put a
+            // count back for the sign-in screen.
+            Task { @MainActor in
+                await offline.clearLocalData()
+                self?.pendingChanges = 0
+                self?.lostChanges = 0
+            }
             // What they searched for, too (#227).
             UserDefaults.standard.removeObject(forKey: RecentSearches.key)
             // Which services somebody subscribes to is a fact about them, not
@@ -251,6 +289,20 @@ final class Session {
         Task { await offline.setOnQueued { @Sendable [weak self] count in
             Task { @MainActor in self?.pendingChanges = count }
         } }
+
+        // Every run through the queue, whoever started it (#412).
+        Task { await offline.setOnSynced { @Sendable [weak self] outcome, waiting, lost in
+            Task { @MainActor in self?.synced(outcome, waiting: waiting, lost: lost) }
+        } }
+
+        // What was given up in a run the app did not live to report.
+        Task { @MainActor [weak self] in
+            let lost = await offline.lostCount()
+            if lost > 0 { self?.lostChanges = lost }
+        }
+
+        // A change made just before the app is left is sent or kept first.
+        Task { await offline.setBackgroundTime { @Sendable in await BackgroundTime.begin() } }
 
         // Where this user's new-episode notifications go (#19).
         let devices = DeviceRegistrar(client: client)

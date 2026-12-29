@@ -36,8 +36,14 @@ enum CrashReporting {
     /// Records a failure that did not crash the app but should never happen,
     /// such as a server error or a response the app could not read. Only the
     /// error's type and code go out, never a message that could hold user data.
-    static func recordNonFatal(_ domain: String, code: Int) {
+    ///
+    /// - Parameter count: how many, for a failure that is about a number of
+    ///   things. It goes out as a value beside the report and not as its
+    ///   code, so that reports with different counts stay one entry.
+    static func recordNonFatal(_ domain: String, code: Int, count: Int? = nil) {
         guard FirebaseApp.app() != nil, isEnabled else { return }
-        Crashlytics.crashlytics().record(error: NSError(domain: domain, code: code))
+        var values: [String: Any] = [:]
+        if let count { values["count"] = count } // not copy
+        Crashlytics.crashlytics().record(error: NSError(domain: domain, code: code, userInfo: values))
     }
 }

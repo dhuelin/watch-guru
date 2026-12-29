@@ -22,6 +22,19 @@ enum APIFailure: Error, Equatable, Sendable {
 
 extension APIFailure {
 
+    /// Whether the server said nothing at all: no connection, or a request
+    /// that failed on the way for another reason of the connection's own
+    /// (those carry URLSession's or the generated client's code, which is
+    /// below zero). The change it carried may or may not have arrived, so
+    /// it is kept and sent again, never treated as refused (#412).
+    var unanswered: Bool {
+        switch self {
+        case .offline: true
+        case .unexpected(let status?, _): status < 0
+        default: false
+        }
+    }
+
     /// The heading over ``message`` on a full-screen failure.
     ///
     /// Never the message again. The generic case used to say "Something went
