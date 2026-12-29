@@ -177,16 +177,13 @@ through APNs and FCM once their keys are set (#422, keys in
 permission, register the device, show the switches, and forget the device on
 sign-out, before clearing the token, because that call needs the session it is
 ending. On a shared phone that is the difference between the next user being
-notified about their own series and about the last user's.
+notified about their own series and about the last user's. On Android the app
+has no address with Google until notifications are allowed, and loses it when
+they are turned off (`DeviceRegistrar`).
 
 Still missing (#37, #422): the two keys, which only the owner of the accounts
-can make, and the Android half of the app. `PushTokens` there is an interface
-with one implementation that returns null.
-
-Returning null is deliberate rather than lazy. A plausible fake token would be
-accepted by the backend, counted as a registered device, and then silently
-deliver nothing, so the settings screen would claim notifications were working
-while no notification could possibly arrive.
+can make. Until one is set the server says so (`reachable` in the notification
+settings), and the Android app offers no notifications.
 
 One consequence of the server's storage worth knowing, because it decides where
 the per-series switch has to live: a preference row exists only when a series has

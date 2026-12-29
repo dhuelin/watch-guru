@@ -67,6 +67,7 @@ import dev.huelin.watchguru.data.ComingUpLayout
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.notifications.rememberListStateBelow
 import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.ui.theme.positive
 import java.time.DayOfWeek
@@ -93,13 +94,14 @@ fun ComingUpContent(
     window: ClosedRange<LocalDate>,
     onOpen: (ComingUpGroup) -> Unit,
     onOpenSearch: () -> Unit,
+    card: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
     when (layout) {
-        ComingUpLayout.LIST -> ComingUpList(byDay, today, onOpen, onOpenSearch, modifier)
-        ComingUpLayout.WEEK -> ComingUpWeek(byDay, today, window, onOpen, modifier)
-        ComingUpLayout.MONTH -> ComingUpMonth(byDay, today, window, onOpen, modifier)
+        ComingUpLayout.LIST -> ComingUpList(byDay, today, onOpen, onOpenSearch, card, modifier)
+        ComingUpLayout.WEEK -> ComingUpWeek(byDay, today, window, onOpen, card, modifier)
+        ComingUpLayout.MONTH -> ComingUpMonth(byDay, today, window, onOpen, card, modifier)
     }
 }
 
@@ -111,6 +113,7 @@ private fun ComingUpList(
     today: LocalDate,
     onOpen: (ComingUpGroup) -> Unit,
     onOpenSearch: () -> Unit,
+    card: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier,
 ) {
     val upcoming = byDay.filterKeys { !it.isBefore(today) }
@@ -132,10 +135,12 @@ private fun ComingUpList(
     val tomorrowLabel = stringResource(R.string.coming_up_tomorrow)
 
     LazyColumn(
+        state = rememberListStateBelow(card),
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (card != null) item(key = "notifications") { card(Modifier) }
         soon.forEach { (day, entries) ->
             item(key = "head-$day") {
                 DayHeader(dayTitle(day, today, todayLabel, tomorrowLabel), shortDate(day))
@@ -209,6 +214,7 @@ private fun ComingUpWeek(
     today: LocalDate,
     window: ClosedRange<LocalDate>,
     onOpen: (ComingUpGroup) -> Unit,
+    card: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier,
 ) {
     val firstDay = WeekFields.of(LocalLocale.current.platformLocale).firstDayOfWeek
@@ -230,10 +236,12 @@ private fun ComingUpWeek(
     }
 
     LazyColumn(
+        state = rememberListStateBelow(card),
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (card != null) item(key = "notifications") { card(Modifier) }
         item(key = "header") {
             val title = if (today in days) {
                 stringResource(R.string.coming_up_this_week)
@@ -288,6 +296,7 @@ private fun ComingUpMonth(
     today: LocalDate,
     window: ClosedRange<LocalDate>,
     onOpen: (ComingUpGroup) -> Unit,
+    card: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier,
 ) {
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
@@ -307,10 +316,12 @@ private fun ComingUpMonth(
     }
 
     LazyColumn(
+        state = rememberListStateBelow(card),
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (card != null) item(key = "notifications") { card(Modifier) }
         item(key = "header") {
             PagingHeader(
                 title = monthTitle(month),

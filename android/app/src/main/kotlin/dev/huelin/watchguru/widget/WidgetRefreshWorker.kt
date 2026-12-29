@@ -78,6 +78,13 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
             )
         }
 
+        /** Once, for news that came while the app is closed (#422); nothing without a widget. */
+        fun refreshSoon(context: Context) {
+            if (context.hasWidget<UpNextWidgetReceiver>() || context.hasWidget<ComingUpWidgetReceiver>()) {
+                whenConnected(context)
+            }
+        }
+
         /**
          * Ends the rounds once no widget is left on the home screen. Asked
          * when Android says so, and again at each round and when the app is

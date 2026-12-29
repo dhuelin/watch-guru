@@ -101,6 +101,7 @@ fun SettingsScreen(
     val context = LocalContext.current
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val connections by viewModel.connections.collectAsStateWithLifecycle()
+    val notificationsReachable by viewModel.notificationsReachable.collectAsStateWithLifecycle()
     val accountError by signIn.accountError.collectAsStateWithLifecycle()
     val regionError by viewModel.regionError.collectAsStateWithLifecycle()
     val savingRegion by viewModel.savingRegion.collectAsStateWithLifecycle()
@@ -232,14 +233,18 @@ fun SettingsScreen(
                 // Its own row rather than a switch here: there is a global
                 // setting and one per series, and a list of series does not
                 // belong on the profile screen.
-                GroupHeader(stringResource(R.string.title_notifications))
-                NavRow(
-                    icon = Icons.Outlined.Notifications,
-                    title = stringResource(R.string.notifications_new_episodes),
-                    supporting = stringResource(R.string.profile_notifications_detail),
-                    onClick = onOpenNotifications,
-                    tint = TileColors.pink,
-                )
+                // Hidden while the server has no way to send to Android: it
+                // would lead to switches that do nothing (#422).
+                if (notificationsReachable) {
+                    GroupHeader(stringResource(R.string.title_notifications))
+                    NavRow(
+                        icon = Icons.Outlined.Notifications,
+                        title = stringResource(R.string.notifications_new_episodes),
+                        supporting = stringResource(R.string.profile_notifications_detail),
+                        onClick = onOpenNotifications,
+                        tint = TileColors.pink,
+                    )
+                }
 
                 // Android 13 and up keep a language per app in system
                 // settings, and that is where this row goes: one answer the

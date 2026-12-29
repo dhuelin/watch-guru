@@ -14,10 +14,13 @@ import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.AppearanceStore
 import dev.huelin.watchguru.data.HomePrefs
 import dev.huelin.watchguru.data.HomeSection
+import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.push.EpisodeNotifications
 import dev.huelin.watchguru.ui.WatchGuruApp
 import dev.huelin.watchguru.ui.signin.AuthState
 import dev.huelin.watchguru.ui.signin.SignInViewModel
@@ -31,6 +34,7 @@ import javax.inject.Inject
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var appearanceStore: AppearanceStore
+    @Inject lateinit var analytics: Analytics
     @Inject lateinit var homePrefs: HomePrefs
     @Inject lateinit var widgets: HomeScreenWidgets
 
@@ -48,8 +52,8 @@ class MainActivity : ComponentActivity() {
         // The Coming up widget's header (#281): Home opens on Coming up. Set
         // before the first frame, so Home never shows Up Next first; the link
         // itself takes the app to Home (WatchGuruNavHost).
-        if (savedInstanceState == null) showComingUpIfAsked(intent)
-        addOnNewIntentListener { showComingUpIfAsked(it) }
+        if (savedInstanceState == null) arrivedWith(intent)
+        addOnNewIntentListener { arrivedWith(it) }
         setContent {
             val appearance by appearanceStore.appearance.collectAsStateWithLifecycle()
             val wallpaperColours by appearanceStore.wallpaperColours.collectAsStateWithLifecycle()
@@ -108,6 +112,13 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         widgets.appOpened()
+    }
+
+    private fun arrivedWith(intent: Intent?) {
+        showComingUpIfAsked(intent)
+        if (EpisodeNotifications.opened(intent)) {
+            analytics.logOnceConsented(UsageEvent.notificationOpened(UsageEvent.NotificationKind.NEW_EPISODE))
+        }
     }
 
     private fun showComingUpIfAsked(intent: Intent?) {

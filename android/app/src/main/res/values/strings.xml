@@ -367,6 +367,8 @@
     <string name="notifications_new_episodes">New episodes</string>
     <string name="notifications_new_episodes_detail">Get notified when a new episode of a series you\'re watching airs.</string>
     <string name="notifications_permission_needed">Android is not allowing Watch Guru to send notifications yet, so this stays off until you allow them.</string>
+    <string name="notifications_card_title">Know when new episodes are out</string>
+    <string name="notifications_card_message">Watch Guru can notify you when a new episode of a series you\'re watching airs.</string>
     <string name="action_allow_notifications">Allow notifications</string>
     <string name="notifications_no_devices">This device is not registered for notifications yet, so nothing can arrive on it.</string>
     <string name="notifications_series_detail">These series will not notify you. Mute a series on its own page; switch it back on here to unmute it.</string>

@@ -413,7 +413,7 @@ on the device and sends to Google. Nothing from the account is shared.
 | App activity → Other user-generated content | Yes | No | Required | No | App functionality (the watchlist, history and ratings *are* the app; for people who join Friends, their @handle, follows, blocks, the titles and notes they recommend to followers, the quizzes they write, the reports they file, and what they watch if they turn on sharing; for everybody, the score of their first go at a quiz) |
 | App activity → In-app search history | Yes | No | Required | **Yes** | App functionality. Search terms pass through the backend to TMDB. They are kept only in a 60-second in-memory cache keyed by the query, never linked to the account or written to disk |
 | App activity → App interactions | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK: ads shown and tapped, app launches. Analytics: Google Analytics for Firebase, screens opened and a few counted actions, with no title, search or account attached) |
-| Device or other IDs | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; App functionality; Fraud prevention, security, and compliance (Google's ads SDK: the advertising ID and the app set ID. Analytics: Firebase's app-instance id; it does not collect the advertising ID. App functionality: Crashlytics' installation id). See below for the push token |
+| Device or other IDs | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; App functionality; Fraud prevention, security, and compliance (Google's ads SDK: the advertising ID and the app set ID. Analytics: Firebase's app-instance id; it does not collect the advertising ID. App functionality: Crashlytics' installation id and the notification address, the same id). See below for the push token |
 | Location → Approximate location | Yes | **Yes** | Required | No | Advertising or marketing; Analytics; Fraud prevention, security, and compliance (Google's ads SDK and Google Analytics for Firebase estimate it from the IP address. The app's own country is a setting, not a location reading: seeded once from the device's locale, changeable in Profile) |
 | App info and performance → Diagnostics | Yes | **Yes** | Required | No | Analytics; App functionality; Fraud prevention, security, and compliance (Google's ads SDK; Crashlytics: device state with a crash report) |
 | App info and performance → Crash logs | Yes | No | **Optional** | No | Analytics; App functionality (Firebase Crashlytics, #326: crash and unexpected-server-answer reports, not linked to the account; the user can turn them off in Settings) |
@@ -433,11 +433,12 @@ or Switzerland turns off personalisation, not data collection: Google still
 serves limited ads and processes the IP address, interactions and diagnostics
 to deliver them and to prevent fraud. Only uninstalling stops it.
 
-**Device or other IDs and the push token.** The Android build does not obtain
-a push token yet: FCM needs a Firebase project that does not exist (#37). When
-#37 lands, add **App functionality** to this row's collected purposes (the push
-token, only while notifications are on, deleted when they are switched off or
-the user signs out) and re-import the form.
+**Device or other IDs and the push token.** From the first build with
+notifications (#422), the app registers its Firebase installation id with the
+backend, linked to the account: only while notifications are on, deleted when
+they are switched off or the user signs out. That is **App functionality**,
+which the row above already declares for Crashlytics, so the form does not
+change.
 
 **Ads and Advertising ID declarations** (Policy → App content): **Contains
 ads: Yes**. **Advertising ID: Yes**, used by the Google Mobile Ads SDK, for

@@ -39,6 +39,9 @@ class ReviewPrompt(
         store.putLong(LOGS, (store.getLong(LOGS) ?: 0) + 1)
     }
 
+    /** Whether anything has ever been recorded on this phone. */
+    fun hasRecorded(): Boolean = (store.getLong(LOGS) ?: 0) > 0
+
     /**
      * Whether to ask now, on Done in the log sheet: a deliberate end of a
      * task, never in the middle of a binge (Next). Answering yes files the

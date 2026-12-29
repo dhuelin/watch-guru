@@ -17,6 +17,7 @@ import dev.huelin.watchguru.data.AppearanceStore
 import dev.huelin.watchguru.data.FavouritesRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.reachesAndroid
 import dev.huelin.watchguru.data.valueOrNull
 import dev.huelin.watchguru.ui.components.UiState
 import kotlinx.coroutines.Job
@@ -68,6 +69,10 @@ class ProfileViewModel @Inject constructor(
      */
     private val _connections = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val connections: StateFlow<Map<String, Boolean>> = _connections.asStateFlow()
+
+    /** Whether the server can send notifications to Android; false until it says so (#422). */
+    private val _notificationsReachable = MutableStateFlow(false)
+    val notificationsReachable: StateFlow<Boolean> = _notificationsReachable.asStateFlow()
 
     /** The figures under the header; null until read, or when they could not be. */
     private val _stats = MutableStateFlow<WatchStats?>(null)
@@ -132,6 +137,9 @@ class ProfileViewModel @Inject constructor(
      * round trips would make the last row's state arrive noticeably late.
      */
     fun loadConnections() {
+        viewModelScope.launch {
+            repository.notificationSettings().valueOrNull()?.let { _notificationsReachable.value = it.reachesAndroid }
+        }
         viewModelScope.launch {
             _connections.value = coroutineScope {
                 val servers = MEDIA_SERVERS.map { slug ->
