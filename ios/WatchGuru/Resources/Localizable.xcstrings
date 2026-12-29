@@ -305,6 +305,41 @@
         }
       }
     },
+    "%@ You can try again." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ You can try again."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Du kannst es noch einmal versuchen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Puedes intentarlo de nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Vous pouvez réessayer."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ Você pode tentar de novo."
+          }
+        }
+      }
+    },
     "%@ h" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -5653,19 +5688,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titre ajouté à « À voir »"
+                  "value" : "%lld titre ajouté à « À voir »"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titres ajoutés à « À voir »"
+                  "value" : "%lld titres ajoutés à « À voir »"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titres ajoutés à « À voir »"
+                  "value" : "%lld titres ajoutés à « À voir »"
                 }
               }
             }
@@ -6080,6 +6115,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Todos os quizzes"
+          }
+        }
+      }
+    },
+    "All services" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "All services"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Dienste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos los servicios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tous les services"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Todos os serviços"
           }
         }
       }
@@ -9379,7 +9449,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de modifier « Synchroniser À voir ». Réessaie."
+            "value" : "Impossible de modifier « Synchroniser À voir ». Réessayez."
           }
         },
         "pt-BR" : {
@@ -15100,7 +15170,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Garde ta liste « À voir » et ta watchlist Plex identiques, dans les deux sens. À l'activation, ce qui manque de chaque côté est ajouté et rien n'est retiré. Les titres que tu regardes ou as vus ne reviennent jamais dans « À voir »."
+            "value" : "Garde votre liste « À voir » et votre watchlist Plex identiques, dans les deux sens. À l'activation, ce qui manque de chaque côté est ajouté et rien n'est retiré. Les titres que vous regardez ou avez vus ne reviennent jamais dans « À voir »."
           }
         },
         "pt-BR" : {
@@ -15135,7 +15205,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Garde ta liste « À voir » et ta watchlist Trakt identiques, dans les deux sens. À l'activation, ce qui manque de chaque côté est ajouté et rien n'est retiré. Les titres que tu regardes ou as vus ne reviennent jamais dans « À voir »."
+            "value" : "Garde votre liste « À voir » et votre watchlist Trakt identiques, dans les deux sens. À l'activation, ce qui manque de chaque côté est ajouté et rien n'est retiré. Les titres que vous regardez ou avez vus ne reviennent jamais dans « À voir »."
           }
         },
         "pt-BR" : {
@@ -17324,7 +17394,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La plus grande partie de ta watchlist Plex a disparu d'un coup, donc rien n'a encore été retiré de « À voir ». Si elle manque toujours lors d'une synchronisation ultérieure, ce sera fait."
+            "value" : "La plus grande partie de votre watchlist Plex a disparu d'un coup, donc rien n'a encore été retiré de « À voir ». Si elle manque toujours lors d'une synchronisation ultérieure, ce sera fait."
           }
         },
         "pt-BR" : {
@@ -17359,7 +17429,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La plus grande partie de ta watchlist Trakt a disparu d'un coup, donc rien n'a encore été retiré de « À voir ». Si elle manque toujours lors d'une synchronisation ultérieure, ce sera fait."
+            "value" : "La plus grande partie de votre watchlist Trakt a disparu d'un coup, donc rien n'a encore été retiré de « À voir ». Si elle manque toujours lors d'une synchronisation ultérieure, ce sera fait."
           }
         },
         "pt-BR" : {
@@ -18409,7 +18479,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aucun anime pour « %@ »"
+            "value" : "Aucun anime pour « %@ »"
           }
         },
         "pt-BR" : {
@@ -19359,7 +19429,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Indisponible avec « Moi uniquement ». Choisissez plus haut qui peut vous suivre."
+            "value" : "Indisponible avec « Moi uniquement ». Choisissez plus haut qui peut vous suivre."
           }
         },
         "pt-BR" : {
@@ -22032,6 +22102,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "O Plex não terminou de conectar. Comece de novo por aqui."
+          }
+        }
+      }
+    },
+    "Popular" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Popular"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Beliebt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populares"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populaires"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Populares"
           }
         }
       }
@@ -25671,6 +25776,41 @@
         }
       }
     },
+    "Search services" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Search services"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dienste suchen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar servicios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher un service"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar serviços"
+          }
+        }
+      }
+    },
     "Search your followers" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28397,7 +28537,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Certains titres de ta watchlist Trakt sont introuvables et ont été ignorés."
+            "value" : "Certains titres de votre watchlist Trakt sont introuvables et ont été ignorés."
           }
         },
         "pt-BR" : {
@@ -29345,7 +29485,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Synchroniser « À voir »"
+            "value" : "Synchroniser « À voir »"
           }
         },
         "pt-BR" : {
@@ -30893,7 +31033,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La dernière synchronisation de « À voir » avec Plex n'a pas fonctionné. La prochaine réessaiera."
+            "value" : "La dernière synchronisation de « À voir » avec Plex n'a pas fonctionné. La prochaine réessaiera."
           }
         },
         "pt-BR" : {
@@ -30928,7 +31068,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "La dernière synchronisation de « À voir » avec Trakt n'a pas fonctionné. La prochaine réessaiera."
+            "value" : "La dernière synchronisation de « À voir » avec Trakt n'a pas fonctionné. La prochaine réessaiera."
           }
         },
         "pt-BR" : {
@@ -32919,19 +33059,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titre retiré de « À voir »"
+                  "value" : "%lld titre retiré de « À voir »"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titres retirés de « À voir »"
+                  "value" : "%lld titres retirés de « À voir »"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld titres retirés de « À voir »"
+                  "value" : "%lld titres retirés de « À voir »"
                 }
               }
             }
@@ -35107,7 +35247,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "« À voir » synchronisé %@"
+            "value" : "« À voir » synchronisé %@"
           }
         },
         "pt-BR" : {
@@ -36762,7 +36902,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ta watchlist Plex est pleine, donc certains titres n'ont pas pu y être ajoutés. Rien n'a été retiré de ta liste « À voir » ici."
+            "value" : "Votre watchlist Plex est pleine, donc certains titres n'ont pas pu y être ajoutés. Rien n'a été retiré de votre liste « À voir » ici."
           }
         },
         "pt-BR" : {
@@ -36797,7 +36937,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ta watchlist Trakt est pleine, donc certains titres n'ont pas pu y être ajoutés. Rien n'a été retiré de ta liste « À voir » ici."
+            "value" : "Votre watchlist Trakt est pleine, donc certains titres n'ont pas pu y être ajoutés. Rien n'a été retiré de votre liste « À voir » ici."
           }
         },
         "pt-BR" : {
@@ -36952,6 +37092,76 @@
                 }
               }
             }
+          }
+        }
+      }
+    },
+    "Your change could not be applied." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your change could not be applied."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderung konnte nicht übernommen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cambio no se pudo aplicar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre modification n'a pas pu être appliquée."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua alteração não pôde ser aplicada."
+          }
+        }
+      }
+    },
+    "Your change to %@ could not be applied." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your change to %@ could not be applied."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Änderung an %@ konnte nicht übernommen werden."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu cambio en %@ no se pudo aplicar."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre modification concernant %@ n'a pas pu être appliquée."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua alteração em %@ não pôde ser aplicada."
           }
         }
       }

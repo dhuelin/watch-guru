@@ -220,6 +220,11 @@
     <string name="history_clear_dates">Clear dates</string>
     <string name="history_watched_on">Watched on</string>
     <string name="history_watched_where">Watched where</string>
+    <string name="services_popular">Popular</string>
+    <string name="services_all">All services</string>
+    <string name="services_search">Search services</string>
+    <string name="history_service_title">Service</string>
+    <string name="history_not_recorded">Not recorded</string>
     <string name="action_save">Save</string>
 
     <!-- Logging a film. A film has no episode to tick, so these are the only
@@ -412,6 +417,9 @@
     <string name="cd_in_library">%1$s is in your library</string>
     <string name="cd_add_title_to_library">Add %1$s to your library</string>
     <string name="title_up_next">Up Next</string>
+    <!-- A change on the title screen that the server refused; the second names the episode ("S1 E3"). -->
+    <string name="change_refused">Your change could not be applied.</string>
+    <string name="change_refused_episode">Your change to %1$s could not be applied.</string>
     <string name="snackbar_marked_watched">Marked %1$s of %2$s watched</string>
     <string name="action_undo">Undo</string>
     <string name="snackbar_entry_deleted">Deleted %1$s from your history</string>

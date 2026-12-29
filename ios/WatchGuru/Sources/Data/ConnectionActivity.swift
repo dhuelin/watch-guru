@@ -43,16 +43,16 @@ enum ConnectionActivity {
     /// One delivery or sync run, in one line.
     ///
     /// The error message is the server's own and is written for the person
-    /// reading it — "open the series once so its episodes are fetched" is
+    /// reading it — "search for the title and mark only what you watched" is
     /// something they can act on, which "PARTIAL" is not.
     static func describe(_ run: SyncRunResponse) -> String {
         if run.itemsImported > 0 {
             return String(localized: "Recorded \(run.itemsImported)")
         }
         if run.itemsSkipped > 0 { return String(localized: "Nothing new") }
-        // The server's own message, already written for the reader. Not
-        // localisable here, and the backend does not translate it either —
-        // noted in docs/LOCALISATION.md.
+        // The server's own message, already written for the reader in the
+        // language this app asks in (docs/LOCALISATION.md, "What the server
+        // says itself").
         if let error = run.errorMessage, !error.isEmpty { return error }
         if run.status == .running { return String(localized: "In progress") }
         return String(localized: "Nothing to record")

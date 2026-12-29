@@ -233,6 +233,9 @@ class ImportViewModel @Inject constructor(
                         imported += result.value.imported
                         skipped += result.value.skipped
                         failed += result.value.failed
+                        // A series can go on in the next slice, and what to do
+                        // about the failed ones is said once, at the end.
+                        problems.removeAll(result.value.problems)
                         problems += result.value.problems
                         sent += slice.size
                     }

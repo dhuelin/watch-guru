@@ -1,11 +1,14 @@
 package dev.huelin.watchguru.ui.history
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.DatePicker
@@ -13,6 +16,7 @@ import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.DateRangePicker
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -36,6 +40,8 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.EpisodePlace
+import dev.huelin.watchguru.ui.services.ServicePickerContent
+import dev.huelin.watchguru.ui.services.ServicePickerSheet
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -74,6 +80,7 @@ fun Filters(
     onRange: (DateRange) -> Unit,
 ) {
     var pickingRange by rememberSaveable { mutableStateOf(false) }
+    var pickingService by rememberSaveable { mutableStateOf(false) }
     Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
         OutlinedTextField(
             value = query,
@@ -113,28 +120,33 @@ fun Filters(
         }
 
         if (services.isNotEmpty()) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp)
-                    .horizontalScroll(rememberScrollState()),
-            ) {
-                FilterChip(
-                    selected = serviceId == null,
-                    onClick = { onService(null) },
-                    label = { Text(stringResource(R.string.history_any_service)) },
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-                services.forEach { service ->
-                    FilterChip(
-                        selected = serviceId == service.id,
-                        onClick = { onService(service.id) },
-                        label = { Text(service.name) },
-                        modifier = Modifier.padding(end = 8.dp),
-                    )
-                }
-            }
+            // One chip that opens a searchable list (#537), not a chip per
+            // service: a country's sixty services are a row nobody scrolls.
+            FilterChip(
+                selected = serviceId != null,
+                onClick = { pickingService = true },
+                label = {
+                    Text(services.firstOrNull { it.id == serviceId }?.name
+                        ?: stringResource(R.string.history_any_service))
+                },
+                trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+                modifier = Modifier.padding(top = 4.dp),
+            )
         }
+    }
+
+    if (pickingService) {
+        ServicePickerSheet(
+            title = stringResource(R.string.history_service_title),
+            noneLabel = stringResource(R.string.history_any_service),
+            services = services,
+            selected = serviceId,
+            onPick = {
+                pickingService = false
+                if (it != serviceId) onService(it)
+            },
+            onDismiss = { pickingService = false },
+        )
     }
 
     if (pickingRange) {
@@ -236,72 +248,92 @@ fun EditEventSheet(
     var date by rememberSaveable(event.id) { mutableStateOf(originalDate) }
     var service by rememberSaveable(event.id) { mutableStateOf(event.streamingServiceId) }
     var pickingDate by rememberSaveable(event.id) { mutableStateOf(false) }
+    var pickingService by rememberSaveable(event.id) { mutableStateOf(false) }
+    // The service already on the entry stays a choice even when this
+    // country's list leaves it out (#537): a viewing synced from abroad, or
+    // recorded before the list was trimmed, must still show where it was.
+    val choices = remember(event.id, services) { servicesWithCurrent(event, services) }
 
     ModalBottomSheet(onDismissRequest = onDismiss) {
-        Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
-            Text(text = event.primaryTitle, style = MaterialTheme.typography.titleMedium)
-            event.episodeCode?.let {
-                // Read short, heard in full (#381).
-                val heard = listOfNotNull(EpisodePlace.spoken(it, LocalResources.current), event.episodeName).joinToString(" · ")
-                Text(
-                    text = listOfNotNull(EpisodePlace.short(it, LocalResources.current), event.episodeName).joinToString(" · "),
-                    modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-
-            Text(
-                text = stringResource(R.string.history_watched_on),
-                style = MaterialTheme.typography.labelMedium,
-                modifier = Modifier.padding(top = 16.dp),
+        if (pickingService) {
+            // In place of the editor, not a second sheet on top of it (#537).
+            BackHandler { pickingService = false }
+            ServicePickerContent(
+                title = stringResource(R.string.history_watched_where),
+                // No "not recorded" row: an edit sends only what changed, and
+                // a missing service means "leave it as it is" to the server.
+                noneLabel = null,
+                services = choices,
+                selected = service,
+                onPick = {
+                    service = it
+                    pickingService = false
+                },
+                modifier = Modifier.padding(bottom = 24.dp),
+                onBack = { pickingService = false },
             )
-            AssistChip(
-                onClick = { pickingDate = true },
-                label = { Text(date.format(EditDayFormat)) },
-                modifier = Modifier.padding(top = 4.dp),
-            )
+        } else {
+            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+                Text(text = event.primaryTitle, style = MaterialTheme.typography.titleMedium)
+                event.episodeCode?.let {
+                    // Read short, heard in full (#381).
+                    val heard = listOfNotNull(EpisodePlace.spoken(it, LocalResources.current), event.episodeName).joinToString(" · ")
+                    Text(
+                        text = listOfNotNull(EpisodePlace.short(it, LocalResources.current), event.episodeName).joinToString(" · "),
+                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
 
-            if (services.isNotEmpty()) {
                 Text(
-                    text = stringResource(R.string.history_watched_where),
+                    text = stringResource(R.string.history_watched_on),
                     style = MaterialTheme.typography.labelMedium,
                     modifier = Modifier.padding(top = 16.dp),
                 )
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(top = 4.dp)
-                        .horizontalScroll(rememberScrollState()),
-                ) {
-                    services.forEach { option ->
-                        FilterChip(
-                            selected = service == option.id,
-                            onClick = { service = option.id },
-                            label = { Text(option.name) },
-                            modifier = Modifier.padding(end = 8.dp),
-                        )
-                    }
-                }
-            }
+                AssistChip(
+                    onClick = { pickingDate = true },
+                    label = { Text(date.format(EditDayFormat)) },
+                    modifier = Modifier.padding(top = 4.dp),
+                )
 
-            Row(modifier = Modifier.padding(top = 24.dp)) {
-                Button(
-                    onClick = {
-                        // Only what changed is sent: null leaves a field alone
-                        // server-side, so an untouched service is not resent
-                        // and cannot be got wrong on the way.
-                        val movedTo = if (date == originalDate) null
-                        else date.atTime(originalTime).atZone(zone).toInstant()
-                        val movedService = if (service == event.streamingServiceId) null else service
-                        onSave(movedTo, movedService)
-                    },
-                    enabled = date != originalDate || service != event.streamingServiceId,
-                ) {
-                    Text(stringResource(R.string.action_save))
+                if (choices.isNotEmpty()) {
+                    Text(
+                        text = stringResource(R.string.history_watched_where),
+                        style = MaterialTheme.typography.labelMedium,
+                        modifier = Modifier.padding(top = 16.dp),
+                    )
+                    // A chip that opens a searchable list (#537), as the date
+                    // chip above opens a calendar.
+                    AssistChip(
+                        onClick = { pickingService = true },
+                        label = {
+                            Text(choices.firstOrNull { it.id == service }?.name
+                                ?: stringResource(R.string.history_not_recorded))
+                        },
+                        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+                        modifier = Modifier.padding(top = 4.dp),
+                    )
                 }
-                TextButton(onClick = onDismiss, modifier = Modifier.padding(start = 8.dp)) {
-                    Text(stringResource(R.string.action_cancel))
+
+                Row(modifier = Modifier.padding(top = 24.dp)) {
+                    Button(
+                        onClick = {
+                            // Only what changed is sent: null leaves a field alone
+                            // server-side, so an untouched service is not resent
+                            // and cannot be got wrong on the way.
+                            val movedTo = if (date == originalDate) null
+                            else date.atTime(originalTime).atZone(zone).toInstant()
+                            val movedService = if (service == event.streamingServiceId) null else service
+                            onSave(movedTo, movedService)
+                        },
+                        enabled = date != originalDate || service != event.streamingServiceId,
+                    ) {
+                        Text(stringResource(R.string.action_save))
+                    }
+                    TextButton(onClick = onDismiss, modifier = Modifier.padding(start = 8.dp)) {
+                        Text(stringResource(R.string.action_cancel))
+                    }
                 }
             }
         }
@@ -333,4 +365,15 @@ fun EditEventSheet(
             DatePicker(state = state)
         }
     }
+}
+
+/** The services to choose from, with the one already on the entry first if the list lacks it. */
+internal fun servicesWithCurrent(
+    event: WatchEventResponse,
+    services: List<StreamingServiceResponse>,
+): List<StreamingServiceResponse> {
+    val id = event.streamingServiceId ?: return services
+    val name = event.streamingServiceName ?: return services
+    if (services.any { it.id == id }) return services
+    return listOf(StreamingServiceResponse(id = id, name = name, slug = "", supportsSync = false)) + services
 }

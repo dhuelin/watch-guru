@@ -50,7 +50,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FeedItemResponse
@@ -58,6 +58,7 @@ import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.SocialProfileResponse
 import dev.huelin.watchguru.ui.components.ProfileSkeleton
+import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.UiState
 
 /** What the confirmation dialog on screen is asking about, if any. */
@@ -79,6 +80,7 @@ fun UserProfileScreen(
     val watching by viewModel.watching.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
     val event by viewModel.event.collectAsStateWithLifecycle()
+    ReloadOnReturn(viewModel::returned)
     var menuOpen by remember { mutableStateOf(false) }
     var confirm by rememberSaveable { mutableStateOf<Confirm?>(null) }
     // Blocked from this screen: it closes once the offer to report as well

@@ -65,6 +65,7 @@ import dev.huelin.watchguru.api.models.SeasonResponse
 import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Still
 import dev.huelin.watchguru.ui.components.SwipeToMark
+import dev.huelin.watchguru.ui.components.confirm
 
 /**
  * The episode list of a series: a row of season chips, the chosen season's
@@ -81,7 +82,6 @@ fun SeasonEpisodes(
     selected: Int?,
     nextEpisodeId: Long?,
     fallbackStillUrl: String?,
-    marking: Boolean,
     onSelect: (Int) -> Unit,
     onToggleEpisode: (EpisodeResponse) -> Unit,
     onMarkUpTo: (EpisodeResponse) -> Unit,
@@ -101,7 +101,7 @@ fun SeasonEpisodes(
             SeasonChips(seasons = ordered, selected = season.seasonNumber, onSelect = onSelect)
         }
 
-        SeasonSummary(season = season, marking = marking, onMarkSeason = { onMarkSeason(season.seasonNumber) })
+        SeasonSummary(season = season, onMarkSeason = { onMarkSeason(season.seasonNumber) })
 
         // Only above a season with an episode the gestures work on.
         if (season.episodes.any { it.aired }) tip()
@@ -111,7 +111,6 @@ fun SeasonEpisodes(
                 episode = episode,
                 isNext = episode.id == nextEpisodeId,
                 fallbackStillUrl = fallbackStillUrl,
-                marking = marking,
                 onToggle = { onToggleEpisode(episode) },
                 onMarkUpTo = { onMarkUpTo(episode) },
                 onOpen = { onOpenEpisode(episode) },
@@ -200,7 +199,8 @@ private fun SeasonChips(seasons: List<SeasonResponse>, selected: Int, onSelect: 
  * episode ticks.
  */
 @Composable
-private fun SeasonSummary(season: SeasonResponse, marking: Boolean, onMarkSeason: () -> Unit) {
+private fun SeasonSummary(season: SeasonResponse, onMarkSeason: () -> Unit) {
+    val haptics = LocalHapticFeedback.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -222,7 +222,10 @@ private fun SeasonSummary(season: SeasonResponse, marking: Boolean, onMarkSeason
                 .padding(vertical = 12.dp),
         )
         if (season.episodes.any { it.aired && !it.watched }) {
-            TextButton(onClick = onMarkSeason, enabled = !marking) {
+            TextButton(onClick = {
+                haptics.confirm()
+                onMarkSeason()
+            }) {
                 Icon(Icons.Outlined.CheckCircle, contentDescription = null, modifier = Modifier.size(18.dp))
                 Text(
                     text = stringResource(R.string.action_mark_season_watched),
@@ -264,7 +267,6 @@ private fun EpisodeRow(
     episode: EpisodeResponse,
     isNext: Boolean,
     fallbackStillUrl: String?,
-    marking: Boolean,
     onToggle: () -> Unit,
     onMarkUpTo: () -> Unit,
     onOpen: () -> Unit,
@@ -272,7 +274,9 @@ private fun EpisodeRow(
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val haptics = LocalHapticFeedback.current
-    val canMark = episode.aired && !marking
+    // Also while another mark is on its way: the ticks of a run of episodes
+    // follow each other faster than the server answers (#414).
+    val canMark = episode.aired
     // Hoisted: stringResource is composable and the semantics lambda is not.
     val openLabel = stringResource(R.string.action_episode_details)
     val markUpToLabel = stringResource(R.string.action_mark_up_to_here)
@@ -402,9 +406,11 @@ private fun EpisodeRow(
                     watched = episode.watched,
                     isNext = isNext,
                     aired = episode.aired,
-                    enabled = canMark,
                     label = toggleLabel,
-                    onClick = onToggle,
+                    onClick = {
+                        if (!episode.watched) haptics.confirm()
+                        onToggle()
+                    },
                 )
             }
 
@@ -433,7 +439,6 @@ private fun WatchedControl(
     watched: Boolean,
     isNext: Boolean,
     aired: Boolean,
-    enabled: Boolean,
     label: String,
     onClick: () -> Unit,
 ) {
@@ -443,27 +448,21 @@ private fun WatchedControl(
     if (watched) {
         IconButton(
             onClick = onClick,
-            enabled = enabled,
             modifier = described,
-            // Disabled colours match the enabled ones: every row is disabled
-            // while a mark is in flight, and the ticks must not flash.
             colors = IconButtonDefaults.iconButtonColors(
                 containerColor = MaterialTheme.colorScheme.primary,
                 contentColor = MaterialTheme.colorScheme.onPrimary,
-                disabledContainerColor = MaterialTheme.colorScheme.primary,
-                disabledContentColor = MaterialTheme.colorScheme.onPrimary,
             ),
         ) {
             Icon(Icons.Filled.Check, contentDescription = null)
         }
     } else {
         val ring = if (isNext) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline
-        // Dimmed only for an episode that has not aired, not while a mark is
-        // in flight.
+        // Dimmed for an episode that has not aired.
         val tint = if (aired) ring else ring.copy(alpha = 0.38f)
         OutlinedIconButton(
             onClick = onClick,
-            enabled = enabled,
+            enabled = aired,
             modifier = described,
             shape = CircleShape,
             border = BorderStroke(if (isNext) 2.dp else 1.5.dp, tint),

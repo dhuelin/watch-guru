@@ -95,6 +95,72 @@ class WordsTest {
     }
 
     @Test
+    void aKeptSentenceIsSaidInTheLanguageOfWhoeverReadsIt() {
+        String kept = Words.kept(() -> Words.say("sync.unmatched", 1200, "A, B"));
+
+        assertThat(Words.isKept(kept)).isTrue();
+        assertThat(Words.tell(kept)).isEqualTo("1,200 entries could not be matched, including A, B.");
+        assertThat(Words.in("de", () -> Words.tell(kept))).isEqualTo(Words.sayIn("de", "sync.unmatched", 1200, "A, B"));
+        assertThat(Words.inEnglish(kept)).isEqualTo(Words.tell(kept));
+        // The count still picks the form.
+        String one = Words.kept(() -> Words.say("sync.unmatched", 1, "A"));
+        assertThat(Words.tell(one)).isEqualTo("1 entry could not be matched: A.");
+    }
+
+    @Test
+    void keptSentencesCanBeJoinedAndPutIntoOneAnother() {
+        String kept = Words.kept(() -> String.join(" ", Words.say("sync.more"),
+                Words.say("sync.plex.server_unreachable", "NAS, " + Words.say("sync.plex.your_server"))));
+
+        for (String language : allLanguages()) {
+            assertThat(Words.tellIn(language, kept)).as(language).isEqualTo(Words.sayIn(language, "sync.more") + " "
+                    + Words.sayIn(language, "sync.plex.server_unreachable",
+                            "NAS, " + Words.sayIn(language, "sync.plex.your_server")));
+        }
+        // Passed on inside the work that keeps, it stays kept.
+        assertThat(Words.kept(() -> Words.tell(kept))).isEqualTo(kept);
+    }
+
+    @Test
+    void aTextWithoutAKeptSentenceIsToldAsItIs() {
+        assertThat(Words.tell("Trakt could not be reached.")).isEqualTo("Trakt could not be reached.");
+        assertThat(Words.tell("")).isEmpty();
+        assertThat(Words.tell(null)).isNull();
+        assertThat(Words.isKept(null)).isFalse();
+    }
+
+    @Test
+    void aKeptSentenceThatIsNotWholeIsStillReadable() {
+        String kept = Words.kept(() -> Words.say("sync.unmatched", 2, "A, B"));
+        for (int end = 0; end <= kept.length(); end++) {
+            assertThat(Words.tell(kept.substring(0, end))).as("cut at " + end).doesNotContainPattern("\\p{Cntrl}");
+            assertThat(Words.tell(kept.substring(end))).as("from " + end).doesNotContainPattern("\\p{Cntrl}");
+        }
+        // A value with one of the marks in it, and sentences nested past reason.
+        for (String title : List.of("A\u0002B", "A\u0003B", "A\u001fB", "A\u0003B\u0002")) {
+            String marked = Words.kept(() -> Words.say("sync.unmatched", 1, title));
+            assertThat(Words.tell(marked)).isEqualTo("1 entry could not be matched: AB.");
+        }
+        String deep = "x";
+        for (int i = 0; i < 10; i++) {
+            deep = "\u0002sync.catalogue_unreachable\u001ft" + deep + "\u0003";
+        }
+        assertThat(Words.tell(deep)).doesNotContainPattern("\\p{Cntrl}");
+    }
+
+    @Test
+    void aNoteCountsOnlyWhileItSaysWhatIsBesideIt() {
+        String note = Words.kept(() -> Words.say("sync.more"));
+        String english = Words.sayIn("en", "sync.more");
+
+        assertThat(Words.in("de", () -> Words.toldOr(note, english))).isEqualTo(Words.sayIn("de", "sync.more"));
+        // Written since by a version that knows only the English column.
+        assertThat(Words.in("de", () -> Words.toldOr(note, "Something else."))).isEqualTo("Something else.");
+        assertThat(Words.in("de", () -> Words.toldOr(note, null))).isNull();
+        assertThat(Words.in("de", () -> Words.toldOr(null, english))).isEqualTo(english);
+    }
+
+    @Test
     void everyLanguageHasEverySentenceAndNoneOfItsOwn() {
         Set<String> english = Words.keys("en");
         assertThat(english).isNotEmpty();
@@ -106,7 +172,7 @@ class WordsTest {
     @Test
     void everySentenceTheCodeAsksForIsWritten() throws IOException {
         // A mistyped key would be shown to the user as it is.
-        Pattern literal = Pattern.compile("\"(import\\.[a-z_.]*[a-z_])\"");
+        Pattern literal = Pattern.compile("\"((?:import|sync)\\.[a-z_.]*[a-z_])\"");
         Set<String> asked = new TreeSet<>();
         try (Stream<Path> files = Files.walk(Path.of("src/main/java"))) {
             for (Path file : files.filter(f -> f.toString().endsWith(".java")).toList()) {
@@ -125,7 +191,7 @@ class WordsTest {
         for (String language : allLanguages()) {
             String name = language.equals("en") ? "words" : "words_" + language;
             long lines = Files.readAllLines(Path.of("src/main/resources/words", name + ".properties")).stream()
-                    .filter(line -> line.startsWith("import.")).count();
+                    .filter(line -> line.startsWith("import.") || line.startsWith("sync.")).count();
             assertThat(Words.keys(language)).as(language).hasSize((int) lines);
         }
     }

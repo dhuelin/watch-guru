@@ -96,6 +96,20 @@ class SessionRepositoryTest {
     }
 
     @Test
+    fun `Apple's code goes along with its token, and Google's sign-in sends none`() = runTest {
+        val sent = mutableListOf<String?>()
+        val repository = repository(StubAuth(onCreate = {
+            sent += it.authorizationCode
+            Response.success(session("access-1", "refresh-1", expiresIn = 900))
+        }))
+
+        repository.exchange("apple-id-token", "the-raw-nonce-value", "c0de.0.x")
+        repository.exchange("google-id-token", "the-raw-nonce-value")
+
+        assertEquals(listOf("c0de.0.x", null), sent)
+    }
+
+    @Test
     fun `a rejected provider token is a failure, not a crash`() = runTest {
         // The realistic cause is a configuration mismatch: the app was built
         // with a client id the backend's audience list does not contain.

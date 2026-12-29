@@ -8,11 +8,16 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
+import java.util.List;
 import java.util.Optional;
 
 public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     Optional<AppUser> findByEmail(String email);
+
+    /** Every country a user has set, for the weekly streaming-service refresh (#537). */
+    @Query("select distinct upper(u.region) from AppUser u where u.region is not null")
+    List<String> findDistinctRegions();
 
     Optional<AppUser> findByAuthSubject(String authSubject);
 

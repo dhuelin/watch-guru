@@ -20,25 +20,33 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
+import dev.huelin.watchguru.data.alphabeticalServices
+import dev.huelin.watchguru.data.matchingServices
+import dev.huelin.watchguru.data.popularServices
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.UiState
 
 /**
  * Which services the user pays for.
  *
- * A flat list of switches rather than a search field: there are a few dozen
- * services in a region, not a few thousand, and a list you can scan beats a
- * box you have to guess the spelling into.
+ * The services of the user's country (#537): the most popular there first,
+ * then all of them A to Z, and a search field above. A country can still carry
+ * sixty services, and the one you pay for should be a few letters away rather
+ * than a long scroll.
  *
  * Nothing on this screen says it affects anything beyond ordering, because it
  * does not. It is deliberately not a filter: hiding titles the user cannot
@@ -54,6 +62,7 @@ fun MyServicesScreen(
 ) {
     val all by viewModel.all.collectAsStateWithLifecycle()
     val selected by viewModel.selected.collectAsStateWithLifecycle()
+    var query by rememberSaveable { mutableStateOf("") }
 
     Scaffold(
         modifier = modifier,
@@ -91,25 +100,63 @@ fun MyServicesScreen(
                 modifier = Modifier.padding(padding).padding(16.dp),
             )
 
-            is UiState.Content -> LazyColumn(modifier = Modifier.padding(padding)) {
-                item {
-                    Text(
-                        text = stringResource(R.string.my_services_explainer),
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+            is UiState.Content -> {
+                val popular = popularServices(current.value)
+                val all = alphabeticalServices(current.value)
+                val hits = matchingServices(all, query)
+                // The field above the list rather than its first row, so it
+                // stays in reach after scrolling.
+                Column(modifier = Modifier.padding(padding)) {
+                    ServiceSearchField(
+                        query = query,
+                        onQuery = { query = it },
+                        modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
                     )
-                }
-                items(current.value, key = { it.id }) { service ->
-                    ServiceRow(
-                        service = service,
-                        checked = service.id in selected,
-                        onToggle = { viewModel.toggle(service.id) },
-                    )
+                    LazyColumn(modifier = Modifier.weight(1f)) {
+                        if (query.isBlank()) {
+                            item(key = "explainer") {
+                                Text(
+                                    text = stringResource(R.string.my_services_explainer),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                                )
+                            }
+                            if (popular.isNotEmpty()) {
+                                item(key = "popular-header") { SectionHeader(stringResource(R.string.services_popular)) }
+                                items(popular, key = { "popular-${it.id}" }) { service ->
+                                    ServiceRow(service, service.id in selected) { viewModel.toggle(service.id) }
+                                }
+                            }
+                            item(key = "all-header") { SectionHeader(stringResource(R.string.services_all)) }
+                            items(all, key = { it.id }) { service ->
+                                ServiceRow(service, service.id in selected) { viewModel.toggle(service.id) }
+                            }
+                        } else if (hits.isEmpty()) {
+                            item(key = "no-match") { NoServiceMatches(query) }
+                        } else {
+                            items(hits, key = { it.id }) { service ->
+                                ServiceRow(service, service.id in selected) { viewModel.toggle(service.id) }
+                            }
+                        }
+                    }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun SectionHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleSmall,
+        color = MaterialTheme.colorScheme.primary,
+        modifier = Modifier
+            .padding(horizontal = 16.dp)
+            .padding(top = 16.dp, bottom = 4.dp)
+            .semantics { heading() },
+    )
 }
 
 @Composable

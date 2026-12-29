@@ -141,6 +141,28 @@ class ImportWordsOverHttpTest {
     }
 
     @Test
+    @DisplayName("a title that could not be written, once however many rows it has, and what to do about it")
+    void commit() throws Exception {
+        String rows = """
+                {"rows": [
+                  {"sourceRef": "a:1", "titleId": %1$d, "episodeId": 9007199254740991, "titleText": "Severance"},
+                  {"sourceRef": "a:2", "titleId": %1$d, "episodeId": 9007199254740991, "titleText": "Severance"},
+                  {"sourceRef": "a:3", "titleId": %1$d, "episodeId": 9007199254740991, "titleText": "Heat"}]}
+                """.formatted(film.getId());
+        mvc.perform(post("/api/v1/me/imports")
+                        .header(HttpHeaders.AUTHORIZATION, bearer)
+                        .header(HttpHeaders.ACCEPT_LANGUAGE, "de-DE")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(rows))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.failed").value(3))
+                .andExpect(jsonPath("$.problems.length()").value(3))
+                .andExpect(jsonPath("$.problems[0]").value("„Severance“ konnte nicht eingetragen werden."))
+                .andExpect(jsonPath("$.problems[1]").value("„Heat“ konnte nicht eingetragen werden."))
+                .andExpect(jsonPath("$.problems[2]").value(Words.sayIn("de", "import.rows_failed")));
+    }
+
+    @Test
     @DisplayName("a list nobody named gets its name in the language, and the note says which")
     void listName() throws Exception {
         String list = """

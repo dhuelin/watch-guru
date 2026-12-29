@@ -172,7 +172,6 @@ struct TitleDetailView: View {
                     episode: episode,
                     seriesTitle: title.primaryTitle,
                     posterURL: title.posterUrl.flatMap(URL.init(string:)),
-                    isMarking: model.isMarking,
                     toggleWatched: { Task { await model.toggleEpisode(episode, offerCatchUp: false) } }
                 )
                 .undoBanner()
@@ -190,6 +189,11 @@ struct TitleDetailView: View {
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active, let model else { return }
             Task { await model.refreshSystemNotifications() }
+            Task { await model.makeUpForReads() }
+        }
+        // What could not be read in a tunnel is read on the way out of it.
+        .task {
+            for await _ in Reachability.returns() { await model?.makeUpForReads() }
         }
         // The bell turned on while iOS refuses notifications (#225).
         .alert(
@@ -234,7 +238,7 @@ struct TitleDetailView: View {
                 let created = TitleDetailModel(client: session.client, offline: session.offline, titleId: titleId)
                 created.undo = session.undo
                 seenWatchRevision = session.watchRevision
-                created.onWatched = { [session] in
+                created.onChanged = { [session] in
                     session.watchRevision += 1
                     seenWatchRevision = session.watchRevision
                 }
@@ -389,7 +393,6 @@ struct TitleDetailView: View {
                         selected: model.selectedSeason,
                         nextEpisodeId: model.progress?.nextEpisodeId,
                         fallbackStillURL: (title.backdropUrl ?? title.posterUrl).flatMap(URL.init(string:)),
-                        isMarking: model.isMarking,
                         select: { model.selectedSeason = $0 },
                         markWatched: { episode in
                             Task { await model.toggleEpisode(episode) }
@@ -421,13 +424,9 @@ struct TitleDetailView: View {
         .environment(\.defaultMinListRowHeight, 0)
         // On the whole list rather than on a button: an episode marked deep
         // in a season, by tap or swipe, is felt even when the progress button
-        // at the top has scrolled away. Only when a known count goes up, so
-        // unmarking is quiet and so is the progress arriving after the screen
-        // opens, which goes from nothing to a number.
-        .sensoryFeedback(.success, trigger: model.progress?.watchedEpisodes) { old, new in
-            guard let old, let new else { return false }
-            return new > old
-        }
+        // at the top has scrolled away. With the tap rather than with the
+        // server's answer (#414); unmarking is quiet.
+        .sensoryFeedback(.success, trigger: model.marksMade)
         .readableWidth()
         // An inset rather than an overlay, so the last rows can still be
         // scrolled clear of it.
@@ -435,7 +434,6 @@ struct TitleDetailView: View {
             if let offer = model.catchUpOffer {
                 CatchUpBanner(
                     offer: offer,
-                    isMarking: model.isMarking,
                     accept: { Task { await model.acceptCatchUp() } },
                     dismiss: { model.catchUpOffer = nil }
                 )
@@ -449,7 +447,7 @@ struct TitleDetailView: View {
     private func libraryEntry(title: TitleResponse, model: TitleDetailModel) -> some View {
         LibraryEntryView(
             title: title,
-            isMarking: model.isMarking,
+            adding: model.adding,
             add: { Task { await model.addToLibrary(title) } },
             setStatus: { itemId, status in
                 Task { await model.setStatus(itemId: itemId, status: status) }

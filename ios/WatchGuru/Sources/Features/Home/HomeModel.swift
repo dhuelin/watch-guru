@@ -7,8 +7,16 @@ import WatchGuruAPI
 final class HomeModel {
 
     private(set) var state: ViewState<[UpNextResponse]> = .loading
-    /// Title ids with a mark in flight, so one card can be busy without the rest.
+    /// The episodes being marked, so one card can be done without the rest.
+    ///
+    /// By episode, not by series: the moment the reload brings the next one
+    /// the card is ready for it, and until then it is not (#414). A card
+    /// that was live again on the episode just marked took a second tap for
+    /// a rewatch.
     private(set) var marking: Set<Int64> = []
+    /// Those of ``marking`` that the server has: the next list to land knows
+    /// about them.
+    @ObservationIgnored private var marked: Set<Int64> = []
 
     /// Last month in one card (#257), early in a month only; nil otherwise,
     /// once dismissed, or when nothing was watched.
@@ -35,6 +43,15 @@ final class HomeModel {
     func load() async {
         loadGeneration += 1
         let generation = loadGeneration
+        let known = marked
+        // Whichever load is the last one to start settles the marks made
+        // before it, however it ends.
+        defer {
+            if generation == loadGeneration {
+                marking.subtract(known)
+                marked.subtract(known)
+            }
+        }
         let before = state
         let previous = state.value
         if let previous {
@@ -61,7 +78,7 @@ final class HomeModel {
                 // What was there before: cards, the empty message or the
                 // error. Never refreshing, which would leave a spinner on.
                 if let previous {
-                    state = .content(previous)
+                    state = Self.shown(previous, without: known)
                 } else {
                     state = before
                 }
@@ -69,13 +86,19 @@ final class HomeModel {
             }
             // A failed refresh keeps the cards on screen: this also runs
             // quietly every few minutes, and a blip on the network must not
-            // swap Up Next for an error page.
+            // swap Up Next for an error page. Without those marked since: a
+            // card that was live again on one of them would be tapped again.
             if let previous {
-                state = .content(previous)
+                state = Self.shown(previous, without: known)
             } else {
                 state = .failed(error)
             }
         }
+    }
+
+    private static func shown(_ entries: [UpNextResponse], without marked: Set<Int64>) -> ViewState<[UpNextResponse]> {
+        let left = entries.filter { !marked.contains($0.nextEpisodeId) }
+        return left.isEmpty ? .empty : .content(left)
     }
 
     /// Fetches last month's wrap in the first week of a month, unless that
@@ -105,41 +128,47 @@ final class HomeModel {
     ///
     /// The point of this screen: record an episode without navigating anywhere.
     /// Progress is re-read afterwards rather than guessed, because the server
-    /// decides what "next" is and the card must not claim otherwise.
+    /// decides what "next" is and the card must not claim otherwise. The tick
+    /// itself shows with the tap (``marking``) and stays until then.
     /// - Parameter source: a button on Up Next, or a swipe on its row.
     func markWatched(_ entry: UpNextResponse, source: UsageAnalytics.EpisodeSource = .upNext) async {
-        guard !marking.contains(entry.titleId) else { return }
-
-        marking.insert(entry.titleId)
-        defer { marking.remove(entry.titleId) }
+        let episodeId = entry.nextEpisodeId
+        guard !marking.contains(episodeId) else { return }
+        marking.insert(episodeId)
 
         let written = await offline.markEpisodeWatched(
-            episodeId: entry.nextEpisodeId, titleId: entry.titleId, source: source)
-        if case .failed = written { return }
+            episodeId: episodeId, titleId: entry.titleId, source: source)
+        if case .failed(let failure) = written {
+            marking.remove(episodeId)
+            // Signed out meanwhile: nothing to tell whoever comes next.
+            guard failure != .unauthorised else { return }
+            undo?.refused(entry.nextEpisodeCode, of: entry.primaryTitle) { [weak self] in
+                // Only while the card still offers it: it may be watched by now.
+                guard let self,
+                      self.state.value?.contains(where: { $0.nextEpisodeId == episodeId }) == true else { return }
+                await self.markWatched(entry, source: source)
+            }
+            return
+        }
         // Queued counts too: the mark will reach the server, and the undo
         // flushes the queue first so the unmark lands after it.
         let offline = offline
-        let episodeId = entry.nextEpisodeId
         undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle)) {
             await offline.unmark([episodeId])
         }
-        switch written {
-        case .sent:
+        if written == .sent {
+            marked.insert(episodeId)
             onWatched?()
             await load()
-        case .queued:
-            // The card goes (#412): one that stayed was tapped again and
-            // became a rewatch. Taken from what is on screen rather than by
-            // a reload, which asks the network first and, on the connection
-            // that has just failed, takes its time; later reloads leave the
-            // episode out for as long as its mark waits. The card comes back
-            // with the next episode once the mark has been sent.
-            if let shown = state.value {
-                let left = shown.filter { $0.nextEpisodeId != entry.nextEpisodeId }
-                state = left.isEmpty ? .empty : .content(left)
-            }
-        case .failed:
-            break
+            return
         }
+        // Queued. The card goes (#412): one that stayed was tapped again and
+        // became a rewatch. Taken from what is on screen rather than by a
+        // reload, which asks the network first and, on the connection that
+        // has just failed, takes its time; later reloads leave the episode
+        // out for as long as its mark waits. The card comes back with the
+        // next episode once the mark has been sent.
+        if let shown = state.value { state = Self.shown(shown, without: [episodeId]) }
+        marking.remove(episodeId)
     }
 }

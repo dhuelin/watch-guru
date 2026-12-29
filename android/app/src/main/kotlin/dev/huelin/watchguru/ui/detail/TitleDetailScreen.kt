@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.detail
 
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -13,6 +14,7 @@ import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -36,7 +38,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -52,7 +53,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.CastMemberResponse
@@ -66,13 +67,17 @@ import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.RefusedSnackbar
+import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.TitleDetailSkeleton
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.confirm
 import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.lists.AddToListAction
 import dev.huelin.watchguru.ui.social.RecommendAction
 import dev.huelin.watchguru.ui.social.FriendsWatched
 import dev.huelin.watchguru.ui.social.TitleQuizzes
+import dev.huelin.watchguru.ui.sync.OnNetworkReturn
 import java.time.LocalDate
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
@@ -96,6 +101,8 @@ fun TitleDetailScreen(
     val cast by viewModel.cast.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
+    val adding by viewModel.adding.collectAsStateWithLifecycle()
+    val refused by viewModel.refused.collectAsStateWithLifecycle()
     val seasons by viewModel.seasons.collectAsStateWithLifecycle()
     val selectedSeason by viewModel.selectedSeason.collectAsStateWithLifecycle()
     val filmLog by viewModel.filmLog.collectAsStateWithLifecycle()
@@ -139,8 +146,26 @@ fun TitleDetailScreen(
         }
     }
 
+    RefusedSnackbar(refused, snackbar, onTold = viewModel::refusalShown)
+
+    // What could not be read in a tunnel is read on the way out of it.
+    ReloadOnReturn(viewModel::makeUpForReads)
+    OnNetworkReturn(viewModel::makeUpForReads)
+
+    // The last copy seen stays as a fallback, so a season list that fails to
+    // reload does not make the sheet vanish under the user's finger.
+    var lastOpenEpisode by remember { mutableStateOf<EpisodeResponse?>(null) }
+    val openEpisode = openEpisodeId?.let { id ->
+        seasons?.seasons.orEmpty().asSequence().flatMap { it.episodes }.firstOrNull { it.id == id }
+            ?: lastOpenEpisode?.takeIf { it.id == id }
+    }
+    LaunchedEffect(openEpisode) { if (openEpisode != null) lastOpenEpisode = openEpisode }
+    val openTitle = (title as? UiState.Content)?.value
+    val sheetOpen = (openEpisode != null && openTitle != null) || loggedEpisode != null
+
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
+        // An open sheet covers this one, and shows the message itself.
+        snackbarHost = { if (!sheetOpen) RoomySnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text((title as? UiState.Content)?.value?.primaryTitle.orEmpty()) },
@@ -172,6 +197,7 @@ fun TitleDetailScreen(
                 title = state.value,
                 progress = progress,
                 marking = marking,
+                adding = adding,
                 seasons = seasons,
                 selectedSeason = selectedSeason,
                 filmLog = filmLog,
@@ -218,23 +244,14 @@ fun TitleDetailScreen(
         }
     }
 
-    // The last copy seen stays as a fallback, so a season list that fails to
-    // reload does not make the sheet vanish under the user's finger.
-    var lastOpenEpisode by remember { mutableStateOf<EpisodeResponse?>(null) }
-    val openEpisode = openEpisodeId?.let { id ->
-        seasons?.seasons.orEmpty().asSequence().flatMap { it.episodes }.firstOrNull { it.id == id }
-            ?: lastOpenEpisode?.takeIf { it.id == id }
-    }
-    LaunchedEffect(openEpisode) { if (openEpisode != null) lastOpenEpisode = openEpisode }
-    val openTitle = (title as? UiState.Content)?.value
     if (openEpisode != null && openTitle != null) {
         EpisodeDetailSheet(
             episode = openEpisode,
             seriesTitle = openTitle.primaryTitle,
             posterUrl = openTitle.posterUrl,
-            marking = marking,
             onToggleWatched = { viewModel.toggleEpisode(openEpisode.id, openEpisode.watched, offerCatchUp = false) },
             onDismiss = { openEpisodeId = null },
+            snackbar = snackbar,
         )
     }
 
@@ -247,6 +264,7 @@ fun TitleDetailScreen(
             onMarkNext = viewModel::markNextEpisodeWatched,
             onDismiss = viewModel::dismissLoggedEpisode,
             posterUrl = openTitle?.posterUrl,
+            snackbar = snackbar,
         )
     }
 }
@@ -256,6 +274,7 @@ private fun TitleDetailContent(
     title: TitleResponse,
     progress: TitleProgress?,
     marking: Boolean,
+    adding: TitleDetailViewModel.Adding,
     seasons: SeasonsResponse?,
     selectedSeason: Int?,
     filmLog: TitleDetailViewModel.FilmLog?,
@@ -293,7 +312,7 @@ private fun TitleDetailContent(
             val libraryEntry: @Composable (Modifier) -> Unit = { entryModifier ->
                 LibraryEntrySection(
                     title = title,
-                    busy = marking,
+                    adding = adding,
                     onAdd = onAddToLibrary,
                     onStatus = onStatus,
                     onRating = onRating,
@@ -414,7 +433,6 @@ private fun TitleDetailContent(
                     selected = selectedSeason,
                     nextEpisodeId = progress?.nextEpisodeId,
                     fallbackStillUrl = title.backdropUrl ?: title.posterUrl,
-                    marking = marking,
                     onSelect = onSelectSeason,
                     onToggleEpisode = onToggleEpisode,
                     onMarkUpTo = onMarkUpTo,
@@ -548,6 +566,7 @@ private fun EpisodeProgress(
     onNotifying: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     // Hoisted: the semantics lambda below is not composable, so the label
     // it needs has to be resolved out here.
     val progressLabel = pluralStringResource(
@@ -565,7 +584,10 @@ private fun EpisodeProgress(
             val nextCode = progress.nextEpisodeCode
             if (nextCode != null) {
                 Button(
-                    onClick = onMarkNext,
+                    onClick = {
+                        haptics.confirm()
+                        onMarkNext()
+                    },
                     enabled = !marking,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier

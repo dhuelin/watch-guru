@@ -9,7 +9,10 @@ import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
 import com.dhuelin.dev.watchguru.streaming.service.AvailabilityService;
+import com.dhuelin.dev.watchguru.streaming.service.StreamingServicePicker;
+import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import com.dhuelin.dev.watchguru.support.TestAuth;
+import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -23,7 +26,9 @@ import org.springframework.test.web.servlet.MockMvc;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.jwt;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -55,6 +60,10 @@ class StreamingControllerSecurityTest {
     @MockitoBean
     private AvailabilityService availability;
     @MockitoBean
+    private StreamingServicePicker picker;
+    @MockitoBean
+    private TmdbProperties tmdbProperties;
+    @MockitoBean
     private CurrentUserService currentUser;
     @MockitoBean
     private ApiMapper mapper;
@@ -66,5 +75,30 @@ class StreamingControllerSecurityTest {
                 .andExpect(status().isForbidden());
 
         verify(availability, never()).reconcileServices(any());
+    }
+
+    @Test
+    @DisplayName("the picker list is for the user's own country, upper-cased")
+    void pickerUsesTheUsersCountry() throws Exception {
+        AppUser user = new AppUser();
+        user.setRegion("de");
+        when(currentUser.require()).thenReturn(user);
+
+        mvc.perform(get("/api/v1/me/streaming-services").with(jwt())).andExpect(status().isOk());
+
+        verify(picker).forRegion("DE");
+    }
+
+    @Test
+    @DisplayName("a user with no country gets the default country's picker list")
+    void pickerFallsBackToTheDefaultCountry() throws Exception {
+        AppUser user = new AppUser();
+        user.setRegion(" ");
+        when(currentUser.require()).thenReturn(user);
+        when(tmdbProperties.defaultRegion()).thenReturn("US");
+
+        mvc.perform(get("/api/v1/me/streaming-services").with(jwt())).andExpect(status().isOk());
+
+        verify(picker).forRegion("US");
     }
 }

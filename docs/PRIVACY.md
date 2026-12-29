@@ -53,7 +53,10 @@ Contact: **support@moonwiselabs.com**.
 **Account details, from your sign-in provider.** When you sign in with Google
 or Apple, Watch Guru receives your email address, your display name, and an
 identifier for your account with that provider. It never receives your
-password for Google or Apple.
+password for Google or Apple. If you sign in with Apple, the service also
+keeps a token Apple issues for that sign-in, encrypted the same way as the
+Trakt token described below, and uses it only to end the sign-in at Apple when
+you delete your account.
 
 **Your email address and password, if you sign up with them.** Watch Guru
 stores your email address and a one-way hash of your password (bcrypt), never
@@ -246,7 +249,8 @@ the words you type into search. It does not send your identity, your account,
 or your history, so TMDB cannot see who asked or what you watched.
 
 **Trakt**, only if you connect it, and only your own account there. The
-connection reads your Trakt history into Watch Guru.
+connection reads your Trakt history into Watch Guru. Watch Guru uses Trakt but
+is not endorsed or certified by Trakt.
 
 **Plex**, only if you sign in with Plex, and only your own account there. The
 service asks plex.tv which servers you own and reads your own viewing history
@@ -328,9 +332,17 @@ those sections.
 
 In the app: **Profile → Delete account**. This removes your account record,
 your watchlist, your entire viewing history, your ratings, your lists, your taste answers and preferences, your notification
-tokens, and any connection you had set up. Third-party tokens are revoked with
-the provider before they are deleted here, so disconnecting at Trakt or Plex
+tokens, and any connection you had set up. Trakt and Plex tokens are revoked
+with the provider before they are deleted here, so disconnecting at Trakt or Plex
 does not depend on you remembering to do it separately.
+
+If you signed in with Apple, Watch Guru also asks Apple to end that sign-in, so
+that the app leaves the list under **Settings → your name → Sign in with
+Apple**. That does not always work: not if you last signed in with an older
+version of the app, if you have changed your Apple password since, or if Apple
+cannot be reached at that moment. If Watch Guru is still on the list
+afterwards, you can remove it there yourself, or without an Apple device at
+[account.apple.com](https://account.apple.com).
 
 To stop taking part in Friends without deleting your account: **Friends → ⋯ →
 Delete Friends profile**. Your profile, followers and follows are deleted at

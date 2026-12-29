@@ -38,6 +38,12 @@ spring:
   flyway:
     enabled: true
     locations: classpath:db/migration
+    postgresql:
+      # The lock that keeps two migrations apart is held by the session, not by
+      # an open transaction. A CREATE INDEX CONCURRENTLY waits for every open
+      # transaction, so with the default it would wait for Flyway's own, for
+      # ever (docs/DEPLOYMENT.md, "Migrations").
+      transactional-lock: false
 
   threads:
     virtual:
@@ -186,8 +192,10 @@ watch-guru:
   public-base-url: ${WATCH_GURU_PUBLIC_BASE_URL:}
   trakt:
     # A Trakt application registration (free, but a person has to do it).
-    # Without both, connecting Trakt is refused up front rather than after the
-    # user has already authorised -- the worst place to find out.
+    # Without a client id, connecting Trakt is refused up front rather than
+    # after the user has already authorised -- the worst place to find out.
+    # The secret is optional: sign-in uses PKCE (#556), and Trakt issues new
+    # applications no secret.
     client-id: ${WATCH_GURU_TRAKT_CLIENT_ID:}
     client-secret: ${WATCH_GURU_TRAKT_CLIENT_SECRET:}
     # Trakt's two hosts (#489): every OAuth route is on auth.trakt.tv, the
@@ -227,6 +235,13 @@ watch-guru:
     cron: "0 40 4 * * *"
     activity-sync-interval: 30m
     app-callback-uri: watchguru://plex/callback
+  apple:
+    # A Sign in with Apple key, so that deleting an account can end its
+    # authorisation at Apple (#419). All three or none; signing in works
+    # without them. docs/DEPLOYMENT.md, "The Sign in with Apple key".
+    team-id: ${WATCH_GURU_APPLE_TEAM_ID:}
+    key-id: ${WATCH_GURU_APPLE_KEY_ID:}
+    private-key: ${WATCH_GURU_APPLE_PRIVATE_KEY:}
   credentials:
     # Base64 of at least 32 random bytes (`openssl rand -base64 32`), the
     # AES-GCM key that seals third-party access tokens. No generated fallback:

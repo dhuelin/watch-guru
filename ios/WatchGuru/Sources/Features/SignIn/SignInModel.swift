@@ -112,6 +112,9 @@ final class SignInModel {
         guard let newAccount = await startSession(
             providerToken: token,
             nonce: nonce,
+            // Good for five minutes and one use, and only with a key the
+            // backend holds. Missing, the sign-in goes on without it.
+            authorizationCode: credential.authorizationCode.flatMap { String(data: $0, encoding: .utf8) },
             // Apple accepted the user, we did not. Almost always a
             // configuration mismatch — the bundle id is not in the backend's
             // audience list — so the message says the session failed rather
@@ -217,10 +220,14 @@ final class SignInModel {
     ///
     /// - Returns: nil if no session exists, and the state already carries
     ///   `failure`; else whether this sign-in created the account.
-    private func startSession(providerToken: String, nonce: SignInNonce, failure: String) async -> Bool? {
+    private func startSession(
+        providerToken: String, nonce: SignInNonce, authorizationCode: String? = nil, failure: String
+    ) async -> Bool? {
         state = .signingIn
         do {
-            let session = try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw)
+            let session = try await sessions.exchange(
+                providerToken: providerToken, nonce: nonce.raw, authorizationCode: authorizationCode
+            )
             tokens.save(session.tokens)
             return session.newAccount
         } catch {

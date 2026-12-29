@@ -1,9 +1,11 @@
 package com.dhuelin.dev.watchguru.streaming.mediaserver;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
 import com.dhuelin.dev.watchguru.imports.service.ImportMatcher;
+import com.dhuelin.dev.watchguru.imports.service.ImportParser;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncRun;
@@ -119,31 +121,44 @@ public class MediaServerWebhookService {
         SyncRun run = syncRuns.save(new SyncRun(account));
         ImportRow row = event.get().row();
         try {
-            return record(account, row, run);
+            // Kept, because whoever reads what this says has a language and a server has none.
+            return Words.kept(() -> record(account, adapter, row, run));
         } catch (RuntimeException e) {
-            run.fail(e.getMessage());
+            String message = Words.kept(
+                    () -> Words.say("sync.delivery.failed", adapter.displayName(), said(row)));
+            run.fail(message);
             syncRuns.save(run);
-            noteOnLink(account, adapter.displayName() + " sent \"" + row.titleText()
-                    + "\", and recording it failed: " + e.getMessage(), LinkStatus.ERROR);
+            noteOnLink(account, message, LinkStatus.ERROR);
             log.warn("A {} delivery failed for link {}: {}", adapter.slug(), account.getId(), e.toString());
             throw e;
         }
     }
 
-    private Outcome record(LinkedStreamingAccount account, ImportRow row, SyncRun run) {
+    /** What was played, as the server named it. */
+    private static String said(ImportRow row) {
+        String title = ImportParser.cut(row.titleText(), ImportParser.MAX_NAME_SAID);
+        return row.seasonNumber() == null || row.episodeNumber() == null ? title
+                : Words.say("sync.delivery.episode", title,
+                        String.valueOf(row.seasonNumber()), String.valueOf(row.episodeNumber()));
+    }
+
+    private Outcome record(LinkedStreamingAccount account, MediaServerAdapter adapter, ImportRow row, SyncRun run) {
         List<MatchedRow> matched = matcher.match(List.of(row), PROVIDER_LOOKUPS);
         MatchedRow match = matched.getFirst();
 
         if (match.status() != MatchStatus.MATCHED || match.titleId() == null) {
             // The acceptance criterion this satisfies: a title a server reports
-            // and the catalogue does not hold is reported, not dropped. The
-            // note is the matcher's own, which says which of the several
-            // reasons it was.
+            // and the catalogue does not hold is reported, not dropped. In a
+            // sentence of its own: the matcher's note speaks of rows and files
+            // and is for the log.
+            String message = Words.say("sync.delivery.unmatched", adapter.displayName(), said(row));
+            log.info("A {} delivery for link {} was not matched: {}", adapter.slug(), account.getId(),
+                    Words.inEnglish(match.note()));
             run.setItemsFailed(1);
-            run.setErrorMessage(match.note());
+            run.setErrorMessage(message);
             run.finish();
             syncRuns.save(run);
-            noteOnLink(account, match.note(), LinkStatus.CONNECTED);
+            noteOnLink(account, message, LinkStatus.CONNECTED);
             return Outcome.UNMATCHED;
         }
 
@@ -168,8 +183,7 @@ public class MediaServerWebhookService {
             run.setItemsImported(written ? 1 : 0);
             run.setItemsFailed(written ? 0 : 1);
             if (!written) {
-                run.setErrorMessage("Matched " + match.titleName()
-                        + ", but the episode this delivery names is not in the catalogue.");
+                run.setErrorMessage(Words.say("sync.delivery.unmatched", adapter.displayName(), said(row)));
             }
             run.finish();
             syncRuns.save(run);

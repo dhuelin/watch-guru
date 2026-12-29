@@ -104,4 +104,42 @@ class OAuthStateServiceTest {
         assertThat(states.redeem("", "trakt")).isEmpty();
         assertThat(states.redeem("not-a-state", "trakt")).isEmpty();
     }
+
+    @Test
+    @DisplayName("the S256 challenge matches RFC 7636's own example (Appendix B)")
+    void challengeMatchesTheRfcExample() {
+        assertThat(OAuthStateService.codeChallenge("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"))
+                .isEqualTo("E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM");
+    }
+
+    @Test
+    @DisplayName("a verifier is 43 characters of base64url, and a new one every time")
+    void verifiersAreBase64UrlAndFresh() {
+        String first = OAuthStateService.newCodeVerifier();
+        String second = OAuthStateService.newCodeVerifier();
+
+        assertThat(first).matches("[A-Za-z0-9_-]{43}");
+        assertThat(second).matches("[A-Za-z0-9_-]{43}");
+        assertThat(first).isNotEqualTo(second);
+    }
+
+    @Test
+    @DisplayName("a verifier issued with a state comes back once, when the state is redeemed")
+    void keepsTheVerifierUntilRedeemed() {
+        String state = states.issue(user.getId(), "trakt", Duration.ofMinutes(10), "the-verifier");
+
+        var redeemed = states.redeemFlow(state, "trakt").orElseThrow();
+        assertThat(redeemed.userId()).isEqualTo(user.getId());
+        assertThat(redeemed.codeVerifier()).isEqualTo("the-verifier");
+        assertThat(redeemed.toString()).doesNotContain("the-verifier");
+        assertThat(states.redeemFlow(state, "trakt")).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a state issued without a verifier redeems with none")
+    void stateWithoutAVerifier() {
+        String state = states.issue(user.getId(), "trakt", Duration.ofMinutes(10));
+
+        assertThat(states.redeemFlow(state, "trakt").orElseThrow().codeVerifier()).isNull();
+    }
 }

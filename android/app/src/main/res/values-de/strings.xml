@@ -199,6 +199,11 @@
     <string name="history_clear_dates">Daten zurücksetzen</string>
     <string name="history_watched_on">Gesehen am</string>
     <string name="history_watched_where">Gesehen wo</string>
+    <string name="services_popular">Beliebt</string>
+    <string name="services_all">Alle Dienste</string>
+    <string name="services_search">Dienste suchen</string>
+    <string name="history_service_title">Dienst</string>
+    <string name="history_not_recorded">Nicht erfasst</string>
     <string name="action_save">Speichern</string>
 
     <string name="action_log_film_today">Heute gesehen</string>
@@ -360,6 +365,8 @@
     <string name="cd_in_library">%1$s ist in deiner Bibliothek</string>
     <string name="cd_add_title_to_library">%1$s zu deiner Bibliothek hinzufügen</string>
     <string name="title_up_next">Als Nächstes</string>
+    <string name="change_refused">Deine Änderung konnte nicht übernommen werden.</string>
+    <string name="change_refused_episode">Deine Änderung an %1$s konnte nicht übernommen werden.</string>
     <string name="snackbar_marked_watched">%1$s von %2$s als gesehen markiert</string>
     <string name="action_undo">Rückgängig</string>
     <string name="snackbar_entry_deleted">%1$s aus deinem Verlauf gelöscht</string>

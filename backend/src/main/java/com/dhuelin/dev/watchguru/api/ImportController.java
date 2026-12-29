@@ -74,7 +74,7 @@ public class ImportController {
     }
 
     /**
-     * The work of a preview, with what it says about the file in the
+     * The work of an import, with what it says about the file in the
      * language the app shows (#424): its notes, its problems, why a row found
      * no title, the name of a list nobody named.
      */
@@ -174,7 +174,8 @@ public class ImportController {
                 .map(ImportController::toMatched)
                 .toList();
 
-        ImportService.Result result = imports.commit(currentUser.require(), rows);
+        AppUser user = currentUser.require();
+        ImportService.Result result = said(() -> imports.commit(user, rows));
         return new Responses.ImportResultResponse(
                 result.imported(), result.skipped(), result.failed(), result.problems());
     }

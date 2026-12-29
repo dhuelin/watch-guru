@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.domain;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -11,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -66,6 +68,15 @@ public class SyncRun {
     @Column(name = "error_message", columnDefinition = "text")
     private String errorMessage;
 
+    /**
+     * {@link #errorMessage} as a key with its values (#540); see
+     * {@link LinkedStreamingAccount#getLastSyncError()}.
+     */
+    @Column(name = "error_note", columnDefinition = "text")
+    @Getter(AccessLevel.NONE)
+    @Setter(AccessLevel.NONE)
+    private String errorNote;
+
     public SyncRun(LinkedStreamingAccount linkedAccount) {
         this.linkedAccount = linkedAccount;
     }
@@ -79,6 +90,17 @@ public class SyncRun {
     public void fail(String message) {
         this.finishedAt = Instant.now();
         this.status = SyncStatus.FAILED;
-        this.errorMessage = message;
+        setErrorMessage(message);
+    }
+
+    /** What went wrong, in the language of the work under way ({@link Words}). */
+    public String getErrorMessage() {
+        return Words.toldOr(errorNote, errorMessage);
+    }
+
+    /** @param message a sentence said inside {@link Words#kept}, a plain text, or null */
+    public void setErrorMessage(String message) {
+        this.errorMessage = Words.inEnglish(message);
+        this.errorNote = Words.isKept(message) ? message : null;
     }
 }

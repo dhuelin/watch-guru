@@ -11,6 +11,8 @@ import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.translation.CatalogText;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
@@ -27,6 +29,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Supplier;
 
 /** Entity-to-response conversion, kept out of the controllers. */
 @Component
@@ -36,10 +39,12 @@ public class ApiMapper {
 
     private final ImageUrls images;
     private final CatalogText text;
+    private final ContentLanguage language;
 
-    public ApiMapper(ImageUrls images, CatalogText text) {
+    public ApiMapper(ImageUrls images, CatalogText text, ContentLanguage language) {
         this.images = images;
         this.text = text;
+        this.language = language;
     }
 
     /**
@@ -481,7 +486,7 @@ public class ApiMapper {
                 run.getItemsImported(),
                 run.getItemsSkipped(),
                 run.getItemsFailed(),
-                run.getErrorMessage(),
+                inRequestLanguage(run::getErrorMessage),
                 run.getItemsTotal(),
                 run.getItemsProcessed());
     }
@@ -494,6 +499,11 @@ public class ApiMapper {
                 account.getStatus(),
                 account.isSyncEnabled(),
                 account.getLastSyncAt(),
-                account.getLastSyncError());
+                inRequestLanguage(account::getLastSyncError));
+    }
+
+    /** What a sync said, for the app that asks: it ran without knowing who would (#540). */
+    private String inRequestLanguage(Supplier<String> said) {
+        return Words.in(language.ofCurrentRequest().orElse(null), said);
     }
 }

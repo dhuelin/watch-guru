@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
+import com.dhuelin.dev.watchguru.security.apple.AppleAuthorizationService;
 import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -41,17 +42,20 @@ public class MeController {
     private final ApiMapper mapper;
     private final TraktConnectionService trakt;
     private final PlexConnectionService plex;
+    private final AppleAuthorizationService apple;
 
     public MeController(CurrentUserService currentUser,
                         AppUserRepository users,
                         ApiMapper mapper,
                         TraktConnectionService trakt,
-                        PlexConnectionService plex) {
+                        PlexConnectionService plex,
+                        AppleAuthorizationService apple) {
         this.currentUser = currentUser;
         this.users = users;
         this.mapper = mapper;
         this.trakt = trakt;
         this.plex = plex;
+        this.apple = apple;
     }
 
     @GetMapping
@@ -118,7 +122,8 @@ public class MeController {
     public void deleteAccount() {
         AppUser user = currentUser.require();
         revokeThirdPartyTokens(user);
-        currentUser.deleteCurrentUser();
+        // The Sign in with Apple is ended after the delete, not before: see deleteAndRevoke.
+        apple.deleteAndRevoke(user, currentUser::deleteCurrentUser);
     }
 
     /**
@@ -128,8 +133,8 @@ public class MeController {
      * <p>Trakt being unreachable must not leave somebody unable to delete
      * their account; an unrevoked token expires on Trakt's own schedule, which
      * is a far smaller harm than a delete that refuses to happen. The failure
-     * is logged rather than swallowed silently, because it is the one case
-     * where a token outlives the account that owned it.
+     * is logged rather than swallowed silently, because such a token outlives
+     * the account that owned it.
      */
     private void revokeThirdPartyTokens(AppUser user) {
         try {

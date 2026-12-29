@@ -7,6 +7,8 @@ import com.dhuelin.dev.watchguru.api.validation.CountryCode;
 import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
 import com.dhuelin.dev.watchguru.streaming.service.AvailabilityService;
+import com.dhuelin.dev.watchguru.streaming.service.StreamingServicePicker;
+import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -15,6 +17,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -33,25 +36,50 @@ public class StreamingController {
     private final StreamingServiceRepository services;
     private final LinkedStreamingAccountRepository linkedAccounts;
     private final AvailabilityService availability;
+    private final StreamingServicePicker picker;
+    private final TmdbProperties tmdbProperties;
     private final CurrentUserService currentUser;
     private final ApiMapper mapper;
 
     public StreamingController(StreamingServiceRepository services,
                                LinkedStreamingAccountRepository linkedAccounts,
                                AvailabilityService availability,
+                               StreamingServicePicker picker,
+                               TmdbProperties tmdbProperties,
                                CurrentUserService currentUser,
                                ApiMapper mapper) {
         this.services = services;
         this.linkedAccounts = linkedAccounts;
         this.availability = availability;
+        this.picker = picker;
+        this.tmdbProperties = tmdbProperties;
         this.currentUser = currentUser;
         this.mapper = mapper;
     }
 
+    /**
+     * Every service the server knows, in no useful order. Kept for app
+     * versions before #537 and for looking a name up by id; a picker wants
+     * {@link #mine()}.
+     */
     @GetMapping("/streaming-services")
     @Operation(operationId = "listStreamingServices")
     public List<Responses.StreamingServiceResponse> list() {
         return services.findAll().stream().map(mapper::toService).toList();
+    }
+
+    /**
+     * The services to offer the signed-in user in a picker (#537): the ones
+     * carried in their country, most popular there first, without add-on
+     * channels and ad tiers, then the connections (Plex, Jellyfin, Emby,
+     * Trakt) a viewing can come from.
+     */
+    @GetMapping("/me/streaming-services")
+    @Operation(operationId = "listMyStreamingServices")
+    public List<Responses.StreamingServiceResponse> mine() {
+        String region = currentUser.require().getRegion();
+        String country = region == null || region.isBlank() ? tmdbProperties.defaultRegion() : region;
+        return picker.forRegion(country.toUpperCase(Locale.ROOT)).stream().map(mapper::toService).toList();
     }
 
     /** Pulls the provider's streaming-service catalogue into the local table. */

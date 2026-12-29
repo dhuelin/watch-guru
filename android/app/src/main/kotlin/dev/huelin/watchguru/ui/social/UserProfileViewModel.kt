@@ -71,6 +71,22 @@ class UserProfileViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Back on screen: one's own profile after an edit, or counts after
+     * following somebody from a list opened here. What is shown stays if it fails.
+     */
+    fun returned() {
+        if (_busy.value || _profile.value !is UiState.Content) return
+        viewModelScope.launch {
+            val fresh = social.profile(handle)
+            // Not over a follow tapped meanwhile: it reads the counts itself.
+            if (fresh is ApiResult.Success && !_busy.value) {
+                _profile.value = UiState.Content(fresh.value)
+                loadWatching()
+            }
+        }
+    }
+
     private suspend fun loadWatching() {
         val shown = (_profile.value as? UiState.Content)?.value
         _watching.value = if (shown?.watchingVisible == true) {

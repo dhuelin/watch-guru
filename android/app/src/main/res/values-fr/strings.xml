@@ -225,6 +225,11 @@
     <string name="history_clear_dates">Effacer les dates</string>
     <string name="history_watched_on">Vu le</string>
     <string name="history_watched_where">Vu où</string>
+    <string name="services_popular">Populaires</string>
+    <string name="services_all">Tous les services</string>
+    <string name="services_search">Rechercher un service</string>
+    <string name="history_service_title">Service</string>
+    <string name="history_not_recorded">Non renseigné</string>
     <string name="action_save">Enregistrer</string>
 
     <!-- Logging a film. A film has no episode to tick, so these are the only
@@ -420,6 +425,8 @@
     <string name="cd_in_library">%1$s est dans votre bibliothèque</string>
     <string name="cd_add_title_to_library">Ajouter %1$s à votre bibliothèque</string>
     <string name="title_up_next">À suivre</string>
+    <string name="change_refused">Votre modification n\'a pas pu être appliquée.</string>
+    <string name="change_refused_episode">Votre modification concernant %1$s n\'a pas pu être appliquée.</string>
     <string name="snackbar_marked_watched">%1$s de %2$s marqué comme vu</string>
     <string name="action_undo">Annuler</string>
     <string name="snackbar_entry_deleted">%1$s supprimé de votre historique</string>
@@ -521,7 +528,7 @@
     <string name="social_web_label">Sur le web</string>
     <string name="social_web_profile">Afficher mon profil sur le web</string>
     <string name="social_web_profile_detail">Toute personne ayant le lien peut voir une page avec votre nom, votre pseudo, vos quatre favoris et vos chiffres sur watchguru.moonwiselabs.com. Si tout le monde peut vous suivre et que vous partagez ce que vous regardez, la page l’affiche aussi. Les moteurs de recherche peuvent l’indexer.</string>
-    <string name="social_web_profile_unavailable">Indisponible avec « Moi uniquement ». Choisissez plus haut qui peut vous suivre.</string>
+    <string name="social_web_profile_unavailable">Indisponible avec « Moi uniquement ». Choisissez plus haut qui peut vous suivre.</string>
     <string name="social_share_profile">Partager le profil</string>
     <string name="social_feed_title">Des personnes que vous suivez</string>
     <string name="social_feed_empty">Rien pour l\'instant. Quand les personnes que vous suivez partagent ce qu\'elles regardent, cela apparaît ici.</string>
@@ -1044,7 +1051,7 @@
     <string name="lists_delete_question">Supprimer %1$s ?</string>
     <string name="lists_delete_message">Les titres restent dans votre bibliothèque.</string>
     <string name="lists_empty">Aucune liste pour l\'instant. Rassemblez des titres pour une humeur, une saison ou un ami, autant de listes que vous voulez.</string>
-    <string name="lists_no_titles">Aucun titre pour l\'instant. Choisissez « Ajouter à une liste » sur la page d\'un titre.</string>
+    <string name="lists_no_titles">Aucun titre pour l\'instant. Choisissez « Ajouter à une liste » sur la page d\'un titre.</string>
     <string name="lists_add_to_list">Ajouter à une liste</string>
     <string name="lists_add_note">Ajouter une note</string>
     <string name="lists_edit_note">Modifier la note</string>
@@ -1088,18 +1095,18 @@
     <string name="lists_no_longer_shared_detail">Demandez un nouveau lien à la personne qui vous l\'a envoyée.</string>
     <string name="lists_shared_empty">Aucun titre pour l\'instant</string>
     <!-- Trakt: two-way Watchlist sync (#305) -->
-    <string name="trakt_watchlist_sync">Synchroniser « À voir »</string>
-    <string name="trakt_watchlist_synced">« À voir » synchronisé %1$s</string>
-    <string name="trakt_watchlist_sync_explainer">Garde ta liste « À voir » et ta watchlist Trakt identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que tu regardes ou as vus ne reviennent jamais dans « À voir ».</string>
+    <string name="trakt_watchlist_sync">Synchroniser « À voir »</string>
+    <string name="trakt_watchlist_synced">« À voir » synchronisé %1$s</string>
+    <string name="trakt_watchlist_sync_explainer">Garde votre liste « À voir » et votre watchlist Trakt identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que vous regardez ou avez vus ne reviennent jamais dans « À voir ».</string>
     <plurals name="trakt_watchlist_added_here">
-        <item quantity="one">%1$d titre ajouté à « À voir »</item>
-        <item quantity="many">%1$d titres ajoutés à « À voir »</item>
-        <item quantity="other">%1$d titres ajoutés à « À voir »</item>
+        <item quantity="one">%1$d titre ajouté à « À voir »</item>
+        <item quantity="many">%1$d titres ajoutés à « À voir »</item>
+        <item quantity="other">%1$d titres ajoutés à « À voir »</item>
     </plurals>
     <plurals name="trakt_watchlist_removed_here">
-        <item quantity="one">%1$d titre retiré de « À voir »</item>
-        <item quantity="many">%1$d titres retirés de « À voir »</item>
-        <item quantity="other">%1$d titres retirés de « À voir »</item>
+        <item quantity="one">%1$d titre retiré de « À voir »</item>
+        <item quantity="many">%1$d titres retirés de « À voir »</item>
+        <item quantity="other">%1$d titres retirés de « À voir »</item>
     </plurals>
     <plurals name="trakt_watchlist_added_there">
         <item quantity="one">%1$d titre ajouté à Trakt</item>
@@ -1113,14 +1120,14 @@
     </plurals>
     <string name="trakt_watchlist_no_changes">Rien à changer</string>
     <string name="trakt_watchlist_syncing">Synchronisation</string>
-    <string name="trakt_watchlist_notice_held_back">La plus grande partie de ta watchlist Trakt a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours lors d\'une synchronisation ultérieure, ce sera fait.</string>
-    <string name="trakt_watchlist_notice_full">Ta watchlist Trakt est pleine, donc certains titres n\'ont pas pu y être ajoutés. Rien n\'a été retiré de ta liste « À voir » ici.</string>
-    <string name="trakt_watchlist_notice_unmatched">Certains titres de ta watchlist Trakt sont introuvables et ont été ignorés.</string>
-    <string name="trakt_watchlist_notice_failed">La dernière synchronisation de « À voir » avec Trakt n\'a pas fonctionné. La prochaine réessaiera.</string>
-    <string name="trakt_watchlist_sync_failed">Impossible de modifier « Synchroniser À voir ». Réessaie.</string>
+    <string name="trakt_watchlist_notice_held_back">La plus grande partie de votre watchlist Trakt a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours lors d\'une synchronisation ultérieure, ce sera fait.</string>
+    <string name="trakt_watchlist_notice_full">Votre watchlist Trakt est pleine, donc certains titres n\'ont pas pu y être ajoutés. Rien n\'a été retiré de votre liste « À voir » ici.</string>
+    <string name="trakt_watchlist_notice_unmatched">Certains titres de votre watchlist Trakt sont introuvables et ont été ignorés.</string>
+    <string name="trakt_watchlist_notice_failed">La dernière synchronisation de « À voir » avec Trakt n\'a pas fonctionné. La prochaine réessaiera.</string>
+    <string name="trakt_watchlist_sync_failed">Impossible de modifier « Synchroniser À voir ». Réessayez.</string>
 
     <!-- Plex: two-way Watchlist sync (#307) -->
-    <string name="plex_watchlist_sync_explainer">Garde ta liste « À voir » et ta watchlist Plex identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que tu regardes ou as vus ne reviennent jamais dans « À voir ».</string>
+    <string name="plex_watchlist_sync_explainer">Garde votre liste « À voir » et votre watchlist Plex identiques, dans les deux sens. À l\'activation, ce qui manque de chaque côté est ajouté et rien n\'est retiré. Les titres que vous regardez ou avez vus ne reviennent jamais dans « À voir ».</string>
     <plurals name="plex_watchlist_added_there">
         <item quantity="one">%1$d titre ajouté à Plex</item>
         <item quantity="many">%1$d titres ajoutés à Plex</item>
@@ -1131,13 +1138,13 @@
         <item quantity="many">%1$d titres retirés de Plex</item>
         <item quantity="other">%1$d titres retirés de Plex</item>
     </plurals>
-    <string name="plex_watchlist_notice_held_back">La plus grande partie de ta watchlist Plex a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours lors d\'une synchronisation ultérieure, ce sera fait.</string>
-    <string name="plex_watchlist_notice_full">Ta watchlist Plex est pleine, donc certains titres n\'ont pas pu y être ajoutés. Rien n\'a été retiré de ta liste « À voir » ici.</string>
+    <string name="plex_watchlist_notice_held_back">La plus grande partie de votre watchlist Plex a disparu d\'un coup, donc rien n\'a encore été retiré de « À voir ». Si elle manque toujours lors d\'une synchronisation ultérieure, ce sera fait.</string>
+    <string name="plex_watchlist_notice_full">Votre watchlist Plex est pleine, donc certains titres n\'ont pas pu y être ajoutés. Rien n\'a été retiré de votre liste « À voir » ici.</string>
     <string name="plex_watchlist_notice_unmatched">Certains titres n\'ont pas pu être associés entre Plex et Watch Guru et ont été ignorés.</string>
-    <string name="plex_watchlist_notice_failed">La dernière synchronisation de « À voir » avec Plex n\'a pas fonctionné. La prochaine réessaiera.</string>
+    <string name="plex_watchlist_notice_failed">La dernière synchronisation de « À voir » avec Plex n\'a pas fonctionné. La prochaine réessaiera.</string>
     <string name="filter_anime">Anime</string>
     <string name="search_popular_anime">Anime populaires</string>
-    <string name="empty_search_anime">Aucun anime pour « %1$s ».</string>
+    <string name="empty_search_anime">Aucun anime pour « %1$s ».</string>
     <string name="empty_library_anime">Pas encore d\'anime ici.</string>
     <string name="stats_anime">Anime</string>
     <plurals name="stats_anime_viewings">

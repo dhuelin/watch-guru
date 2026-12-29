@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.plex;
 
+import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
@@ -192,6 +193,10 @@ class PlexSyncIntegrationTest {
         when(plex.resources("plex-token")).thenThrow(new PlexException("401", true));
         sync.sync(account);
         assertThat(PlexSyncService.signInExpired(reload(account))).isTrue();
+        // Whatever language the app that asks is in (#540).
+        assertThat(Words.in("de", () -> PlexSyncService.signInExpired(reload(account)))).isTrue();
+        assertThat(Words.in("de", () -> reload(account).getLastSyncError()))
+                .isEqualTo(Words.sayIn("de", "sync.plex.expired"));
 
         LinkedStreamingAccount again = connect();
 
@@ -288,6 +293,8 @@ class PlexSyncIntegrationTest {
         var after = syncRuns.findById(stuck.getId()).orElseThrow();
         assertThat(after.getStatus()).isEqualTo(com.dhuelin.dev.watchguru.streaming.domain.SyncStatus.FAILED);
         assertThat(after.getFinishedAt()).isNotNull();
+        assertThat(after.getErrorMessage()).isEqualTo(Words.sayIn("en", "sync.interrupted"));
+        assertThat(Words.in("fr", after::getErrorMessage)).isEqualTo(Words.sayIn("fr", "sync.interrupted"));
     }
 
     @Test

@@ -314,6 +314,11 @@ only (debug builds have no Firebase config, as above).
   request or response body is attached. Also `sync.lost`, when changes that
   waited offline were given up (#412): it carries how many (Android in
   `api_status`, iOS as `count` beside the report) and nothing about which.
+- **No heap dumps.** On Android 17 and later Crashlytics can also upload a copy
+  of the app's memory after a crash. It is off unless somebody sets it up in
+  the Firebase console or CLI, and it has to stay off: such a copy can hold the
+  session, the email address and titles, which the privacy policy says a report
+  never does.
 - **Readable stack traces.** Android: the Crashlytics Gradle plugin uploads the
   R8 mapping file of every release build. iOS: `tools/upload-ios-dsyms.sh`
   uploads the archive's dSYMs after the archive (Release iOS workflow,

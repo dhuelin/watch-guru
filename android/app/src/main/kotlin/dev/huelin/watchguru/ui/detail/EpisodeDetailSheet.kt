@@ -1,5 +1,9 @@
 package dev.huelin.watchguru.ui.detail
 
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -21,6 +25,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -33,6 +38,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.EpisodeResponse
 import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Still
+import dev.huelin.watchguru.ui.components.confirm
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 
@@ -54,13 +60,23 @@ fun EpisodeDetailSheet(
     episode: EpisodeResponse,
     seriesTitle: String,
     posterUrl: String?,
-    marking: Boolean,
     onToggleWatched: () -> Unit,
     onDismiss: () -> Unit,
+    /** The screen's own sits under the sheet. */
+    snackbar: SnackbarHostState,
 ) {
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    val haptics = LocalHapticFeedback.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        // Never half open: the message of a refused mark is at its lower end.
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+    ) {
         Column(
             modifier = Modifier
+                .weight(1f, fill = false)
                 .fillMaxWidth()
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp)
@@ -102,8 +118,10 @@ fun EpisodeDetailSheet(
 
             if (episode.aired) {
                 Button(
-                    onClick = onToggleWatched,
-                    enabled = !marking,
+                    onClick = {
+                        if (!episode.watched) haptics.confirm()
+                        onToggleWatched()
+                    },
                     modifier = Modifier.fillMaxWidth(),
                     colors = if (episode.watched) ButtonDefaults.filledTonalButtonColors() else ButtonDefaults.buttonColors(),
                 ) {
@@ -139,6 +157,7 @@ fun EpisodeDetailSheet(
                 },
             )
         }
+        RoomySnackbarHost(snackbar)
     }
 }
 

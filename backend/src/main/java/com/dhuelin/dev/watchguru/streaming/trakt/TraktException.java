@@ -51,7 +51,7 @@ public class TraktException extends RuntimeException {
     /**
      * Trakt refused a token call for a reason that lies with this
      * deployment's Trakt application, not with the user's authorisation: a
-     * wrong client secret or redirect URI, or an application Trakt has not
+     * wrong client id or secret or redirect URI, or an application Trakt has not
      * approved. Something for whoever runs the server to fix.
      */
     public boolean isApplicationRefused() {

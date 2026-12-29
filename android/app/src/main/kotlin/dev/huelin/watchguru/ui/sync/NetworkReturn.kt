@@ -1,5 +1,7 @@
 package dev.huelin.watchguru.ui.sync
 
+import android.os.Looper
+import android.os.Handler
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -43,9 +45,12 @@ fun OnNetworkReturn(onReturn: () -> Unit) {
         // The system refuses a callback to an app that holds too many; then
         // the queue goes on the next return to the foreground, as before.
         val registered = manager != null &&
-            runCatching { manager.registerDefaultNetworkCallback(callback) }.isSuccess
+            // On the main thread, where what onReturn touches belongs.
+            runCatching {
+                manager.registerDefaultNetworkCallback(callback, Handler(Looper.getMainLooper()))
+            }.isSuccess
         onDispose {
-            if (registered) runCatching { manager?.unregisterNetworkCallback(callback) }
+            if (registered) runCatching { manager.unregisterNetworkCallback(callback) }
         }
     }
 }

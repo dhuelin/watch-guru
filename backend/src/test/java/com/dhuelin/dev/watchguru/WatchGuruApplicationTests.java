@@ -39,6 +39,7 @@ class WatchGuruApplicationTests {
         // 15 is not 14.
         assertThat(tables).containsExactly(
                 "app_user",
+                "apple_authorization",
                 "auth_nonce",
                 "availability_check",
                 "device_token",
@@ -77,6 +78,7 @@ class WatchGuruApplicationTests {
                 "social_sanction",
                 "streaming_credential",
                 "streaming_service",
+                "streaming_service_region",
                 "sync_run",
                 "taste_profile",
                 "taste_swipe",

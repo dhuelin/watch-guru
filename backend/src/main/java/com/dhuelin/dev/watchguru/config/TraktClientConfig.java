@@ -24,7 +24,7 @@ import org.springframework.web.client.RestClient;
 @Configuration
 public class TraktClientConfig {
 
-    static final String USER_AGENT = "WatchGuru-Server/2 (+https://watchguru.moonwiselabs.com)";
+    static final String USER_AGENT = "WatchGuru-Server/3 (+https://watchguru.moonwiselabs.com)";
 
     @Bean
     RestClient traktRestClient(TraktProperties properties, RestClient.Builder builder) {
