@@ -93,6 +93,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             // swipe imports a title, so neither may ride on the catch-all.
             new Rule("taste-deck", HttpMethod.GET, "/api/v1/me/taste/deck", 30),
             new Rule("taste-swipe", HttpMethod.POST, "/api/v1/me/taste/swipes", 120),
+            // A country nobody asked for yet costs two TMDB requests (#537),
+            // and the region is the caller's to change.
+            new Rule("my-services", HttpMethod.GET, "/api/v1/me/streaming-services", 30),
             // Public web profiles (#258): the page's Worker caches each one,
             // so a visitor rarely reaches this at all; a script walking
             // handles does. Keyed by the visitor the Worker vouches for (see

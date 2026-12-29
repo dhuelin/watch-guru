@@ -41,12 +41,36 @@ final class MyServices {
     ]
 
     /// The services worth offering in "My services": the server's list
-    /// without the connections, sorted by name because the server's order is
-    /// its seeding order and means nothing to a reader looking for one.
+    /// without the connections, in the server's order, which is most popular
+    /// in the user's country first (#537).
     nonisolated static func pickable(_ services: [StreamingServiceResponse]) -> [StreamingServiceResponse] {
-        services
-            .filter { !connectionSlugs.contains($0.slug.lowercased()) }
-            .sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+        services.filter { !connectionSlugs.contains($0.slug.lowercased()) }
+    }
+
+    /// How many of the most popular services head the picker. About one
+    /// screen: enough for the services most people have, few enough that
+    /// "All services" still starts above the fold on a large phone.
+    nonisolated static let popularCount = 10
+
+    /// The head of the picker, or nothing when the whole list is short enough
+    /// to scan, where a second copy of the same rows would only be noise.
+    nonisolated static func popular(_ pickable: [StreamingServiceResponse]) -> [StreamingServiceResponse] {
+        pickable.count > popularCount * 2 ? Array(pickable.prefix(popularCount)) : []
+    }
+
+    /// Every service A to Z, which is how somebody looks for one by name.
+    nonisolated static func alphabetical(_ services: [StreamingServiceResponse]) -> [StreamingServiceResponse] {
+        services.sorted { $0.name.localizedStandardCompare($1.name) == .orderedAscending }
+    }
+
+    /// The services whose name contains what was typed, ignoring case and
+    /// accents, so "disney" finds "Disney Plus" and "ard" finds "ARD Mediathek".
+    nonisolated static func matching(
+        _ services: [StreamingServiceResponse], _ query: String
+    ) -> [StreamingServiceResponse] {
+        let trimmed = query.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return services }
+        return services.filter { $0.name.localizedStandardContains(trimmed) }
     }
 
     private let store: OfflineStore

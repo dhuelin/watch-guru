@@ -94,6 +94,40 @@ class MyServicesTest {
             service(7, "apple-tv-plus", "Apple TV Plus"),
         )
 
-        assertEquals(listOf("Apple TV Plus", "Netflix"), pickableServices(all).map { it.name })
+        // In the server's order, which is most popular first (#537).
+        assertEquals(listOf("Netflix", "Apple TV Plus"), pickableServices(all).map { it.name })
+    }
+
+    private fun named(names: List<String>) = names.mapIndexed { index, name ->
+        StreamingServiceResponse(id = index + 1L, name = name, slug = name.lowercase(), supportsSync = false)
+    }
+
+    @Test
+    fun `the most popular services head a long list, and a short list has no head`() {
+        val long = named((1..30).map { "Service $it" })
+        val short = named((1..20).map { "Service $it" })
+
+        assertEquals((1..10).map { "Service $it" }, popularServices(long).map { it.name })
+        assertEquals(emptyList<String>(), popularServices(short).map { it.name })
+    }
+
+    @Test
+    fun `all services go A to Z whatever the case`() {
+        val services = named(listOf("Netflix", "arte", "Disney Plus", "ARD Mediathek"))
+
+        assertEquals(
+            listOf("ARD Mediathek", "arte", "Disney Plus", "Netflix"),
+            alphabeticalServices(services).map { it.name },
+        )
+    }
+
+    @Test
+    fun `search ignores case and accents, and an empty search keeps everything`() {
+        val services = named(listOf("Disney Plus", "Canal+ Séries", "ARD Mediathek", "Netflix"))
+
+        assertEquals(listOf("Disney Plus"), matchingServices(services, "disney").map { it.name })
+        assertEquals(listOf("Canal+ Séries"), matchingServices(services, "series").map { it.name })
+        assertEquals(listOf("ARD Mediathek"), matchingServices(services, "  ard ").map { it.name })
+        assertEquals(4, matchingServices(services, " ").size)
     }
 }

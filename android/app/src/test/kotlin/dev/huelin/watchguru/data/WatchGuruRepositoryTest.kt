@@ -137,6 +137,7 @@ class WatchGuruRepositoryTest {
         streaming = object : dev.huelin.watchguru.api.apis.StreamingControllerApi {
             override suspend fun listLinkedAccounts() = fail()
             override suspend fun listStreamingServices() = fail()
+            override suspend fun listMyStreamingServices() = fail()
             override suspend fun reconcileStreamingServices(region: String?) = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },

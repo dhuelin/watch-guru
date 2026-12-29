@@ -213,8 +213,8 @@ final class HistoryModel {
     func loadServices() async {
         guard services.isEmpty else { return }
         do {
-            let all = try await client.streamingServices()
-            services = all.sorted { $0.name < $1.name }
+            // A to Z: both pickers search, and a name is what is looked for.
+            services = MyServices.alphabetical(try await client.streamingServices())
         } catch {
             // A missing picker is a smaller problem than an error over the
             // history itself, which loaded fine.

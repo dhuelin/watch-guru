@@ -8,6 +8,7 @@ import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.alphabeticalServices
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.UsageEvent
@@ -329,7 +330,8 @@ class HistoryViewModel @Inject constructor(
         viewModelScope.launch {
             val result = repository.streamingServices()
             if (result is ApiResult.Success) {
-                _services.value = result.value.sortedBy { it.name }
+                // A to Z: both pickers search, and a name is what is looked for.
+                _services.value = alphabeticalServices(result.value)
             }
         }
     }

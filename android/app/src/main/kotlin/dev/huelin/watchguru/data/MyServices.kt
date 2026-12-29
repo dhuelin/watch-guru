@@ -95,10 +95,47 @@ internal val ConnectionSlugs = setOf("plex", "plex-account", "jellyfin", "emby",
 
 /**
  * The services worth offering in "My services": the server's list without the
- * connections, sorted by name because the server's order is its seeding order
- * and means nothing to a reader looking for one.
+ * connections, in the server's order, which is most popular in the user's
+ * country first (#537).
  */
 fun pickableServices(services: List<StreamingServiceResponse>): List<StreamingServiceResponse> =
-    services
-        .filterNot { it.slug.lowercase() in ConnectionSlugs }
-        .sortedBy { it.name.lowercase() }
+    services.filterNot { it.slug.lowercase() in ConnectionSlugs }
+
+/**
+ * How many of the most popular services head the picker. About one screen:
+ * enough for the services most people have, few enough that "All services"
+ * still starts above the fold.
+ */
+const val POPULAR_SERVICE_COUNT = 10
+
+/**
+ * The head of the picker, or nothing when the whole list is short enough to
+ * scan, where a second copy of the same rows would only be noise.
+ */
+fun popularServices(pickable: List<StreamingServiceResponse>): List<StreamingServiceResponse> =
+    if (pickable.size > POPULAR_SERVICE_COUNT * 2) pickable.take(POPULAR_SERVICE_COUNT) else emptyList()
+
+private val ServiceNameOrder: Comparator<String> = run {
+    val collator = java.text.Collator.getInstance().apply { strength = java.text.Collator.PRIMARY }
+    Comparator { a, b -> collator.compare(a, b) }
+}
+
+/** Every service A to Z, which is how somebody looks for one by name. */
+fun alphabeticalServices(services: List<StreamingServiceResponse>): List<StreamingServiceResponse> =
+    services.sortedWith(compareBy(ServiceNameOrder) { it.name })
+
+/**
+ * The services whose name contains what was typed, ignoring case and accents,
+ * so "disney" finds "Disney Plus" and "series" finds "Canal+ Séries".
+ */
+fun matchingServices(services: List<StreamingServiceResponse>, query: String): List<StreamingServiceResponse> {
+    val needle = foldForSearch(query.trim())
+    if (needle.isEmpty()) return services
+    return services.filter { foldForSearch(it.name).contains(needle) }
+}
+
+private val CombiningMarks = Regex("\\p{Mn}+")
+
+private fun foldForSearch(text: String): String =
+    CombiningMarks.replace(java.text.Normalizer.normalize(text, java.text.Normalizer.Form.NFD), "")
+        .lowercase(java.util.Locale.ROOT)

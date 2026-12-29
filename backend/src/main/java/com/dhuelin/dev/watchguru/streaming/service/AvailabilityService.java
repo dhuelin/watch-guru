@@ -2,6 +2,7 @@ package com.dhuelin.dev.watchguru.streaming.service;
 
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.config.CatalogProperties;
+import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import com.dhuelin.dev.watchguru.streaming.domain.AvailabilityCheck;
 import com.dhuelin.dev.watchguru.provider.MetadataProvider;
 import com.dhuelin.dev.watchguru.provider.model.ProviderWatchService;
@@ -17,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * Keeps "where can I watch this" data current, and reconciles the local
@@ -33,19 +35,22 @@ public class AvailabilityService {
     private final AvailabilityRefresher refresher;
     private final MetadataProvider provider;
     private final CatalogProperties catalogProperties;
+    private final TmdbProperties tmdbProperties;
 
     public AvailabilityService(TitleAvailabilityRepository availability,
                                StreamingServiceRepository services,
                                AvailabilityCheckRepository checks,
                                AvailabilityRefresher refresher,
                                MetadataProvider provider,
-                               CatalogProperties catalogProperties) {
+                               CatalogProperties catalogProperties,
+                               TmdbProperties tmdbProperties) {
         this.availability = availability;
         this.services = services;
         this.checks = checks;
         this.refresher = refresher;
         this.provider = provider;
         this.catalogProperties = catalogProperties;
+        this.tmdbProperties = tmdbProperties;
     }
 
     /**
@@ -104,16 +109,28 @@ public class AvailabilityService {
     }
 
     /**
-     * Refreshes the streaming-service table from the provider's catalogue.
+     * Refreshes the streaming-service table from the provider's catalogue for
+     * one country, and records which services that country has (#537).
      *
      * <p>This is what populates {@code tmdb_provider_id} on the seeded rows: a
      * seeded service is matched by slug the first time its provider id is seen,
      * and anything else the provider returns is inserted. The local
      * {@code supportsSync} flag is never overwritten.
+     *
+     * <p>An empty answer changes nothing: it is far more likely to be a
+     * provider having a bad moment than a country that lost every service, and
+     * taking it at its word would empty that country's pickers for a week.
+     *
+     * @param region the country, or null for the configured default
      */
     @Transactional
     public int reconcileServices(String region) {
-        List<ProviderWatchService> remote = provider.listWatchServices(region);
+        String country = region == null || region.isBlank()
+                ? tmdbProperties.defaultRegion()
+                : region;
+        country = country.toUpperCase(Locale.ROOT);
+        List<ProviderWatchService> remote = provider.listWatchServices(country);
+        Instant refreshedAt = Instant.now();
         int touched = 0;
 
         for (ProviderWatchService source : remote) {
@@ -129,10 +146,14 @@ public class AvailabilityService {
             service.setTmdbProviderId(source.serviceProviderId());
             service.setName(source.name());
             service.setLogoPath(source.logoPath());
-            services.save(service);
+            StreamingService saved = services.saveAndFlush(service);
+            services.recordRegion(saved.getId(), country, source.displayPriority(), refreshedAt);
             touched++;
         }
-        log.info("Reconciled {} streaming services for region {}", touched, region);
+        if (touched > 0) {
+            services.forgetRegionRowsBefore(country, refreshedAt);
+        }
+        log.info("Reconciled {} streaming services for region {}", touched, country);
         return touched;
     }
 }

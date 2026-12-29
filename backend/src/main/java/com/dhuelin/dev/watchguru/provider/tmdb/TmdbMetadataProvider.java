@@ -191,11 +191,34 @@ public class TmdbMetadataProvider implements MetadataProvider {
                 if (provider.providerId() == null) {
                     continue;
                 }
-                merged.putIfAbsent(provider.providerId(), new ProviderWatchService(
-                        provider.providerId(), provider.providerName(), provider.logoPath()));
+                Integer priority = priorityIn(provider, resolvedRegion);
+                merged.merge(provider.providerId(),
+                        new ProviderWatchService(provider.providerId(), provider.providerName(),
+                                provider.logoPath(), priority),
+                        // Listed for both films and series: the more prominent
+                        // of its two places is the one it has.
+                        (first, second) -> second.displayPriority() != null
+                                && (first.displayPriority() == null
+                                        || second.displayPriority() < first.displayPriority())
+                                ? new ProviderWatchService(first.serviceProviderId(), first.name(),
+                                        first.logoPath(), second.displayPriority())
+                                : first);
             }
         }
         return List.copyOf(merged.values());
+    }
+
+    /**
+     * The service's prominence in the region asked for. The per-country map
+     * is the one that answers that; the single figure beside it is TMDB's
+     * own fallback and is used only when the map has nothing for the region.
+     */
+    private static Integer priorityIn(TmdbResponses.WatchProvider provider, String region) {
+        Map<String, Integer> byRegion = provider.displayPriorities();
+        if (byRegion != null && byRegion.get(region) != null) {
+            return byRegion.get(region);
+        }
+        return provider.displayPriority();
     }
 
     // ---------- mapping ----------

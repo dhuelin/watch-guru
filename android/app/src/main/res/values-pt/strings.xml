@@ -225,6 +225,11 @@
     <string name="history_clear_dates">Limpar datas</string>
     <string name="history_watched_on">Assistido em</string>
     <string name="history_watched_where">Assistido onde</string>
+    <string name="services_popular">Populares</string>
+    <string name="services_all">Todos os serviços</string>
+    <string name="services_search">Buscar serviços</string>
+    <string name="history_service_title">Serviço</string>
+    <string name="history_not_recorded">Não registrado</string>
     <string name="action_save">Salvar</string>
 
     <!-- Logging a film. A film has no episode to tick, so these are the only
