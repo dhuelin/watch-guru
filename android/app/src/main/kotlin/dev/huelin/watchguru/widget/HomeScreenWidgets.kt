@@ -58,7 +58,7 @@ class HomeScreenWidgets @Inject constructor(
     internal val upNext: WidgetContents<UpNextWidgetState, UpNextArtwork> = WidgetContents(
         signedOut = UpNextWidgetState.SignedOut,
         bare = UpNextArtwork.NONE,
-        kept = { keptUpNext(offline, tokens) },
+        kept = { lastUpNext(offline, tokens) },
         read = { readUpNext(offline, tokens) },
         held = ::heldArtwork,
         fetch = ::upNextArtwork,
@@ -67,7 +67,7 @@ class HomeScreenWidgets @Inject constructor(
     internal val comingUp: WidgetContents<ComingUpWidgetState, Map<String, Bitmap>> = WidgetContents(
         signedOut = ComingUpWidgetState.SignedOut,
         bare = emptyMap(),
-        kept = { keptComingUp(offline, tokens) },
+        kept = { lastComingUp(offline, tokens) },
         read = { readComingUp(offline, tokens) },
         held = { state, inHand -> inHand.filterKeys { it in posterUrls(state) } },
         fetch = { state, inHand -> posters(posterUrls(state), inHand) },

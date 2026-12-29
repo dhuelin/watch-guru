@@ -57,14 +57,14 @@ internal suspend fun readUpNext(
     // send them somewhere that will not help.
     if (tokens.tokens() == null) return WidgetReading(UpNextWidgetState.SignedOut, fresh = true)
     return WidgetReading(
-        keptUpNext(offline, tokens)
+        lastUpNext(offline, tokens)
             ?: UpNextWidgetState.Unavailable(offline = result is ApiResult.Failure.Offline),
         fresh = false,
     )
 }
 
 /** The last list there is on the phone, or null. */
-internal fun keptUpNext(offline: OfflineRepository, tokens: TokenStore): UpNextWidgetState? =
+internal fun lastUpNext(offline: OfflineRepository, tokens: TokenStore): UpNextWidgetState? =
     if (tokens.tokens() == null) UpNextWidgetState.SignedOut else offline.keptUpNext()?.toState()
 
 private fun List<UpNextResponse>.toState(): UpNextWidgetState =
