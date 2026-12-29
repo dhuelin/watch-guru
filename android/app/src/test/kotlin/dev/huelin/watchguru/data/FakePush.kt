@@ -25,6 +25,12 @@ class FakePush(scope: CoroutineScope) {
     /** The server takes a registration, and the answer never arrives. */
     var answerLost = false
 
+    /** While set, a registration has reached the server and waits for its answer. */
+    var registerHeld: CompletableDeferred<Unit>? = null
+
+    /** While set, Google waits for it before giving an address up. */
+    var retireHeld: CompletableDeferred<Unit>? = null
+
     /** While set, forgetting a phone waits for it. */
     var forgetHeld: CompletableDeferred<Unit>? = null
 
@@ -51,6 +57,7 @@ class FakePush(scope: CoroutineScope) {
         }
 
         override suspend fun retire() {
+            retireHeld?.await()
             calls += "sign off"
         }
     }
@@ -68,6 +75,7 @@ class FakePush(scope: CoroutineScope) {
         override suspend fun registerDevice(registerDevice: RegisterDevice): Response<Unit> {
             if (offline) throw IOException("no network")
             calls += "register ${registerDevice.token}"
+            registerHeld?.await()
             if (answerLost) throw IOException("cut off")
             return Response.success(Unit)
         }

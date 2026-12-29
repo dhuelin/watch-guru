@@ -6,7 +6,11 @@ import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
 import dev.huelin.watchguru.data.DeviceRegistrar
+import dev.huelin.watchguru.data.LocalDataCleaner
 import dev.huelin.watchguru.data.PushTokens
+import dev.huelin.watchguru.data.SessionEnd
+import dev.huelin.watchguru.data.SessionRepository
+import dev.huelin.watchguru.data.TokenStore
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.push.FirebasePushTokens
 import dev.huelin.watchguru.ui.notifications.NotificationAskPreferences
@@ -32,5 +36,20 @@ abstract class NotificationModule {
         @Singleton
         fun deviceRegistrar(tokens: PushTokens, repository: WatchGuruRepository) =
             DeviceRegistrar(tokens, repository, CoroutineScope(SupervisorJob() + Dispatchers.Default))
+
+        @Provides
+        @Singleton
+        fun sessionEnd(
+            tokens: TokenStore,
+            devices: DeviceRegistrar,
+            sessions: SessionRepository,
+            localData: LocalDataCleaner,
+        ) = SessionEnd(
+            tokens,
+            devices,
+            sessions,
+            localData::clear,
+            CoroutineScope(SupervisorJob() + Dispatchers.Default),
+        )
     }
 }

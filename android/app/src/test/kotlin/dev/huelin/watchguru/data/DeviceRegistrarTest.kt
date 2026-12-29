@@ -156,4 +156,32 @@ class DeviceRegistrarTest {
         runCurrent()
         assertTrue(push.devices.registered)
     }
+
+    @Test
+    fun `a sign-out while the server answers a registration wins`() = test { push ->
+        push.registerHeld = CompletableDeferred()
+        launch { push.devices.register() }
+        runCurrent()
+
+        push.devices.silence()
+        push.registerHeld?.complete(Unit)
+        runCurrent()
+
+        assertFalse(push.devices.registered)
+        // Known all the same, so that it can be taken back.
+        assertEquals("one", push.tokens.known)
+    }
+
+    @Test
+    fun `a sign-out does not wait for Google`() = test { push ->
+        push.devices.register()
+        push.retireHeld = CompletableDeferred()
+        push.devices.unregister()
+        assertNull(push.tokens.known)
+        assertFalse("sign off" in push.calls)
+
+        push.retireHeld?.complete(Unit)
+        runCurrent()
+        assertEquals("sign off", push.calls.last())
+    }
 }

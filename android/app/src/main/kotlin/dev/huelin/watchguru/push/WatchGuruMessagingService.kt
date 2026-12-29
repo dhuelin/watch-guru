@@ -25,18 +25,23 @@ class WatchGuruMessagingService : FirebaseMessagingService() {
     override fun onMessageReceived(message: RemoteMessage) {
         // Sent for somebody who has signed out where the backend could not be
         // told: what one person watches is not for whoever holds the phone now.
-        if (tokens.tokens() == null || !devices.registered) return
+        if (!mayShow()) return
         val news = EpisodeNews.from(message.data) ?: return
         val still = runBlocking {
             withTimeoutOrNull(STILL_TIMEOUT_MS) {
                 WidgetArtwork.load(this@WatchGuruMessagingService, news.imageUrl, still = true)
             }
         }
+        // Asked again: the picture takes a while, and signing out has cleared
+        // what was shown by then.
+        if (!mayShow()) return
         EpisodeNotifications.show(this, news, still)
         // Up Next and Coming Up have changed with it. As a job of its own,
         // because this process may be gone a moment after this returns.
         WidgetRefreshWorker.refreshSoon(this)
     }
+
+    private fun mayShow() = tokens.tokens() != null && devices.registered
 
     override fun onRegistered(installationId: String) {
         if (tokens.tokens() == null) return

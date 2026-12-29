@@ -3,12 +3,14 @@ package dev.huelin.watchguru.data
 import dev.huelin.watchguru.api.models.NotificationSettingsResponse
 import dev.huelin.watchguru.api.models.RegisterDevice
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.time.ZoneId
@@ -93,9 +95,10 @@ class DeviceRegistrar(
      * somebody else may pick up next.
      */
     fun silence() {
-        tokens.listening = false
-        registering.forEach { it.cancel() }
-        tokens.listening = false
+        synchronized(registering) {
+            registering.forEach { it.cancel() }
+            tokens.listening = false
+        }
         tokens.clearShown()
     }
 
@@ -106,11 +109,15 @@ class DeviceRegistrar(
      * This has to happen while the session still exists -- it is an
      * authenticated call about the caller's own device -- which is why
      * sign-out runs it before clearing the token rather than after. It goes
-     * on when the caller stops waiting.
+     * on when the caller stops waiting, and the caller does not wait for
+     * Google, which needs no session.
      */
     suspend fun unregister() {
         silence()
-        scope.async { lock.withLock { forget() } }.await()
+        val told = CompletableDeferred<Unit>()
+        scope.launch { lock.withLock { forget { told.complete(Unit) } } }
+            .invokeOnCompletion { told.complete(Unit) }
+        told.await()
     }
 
     /** Null when a sign-out came in between. */
@@ -140,21 +147,31 @@ class DeviceRegistrar(
                 timeZone = ZoneId.systemDefault().id,
             )
         ) is ApiResult.Success
-        currentCoroutineContext().ensureActive()
+        val work = currentCoroutineContext()
+        work.ensureActive()
         if (!sent) return false
-        tokens.listening = true
+        // In one step with what silence() does: a session that ends right
+        // here must not be listened for again.
+        synchronized(registering) {
+            work.ensureActive()
+            tokens.listening = true
+        }
         // The old address is this same phone.
         if (before != null && before != token) repository.unregisterDevice(before)
         return true
     }
 
-    private suspend fun forget() {
+    private suspend fun forget(told: () -> Unit = {}) {
         val token = tokens.known ?: return
         tokens.listening = false
         // The backend first: at sign-out the time for this is short, and the
         // session it needs is about to end. One it did not hear is said again
-        // the next time somebody is signed in here.
+        // the next time; by then for whoever is signed in, and the backend
+        // forgets only their own phone. Giving up the address below is what
+        // ends it for the last person: the backend drops an address that
+        // Google no longer knows.
         if (repository.unregisterDevice(token) is ApiResult.Success) tokens.known = null
+        told()
         tokens.retire()
     }
 }

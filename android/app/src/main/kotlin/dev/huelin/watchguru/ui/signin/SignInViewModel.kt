@@ -22,6 +22,7 @@ import dev.huelin.watchguru.data.DeviceRegistrar
 import dev.huelin.watchguru.data.GoogleSignIn
 import dev.huelin.watchguru.data.LocalDataCleaner
 import dev.huelin.watchguru.data.PendingAppleSignIn
+import dev.huelin.watchguru.data.SessionEnd
 import dev.huelin.watchguru.data.SessionEvents
 import dev.huelin.watchguru.data.SessionRepository
 import dev.huelin.watchguru.data.SignInNonce
@@ -33,7 +34,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 /** Where the app stands with respect to having a usable token. */
@@ -71,6 +71,7 @@ class SignInViewModel @Inject constructor(
     private val sessionEvents: SessionEvents,
     private val localData: LocalDataCleaner,
     private val devices: DeviceRegistrar,
+    private val sessionEnd: SessionEnd,
     private val analytics: Analytics,
     private val appleCallbacks: AppleCallbacks,
     appUpdate: AppUpdate,
@@ -94,7 +95,8 @@ class SignInViewModel @Inject constructor(
     val accountError: StateFlow<String?> = _accountError.asStateFlow()
 
     init {
-        _state.value = if (tokens.tokens() == null) AuthState.SignedOut else AuthState.SignedIn
+        _state.value =
+            if (tokens.tokens() == null || sessionEnd.underWay) AuthState.SignedOut else AuthState.SignedIn
 
         // Every launch, not only the one after signing in: push services
         // reissue tokens without telling the app, so the only reliable policy
@@ -102,12 +104,16 @@ class SignInViewModel @Inject constructor(
         // token it already knows as the same device.
         if (_state.value == AuthState.SignedIn) registerDevice()
 
+        // However the last session ended, also one refused in the background
+        // before the app was closed for good: nothing of it is shown now, nor
+        // to whoever signs in next.
+        if (_state.value == AuthState.SignedOut) devices.silence()
+
         // Found out while no screen was there, by the widgets' own reading
         // (#417). Said now, and acknowledged: left standing, it would be
         // reported over the next session.
         if (_state.value == AuthState.SignedOut && sessionEvents.expired.value) {
             localData.forgetSession()
-            devices.silence()
             _state.value = AuthState.Failed(R.string.signin_session_expired)
             sessionEvents.acknowledge()
         }
@@ -257,6 +263,7 @@ class SignInViewModel @Inject constructor(
     ): AuthState =
         when (val result = sessions.exchange(providerToken, nonce.raw, authorizationCode)) {
             is ApiResult.Success -> {
+                sessionEnd.finished()
                 tokens.save(result.value.tokens)
                 registerDevice()
                 analytics.signedIn(method = method, newAccount = result.value.newAccount)
@@ -273,36 +280,18 @@ class SignInViewModel @Inject constructor(
         }
 
     /**
-     * Clears the token and everything derived from it.
+     * Clears the session and everything derived from it.
      *
-     * The token goes first and synchronously, so the very next request is
-     * already unauthenticated and the UI switches immediately; wiping the
-     * caches is disk I/O and follows on its own.
+     * The screen changes now; [SessionEnd] does the rest on its own, and a
+     * new sign-in waits for it. Nothing on the sign-in screen makes a request.
      *
      * A shared device must not leak the previous user's watch history, and
      * cached poster art alone is enough to do that -- see [LocalDataCleaner].
      */
     fun signOut() {
-        val refreshToken = tokens.tokens()?.refreshToken
-        // The screen changes now; the token survives a moment longer. Nothing
-        // on the sign-in screen makes a request, so the user waits for nothing
-        // -- and the one call below genuinely needs the session it is ending.
         _state.value = AuthState.SignedOut
         analytics.signedOut()
-        viewModelScope.launch {
-            // Before the token is cleared, because forgetting this device is an
-            // authenticated call about the caller's own device. It matters on a
-            // shared phone: a device left registered sends the next user
-            // notifications about the last one's series. Best-effort like the
-            // rest -- signing out must work on a plane -- and bounded, so a
-            // dead network cannot leave the token in place indefinitely.
-            withTimeoutOrNull(UnregisterTimeoutMillis) { devices.unregister() }
-            tokens.clear()
-            // Revoking server-side is best-effort too. The refresh token
-            // expires on its own if this never reaches the server.
-            refreshToken?.let { sessions.logout(it) }
-            localData.clear()
-        }
+        sessionEnd.begin()
     }
 
     /**
@@ -342,6 +331,7 @@ class SignInViewModel @Inject constructor(
     fun openEmailSignIn() {
         if (_state.value == AuthState.SigningIn) return
         _emailSignIn.value = EmailSignIn(sessions, viewModelScope) { signedIn ->
+            sessionEnd.finished()
             tokens.save(signedIn.tokens)
             registerDevice()
             analytics.signedIn(method = UsageEvent.SignInMethod.EMAIL, newAccount = signedIn.newAccount)
@@ -362,10 +352,5 @@ class SignInViewModel @Inject constructor(
     /** Acknowledges the snackbar shown for [accountError]. */
     fun dismissAccountError() {
         _accountError.value = null
-    }
-
-    private companion object {
-        /** Long enough for one request, short enough not to strand a token. */
-        const val UnregisterTimeoutMillis = 5_000L
     }
 }
