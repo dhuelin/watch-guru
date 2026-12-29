@@ -204,7 +204,7 @@ internal class WidgetTicks<A>(
                 contents.catchUp()
                 redraw()
             }
-            if (!said || to == null) return@launch
+            if (!said) return@launch
             delay(saidForMs())
             withTimeoutOrNull(LIST_PATIENCE_MS) { reading.join() }
             val movedOn = to.copy(phase = Phase.MOVED_ON, eventId = null)

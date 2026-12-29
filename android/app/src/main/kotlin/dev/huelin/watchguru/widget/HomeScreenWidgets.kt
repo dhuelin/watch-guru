@@ -158,6 +158,7 @@ class HomeScreenWidgets @Inject constructor(
     fun appOpened() {
         scope.launch {
             quietly {
+                WidgetRefreshWorker.stopIfUnused(context)
                 val stale = (context.hasWidget<UpNextWidgetReceiver>() && !upNext.isYounger(OPENED_AGE)) ||
                     (context.hasWidget<ComingUpWidgetReceiver>() && !comingUp.isYounger(OPENED_AGE))
                 if (stale) refresh()

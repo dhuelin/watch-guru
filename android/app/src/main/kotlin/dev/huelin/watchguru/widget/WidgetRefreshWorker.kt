@@ -31,6 +31,8 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
         val offline = dependencies.offline()
         val signedIn = dependencies.tokens().tokens() != null
         if (signedIn && offline.pending.value > 0) offline.sync()
+        // Android does not always say that the last widget has gone.
+        stopIfUnused(applicationContext)
         val reached = dependencies.widgets().refresh()
         // What was marked while this ran has asked for a run that is not
         // started beside this one.
@@ -76,7 +78,11 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
             )
         }
 
-        /** The last widget has left the home screen. */
+        /**
+         * Ends the rounds once no widget is left on the home screen. Asked
+         * when Android says so, at each round and when the app is opened:
+         * the first of these cannot be relied on.
+         */
         fun stopIfUnused(context: Context) {
             if (context.hasWidget<UpNextWidgetReceiver>() || context.hasWidget<ComingUpWidgetReceiver>()) return
             WorkManager.getInstance(context).cancelUniqueWork(ROUND)

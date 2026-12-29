@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.glance.ColorFilter
@@ -101,7 +102,7 @@ class UpNextWidget : GlanceAppWidget() {
     ) {
         val context = LocalContext.current
         val wide = LocalSize.current.width >= 200.dp
-        val tall = LocalSize.current.height >= 180.dp
+        val fit = upNextRowsThatFit(LocalSize.current.height, context.resources.configuration.fontScale)
         val rows = when (state) {
             is UpNextWidgetState.Ready -> upNextRows(state.entries, marks, order)
             // The last episode of the last series: its row still offers Undo.
@@ -133,15 +134,10 @@ class UpNextWidget : GlanceAppWidget() {
                 verticalAlignment = if (onStill) Alignment.Bottom else Alignment.Top,
             ) {
                 when {
-                    // Narrow and tall still gets the single episode: the
-                    // list needs the width for its buttons.
-                    rows.isNotEmpty() && tall && wide -> {
+                    // A list from two rows on. Narrow and tall still gets the
+                    // single episode: the list needs the width for its buttons.
+                    rows.isNotEmpty() && fit > 1 && wide -> {
                         WidgetHeading(context.getString(R.string.widget_up_next))
-                        val fontScale = context.resources.configuration.fontScale
-                        // Two lines of text and the 4 dp bar with its 4 dp gap,
-                        // or the button, which is as high as the poster.
-                        val row = rowHeight(48.dp, textSp = 14f + 12f, extra = 8.dp, gap = 10.dp, fontScale = fontScale)
-                        val fit = rowsThatFit(LocalSize.current.height, heading = headingHeight(fontScale), row = row)
                         rows.take(fit.coerceAtMost(MAXIMUM_ROWS)).forEach { shown ->
                             Spacer(GlanceModifier.height(10.dp))
                             ListRow(shown, shown.entry.posterUrl?.let { artwork.posters[it] })
@@ -403,3 +399,14 @@ private fun spokenLine(context: Context, row: UpNextRow): String {
         R.string.widget_episode_named, EpisodePlace.spoken(row.entry.episodeCode, context.resources), said,
     )
 }
+
+/**
+ * How many rows the list has room for at this height and font size. A row is
+ * two lines of text and the 4 dp bar with its 4 dp gap, or the button, which
+ * is as high as the poster.
+ */
+internal fun upNextRowsThatFit(height: Dp, fontScale: Float): Int = rowsThatFit(
+    height,
+    heading = headingHeight(fontScale),
+    row = rowHeight(48.dp, textSp = 14f + 12f, extra = 8.dp, gap = 10.dp, fontScale = fontScale),
+)
