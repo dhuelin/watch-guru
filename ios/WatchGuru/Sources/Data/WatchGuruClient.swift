@@ -604,8 +604,27 @@ actor WatchGuruClient {
         }
     }
 
-    /// Every streaming service the catalogue knows, for the filters and pickers.
+    /// The services to offer in a picker (#537): the ones carried in the
+    /// user's country, most popular there first, without add-on channels and
+    /// ad tiers, then the connections (Plex, Jellyfin, Emby, Trakt).
+    ///
+    /// A server from before #537 does not have that list and answers "not
+    /// found"; then every service it knows is the answer, as it was before,
+    /// so a build from `dev` still works against the live server until the
+    /// backend is deployed.
     func streamingServices() async throws(APIFailure) -> [StreamingServiceResponse] {
+        do {
+            return try await run {
+                try await StreamingControllerAPI.listMyStreamingServices(apiConfiguration: $0)
+            }
+        } catch .notFound {
+            return try await everyStreamingService()
+        }
+    }
+
+    /// Every service the server knows, in no useful order: for the names of
+    /// services the user chose that their country's list no longer has.
+    func everyStreamingService() async throws(APIFailure) -> [StreamingServiceResponse] {
         try await run {
             try await StreamingControllerAPI.listStreamingServices(apiConfiguration: $0)
         }

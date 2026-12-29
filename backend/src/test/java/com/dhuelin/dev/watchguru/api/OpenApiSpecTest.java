@@ -179,12 +179,14 @@ class OpenApiSpecTest {
     @MockitoBean private CatalogService catalogService;
     @MockitoBean private SessionService sessionService;
     @MockitoBean private com.dhuelin.dev.watchguru.security.password.PasswordAuthService passwordAuthService;
+    @MockitoBean private com.dhuelin.dev.watchguru.security.apple.AppleAuthorizationService appleAuthorizations;
     @MockitoBean private EpisodeListService episodeListService;
     @MockitoBean private UpNextService upNextService;
     @MockitoBean private com.dhuelin.dev.watchguru.tracking.service.ComingUpService comingUpService;
     @MockitoBean private EpisodeRepository episodeRepository;
     @MockitoBean private com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository episodeWatchRepository;
     @MockitoBean private AvailabilityService availabilityService;
+    @MockitoBean private com.dhuelin.dev.watchguru.streaming.service.StreamingServicePicker streamingServicePicker;
     @MockitoBean private TitleRepository titleRepository;
     @MockitoBean private WatchlistItemRepository watchlistItemRepository;
     @MockitoBean private ApiMapper apiMapper;

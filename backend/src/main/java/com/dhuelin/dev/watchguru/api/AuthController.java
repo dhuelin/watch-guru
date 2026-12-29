@@ -3,6 +3,7 @@ package com.dhuelin.dev.watchguru.api;
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
 import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
+import com.dhuelin.dev.watchguru.security.apple.AppleAuthorizationService;
 import com.dhuelin.dev.watchguru.security.password.PasswordAuthService;
 import com.dhuelin.dev.watchguru.security.session.SessionService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -33,11 +34,14 @@ public class AuthController {
     private final SessionService sessions;
     private final PasswordAuthService passwords;
     private final ContentLanguage language;
+    private final AppleAuthorizationService apple;
 
-    public AuthController(SessionService sessions, PasswordAuthService passwords, ContentLanguage language) {
+    public AuthController(SessionService sessions, PasswordAuthService passwords, ContentLanguage language,
+                          AppleAuthorizationService apple) {
         this.sessions = sessions;
         this.passwords = passwords;
         this.language = language;
+        this.apple = apple;
     }
 
     /**
@@ -122,6 +126,9 @@ public class AuthController {
      * <p>Also the account-creation route: a token from a trusted issuer that
      * has never been seen before provisions a user. There is no separate
      * sign-up call and never was.
+     *
+     * <p>Apple's authorisation code is looked at only once the session exists,
+     * and nothing about it can take the session away again.
      */
     @PostMapping("/session")
     @Operation(operationId = "createSession",
@@ -129,11 +136,14 @@ public class AuthController {
             description = "Verifies the provider's ID token and returns an access token and a "
                     + "refresh token issued by this service. Provisions the account on first use. "
                     + "The token must carry the SHA-256 (lowercase hex) of the nonce sent "
-                    + "alongside it, and each token can be exchanged only once.")
+                    + "alongside it, and each token can be exchanged only once. After Sign in with "
+                    + "Apple, send the authorization code as well: it is what lets deleting the "
+                    + "account end the sign-in at Apple. The session does not depend on it.")
     public ResponseEntity<Responses.SessionResponse> create(
             @Valid @RequestBody Requests.ExchangeToken request) {
-        return ResponseEntity.status(HttpStatus.CREATED)
-                .body(toResponse(sessions.exchange(request.providerToken(), request.nonce())));
+        SessionService.Session session = sessions.exchange(request.providerToken(), request.nonce());
+        apple.remember(request.providerToken(), request.authorizationCode());
+        return ResponseEntity.status(HttpStatus.CREATED).body(toResponse(session));
     }
 
     /**

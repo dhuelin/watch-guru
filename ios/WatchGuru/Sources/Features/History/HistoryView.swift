@@ -47,6 +47,16 @@ struct HistoryView: View {
             List {
                 Section {
                     Filters(model: model)
+                    if !model.services.isEmpty {
+                        // A pushed list with search rather than a menu
+                        // (#537): a country's services do not fit a menu
+                        // anybody can scan. Its own row, because a link
+                        // inside the filters' row would take the whole row.
+                        ServicePickerLink(
+                            title: "Service", noneLabel: "Any service",
+                            services: model.services, selection: $model.serviceId)
+                        .onChange(of: model.serviceId) { Task { await model.load() } }
+                    }
                 }
 
                 ForEach(model.days) { day in
@@ -191,15 +201,6 @@ private struct Filters: View {
                 }
             }
 
-            if !model.services.isEmpty {
-                Picker("Service", selection: $model.serviceId) {
-                    Text("Any service").tag(Int64?.none)
-                    ForEach(model.services, id: \.id) { service in
-                        Text(service.name).tag(Int64?.some(service.id))
-                    }
-                }
-                .onChange(of: model.serviceId) { Task { await model.load() } }
-            }
         }
         .padding(.vertical, 4)
         .sheet(isPresented: $isPickingRange) {
@@ -323,14 +324,11 @@ private struct EditEventView: View {
                 DatePicker("Watched on", selection: $date, displayedComponents: .date)
             }
 
-            if !services.isEmpty {
+            if !choices.isEmpty {
                 Section {
-                    Picker("Watched where", selection: $serviceId) {
-                        Text("Not recorded").tag(Int64?.none)
-                        ForEach(services, id: \.id) { service in
-                            Text(service.name).tag(Int64?.some(service.id))
-                        }
-                    }
+                    ServicePickerLink(
+                        title: "Watched where", noneLabel: "Not recorded",
+                        services: choices, offersNone: false, selection: $serviceId)
                 }
             }
         }
@@ -350,6 +348,18 @@ private struct EditEventView: View {
                 Button("Cancel") { dismiss() }
             }
         }
+    }
+
+    /// The services to choose from, with the one already on the entry even
+    /// when this country's list leaves it out (#537): a viewing synced from
+    /// abroad, or recorded before the list was trimmed, must still show where
+    /// it was, and choosing it again must be possible.
+    private var choices: [StreamingServiceResponse] {
+        guard let id = event.streamingServiceId,
+              !services.contains(where: { $0.id == id }),
+              let name = event.streamingServiceName
+        else { return services }
+        return [StreamingServiceResponse(id: id, name: name, slug: "", supportsSync: false)] + services
     }
 
     /// The new instant, keeping the original time of day, or nil if the day did

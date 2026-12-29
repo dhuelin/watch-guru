@@ -2,14 +2,18 @@ package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
+import com.dhuelin.dev.watchguru.security.apple.AppleAuthorizationService;
 import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -32,7 +36,18 @@ class MeControllerDeleteAccountTest {
     private final TraktConnectionService trakt = mock(TraktConnectionService.class);
     private final PlexConnectionService plex = mock(PlexConnectionService.class);
 
-    private final MeController controller = new MeController(currentUser, users, mapper, trakt, plex);
+    private final AppleAuthorizationService apple = mock(AppleAuthorizationService.class);
+
+    /** Deletes as the real one does, and says nothing to Apple. */
+    @BeforeEach
+    void appleLetsTheDeleteThrough() {
+        doAnswer(call -> {
+            call.<Runnable>getArgument(1).run();
+            return null;
+        }).when(apple).deleteAndRevoke(any(), any());
+    }
+
+    private final MeController controller = new MeController(currentUser, users, mapper, trakt, plex, apple);
 
     private final AppUser user = new AppUser("someone@example.test", "Someone");
 
@@ -76,4 +91,5 @@ class MeControllerDeleteAccountTest {
         // two, and is the one a store would fail the app for.
         verify(currentUser).deleteCurrentUser();
     }
+
 }

@@ -89,4 +89,7 @@ ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:InitialRAMPercentage=50 -XX:+ExitOnOu
 # call a URL the orchestrator can already reach. Point the platform's probe at
 # /actuator/health, which is exposed and unauthenticated.
 
-ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS -jar application.jar"]
+# What the container is given as its command goes to the JVM as options, before
+# -jar. Fly's release command arrives that way (backend/fly.toml, [deploy]):
+# it replaces the command, never the entrypoint. "watch-guru" is only $0.
+ENTRYPOINT ["sh", "-c", "exec java $JAVA_OPTS \"$@\" -jar application.jar", "watch-guru"]

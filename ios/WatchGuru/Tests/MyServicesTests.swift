@@ -76,6 +76,61 @@ struct MyServicesTests {
             service(7, "apple-tv-plus", "Apple TV Plus"),
         ]
 
-        #expect(MyServices.pickable(all).map(\.name) == ["Apple TV Plus", "Netflix"])
+        // In the server's order, which is most popular first (#537).
+        #expect(MyServices.pickable(all).map(\.name) == ["Netflix", "Apple TV Plus"])
+    }
+
+    private func named(_ names: [String]) -> [StreamingServiceResponse] {
+        names.enumerated().map { index, name in
+            StreamingServiceResponse(
+                id: Int64(index + 1), name: name, slug: name.lowercased(), supportsSync: false)
+        }
+    }
+
+    @Test("the most popular services head a long list, and a short list has no head")
+    func popularOnlyForLongLists() {
+        let long = named((1...30).map { "Service \($0)" })
+        let short = named((1...20).map { "Service \($0)" })
+
+        #expect(MyServices.popular(long).map(\.name) == (1...10).map { "Service \($0)" })
+        #expect(MyServices.popular(short).isEmpty)
+    }
+
+    @Test("all services go A to Z the way a person reads them, numbers in order")
+    func alphabeticalIsByName() {
+        let services = named(["Netflix", "arte", "Disney Plus", "Channel 10", "Channel 4"])
+
+        #expect(MyServices.alphabetical(services).map(\.name)
+            == ["arte", "Channel 4", "Channel 10", "Disney Plus", "Netflix"])
+    }
+
+    @Test("search ignores case and accents, and an empty search keeps everything")
+    func searchMatchesLoosely() {
+        let services = named(["Disney Plus", "Canal+ Séries", "ARD Mediathek", "Netflix"])
+
+        #expect(MyServices.matching(services, "disney").map(\.name) == ["Disney Plus"])
+        #expect(MyServices.matching(services, "series").map(\.name) == ["Canal+ Séries"])
+        #expect(MyServices.matching(services, "  ard ").map(\.name) == ["ARD Mediathek"])
+        #expect(MyServices.matching(services, " ").count == 4)
+    }
+
+    @Test("plus and + are the same to search, as TMDB writes both")
+    func searchReadsPlusAsPlus() {
+        let services = named(["Disney Plus", "AMC+", "Netflix"])
+
+        #expect(MyServices.matching(services, "disney+").map(\.name) == ["Disney Plus"])
+        #expect(MyServices.matching(services, "amc plus").map(\.name) == ["AMC+"])
+    }
+
+    @Test("a chosen service the country's list lacks is still shown, once")
+    func chosenServicesStayVisible() {
+        let listed = named(["Netflix", "Disney Plus"])
+        let channel = StreamingServiceResponse(id: 40, name: "Shudder Amazon Channel", slug: "shudder-amazon-channel", supportsSync: false)
+        let every = listed + [channel]
+
+        let shown = MyServices.withChosen(listed, chosen: [1, 40], every: every)
+
+        #expect(shown.map(\.id) == [1, 2, 40])
+        #expect(MyServices.withChosen(listed, chosen: [1], every: every).map(\.id) == [1, 2])
     }
 }

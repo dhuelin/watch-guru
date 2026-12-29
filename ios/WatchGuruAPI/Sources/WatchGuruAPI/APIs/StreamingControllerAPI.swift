@@ -49,6 +49,41 @@ open class StreamingControllerAPI {
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [StreamingServiceResponse]
      */
+    open class func listMyStreamingServices(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [StreamingServiceResponse] {
+        return try await listMyStreamingServicesWithRequestBuilder(apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - GET /api/v1/me/streaming-services
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<[StreamingServiceResponse]> 
+     */
+    open class func listMyStreamingServicesWithRequestBuilder(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[StreamingServiceResponse]> {
+        let localVariablePath = "/api/v1/me/streaming-services"
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<[StreamingServiceResponse]>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: [StreamingServiceResponse]
+     */
     open class func listStreamingServices(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [StreamingServiceResponse] {
         return try await listStreamingServicesWithRequestBuilder(apiConfiguration: apiConfiguration).execute().body
     }

@@ -9,7 +9,7 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 | `backend.yml` | push to `dev` or PR, touching `backend/**` | Build, full test suite against a Testcontainers Postgres, OpenAPI drift check |
 | `android.yml` | push to `dev` or PR, touching `android/**`, the `tools/check-*.py` it runs, or `VERSION` | `assembleDebug` and unit tests |
 | `ios.yml` | PR that is not a draft, touching `ios/**`, the `tools/check-*.py` it runs, or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
-| `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag | Test → build image → publish to GHCR → deploy |
+| `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag, *Run workflow* on `main` | Test → build image → publish to GHCR → deploy; with a digest, only the deploy ([Going back](#going-back)) |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag, *Run workflow* (by hand or from `android-nightly.yml`) | Signed App Bundle; on a tag or *Run workflow*, uploaded to Play when configured; on a tag, also a GitHub release with the `.aab` attached |
 | `android-nightly.yml` | nightly, scheduled for 01:37 UTC | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
 | `release-ios.yml` | *Run workflow* (by hand or from `ios-nightly.yml`), a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
@@ -80,6 +80,75 @@ It runs against a GitHub `production` environment, so the deploy can require a
 manual approval and the runtime secrets live on the environment rather than on
 the repository. Until `FLY_API_TOKEN` is set there, the job reports what is
 missing and succeeds, rather than turning every push to main red.
+
+### What happens in a deploy
+
+1. The tests run, the image is built, and it is started once in CI against an
+   empty database.
+2. Fly starts the new image beside the running one, in a temporary machine
+   (`release_command` in `backend/fly.toml`). It migrates the production
+   database, builds the whole application and exits. **If that fails, the
+   deploy ends there and the old version keeps serving**: a migration that
+   does not fit the rows in production, a missing secret, a bean that cannot
+   start. A migration that fails leaves nothing behind, since Postgres takes
+   the whole file back; the ones before it in the same deploy stay.
+3. The machine is replaced. There is only one, so the API is away while the
+   new one starts (about 36 seconds on 24 December 2026). Keep deploys out of
+   the evening.
+
+### Migrations
+
+While step 2 migrates, until step 3 is done, and after a rollback, the version
+before runs against the newer schema. A missing table or column stops it at
+the start if an entity maps it, and at the first query otherwise (more than
+half of the tables have no entity, so a clean start proves little). So:
+
+- **A migration only adds.** New tables, new columns that may be null or have
+  a default, new indexes.
+- **Dropping, renaming or tightening waits one release.** First a release whose
+  code no longer uses the old column (or fills the new one); the drop, the
+  `NOT NULL` or the new type comes with the release after it has proven itself.
+- A new unique index or constraint is tightening too: the version before must
+  already respect it. Rows that break it are dealt with in the same file,
+  before it.
+- The old version is serving meanwhile, and an `ALTER TABLE` that waits for one
+  open query makes every later query wait behind it. Start a file that alters
+  a busy table with `SET LOCAL lock_timeout = '5s';`: it then fails, the deploy
+  ends, and it can be run again.
+- An index on a big table locks it against writes while it is built: use
+  `CREATE INDEX CONCURRENTLY` in a migration of its own. It runs outside a
+  transaction. If it fails, drop the half-built index and delete its row
+  (`DELETE FROM flyway_schema_history WHERE NOT success;`), or the next deploy
+  is refused.
+
+### Going back
+
+A deploy that went through and still turned out bad, from a phone or a
+computer:
+
+1. Open the bad run of **Deploy backend** and copy **Running before** from its
+   summary (`sha256:…`), or the last good run and copy **This deploy**.
+2. **Run workflow**, branch `main` (the form offers `dev` first), paste it as
+   the digest. It takes only images this workflow built. Tests and build are
+   skipped, so it is quick.
+3. Put `main` right with a pull request. The next deploy from `main` brings
+   back whatever is on it.
+
+One version back is safe. Further back works only if no migration in between
+dropped or tightened anything: a rollback skips step 2, so nothing checks
+that first. GitHub keeps one waiting run, so a merge into `main` while the
+rollback waits for its turn replaces it.
+
+Without GitHub, from a checkout with flyctl signed in: `flyctl deploy --config
+backend/fly.toml --image ghcr.io/dhuelin/watch-guru/backend@sha256:…
+--skip-release-command --ha=false`.
+
+The database stays as it is. That works because migrations only add; it does
+not undo data the newer version wrote. If data has to go back too, that is a
+restore from the nightly backup (see [Backups](#backups)).
+
+Deploys from before the summary existed: `flyctl releases -a watch-guru-api
+--image` lists their images.
 
 ### Why the machine never sleeps
 
@@ -240,6 +309,7 @@ leave it empty.
 | `WATCH_GURU_PUSH_PROVIDER` | `log` is the only value that exists today. |
 | `WATCH_GURU_TRAKT_CLIENT_ID` / `_SECRET` | A free Trakt application ([My Apps](https://developer.trakt.tv/apps)), whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`. Without both, connecting Trakt is refused up front rather than after the user has approved — see [`TRAKT.md`](TRAKT.md). The application needs a GitHub account linked to it under My Apps, or Trakt unapproves it. |
 | `WATCH_GURU_TRAKT_AUTHORIZE_URL` / `_AUTH_BASE_URL` / `_BASE_URL` | Optional. Trakt's sign-in page (default `https://auth.trakt.tv/oauth/authorize`), the host of its token calls (default `https://auth.trakt.tv`) and the host of its data calls (default `https://api.trakt.tv`). Set one only when Trakt moves it; see [`TRAKT.md`](TRAKT.md#what-trakt-asks-of-the-application). An empty value counts as not set; anything that is not an http(s) address stops the start-up. The sign-in page has to stay on `trakt.tv` or a host under it: the released apps open nothing else. |
+| `WATCH_GURU_APPLE_TEAM_ID` / `_KEY_ID` / `_PRIVATE_KEY` | A Sign in with Apple key, all three or none: with it, deleting an account also ends its Sign in with Apple, which Apple requires. Without it, or with a value that cannot be used (an ERROR in the log at start-up), everything else works. Needs `WATCH_GURU_CREDENTIALS_SECRET` too. Setup in [The Sign in with Apple key, once](#the-sign-in-with-apple-key-once). |
 | `WATCH_GURU_CREDENTIALS_SECRET` | Base64 of at least 32 random bytes (`openssl rand -base64 32`): the AES-GCM key that seals third-party access tokens. No generated fallback, for the same reason as the session secret — a key invented at boot would lose every connection on the next restart, and every user would have to reconnect without being told why. Needed for Trakt and for signing in with Plex; without it both are refused up front. To rotate it, see [`TRAKT.md`](TRAKT.md#rotating-the-key). |
 | `WATCH_GURU_CREDENTIALS_KEY_ID` / `_RETIRED_KEYS` | Which key the secret above is (default `primary`), and older keys kept only to open rows during a rotation, as `id:base64` pairs separated by commas. A malformed entry stops startup, rather than quietly disconnecting everyone whose token it sealed. |
 | `WATCH_GURU_PUBLIC_BASE_URL` | Where this service is reachable from outside, e.g. `https://api.watch-guru.dev`. The media-server webhook URLs and the Trakt OAuth redirect are built from it. Unset, it is derived from the incoming request, which is right in development and wrong behind a proxy that does not forward the original host — and a webhook URL that is wrong in that way fails silently, because Plex reports nothing for a URL that resolves to nothing. |
@@ -251,6 +321,40 @@ leave it empty.
 | `WATCH_GURU_RATE_LIMIT_CLIENT_HEADER` | The header in which the hosting proxy reports the client's address; request budgets for callers without a token are kept per that address. `backend/fly.toml` sets it to `Fly-Client-IP`. Empty (the default), the connection's address is used. Name a header only where the proxy in front sets it on every request. |
 | `WATCH_GURU_RATE_LIMIT_MAIL_PER_HOUR` / `_PER_DAY` | Optional, default 10 and 30: how often one client may ask for a sign-up or reset mail. |
 | `WATCH_GURU_ADMIN_STATS_KEY` | Optional, at least 32 characters (`openssl rand -base64 36`). Opens the owner-only usage totals at `/api/v1/admin/stats`, read with `tools/stats.sh`; unset, that endpoint is a 404. See [`ANALYTICS.md`](ANALYTICS.md#reading-the-numbers-322). |
+
+### The Sign in with Apple key, once
+
+Not created yet as of December 2026. Needs the Account Holder or an Admin. Do
+it **before** the first app version that sends the code is released (the one
+after 1.0.1): whoever signs in while the key is missing has no token until
+they sign in with Apple again, which can take months.
+
+1. In the developer portal, [Certificates, Identifiers & Profiles →
+   Keys](https://developer.apple.com/account/resources/authkeys/list) → **+**.
+   Name it `Watch Guru sign in`, tick **Sign in with Apple**, **Configure**,
+   choose the primary App ID `dev.huelin.watchguru`, and go on until the key is
+   registered. The Services ID of the
+   Android app belongs to that App ID, so one key covers both.
+2. **Download** the `.p8` file. Apple offers it once; keep it with the other
+   signing keys, not in this repository. Note the ten-character Key ID; the
+   Team ID is under Membership details.
+3. Set all three together:
+
+   ```bash
+   flyctl secrets set --app watch-guru-api \
+     WATCH_GURU_APPLE_TEAM_ID='...' \
+     WATCH_GURU_APPLE_KEY_ID='...' \
+     WATCH_GURU_APPLE_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"
+   ```
+
+4. Check it with a test account, once with the iPhone app and once with the
+   Android app, since Apple treats them as two clients: sign in with Apple in a
+   version that sends the code, delete the account, and look at **Settings →
+   your name → Sign in with Apple** or account.apple.com: Watch Guru is gone.
+   `invalid_client` in the log means that the team, the key and its id do not belong together.
+
+An App ID can have two keys at a time, so a new one can be set before the old
+one is revoked in the portal.
 
 ### Retiring old app versions
 
@@ -334,10 +438,8 @@ after 2 failures in a row, and another when the check passes again.
 
 - **`watchguru-api`** (Fly health): `flyctl status -a watch-guru-api` and
   `flyctl logs -a watch-guru-api`. A machine that stopped: `flyctl machine
-  start <id> -a watch-guru-api`. A failed release: redeploy the last good image
-  (`flyctl releases -a watch-guru-api`, then `flyctl deploy -a watch-guru-api
-  --image <previous image>`). Startup takes up to about 6 minutes, so wait one
-  more round before acting twice.
+  start <id> -a watch-guru-api`. A bad release: see [Going back](#going-back). A
+  start takes about half a minute, so wait one more round before acting twice.
 - **`watchguru-web`** alone (API fine): the Worker. `cd website && npx wrangler
   tail` shows its errors; rerun **Website** from `main` to redeploy. A 502 page
   with a healthy API points at the `WEB_KEY` / rate limit or the API URL.
@@ -629,9 +731,11 @@ Verified:
 
 - The backend, Android and iOS workflows run on every pull request and pass.
   Both apps compile and their unit tests run.
-- `deploy-backend.yml` builds and publishes the image to GHCR on every merge
-  to `main` that touches `backend/`; only the Fly roll-out is skipped while
-  `FLY_API_TOKEN` is unset.
+- `deploy-backend.yml` builds the image on every merge to `main` that touches
+  `backend/` and rolls it out on Fly (last on 29 December 2026).
+- Starting once and exiting, as the release command does: tried by hand
+  against an empty database, a migrated one, and one whose rows a migration
+  does not fit (exit 0, 0 and 1). CI repeats the first for every image.
 - `release-android.yml` builds a bundle signed with the upload key on every
   merge to `main` that touches `android/`, which means the keystore, the API
   URL and the Google web client id are all set on `android-release`.
@@ -642,9 +746,10 @@ Verified:
 
 Not verified, and worth knowing before trusting any of it:
 
-- **Nothing has ever been deployed to Fly.** The flyctl invocation, the digest
-  hand-off from the publish job, and the health check's grace period are all
-  first-run-untested.
+- **The release command has not run on Fly yet**, and **no rollback has been
+  rehearsed** ([Going back](#going-back)). The first deploy after #434 shows
+  the one; the other takes one try at a quiet hour: roll back to the image
+  before, check the app, deploy `main` again, and write the date here (#545).
 - **No release tag has been pushed**, so the tag-only steps (creating the
   release with its bundle, the Play upload) have never run.
 - **Neither app has signed in against real Apple or Google accounts** or a

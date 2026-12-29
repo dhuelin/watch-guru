@@ -28,6 +28,7 @@ import java.util.regex.Pattern;
  * the filter chain like the Trakt callback. The token it passes on is useless
  * on its own: its nonce claim is the hash of a value only the app that started
  * the flow holds, and {@code /api/v1/auth/session} wants that value with it.
+ * The code beside it is worth nothing without the developer's key.
  * A token posted here by somebody else ends on their own phone, where no such
  * value exists.
  *
@@ -59,6 +60,8 @@ public class AppleCallbackController {
      * a debug build, which names the package the link opens.
      */
     private static final Pattern STATE = Pattern.compile("[A-Za-z0-9_-]{16,128}(\\.debug)?");
+    /** Apple's authorization code: dots and base64url, well under 200 characters today. */
+    private static final Pattern CODE = Pattern.compile("[A-Za-z0-9._-]{1,1024}");
     /** Apple's error codes, such as user_cancelled_authorize. */
     private static final Pattern ERROR = Pattern.compile("[a-z_]{1,64}");
     /** The user's name and email as JSON, sent on the first sign-in only. */
@@ -67,6 +70,7 @@ public class AppleCallbackController {
     @PostMapping(path = "/callback", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE,
             produces = MediaType.TEXT_HTML_VALUE)
     public ResponseEntity<String> callback(@RequestParam(name = "id_token", required = false) String idToken,
+                                           @RequestParam(required = false) String code,
                                            @RequestParam(required = false) String state,
                                            @RequestParam(required = false) String user,
                                            @RequestParam(required = false) String error) {
@@ -86,6 +90,12 @@ public class AppleCallbackController {
             target.append("&error=").append(error);
         } else if (idToken != null && idToken.length() <= ID_TOKEN_MAX && ID_TOKEN.matcher(idToken).matches()) {
             target.append("&id_token=").append(idToken);
+            // What lets deleting the account end the sign-in at Apple (#419).
+            // Left out when it is not in the expected shape: the sign-in
+            // itself does not need it.
+            if (code != null && CODE.matcher(code).matches()) {
+                target.append("&code=").append(code);
+            }
             if (user != null && !user.isBlank() && user.length() <= USER_MAX) {
                 target.append("&user=").append(URLEncoder.encode(user, StandardCharsets.UTF_8));
             }
