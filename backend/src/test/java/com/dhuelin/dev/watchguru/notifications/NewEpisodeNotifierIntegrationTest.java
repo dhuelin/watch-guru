@@ -44,6 +44,8 @@ import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
+import java.util.Set;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -103,6 +105,12 @@ class NewEpisodeNotifierIntegrationTest {
         final List<PushMessage> sent = new ArrayList<>();
         final List<String> tokens = new ArrayList<>();
         Result nextResult = Result.DELIVERED;
+        Set<DevicePlatform> reached = EnumSet.allOf(DevicePlatform.class);
+
+        @Override
+        public boolean reaches(DevicePlatform platform) {
+            return reached.contains(platform);
+        }
 
         @Override
         public Result send(DeviceToken device, PushMessage message) {
@@ -115,6 +123,7 @@ class NewEpisodeNotifierIntegrationTest {
             sent.clear();
             tokens.clear();
             nextResult = Result.DELIVERED;
+            reached = EnumSet.allOf(DevicePlatform.class);
         }
     }
 
@@ -209,7 +218,7 @@ class NewEpisodeNotifierIntegrationTest {
         assertThat(notifier.scanUser(user.getId())).isEqualTo(1);
         assertThat(sender.sent).hasSize(1);
         assertThat(sender.sent.getFirst().title()).isEqualTo("Test Series");
-        assertThat(sender.sent.getFirst().body()).isEqualTo("S01E01 · Episode 1");
+        assertThat(sender.sent.getFirst().body()).isEqualTo("S1 E1 · Episode 1");
 
         assertThat(deliveries.existsByUserIdAndEpisodeId(user.getId(), aired.getId())).isTrue();
 
@@ -226,7 +235,7 @@ class NewEpisodeNotifierIntegrationTest {
 
         assertThat(notifier.scanUser(user.getId())).isEqualTo(1);
         assertThat(sender.sent).hasSize(1);
-        assertThat(sender.sent.getFirst().body()).isEqualTo("2 new episodes, from S01E01");
+        assertThat(sender.sent.getFirst().body()).isEqualTo("2 new episodes, from S1 E1");
     }
 
     @Test
@@ -242,7 +251,7 @@ class NewEpisodeNotifierIntegrationTest {
 
         assertThat(notifier.scanUser(user.getId())).isEqualTo(1);
         assertThat(sender.sent).hasSize(1);
-        assertThat(sender.sent.getFirst().body()).isEqualTo("S01E03 · Episode 3");
+        assertThat(sender.sent.getFirst().body()).isEqualTo("S1 E3 · Episode 3");
     }
 
     @Test
@@ -423,7 +432,7 @@ class NewEpisodeNotifierIntegrationTest {
     @Test
     @DisplayName("registering a device is how the server learns what time it is where the user is")
     void deviceRegistrationCarriesTheTimeZone() {
-        settings.register(user, "device-zoned-" + user.getId(), DevicePlatform.ANDROID, "Pacific/Auckland");
+        settings.register(user, "device-zoned-" + user.getId(), DevicePlatform.ANDROID, "Pacific/Auckland", null);
 
         assertThat(users.findById(user.getId()).orElseThrow().getTimeZone()).isEqualTo("Pacific/Auckland");
     }
@@ -433,7 +442,7 @@ class NewEpisodeNotifierIntegrationTest {
     void unknownTimeZoneIsIgnored() {
         // The registration is the point of the call; a bad zone leaves the
         // previous one, which is no worse than not having called at all.
-        settings.register(user, "device-odd-" + user.getId(), DevicePlatform.ANDROID, "Mars/Olympus_Mons");
+        settings.register(user, "device-odd-" + user.getId(), DevicePlatform.ANDROID, "Mars/Olympus_Mons", null);
 
         assertThat(users.findById(user.getId()).orElseThrow().getTimeZone()).isEqualTo("UTC");
         assertThat(devices.findByToken("device-odd-" + user.getId())).isPresent();
@@ -468,5 +477,39 @@ class NewEpisodeNotifierIntegrationTest {
         episode(dropped, 1, 1, today());
 
         assertThat(notifier.scanUser(user.getId())).isZero();
+    }
+
+    @Test
+    @DisplayName("a device no message can reach is not told, and the episode stays news")
+    void nothingIsClaimedForWhatCannotArrive() {
+        episode(series, 1, 1, today());
+        sender.reached = EnumSet.of(DevicePlatform.ANDROID);
+
+        assertThat(notifier.scanUser(user.getId())).isZero();
+        assertThat(sender.sent).isEmpty();
+
+        // The day the key for iPhones is there, it is announced.
+        sender.reached = EnumSet.allOf(DevicePlatform.class);
+        assertThat(notifier.scanUser(user.getId())).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("each device is told in the language its app shows")
+    void inTheLanguageOfEachDevice() {
+        Episode first = episode(series, 1, 1, today());
+        settings.register(user, "german-" + user.getId(), DevicePlatform.ANDROID, null, "de");
+        jdbc.update("""
+                INSERT INTO title_translation (title_id, language, primary_title, fetched_at)
+                VALUES (?, 'de', 'Die Testserie', now())""", series.getId());
+        jdbc.update("INSERT INTO episode_translation (episode_id, language, name) VALUES (?, 'de', 'Der Anfang')",
+                first.getId());
+
+        // Two devices, one notification to the person who has them.
+        assertThat(notifier.scanUser(user.getId())).isEqualTo(1);
+
+        assertThat(sender.sent).extracting(PushMessage::title)
+                .containsExactlyInAnyOrder("Test Series", "Die Testserie");
+        assertThat(sender.sent).extracting(PushMessage::body)
+                .containsExactlyInAnyOrder("S1 E1 · Episode 1", "S1 F1 · Der Anfang");
     }
 }

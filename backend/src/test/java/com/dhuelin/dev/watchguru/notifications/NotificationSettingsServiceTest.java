@@ -63,6 +63,22 @@ class NotificationSettingsServiceTest {
     }
 
     @Test
+    @DisplayName("a device keeps the language of its last launch")
+    void languageFollowsTheApp() {
+        settings.register(alice, token, DevicePlatform.IOS, null, "de");
+        settings.register(alice, token, DevicePlatform.IOS, null, null);
+        settings.register(alice, token, DevicePlatform.IOS, null, "fr");
+
+        assertThat(devices.findByToken(token).orElseThrow().getLanguage()).isEqualTo("fr");
+    }
+
+    @Test
+    @DisplayName("without credentials the settings say that nothing can arrive")
+    void saysWhatCanBeReached() {
+        assertThat(settings.settings(alice).reachable()).isEmpty();
+    }
+
+    @Test
     @DisplayName("a device that signs in as somebody else moves to them")
     void tokenFollowsTheCurrentUser() {
         // A phone handed on, or a shared tablet. Leaving the old row would

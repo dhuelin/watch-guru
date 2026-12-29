@@ -1,16 +1,17 @@
 package com.dhuelin.dev.watchguru.notifications.service;
 
+import com.dhuelin.dev.watchguru.notifications.domain.DevicePlatform;
 import com.dhuelin.dev.watchguru.notifications.domain.DeviceToken;
 
-/**
- * Hands a message to the platform's push service.
- *
- * <p>An interface with one real implementation to come per platform, because
- * APNs and FCM need credentials this project does not have yet and the rest of
- * the feature should not wait for them. What ships today is
- * {@link LoggingPushSender}, which delivers nothing and says so.
- */
+/** Hands a message to the platform's push service. */
 public interface PushSender {
+
+    /**
+     * Whether a message to such a device can be sent at all. False while this
+     * deployment has no credentials for the platform: nothing is announced
+     * there then, and the apps do not offer what cannot arrive (#422).
+     */
+    boolean reaches(DevicePlatform platform);
 
     Result send(DeviceToken device, PushMessage message);
 

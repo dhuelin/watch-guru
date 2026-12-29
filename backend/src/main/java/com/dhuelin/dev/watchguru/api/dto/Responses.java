@@ -3,6 +3,7 @@ package com.dhuelin.dev.watchguru.api.dto;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
+import com.dhuelin.dev.watchguru.notifications.domain.DevicePlatform;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.OfferType;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncStatus;
@@ -429,11 +430,19 @@ public final class Responses {
     ) {
     }
 
-    /** The notification settings screen, in one response. */
+    /**
+     * The notification settings screen, in one response.
+     *
+     * @param reachable the platforms this server can send a notification to
+     *                  at all. An app whose own is not among them does not
+     *                  offer what cannot arrive (#422). Not required, so that
+     *                  an app also works with a server from before this
+     */
     public record NotificationSettingsResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean enabled,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SeriesNotificationResponse> series,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int registeredDevices
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int registeredDevices,
+            List<DevicePlatform> reachable
     ) {
     }
 

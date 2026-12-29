@@ -3,6 +3,7 @@ package com.dhuelin.dev.watchguru.notifications.service;
 import com.dhuelin.dev.watchguru.api.dto.ImageUrls;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
+import com.dhuelin.dev.watchguru.catalog.translation.TranslationStore;
 import com.dhuelin.dev.watchguru.config.NotificationProperties;
 import com.dhuelin.dev.watchguru.notifications.domain.DeviceToken;
 import com.dhuelin.dev.watchguru.notifications.repository.DeviceTokenRepository;
@@ -60,6 +61,8 @@ public class NewEpisodeNotifier {
     private static final List<WatchStatus> FOLLOWED =
             List.of(WatchStatus.WATCHING, WatchStatus.WATCHLIST, WatchStatus.COMPLETED);
 
+    private static final String ENGLISH = "en";
+
     private final AppUserRepository users;
     private final WatchlistItemRepository watchlist;
     private final EpisodeRepository episodes;
@@ -69,6 +72,7 @@ public class NewEpisodeNotifier {
     private final NotificationDeliveryRepository deliveries;
     private final NotificationDeliveryRecorder recorder;
     private final ImageUrls images;
+    private final TranslationStore translations;
     private final PushSender push;
     private final NotificationProperties properties;
     private final Clock clock;
@@ -82,6 +86,7 @@ public class NewEpisodeNotifier {
                               NotificationDeliveryRepository deliveries,
                               NotificationDeliveryRecorder recorder,
                               ImageUrls images,
+                              TranslationStore translations,
                               PushSender push,
                               NotificationProperties properties,
                               Clock clock) {
@@ -94,6 +99,7 @@ public class NewEpisodeNotifier {
         this.deliveries = deliveries;
         this.recorder = recorder;
         this.images = images;
+        this.translations = translations;
         this.push = push;
         this.properties = properties;
         this.clock = clock;
@@ -143,7 +149,11 @@ public class NewEpisodeNotifier {
             return 0;
         }
 
-        List<DeviceToken> registered = devices.findByUserId(userId);
+        // Only those a message can reach. Asked before anything is claimed:
+        // an episode nobody could be told about has not been announced.
+        List<DeviceToken> registered = devices.findByUserId(userId).stream()
+                .filter(device -> push.reaches(device.getPlatform()))
+                .toList();
         if (registered.isEmpty()) {
             return 0;
         }
@@ -196,10 +206,13 @@ public class NewEpisodeNotifier {
      * remaining device means nobody was told.
      */
     private boolean deliver(List<DeviceToken> registered, EpisodeAnnouncement announcement) {
-        PushMessage message = announcement.toMessage();
+        Map<String, PushMessage> messages = new HashMap<>();
         boolean delivered = false;
 
         for (DeviceToken device : registered) {
+            PushMessage message = messages.computeIfAbsent(
+                    device.getLanguage() == null ? ENGLISH : device.getLanguage(),
+                    language -> messageIn(language, announcement));
             PushSender.Result result = push.send(device, message);
             switch (result) {
                 case DELIVERED -> delivered = true;
@@ -214,6 +227,21 @@ public class NewEpisodeNotifier {
             }
         }
         return delivered;
+    }
+
+    /**
+     * The message with the names the catalogue has in this language. What it
+     * has, and no more: a scan does not ask the provider for a translation.
+     */
+    private PushMessage messageIn(String language, EpisodeAnnouncement announcement) {
+        if (ENGLISH.equals(language)) {
+            return announcement.toMessage();
+        }
+        Long episodeId = announcement.firstEpisode().getId();
+        TranslationStore.TitleText series = translations.title(announcement.titleId(), language).orElse(null);
+        TranslationStore.Text episode = translations.episodes(List.of(episodeId), language).get(episodeId);
+        return announcement.toMessage(language,
+                series == null ? null : series.name(), episode == null ? null : episode.name());
     }
 
     /**

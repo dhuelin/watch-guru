@@ -156,11 +156,19 @@ watch-guru:
     batch-size: 5000
     read-timeout: 10m
   notifications:
-    # New-episode pushes (#19). On by default, but nothing is delivered until
-    # a real push provider exists: the only sender today logs the message and
-    # says NOT DELIVERED in as many words. See issue #19 and docs/DEPLOYMENT.md.
+    # New-episode pushes (#19). On by default, and sent to the platforms there
+    # are credentials for; without any, nothing is announced and the apps do
+    # not offer it. How to make the two keys: docs/DEPLOYMENT.md.
     enabled: ${WATCH_GURU_NOTIFICATIONS_ENABLED:true}
-    push-provider: ${WATCH_GURU_PUSH_PROVIDER:log}
+    apns:
+      team-id: ${WATCH_GURU_APNS_TEAM_ID:}
+      key-id: ${WATCH_GURU_APNS_KEY_ID:}
+      # The contents of the .p8 file.
+      private-key: ${WATCH_GURU_APNS_PRIVATE_KEY:}
+      topic: ${WATCH_GURU_APNS_TOPIC:dev.huelin.watchguru}
+    fcm:
+      # The contents of a Firebase service account's JSON key.
+      service-account: ${WATCH_GURU_FCM_SERVICE_ACCOUNT:}
     # How far back an episode may have aired and still be announced. Three days
     # rather than one so a scan that did not run, or a user whose quiet hours
     # covered the whole window, does not silently lose the episode.
