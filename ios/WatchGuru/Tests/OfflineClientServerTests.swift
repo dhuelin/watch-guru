@@ -82,7 +82,9 @@ struct OfflineClientServerTests {
     /// Returns once a change waits for its turn behind another.
     private func waiting(_ offline: OfflineClient) async {
         while await offline.waitingForTurn() == 0 {
-            try? await Task.sleep(for: .milliseconds(5))
+            // Past the time limit a sleep fails at once: without the way out
+            // this would go round for good, at full speed.
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { return }
         }
     }
 
