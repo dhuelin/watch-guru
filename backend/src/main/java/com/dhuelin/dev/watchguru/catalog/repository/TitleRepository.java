@@ -2,8 +2,6 @@ package com.dhuelin.dev.watchguru.catalog.repository;
 
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -39,10 +37,14 @@ public interface TitleRepository extends JpaRepository<Title, Long> {
     List<Long> findFollowedRunningSeriesFetchedBefore(@Param("before") java.time.Instant before,
                                                       org.springframework.data.domain.Limit limit);
 
+    /**
+     * Every title called exactly this, in either language (#447).
+     *
+     * @param name in lower case; both columns are indexed that way
+     */
     @Query("""
             select t from Title t
-            where lower(t.primaryTitle) like lower(concat('%', :term, '%'))
-               or lower(t.originalTitle) like lower(concat('%', :term, '%'))
+            where lower(t.primaryTitle) = :name or lower(t.originalTitle) = :name
             """)
-    Page<Title> searchCached(@Param("term") String term, Pageable pageable);
+    List<Title> findByName(@Param("name") String name);
 }
