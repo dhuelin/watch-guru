@@ -81,9 +81,13 @@ fun EditSocialProfileScreen(
 
     LaunchedEffect(saved) { if (saved) onBack() }
 
+    // From the form collected above, so that this is looked at again with
+    // every edit: a value read from the view model alone would not be.
+    val changed = viewModel.hasChanges(form)
+
     // Back, by button or gesture, asks before throwing edits away.
     val leave: () -> Unit = {
-        if (viewModel.hasChanges()) {
+        if (changed) {
             confirmingDiscard = true
         } else {
             onBack()
@@ -91,7 +95,7 @@ fun EditSocialProfileScreen(
     }
     // Only while there is something to lose, so predictive back still
     // previews the way out otherwise.
-    BackHandler(enabled = !saved && viewModel.hasChanges()) { confirmingDiscard = true }
+    BackHandler(enabled = !saved && changed) { confirmingDiscard = true }
     if (confirmingDiscard) {
         AlertDialog(
             onDismissRequest = { confirmingDiscard = false },
