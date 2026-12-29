@@ -148,10 +148,6 @@ android {
 
     kotlin {
         compilerOptions.jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17)
-        // Annotations on constructor properties (@ApplicationContext,
-        // @StringRes) go to the parameter and the field, the default Kotlin is
-        // moving to. Opting in now silences a warning on every such property.
-        compilerOptions.freeCompilerArgs.add("-Xannotation-default-target=param-property")
     }
 }
 
@@ -194,7 +190,7 @@ dependencies {
 
     implementation(libs.hilt.android)
     ksp(libs.hilt.compiler)
-    implementation(libs.hilt.navigation.compose)
+    implementation(libs.hilt.viewmodel.compose)
 
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 

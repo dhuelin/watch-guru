@@ -42,7 +42,7 @@ glance = "1.1.1"
 #
 # 2.59+ for AGP 9: that is the first Hilt Gradle plugin that supports it.
 hilt = "2.61"
-hiltNavigation = "1.4.0"
+androidxHilt = "1.4.0"
 # KSP 2.3+ is no longer versioned per Kotlin release (no "2.x.y-" prefix) and
 # works with AGP 9's built-in Kotlin.
 ksp = "2.3.16"
@@ -119,7 +119,7 @@ glance-material3 = { module = "androidx.glance:glance-material3", version.ref = 
 
 hilt-android = { module = "com.google.dagger:hilt-android", version.ref = "hilt" }
 hilt-compiler = { module = "com.google.dagger:hilt-android-compiler", version.ref = "hilt" }
-hilt-navigation-compose = { module = "androidx.hilt:hilt-navigation-compose", version.ref = "hiltNavigation" }
+hilt-viewmodel-compose = { module = "androidx.hilt:hilt-lifecycle-viewmodel-compose", version.ref = "androidxHilt" }
 
 ads-nextgen = { module = "com.google.android.libraries.ads.mobile.sdk:ads-mobile-sdk", version.ref = "adsNextGen" }
 ump = { module = "com.google.android.ump:user-messaging-platform", version.ref = "ump" }
