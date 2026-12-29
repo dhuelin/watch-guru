@@ -532,7 +532,8 @@ class TitleDetailViewModel @Inject constructor(
             all.flatMap { it.episodes }.firstOrNull { it.id == episodeId }?.let { unwatchedUpTo(it, all) }.orEmpty()
         }
         val before = statusNow
-        val asked = statusesAsked
+        // This one included.
+        val asked = statusesAsked + 1
         viewModelScope.launch {
             val written = make(TitleChange.UpTo(episodeId), owes = Read.WATCHED, retry = { markUpTo(episodeId) }) {
                 offline.markWatchedUpTo(episodeId, titleId)
@@ -558,7 +559,8 @@ class TitleDetailViewModel @Inject constructor(
         val earlier = first?.let { earlierUnwatched(it, all) } ?: 0
         val ticking = season.episodes.filter { it.aired && !it.watched }.sortedBy { it.episodeNumber }.map { it.id }
         val before = statusNow
-        val asked = statusesAsked
+        // This one included.
+        val asked = statusesAsked + 1
         viewModelScope.launch {
             val written = make(
                 TitleChange.Season(seasonNumber),
@@ -615,9 +617,13 @@ class TitleDetailViewModel @Inject constructor(
             return if (last?.ticks == true) LibraryEntry.Status.WATCHING else shown
         }
 
-    /** How often a status has been chosen for this title, on any screen. */
+    /**
+     * How often something that moves this title's status has been asked for,
+     * on any screen: a status chosen, or episodes marked.
+     */
     private val statusesAsked: Int
-        get() = _title.value.contentOrNull()?.library?.let { offline.statusesAsked(it.itemId) } ?: 0
+        get() = offline.marksMade(titleId) +
+            (_title.value.contentOrNull()?.library?.let { offline.statusesAsked(it.itemId) } ?: 0)
 
     /** Takes back what [marked] did, and nothing that was there before. */
     fun undo(marked: Marked) {
@@ -809,7 +815,7 @@ class TitleDetailViewModel @Inject constructor(
         then: (asked: Int) -> Unit = {},
     ) {
         // This one included.
-        val asked = offline.statusesAsked(itemId) + 1
+        val asked = statusesAsked + 1
         val type = _title.value.contentOrNull()?.let { UsageEvent.MediaType.of(it.titleType.value) }
         viewModelScope.launch {
             val written = make(change, owes = Read.EVERYTHING, retry = { updateEntry(itemId, update, change, then) }) {

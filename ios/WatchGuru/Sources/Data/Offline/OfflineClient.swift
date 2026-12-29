@@ -468,6 +468,7 @@ actor OfflineClient {
         let item = try await client.addToLibrary(request)
         guard forceStatus, let wanted = request.status, item.status.rawValue != wanted.rawValue,
               let update = UpdateWatchlistItem.Status(rawValue: wanted.rawValue) else { return }
+        statusChoices.add(item.id)
         _ = try await client.updateLibraryItem(itemId: item.id, UpdateWatchlistItem(status: update))
     }
 

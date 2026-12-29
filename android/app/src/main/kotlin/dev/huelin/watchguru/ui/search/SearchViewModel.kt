@@ -13,6 +13,7 @@ import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.data.LayoutStore
+import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
@@ -42,6 +43,7 @@ private const val DEBOUNCE_MS = 300L
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
+    private val offline: OfflineRepository,
     private val layoutStore: LayoutStore,
     private val analytics: Analytics,
 ) : ViewModel() {
@@ -358,6 +360,7 @@ class SearchViewModel @Inject constructor(
                 _adding.value = _adding.value + hit.providerId
                 val itemId = hit.library?.itemId
                 val result = if (itemId != null) {
+                    offline.statusChosen(itemId)
                     repository.updateLibraryItem(itemId, update).also {
                         if (it is ApiResult.Success && status.status == WatchlistItemResponse.Status.WATCHLIST) {
                             analytics.log(
@@ -376,8 +379,12 @@ class SearchViewModel @Inject constructor(
                     when (val added = repository.addToLibrary(request)) {
                         is ApiResult.Success -> {
                             countAdded(hit, status.status)
-                            if (added.value.status == status.status) added
-                            else repository.updateLibraryItem(added.value.id, update)
+                            if (added.value.status == status.status) {
+                                added
+                            } else {
+                                offline.statusChosen(added.value.id)
+                                repository.updateLibraryItem(added.value.id, update)
+                            }
                         }
                         is ApiResult.Failure -> added
                     }

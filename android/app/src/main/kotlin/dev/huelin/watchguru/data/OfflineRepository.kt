@@ -332,6 +332,7 @@ class OfflineRepository(
         source: UsageEvent.EpisodeSource,
         onSent: (eventId: Long) -> Unit = {},
     ): Written {
+        marks.merge(titleId, 1, Int::plus)
         // Minted here, before the first attempt, and reused by every replay of
         // it: a reference made at send time would be a new one each try, which
         // is the same as having none.
@@ -492,7 +493,20 @@ class OfflineRepository(
      */
     fun statusesAsked(itemId: Long): Int = statuses[itemId] ?: 0
 
+    /** A status chosen without this repository, as Search does it. */
+    fun statusChosen(itemId: Long) {
+        statuses.merge(itemId, 1, Int::plus)
+    }
+
+    /**
+     * How often episodes of this title have been marked, on any screen. A
+     * mark takes up a series that was on hold, so an undo of an older one
+     * does not put On hold back (#415).
+     */
+    fun marksMade(titleId: Long): Int = marks[titleId] ?: 0
+
     private val statuses = ConcurrentHashMap<Long, Int>()
+    private val marks = ConcurrentHashMap<Long, Int>()
 
     /**
      * How several changes made as one went.
@@ -504,23 +518,27 @@ class OfflineRepository(
     data class Together(val done: Int, val written: Written)
 
     /** @param titleId the series, so Up Next can leave it out while this waits. */
-    suspend fun markWatchedUpTo(episodeId: Long, titleId: Long): Written =
-        write(
+    suspend fun markWatchedUpTo(episodeId: Long, titleId: Long): Written {
+        marks.merge(titleId, 1, Int::plus)
+        return write(
             UsageEvent.EPISODES_CAUGHT_UP,
             build = { id -> PendingMutation.MarkWatchedUpTo(id, episodeId, titleId) },
         ) {
             network.markWatchedUpTo(episodeId)
                 .also { if (it.arrived) accepted(PendingMutation.MarkWatchedUpTo(0, episodeId, titleId)) }
         }
+    }
 
-    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written =
-        write(
+    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written {
+        marks.merge(titleId, 1, Int::plus)
+        return write(
             UsageEvent.SEASON_WATCHED,
             build = { id -> PendingMutation.MarkSeasonWatched(id, titleId, seasonNumber) },
         ) {
             network.markSeasonWatched(titleId, seasonNumber)
                 .also { if (it.arrived) accepted(PendingMutation.MarkSeasonWatched(0, titleId, seasonNumber)) }
         }
+    }
 
     /** @param source where the add was made, for analytics. */
     suspend fun addToLibrary(request: AddToWatchlist, source: UsageEvent.AddSource): Written {

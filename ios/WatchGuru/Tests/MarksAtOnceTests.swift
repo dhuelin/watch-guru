@@ -558,9 +558,10 @@ struct MarksAtOnceTests {
         await model.settled()
         #expect(model.loggedEpisode?.episodeId == 102)
 
-        try await takeBack(on: model) { series.status == .onHold }
+        // The sheet closes last, once the answer is back.
+        try await takeBack(on: model) { model.loggedEpisode == nil }
+        #expect(series.status == .onHold)
         #expect(series.watched == [101])
-        #expect(model.loggedEpisode == nil)
     }
 
     @Test("how many episodes are left is not guessed before they are read")

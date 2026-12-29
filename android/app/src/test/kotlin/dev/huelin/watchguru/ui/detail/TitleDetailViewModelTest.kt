@@ -694,6 +694,33 @@ class TitleDetailViewModelTest {
     }
 
     @Test
+    fun `an undo does not put On hold back once a later episode was ticked`() {
+        status = LibraryEntry.Status.ON_HOLD
+        test { screen ->
+            screen.markSeason(1)
+            advanceUntilIdle()
+            val marked = checkNotNull(screen.marked.value)
+            screen.toggleEpisode(201, currentlyWatched = false)
+            advanceUntilIdle()
+            screen.undo(marked)
+            advanceUntilIdle()
+            assertEquals(LibraryEntry.Status.WATCHING, status)
+        }
+    }
+
+    @Test
+    fun `an undo does not go over a status chosen in Search`() = test { screen ->
+        screen.markSeason(1)
+        advanceUntilIdle()
+        val marked = checkNotNull(screen.marked.value)
+        offline.statusChosen(TitlePageTest.ITEM)
+        status = LibraryEntry.Status.DROPPED
+        screen.undo(marked)
+        advanceUntilIdle()
+        assertEquals(LibraryEntry.Status.DROPPED, status)
+    }
+
+    @Test
     fun `the offer to mark what came before takes the place of an undo`() = test { screen ->
         screen.markUpTo(102)
         advanceUntilIdle()
