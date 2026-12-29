@@ -103,6 +103,10 @@ struct RootView: View {
         .onChange(of: DeepLinks.shared.pendingSharedList, initial: true) { _, link in
             if link != nil { tab = .library }
         }
+        // A Friends profile, from its page on the web (#428).
+        .onChange(of: DeepLinks.shared.pendingProfile, initial: true) { _, handle in
+            if handle != nil { tab = .friends }
+        }
         // ⌘1 to ⌘5 switch tabs on an iPad keyboard, listed when ⌘ is held,
         // as in Apple's own tabbed apps (#234).
         .background { TabShortcuts(tab: $tab) }

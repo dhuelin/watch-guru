@@ -55,4 +55,16 @@ struct DeepLinksTests {
         #expect(DeepLinks.sharedListToken(in: URL(string: "https://WatchGuru.moonwiselabs.com/l/AbC-def_123456789012/")!)
             == "AbC-def_123456789012")
     }
+
+    @Test func profileLinkCarriesTheHandle() {
+        func handle(_ link: String) -> String? { DeepLinks.profileHandle(in: URL(string: link)!) }
+        #expect(handle("watchguru://profiles/film_fan") == "film_fan")
+        #expect(handle("watchguru://profiles/film_fan/") == "film_fan")
+        #expect(handle("watchguru://profiles/ab") == nil)
+        #expect(handle("watchguru://profiles/film%20fan") == nil)
+        #expect(handle("watchguru://profiles/film_fan/more") == nil)
+        #expect(handle("watchguru://titles/42") == nil)
+        #expect(handle("https://watchguru.moonwiselabs.com/u/film_fan") == nil)
+        #expect(id("watchguru://profiles/12345") == nil)
+    }
 }

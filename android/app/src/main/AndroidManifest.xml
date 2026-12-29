@@ -119,6 +119,15 @@
                     android:host="lists"
                     android:pathPrefix="/shared/" />
             </intent-filter>
+            <!-- A Friends profile (#428), from the watchguru.moonwiselabs.com/u/ page. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="watchguru"
+                    android:host="profiles" />
+            </intent-filter>
             <!--
               The same list by its web address (#256): opened here straight away
               once Android has checked website/'s assetlinks.json; until then
