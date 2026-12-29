@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.graphics.Bitmap
+import android.os.Build
+import android.view.accessibility.AccessibilityManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.updateAll
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -56,17 +58,19 @@ class HomeScreenWidgets @Inject constructor(
     internal val upNext: WidgetContents<UpNextWidgetState, UpNextArtwork> = WidgetContents(
         signedOut = UpNextWidgetState.SignedOut,
         bare = UpNextArtwork.NONE,
-        read = { readUpNext(offline, tokens, UpNextWidget.MAXIMUM_ROWS) },
-        held = { state, inHand -> upNextArtwork(state, inHand, fetch = false) },
-        fetch = { state, inHand -> upNextArtwork(state, inHand, fetch = true) },
+        kept = { keptUpNext(offline, tokens) },
+        read = { readUpNext(offline, tokens) },
+        held = ::heldArtwork,
+        fetch = ::upNextArtwork,
     )
 
     internal val comingUp: WidgetContents<ComingUpWidgetState, Map<String, Bitmap>> = WidgetContents(
         signedOut = ComingUpWidgetState.SignedOut,
         bare = emptyMap(),
+        kept = { keptComingUp(offline, tokens) },
         read = { readComingUp(offline, tokens) },
         held = { state, inHand -> inHand.filterKeys { it in posterUrls(state) } },
-        fetch = { state, inHand -> posters(posterUrls(state), inHand, fetch = true) },
+        fetch = { state, inHand -> posters(posterUrls(state), inHand) },
     )
 
     internal val ticks: WidgetTicks<UpNextArtwork> = WidgetTicks(
@@ -83,7 +87,9 @@ class HomeScreenWidgets @Inject constructor(
             }
         },
         unmark = offline::undoMark,
-        redraw = { UpNextWidget().updateAll(context) },
+        // A redraw that fails must not take the mark with it.
+        redraw = { quietly { UpNextWidget().updateAll(context) } },
+        saidForMs = ::saidForMs,
         scope = scope,
     )
 
@@ -93,13 +99,15 @@ class HomeScreenWidgets @Inject constructor(
     init {
         scope.launch {
             for (change in changes) {
-                // One tap can report itself more than once: the write, the
-                // queue it emptied and the screen that saw it.
+                // Several changes in the app come one after the other, and
+                // nobody looks at the home screen meanwhile. A tap on the
+                // widget itself reads at once ([WidgetTicks]) and leaves
+                // nothing to do here.
                 delay(SETTLE_MS)
                 changes.tryReceive()
                 quietly {
                     // Otherwise it would wait for the next round, hours from now.
-                    if (!refresh()) WidgetRefreshWorker.whenConnected(context)
+                    if (!catchUp()) WidgetRefreshWorker.whenConnected(context)
                 }
             }
         }
@@ -109,6 +117,8 @@ class HomeScreenWidgets @Inject constructor(
 
     /** Something the widgets show has changed. Returns at once. */
     fun refreshSoon() {
+        upNext.changed()
+        comingUp.changed()
         changes.trySend(Unit)
     }
 
@@ -119,16 +129,26 @@ class HomeScreenWidgets @Inject constructor(
      * @return false when the server could not be reached for one of them
      */
     internal suspend fun refresh(): Boolean {
+        // A round, or a return to the app: nobody is between two taps.
+        ticks.letGoOfOrder()
+        upNext.changed()
+        comingUp.changed()
+        return catchUp()
+    }
+
+    /** As [refresh], unless every change so far has been read already. */
+    private suspend fun catchUp(): Boolean {
         val showsUpNext = context.hasWidget<UpNextWidgetReceiver>()
         val showsComingUp = context.hasWidget<ComingUpWidgetReceiver>()
         coroutineScope {
-            if (showsUpNext) launch { upNext.refresh() }
-            if (showsComingUp) launch { comingUp.refresh() }
+            if (showsUpNext) launch { upNext.catchUp() }
+            if (showsComingUp) launch { comingUp.catchUp() }
         }
         updateAllWidgets(context)
         // Signed out, there is nothing to reach the server for.
         if (tokens.tokens() == null) return true
-        return (!showsUpNext || upNext.isYounger(JUST_READ)) && (!showsComingUp || comingUp.isYounger(JUST_READ))
+        return (!showsUpNext || upNext.shown.value?.fresh == true) &&
+            (!showsComingUp || comingUp.shown.value?.fresh == true)
     }
 
     /**
@@ -140,7 +160,7 @@ class HomeScreenWidgets @Inject constructor(
             quietly {
                 val stale = (context.hasWidget<UpNextWidgetReceiver>() && !upNext.isYounger(OPENED_AGE)) ||
                     (context.hasWidget<ComingUpWidgetReceiver>() && !comingUp.isYounger(OPENED_AGE))
-                if (stale) refreshSoon()
+                if (stale) refresh()
             }
         }
     }
@@ -149,7 +169,7 @@ class HomeScreenWidgets @Inject constructor(
     fun signedIn() {
         val upNextClosed = upNext.signedIn()
         val comingUpClosed = comingUp.signedIn()
-        if (upNextClosed || comingUpClosed) refreshSoon()
+        if (upNextClosed || comingUpClosed) scope.launch { quietly { refresh() } }
     }
 
     /** The session has ended; the widgets say so at once. */
@@ -157,15 +177,24 @@ class HomeScreenWidgets @Inject constructor(
         upNext.signedOut()
         comingUp.signedOut()
         ticks.clear()
-        scope.launch { quietly { updateAllWidgets(context) } }
+        scope.launch {
+            quietly {
+                offline.dropWidgetLists()
+                updateAllWidgets(context)
+            }
+        }
     }
 
-    /** For a widget about to be drawn: waits only when there is nothing to draw yet. */
+    /**
+     * For a widget about to be drawn: waits only when there is nothing to
+     * draw, not even the last list kept on the phone.
+     */
     internal suspend fun awaitUpNext() = await(upNext) { UpNextWidget().updateAll(context) }
 
     internal suspend fun awaitComingUp() = await(comingUp) { ComingUpWidget().updateAll(context) }
 
     private suspend fun await(contents: WidgetContents<*, *>, redraw: suspend () -> Unit) {
+        contents.showKept()
         if (contents.shown.value == null) {
             contents.refreshIfOlder(DRAWN_AGE)
         } else if (!contents.isYounger(DRAWN_AGE)) {
@@ -189,25 +218,54 @@ class HomeScreenWidgets @Inject constructor(
         }
     }
 
-    private suspend fun upNextArtwork(state: UpNextWidgetState, inHand: UpNextArtwork, fetch: Boolean): UpNextArtwork {
-        val coming = (state as? UpNextWidgetState.Ready)?.entries.orEmpty()
-        // A row that still speaks of its mark keeps its own picture.
-        val entries = coming + ticks.marks.value.map { it.entry }
+    /** The images in hand that a state, or a row that still speaks of its mark, is drawn with. */
+    private fun heldArtwork(state: UpNextWidgetState, inHand: UpNextArtwork): UpNextArtwork {
+        val drawn = drawn(state)
+        val posters = drawn.mapNotNull { it.posterUrl }.toSet()
+        val stills = drawn.mapNotNull { it.stillUrl }.toSet()
+        return UpNextArtwork(inHand.posters.filterKeys { it in posters }, inHand.stills.filterKeys { it in stills })
+    }
+
+    private suspend fun upNextArtwork(state: UpNextWidgetState, inHand: UpNextArtwork): UpNextArtwork {
+        val held = heldArtwork(state, inHand)
+        val drawn = drawn(state)
         // Only the first episode is ever drawn over its still.
-        val stills = listOfNotNull(coming.firstOrNull()?.stillUrl) + ticks.marks.value.mapNotNull { it.entry.stillUrl }
+        val still = drawn.firstOrNull()?.stillUrl
         return UpNextArtwork(
-            posters = posters(entries.mapNotNull { it.posterUrl }.toSet(), inHand.posters, fetch),
-            stills = stills.distinct().mapNotNull { url ->
-                val still = inHand.stills[url]
-                    ?: if (fetch && url == coming.firstOrNull()?.stillUrl) WidgetArtwork.load(context, url, still = true) else null
-                still?.let { url to it }
-            }.toMap(),
+            posters = posters(drawn.mapNotNull { it.posterUrl }.toSet(), held.posters),
+            stills = if (still == null || still in held.stills) {
+                held.stills
+            } else {
+                held.stills + listOfNotNull(WidgetArtwork.load(context, still, still = true)?.let { still to it })
+            },
         )
     }
 
-    private suspend fun posters(urls: Set<String>, inHand: Map<String, Bitmap>, fetch: Boolean): Map<String, Bitmap> {
+    /** What the rows show, now and once each mark has had its say. */
+    private fun drawn(state: UpNextWidgetState): List<UpNextWidgetEntry> {
+        val entries = (state as? UpNextWidgetState.Ready)?.entries.orEmpty()
+        val marks = ticks.marks.value
+        return upNextRows(entries, emptyList(), ticks.order.value).take(UpNextWidget.MAXIMUM_ROWS).map { it.entry } +
+            marks.map { it.entry }
+    }
+
+    private suspend fun posters(urls: Set<String>, inHand: Map<String, Bitmap>): Map<String, Bitmap> {
         val held = inHand.filterKeys { it in urls }
-        return if (fetch) held + WidgetArtwork.posters(context, (urls - held.keys).toList()) else held
+        return held + WidgetArtwork.posters(context, (urls - held.keys).toList())
+    }
+
+    /**
+     * How long a row says what a tap did: about as long as the app's own
+     * snackbar, or longer for somebody who has told the phone that they need
+     * more time to read or to act.
+     */
+    private fun saidForMs(): Long {
+        val manager = context.getSystemService(AccessibilityManager::class.java)
+        if (manager == null || Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return SAID_FOR_MS
+        return manager.getRecommendedTimeoutMillis(
+            SAID_FOR_MS.toInt(),
+            AccessibilityManager.FLAG_CONTENT_CONTROLS or AccessibilityManager.FLAG_CONTENT_TEXT,
+        ).toLong()
     }
 
     private fun posterUrls(state: ComingUpWidgetState): Set<String> =
@@ -217,12 +275,12 @@ class HomeScreenWidgets @Inject constructor(
             .toSet()
 
     private companion object {
-        const val SETTLE_MS = 300L
+        const val SETTLE_MS = 2_000L
+        const val SAID_FOR_MS = 8_000L
 
         /** A widget drawn again and again, as on a resize, reads once a minute at most. */
         val DRAWN_AGE: Duration = Duration.ofMinutes(1)
         val OPENED_AGE: Duration = Duration.ofMinutes(5)
-        val JUST_READ: Duration = Duration.ofMinutes(1)
     }
 }
 

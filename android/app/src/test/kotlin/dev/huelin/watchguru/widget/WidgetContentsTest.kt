@@ -19,12 +19,14 @@ class WidgetContentsTest {
 
     private var now = Instant.parse("2026-12-29T18:00:00Z")
     private var reads = 0
+    private var kept: String? = null
     private var next: suspend () -> WidgetReading<String> = { WidgetReading("read $reads", fresh = true) }
     private var fetch: suspend (String) -> List<String> = { listOf("art of $it") }
 
     private val contents = WidgetContents(
         signedOut = "signed out",
         bare = emptyList<String>(),
+        kept = { kept },
         read = { reads += 1; next() },
         held = { state, inHand -> inHand.filter { it == "art of $state" } },
         fetch = { state, _ -> fetch(state) },
@@ -68,6 +70,31 @@ class WidgetContentsTest {
         // know of their changes; one more knows of them all.
         assertEquals(2, reads)
         assertEquals("read 2", state)
+    }
+
+    @Test
+    fun `a change is read for once, whoever asks`() = runTest {
+        contents.refresh()
+        contents.catchUp()
+        assertEquals(1, reads)
+        // Reported by the write, then asked for by the tap and by the round.
+        contents.changed()
+        contents.catchUp()
+        contents.catchUp()
+        assertEquals(2, reads)
+    }
+
+    @Test
+    fun `the list kept on the phone is there before the first answer, and never over one`() = runTest {
+        contents.showKept()
+        assertNull(contents.shown.value)
+        kept = "yesterday's"
+        contents.showKept()
+        assertEquals("yesterday's", state)
+        assertFalse(contents.isYounger(Duration.ofDays(1)))
+        contents.refresh()
+        contents.showKept()
+        assertEquals("read 1", state)
     }
 
     @Test

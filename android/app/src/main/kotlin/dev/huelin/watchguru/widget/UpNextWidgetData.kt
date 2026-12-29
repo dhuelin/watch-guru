@@ -33,7 +33,10 @@ fun Context.widgetDependencies(): WidgetDependencies =
     EntryPointAccessors.fromApplication(applicationContext, WidgetDependencies::class.java)
 
 /**
- * Reads what the Up Next widget shows, at most [limit] rows.
+ * Reads what the Up Next widget shows. All of it, although only the first
+ * rows are drawn: the answer is also the copy the app opens on without a
+ * connection, and a row can only be told from one that was watched elsewhere
+ * by a list that goes past the last one drawn.
  *
  * Signed-in is decided by the presence of a session rather than by a 401 from
  * the server: asking first costs a request that is certain to fail, and on a
@@ -45,26 +48,27 @@ fun Context.widgetDependencies(): WidgetDependencies =
 internal suspend fun readUpNext(
     offline: OfflineRepository,
     tokens: TokenStore,
-    limit: Int,
 ): WidgetReading<UpNextWidgetState> {
     if (tokens.tokens() == null) return WidgetReading(UpNextWidgetState.SignedOut, fresh = true)
-    // As many as the app asks for, although fewer are drawn: the answer is
-    // also the copy the app opens on without a connection.
-    val result = offline.upNextNow()
-    if (result is ApiResult.Success) return WidgetReading(result.value.toState(limit), fresh = true)
+    val result = offline.upNextNow(limit = WidgetTicks.UP_NEXT_READ)
+    if (result is ApiResult.Success) return WidgetReading(result.value.toState(), fresh = true)
     // The renewal may have been refused just now, which ends the session. Any
     // other refusal leaves them signed in, and telling them to sign in would
     // send them somewhere that will not help.
     if (tokens.tokens() == null) return WidgetReading(UpNextWidgetState.SignedOut, fresh = true)
     return WidgetReading(
-        offline.keptUpNext()?.toState(limit)
+        keptUpNext(offline, tokens)
             ?: UpNextWidgetState.Unavailable(offline = result is ApiResult.Failure.Offline),
         fresh = false,
     )
 }
 
-private fun List<UpNextResponse>.toState(limit: Int): UpNextWidgetState =
-    if (isEmpty()) UpNextWidgetState.Empty else UpNextWidgetState.Ready(take(limit).map { it.toEntry() })
+/** The last list there is on the phone, or null. */
+internal fun keptUpNext(offline: OfflineRepository, tokens: TokenStore): UpNextWidgetState? =
+    if (tokens.tokens() == null) UpNextWidgetState.SignedOut else offline.keptUpNext()?.toState()
+
+private fun List<UpNextResponse>.toState(): UpNextWidgetState =
+    if (isEmpty()) UpNextWidgetState.Empty else UpNextWidgetState.Ready(map { it.toEntry() })
 
 private fun UpNextResponse.toEntry() = UpNextWidgetEntry(
     titleId = titleId,

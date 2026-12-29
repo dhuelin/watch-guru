@@ -40,6 +40,7 @@ internal data class WidgetReading<S>(val state: S, val fresh: Boolean)
  *
  * @param signedOut the state shown from the moment the session ends
  * @param bare the artwork of a state that has none
+ * @param kept the last state there is on the phone, or null
  * @param read asks for the state; never throws
  * @param held what of the artwork in hand goes with a new state, so that it
  *   can be shown before the missing images have arrived
@@ -48,6 +49,7 @@ internal data class WidgetReading<S>(val state: S, val fresh: Boolean)
 internal class WidgetContents<S : Any, A>(
     private val signedOut: S,
     private val bare: A,
+    private val kept: suspend () -> S?,
     private val read: suspend () -> WidgetReading<S>,
     private val held: (S, A) -> A,
     private val fetch: suspend (S, A) -> A,
@@ -63,21 +65,51 @@ internal class WidgetContents<S : Any, A>(
     private val reading = Mutex()
     private val lock = Any()
 
-    // All under [lock].
-    private var asked = 0L
+    // All under [lock]. Changes are counted when they happen, not when a
+    // reading for them begins: one reading then answers all it has seen.
+    private var changes = 0L
     private var answered = 0L
     private var user = 0
     private var open = true
 
+    /** What is shown may no longer be right. [catchUp] reads again for it. */
+    fun changed() {
+        synchronized(lock) { changes += 1 }
+    }
+
     /**
-     * Reads again. A reading that began after this was asked for, and has
-     * finished, has answered it: ten marks in a row are not ten requests.
+     * Reads again if anything has [changed] since the last reading began. Ten
+     * marks in a row are not ten requests, and a mark reported by the tap and
+     * by the write it made is not two.
      */
-    suspend fun refresh() {
-        val mine = synchronized(lock) { ++asked }
+    suspend fun catchUp() {
+        val mine = synchronized(lock) { changes }
         reading.withLock {
             if (synchronized(lock) { answered >= mine }) return
             readNow()
+        }
+    }
+
+    /** Reads again. */
+    suspend fun refresh() {
+        changed()
+        catchUp()
+    }
+
+    /**
+     * Shows the last list kept on the phone when nothing has been read in
+     * this process yet. It ends whenever Android wants the memory, which on a
+     * home screen is most of the time: the widget must not wait for the
+     * network to know what it is showing.
+     */
+    suspend fun showKept() {
+        if (_shown.value != null) return
+        val whose = synchronized(lock) { if (open) user else return }
+        val state = kept() ?: return
+        synchronized(lock) {
+            if (user == whose && _shown.value == null) {
+                _shown.value = WidgetContent(state, bare, fresh = false, readAt = clock())
+            }
         }
     }
 
@@ -101,7 +133,7 @@ internal class WidgetContents<S : Any, A>(
     private suspend fun readNow() {
         val (upTo, whose) = synchronized(lock) {
             if (!open) return
-            asked to user
+            changes to user
         }
         val at = clock()
         val reading = read()

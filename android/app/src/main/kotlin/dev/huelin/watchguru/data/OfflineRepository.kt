@@ -610,6 +610,16 @@ class OfflineRepository(
         _lost.value = 0
     }
 
+    /**
+     * The session is over: what the home screen widgets last showed goes, so
+     * that it cannot come back for whoever signs in next (#417). What waits
+     * to be sent and the library stay for the same person's return.
+     */
+    fun dropWidgetLists() = synchronized(snapshots) {
+        cache.evict(SnapshotCache.UP_NEXT)
+        cache.evict(SnapshotCache.COMING_UP)
+    }
+
     /** Long enough that two phones cannot collide, short enough for the field. */
     private fun newClientRef(): String = java.util.UUID.randomUUID().toString()
 

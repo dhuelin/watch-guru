@@ -70,6 +70,14 @@ class UndoMarkAction : ActionCallback {
     }
 }
 
+/**
+ * A button with nothing to do at the moment. Without an action of its own the
+ * tap would fall through to the widget and open the first row's series.
+ */
+class NothingToDoAction : ActionCallback {
+    override suspend fun onAction(context: Context, glanceId: GlanceId, parameters: ActionParameters) = Unit
+}
+
 private val EpisodeId = ActionParameters.Key<Long>("episodeId")
 private val TitleId = ActionParameters.Key<Long>("titleId")
 private val EventId = ActionParameters.Key<Long>("eventId")

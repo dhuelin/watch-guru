@@ -384,8 +384,9 @@
     <string name="widget_coming_up_description">Novos episódios das séries que você acompanha, por dia.</string>
     <string name="widget_nothing_coming_up">Nada em breve.</string>
     <string name="widget_cd_mark_watched">Marcar %1$s de %2$s como assistido</string>
-    <string name="widget_marked">%1$s assistido</string>
-    <string name="widget_refused">%1$s não aplicado</string>
+    <string name="widget_marked">Assistido</string>
+    <string name="widget_refused">Não aplicado</string>
+    <string name="widget_still_watched">Continua assistido</string>
     <string name="widget_cd_undo">Desfazer: %1$s de %2$s assistido</string>
     <string name="widget_preview_series">Sua série</string>
     <string name="widget_preview_episode">T2 E5</string>

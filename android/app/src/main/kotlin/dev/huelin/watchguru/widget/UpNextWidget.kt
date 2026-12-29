@@ -15,6 +15,7 @@ import androidx.glance.Image
 import androidx.glance.ImageProvider
 import androidx.glance.LocalContext
 import androidx.glance.LocalSize
+import androidx.glance.action.Action
 import androidx.glance.action.actionStartActivity
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
@@ -83,22 +84,28 @@ class UpNextWidget : GlanceAppWidget() {
             // provideGlance again, and a value read above would be stale.
             val content by widgets.upNext.shown.collectAsState()
             val marks by widgets.ticks.marks.collectAsState()
+            val order by widgets.ticks.order.collectAsState()
             val wallpaperColours by dependencies.appearance().wallpaperColours.collectAsState()
             GlanceTheme(colors = widgetColors(wallpaperColours)) {
-                content?.let { Content(it.state, marks, it.artwork) }
+                content?.let { Content(it.state, marks, order, it.artwork) }
             }
         }
     }
 
     @Composable
-    private fun Content(state: UpNextWidgetState, marks: List<WidgetMark>, artwork: UpNextArtwork) {
+    private fun Content(
+        state: UpNextWidgetState,
+        marks: List<WidgetMark>,
+        order: List<Long>,
+        artwork: UpNextArtwork,
+    ) {
         val context = LocalContext.current
         val wide = LocalSize.current.width >= 200.dp
         val tall = LocalSize.current.height >= 180.dp
         val rows = when (state) {
-            is UpNextWidgetState.Ready -> upNextRows(state.entries, marks)
+            is UpNextWidgetState.Ready -> upNextRows(state.entries, marks, order)
             // The last episode of the last series: its row still offers Undo.
-            is UpNextWidgetState.Empty -> upNextRows(emptyList(), marks)
+            is UpNextWidgetState.Empty -> upNextRows(emptyList(), marks, order)
             else -> emptyList()
         }
         val first = rows.firstOrNull()?.entry
@@ -177,18 +184,21 @@ class UpNextWidget : GlanceAppWidget() {
     private fun ColumnScope.Small(row: UpNextRow, onStill: Boolean) {
         val context = LocalContext.current
         val roomForButton = LocalSize.current.height >= 150.dp
+        // Over a still the words stay at the bottom, where it is darkened;
+        // the button has a shape of its own to be seen on.
         if (roomForButton) {
             Row(modifier = GlanceModifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Box(modifier = GlanceModifier.defaultWeight()) {
-                    WidgetHeading(context.getString(R.string.widget_up_next), onImage = onStill)
+                    if (!onStill) WidgetHeading(context.getString(R.string.widget_up_next))
                 }
-                RowAction(row, onImage = onStill)
+                RowAction(row)
             }
+            Spacer(GlanceModifier.defaultWeight())
+            if (onStill) WidgetHeading(context.getString(R.string.widget_up_next), onImage = true)
         } else {
             WidgetHeading(context.getString(R.string.widget_up_next), onImage = onStill)
+            if (!onStill) Spacer(GlanceModifier.defaultWeight())
         }
-        // With the button the text goes to the bottom, over the scrim.
-        if (!onStill || roomForButton) Spacer(GlanceModifier.defaultWeight())
         Text(
             text = row.entry.title,
             maxLines = 2,
@@ -287,93 +297,72 @@ class UpNextWidget : GlanceAppWidget() {
     private fun EpisodeText(row: UpNextRow, colour: ColorProvider) {
         val context = LocalContext.current
         Text(
-            text = rowLine(context, row),
+            text = rowLine(context, row) ?: episodeLine(context, row.entry),
             // Read short, heard in full (#381).
-            modifier = GlanceModifier.semantics { contentDescription = rowLine(context, row, spoken = true) },
+            modifier = GlanceModifier.semantics { contentDescription = spokenLine(context, row) },
             maxLines = 1,
             style = TextStyle(color = colour, fontSize = 12.sp),
         )
     }
 
     /**
-     * What a row's button does now: mark the episode, or take the mark back.
+     * What a row's button does now: mark the episode, take the mark back, or
+     * nothing for a moment.
      *
-     * Every state keeps the 48 dp, the least a finger needs, so that the text
-     * beside it stays put. The round button inside is smaller.
+     * One round button in a 48 dp box in every state, the least a finger
+     * needs: nothing beside it moves when it changes, in any language and at
+     * any text size.
      */
     @Composable
-    private fun RowAction(row: UpNextRow, onImage: Boolean = false) {
+    private fun RowAction(row: UpNextRow) {
         val context = LocalContext.current
-        val eventId = row.mark?.eventId
+        val mark = row.mark
+        val eventId = mark?.eventId
+        val place = EpisodePlace.spoken(row.entry.episodeCode, context.resources)
         when {
-            eventId != null -> Box(
-                modifier = GlanceModifier
-                    .height(48.dp)
-                    .clickable(actionRunCallback<UndoMarkAction>(UndoMarkAction.parameters(row.entry, eventId)))
-                    .padding(horizontal = 8.dp)
-                    .semantics {
-                        contentDescription = context.getString(
-                            R.string.widget_cd_undo,
-                            EpisodePlace.spoken(row.entry.episodeCode, context.resources),
-                            row.entry.title,
-                        )
-                    },
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    text = context.getString(R.string.action_undo),
-                    maxLines = 1,
-                    style = TextStyle(
-                        color = if (onImage) OnImage else GlanceTheme.colors.primary,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.Medium,
-                    ),
-                )
-            }
+            eventId != null -> RoundButton(
+                action = actionRunCallback<UndoMarkAction>(UndoMarkAction.parameters(row.entry, eventId)),
+                icon = R.drawable.ic_widget_undo,
+                description = context.getString(R.string.widget_cd_undo, place, row.entry.title),
+                fill = GlanceTheme.colors.secondaryContainer,
+                tint = GlanceTheme.colors.onSecondaryContainer,
+            )
 
-            row.mark == null || row.mark.mayBeMarked -> Box(
-                modifier = GlanceModifier
-                    .size(48.dp)
-                    .clickable(actionRunCallback<MarkWatchedAction>(MarkWatchedAction.parameters(row.entry))),
-                contentAlignment = Alignment.Center,
-            ) {
-                CheckCircle(
-                    fill = GlanceTheme.colors.primary,
-                    check = GlanceTheme.colors.onPrimary,
-                    description = context.getString(
-                        R.string.widget_cd_mark_watched,
-                        EpisodePlace.spoken(row.entry.episodeCode, context.resources),
-                        row.entry.title,
-                    ),
-                )
-            }
+            mark == null || mark.mayBeMarked -> RoundButton(
+                action = actionRunCallback<MarkWatchedAction>(MarkWatchedAction.parameters(row.entry)),
+                icon = R.drawable.ic_widget_check,
+                description = context.getString(R.string.widget_cd_mark_watched, place, row.entry.title),
+                fill = GlanceTheme.colors.primary,
+                tint = GlanceTheme.colors.onPrimary,
+            )
 
-            // On its way back: not watched, and not to be marked just yet.
-            row.mark.phase == WidgetMark.Phase.UNDOING -> Spacer(GlanceModifier.size(48.dp))
-
-            // Watched, and nothing to press: the line beside it says so.
-            else -> Box(modifier = GlanceModifier.size(48.dp), contentAlignment = Alignment.Center) {
-                CheckCircle(
-                    fill = GlanceTheme.colors.secondaryContainer,
-                    check = GlanceTheme.colors.onSecondaryContainer,
-                    description = null,
-                )
-            }
+            else -> RoundButton(
+                action = actionRunCallback<NothingToDoAction>(),
+                icon = R.drawable.ic_widget_check,
+                description = spokenLine(context, row),
+                fill = GlanceTheme.colors.surfaceVariant,
+                tint = GlanceTheme.colors.onSurfaceVariant,
+            )
         }
     }
 
     @Composable
-    private fun CheckCircle(fill: ColorProvider, check: ColorProvider, description: String?) {
+    private fun RoundButton(action: Action, icon: Int, description: String, fill: ColorProvider, tint: ColorProvider) {
         Box(
-            modifier = GlanceModifier.size(36.dp).background(fill).cornerRadius(18.dp),
+            modifier = GlanceModifier.size(48.dp).clickable(action),
             contentAlignment = Alignment.Center,
         ) {
-            Image(
-                provider = ImageProvider(R.drawable.ic_widget_check),
-                contentDescription = description,
-                colorFilter = ColorFilter.tint(check),
-                modifier = GlanceModifier.size(18.dp),
-            )
+            Box(
+                modifier = GlanceModifier.size(36.dp).background(fill).cornerRadius(18.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Image(
+                    provider = ImageProvider(icon),
+                    contentDescription = description,
+                    colorFilter = ColorFilter.tint(tint),
+                    modifier = GlanceModifier.size(18.dp),
+                )
+            }
         }
     }
 
@@ -395,16 +384,22 @@ internal fun episodeLine(context: Context, entry: UpNextWidgetEntry, spoken: Boo
         ?: place
 }
 
-/** The second line of a row: the episode, or what became of the tap on it. */
-private fun rowLine(context: Context, row: UpNextRow, spoken: Boolean = false): String {
-    val place = if (spoken) {
-        EpisodePlace.spoken(row.entry.episodeCode, context.resources)
-    } else {
-        EpisodePlace.short(row.entry.episodeCode, context.resources)
-    }
-    return when (row.mark?.phase) {
-        WidgetMark.Phase.SENDING, WidgetMark.Phase.MARKED -> context.getString(R.string.widget_marked, place)
-        WidgetMark.Phase.REFUSED -> context.getString(R.string.widget_refused, place)
-        WidgetMark.Phase.UNDOING, null -> episodeLine(context, row.entry, spoken)
-    }
+/**
+ * What became of the tap on a row, in place of its episode; null when there is
+ * nothing to say. Without the episode: the series stands right above it, and
+ * the two together do not fit beside a button in every language.
+ */
+private fun rowLine(context: Context, row: UpNextRow): String? = when (row.mark?.phase) {
+    WidgetMark.Phase.SENDING, WidgetMark.Phase.MARKED -> context.getString(R.string.widget_marked)
+    WidgetMark.Phase.REFUSED -> context.getString(R.string.widget_refused)
+    WidgetMark.Phase.STILL_WATCHED -> context.getString(R.string.widget_still_watched)
+    WidgetMark.Phase.UNDOING, WidgetMark.Phase.MOVED_ON, null -> null
+}
+
+/** A row's second line as it is read out: the episode in full, and what became of the tap. */
+private fun spokenLine(context: Context, row: UpNextRow): String {
+    val said = rowLine(context, row) ?: return episodeLine(context, row.entry, spoken = true)
+    return context.getString(
+        R.string.widget_episode_named, EpisodePlace.spoken(row.entry.episodeCode, context.resources), said,
+    )
 }

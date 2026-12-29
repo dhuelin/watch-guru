@@ -384,8 +384,9 @@
     <string name="widget_coming_up_description">Nuevos episodios de las series que sigues, por día.</string>
     <string name="widget_nothing_coming_up">Nada próximamente.</string>
     <string name="widget_cd_mark_watched">Marcar %1$s de %2$s como visto</string>
-    <string name="widget_marked">%1$s visto</string>
-    <string name="widget_refused">%1$s no se aplicó</string>
+    <string name="widget_marked">Visto</string>
+    <string name="widget_refused">No se aplicó</string>
+    <string name="widget_still_watched">Sigue visto</string>
     <string name="widget_cd_undo">Deshacer: %1$s de %2$s visto</string>
     <string name="widget_preview_series">Tu serie</string>
     <string name="widget_preview_episode">T2 E5</string>

@@ -44,19 +44,16 @@ data class UpNextWidgetEntry(
 /**
  * A mark made on the widget, for the few seconds its row speaks of it.
  *
- * @param place which row it was, so that it stays there while the series'
- *   next episode, or its absence, is already known
  * @param eventId the history entry the server made, which is what Undo
  *   deletes; null while there is none
  */
 internal data class WidgetMark(
     val entry: UpNextWidgetEntry,
-    val place: Int,
     val phase: Phase,
     val eventId: Long? = null,
 ) {
-    /** The episode is not watched after all, and the button is back. */
-    val mayBeMarked: Boolean get() = phase == Phase.REFUSED && eventId == null
+    /** The episode is not watched after all, and its button is back. */
+    val mayBeMarked: Boolean get() = phase == Phase.REFUSED
 
     enum class Phase {
         /** On its way. Shown as watched already: the tap is the answer. */
@@ -68,8 +65,18 @@ internal data class WidgetMark(
         /** Being taken back: the episode is next again. */
         UNDOING,
 
-        /** The server would not take the mark, or its undo. */
+        /** The server would not take the mark. */
         REFUSED,
+
+        /** The undo did not work: the episode is watched as before. */
+        STILL_WATCHED,
+
+        /**
+         * The row has just moved on to the next episode. Its check does
+         * nothing for a moment: it has taken the place of Undo, and a finger
+         * on its way there must not mark another episode.
+         */
+        MOVED_ON,
     }
 }
 
@@ -77,19 +84,30 @@ internal data class WidgetMark(
 internal data class UpNextRow(val entry: UpNextWidgetEntry, val mark: WidgetMark? = null)
 
 /**
- * The rows to draw: Up Next, with each fresh mark in the place it was made.
+ * The rows to draw: Up Next, with the fresh marks in it.
  *
  * The next episode is known before the mark has had its few seconds, and it
  * waits for them: a row that changed under the finger would hide what the
  * tap did, and with it the way back.
+ *
+ * @param order the series as they stood when one was marked. The server puts
+ *   the one watched last on top, and rows that changed places after a tap
+ *   would put another series' button where Undo was. New series go last.
  */
-internal fun upNextRows(entries: List<UpNextWidgetEntry>, marks: List<WidgetMark>): List<UpNextRow> {
+internal fun upNextRows(
+    entries: List<UpNextWidgetEntry>,
+    marks: List<WidgetMark>,
+    order: List<Long> = emptyList(),
+): List<UpNextRow> {
     val rows = entries.map { entry ->
         val mark = marks.find { it.entry.titleId == entry.titleId }
-        UpNextRow(mark?.entry ?: entry, mark)
-    }.toMutableList()
-    marks.filter { mark -> rows.none { it.mark === mark } }
-        .sortedBy { it.place }
-        .forEach { rows.add(it.place.coerceIn(0, rows.size), UpNextRow(it.entry, it)) }
-    return rows
+        if (mark == null || mark.phase == WidgetMark.Phase.MOVED_ON) UpNextRow(entry, mark) else UpNextRow(mark.entry, mark)
+    }
+    val shown = rows.mapNotNull { it.mark }.toSet()
+    // The last episode of a series: gone from the list, not yet from its row.
+    val gone = marks
+        .filter { it !in shown && it.phase != WidgetMark.Phase.MOVED_ON }
+        .map { UpNextRow(it.entry, it) }
+    val places = order.withIndex().associate { (place, titleId) -> titleId to place }
+    return (rows + gone).sortedBy { places[it.entry.titleId] ?: Int.MAX_VALUE }
 }

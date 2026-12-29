@@ -336,7 +336,8 @@ is read again after every change made on the phone, after a sync, when the app
 comes to the front and is more than five minutes behind, when somebody signs in
 or out, and every four hours by `WidgetRefreshWorker`, which waits for a
 connection and also sends what was marked without one. A failure of any kind
-shows the last list there is.
+shows the last list there is, and so does a widget whose app Android has ended,
+until the answer arrives. When a session ends, both kept lists go with it.
 
 **How each platform gets its data differs, and it is not drift.** On Android a
 Glance widget runs inside the app's own process, so it uses the very repository

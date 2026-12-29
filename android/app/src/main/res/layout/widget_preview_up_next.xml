@@ -28,8 +28,8 @@
         android:orientation="horizontal">
 
         <ImageView
-            android:layout_width="52dp"
-            android:layout_height="78dp"
+            android:layout_width="32dp"
+            android:layout_height="48dp"
             android:background="@drawable/widget_preview_poster"
             android:importantForAccessibility="no"
             android:scaleType="center"
@@ -68,6 +68,68 @@
                 android:layout_marginTop="6dp"
                 android:max="10"
                 android:progress="6"
+                android:progressDrawable="@drawable/widget_preview_progress" />
+        </LinearLayout>
+
+        <ImageView
+            android:layout_width="36dp"
+            android:layout_height="36dp"
+            android:layout_marginStart="10dp"
+            android:background="@drawable/widget_preview_button"
+            android:importantForAccessibility="no"
+            android:scaleType="center"
+            android:src="@drawable/ic_widget_check"
+            android:tint="@color/widget_preview_on_primary" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:layout_width="32dp"
+            android:layout_height="48dp"
+            android:background="@drawable/widget_preview_poster"
+            android:importantForAccessibility="no"
+            android:scaleType="center"
+            android:src="@drawable/ic_widget_tv"
+            android:tint="@color/widget_preview_secondary" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="10dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:ellipsize="end"
+                android:maxLines="1"
+                android:text="@string/widget_preview_series"
+                android:textColor="@color/widget_preview_text"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:maxLines="1"
+                android:text="@string/widget_preview_episode_later"
+                android:textColor="@color/widget_preview_secondary"
+                android:textSize="12sp" />
+
+            <ProgressBar
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="4dp"
+                android:layout_marginTop="6dp"
+                android:max="10"
+                android:progress="2"
                 android:progressDrawable="@drawable/widget_preview_progress" />
         </LinearLayout>
 

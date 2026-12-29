@@ -283,11 +283,15 @@ internal suspend fun readComingUp(offline: OfflineRepository, tokens: TokenStore
     if (result is ApiResult.Success) return WidgetReading(result.value.toState(today), fresh = true)
     if (tokens.tokens() == null) return WidgetReading(ComingUpWidgetState.SignedOut, fresh = true)
     return WidgetReading(
-        offline.keptComingUp()?.toState(today)
+        keptComingUp(offline, tokens)
             ?: ComingUpWidgetState.Unavailable(offline = result is ApiResult.Failure.Offline),
         fresh = false,
     )
 }
+
+/** The last week ahead there is on the phone, or null. */
+internal fun keptComingUp(offline: OfflineRepository, tokens: TokenStore): ComingUpWidgetState? =
+    if (tokens.tokens() == null) ComingUpWidgetState.SignedOut else offline.keptComingUp()?.toState(LocalDate.now())
 
 private fun List<ComingUpResponse>.toState(today: LocalDate): ComingUpWidgetState =
     comingUpRows(this, today)

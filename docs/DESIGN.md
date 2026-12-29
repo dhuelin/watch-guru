@@ -570,18 +570,26 @@ next time the app is opened.
 The rules of the title screen, on a surface that has neither a snackbar nor a
 Retry (#417; `WidgetTicks`, `UpNextRows`):
 
-- **The row answers with the tap**: "S2 E5 watched", in its own place, with
-  Undo beside it once the server has the mark. After five seconds the next
-  episode takes the row over.
+- **The row answers with the tap**: "Watched" in place of the episode, also
+  when Android had ended the app in between, and Undo in the button's place
+  once the server has the mark. After about eight seconds, or as long as the
+  phone's own setting for the time to take action asks for, the next episode
+  takes the row over. Its button does nothing for the first second, since it
+  is where Undo was.
+- **Rows keep their places** once one has been marked, until the next round or
+  the next look at the app. The server puts the series watched last on top;
+  under a finger that would be another series' button.
 - **A second tap is never a second viewing.** While a row speaks of a mark it
   offers Undo and no check. A list more than five minutes old is read again
   before a mark is made from it, since Plex or another phone may have recorded
   the episode; if so, the row moves on and nothing is sent.
-- **Refused, it says so**: "S2 E5 not applied", and the button is back.
+- **Refused, it says so**: "Not applied", and the button is back. An undo that
+  did not work says "Still watched" and can be tried again.
 - **Undo deletes that one history entry**, as the app's Undo does. A mark that
   waits for a connection has none yet, so it has no Undo.
-- **The button is a check in 48 dp**, on every size with room for it. It used
-  to say "Watched", which is the state and not the action.
+- **One round button in 48 dp**, a check or an arrow back, on every size with
+  room for it, so that the text beside it never moves. It used to be a pill
+  that said "Watched", which is the state and not the action.
 - **An old list is better than an apology.** Any failure shows the last list
   there is; the message is for a phone that never had one.
 

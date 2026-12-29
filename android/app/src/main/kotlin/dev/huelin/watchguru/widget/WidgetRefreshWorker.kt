@@ -28,10 +28,13 @@ class WidgetRefreshWorker(context: Context, parameters: WorkerParameters) : Coro
 
     override suspend fun doWork(): Result {
         val dependencies = applicationContext.widgetDependencies()
-        if (dependencies.tokens().tokens() != null && dependencies.offline().pending.value > 0) {
-            dependencies.offline().sync()
-        }
-        if (dependencies.widgets().refresh()) return Result.success()
+        val offline = dependencies.offline()
+        val signedIn = dependencies.tokens().tokens() != null
+        if (signedIn && offline.pending.value > 0) offline.sync()
+        val reached = dependencies.widgets().refresh()
+        // What was marked while this ran has asked for a run that is not
+        // started beside this one.
+        if (reached && (!signedIn || offline.pending.value == 0)) return Result.success()
         // A server that does not answer is asked again, further apart each
         // time, but not all night: the next round comes anyway.
         return if (runAttemptCount < ATTEMPTS) Result.retry() else Result.success()
