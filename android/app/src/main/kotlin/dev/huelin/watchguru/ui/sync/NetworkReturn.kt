@@ -45,7 +45,7 @@ fun OnNetworkReturn(onReturn: () -> Unit) {
         val registered = manager != null &&
             runCatching { manager.registerDefaultNetworkCallback(callback) }.isSuccess
         onDispose {
-            if (registered) runCatching { manager?.unregisterNetworkCallback(callback) }
+            if (registered) runCatching { manager.unregisterNetworkCallback(callback) }
         }
     }
 }

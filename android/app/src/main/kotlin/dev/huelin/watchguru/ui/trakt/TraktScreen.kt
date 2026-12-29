@@ -41,7 +41,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -188,7 +188,7 @@ private fun TraktContent(
             modifier = Modifier.padding(top = 16.dp),
         ) {
             if (connected) {
-                Button(onClick = onSync, enabled = !busy && status?.watchlistSync?.running != true) {
+                Button(onClick = onSync, enabled = !busy && !status.watchlistSync.running) {
                     Text(stringResource(R.string.action_trakt_sync))
                 }
             } else {
