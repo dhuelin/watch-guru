@@ -338,6 +338,7 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
     composable(
         route = Routes.SOCIAL_USER,
         arguments = listOf(navArgument(Routes.ARG_HANDLE) { type = NavType.StringType }),
+        deepLinks = listOf(navDeepLink { uriPattern = Routes.SOCIAL_USER_DEEP_LINK }),
     ) {
         UserProfileScreen(
             onBack = { navController.popBackStack() },

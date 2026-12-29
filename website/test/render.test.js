@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { count, day, escape, initial, poster, renderProfile } from "../src/render.js";
+import { count, day, escape, initial, poster, renderListInvite, renderProfile } from "../src/render.js";
 
-const env = { PLAY_URL: "https://play.google.com/store/apps/details?id=dev.huelin.watchguru", APP_STORE_URL: "" };
+const env = { PLAY_URL: "", APP_STORE_URL: "" };
 const origin = "https://watchguru.moonwiselabs.com";
 
 const profile = {
@@ -49,7 +49,7 @@ test("dates are calendar days, not shifted by time zones", () => {
   assert.equal(day("nonsense"), "nonsense");
 });
 
-test("shows stats, favourites, recent viewings, OG tags and store links", () => {
+test("shows stats, favourites, recent viewings, OG tags and the way to the app", () => {
   const html = renderProfile(profile, env, origin);
   assert.match(html, /<title>Film &lt;Fan&gt; \(@film_fan\) on Watch Guru<\/title>/);
   assert.ok(html.includes('<link rel="canonical" href="https://watchguru.moonwiselabs.com/u/film_fan">'));
@@ -58,8 +58,9 @@ test("shows stats, favourites, recent viewings, OG tags and store links", () => 
   assert.ok(html.includes("3 episodes"));
   assert.ok(html.includes("S02E03 · Who Is Alive?"));
   assert.ok(html.includes(">Film<"));
-  assert.ok(html.includes("Google Play"));
-  assert.ok(!html.includes("App Store"));
+  assert.ok(html.includes("Follow Film &lt;Fan&gt; on Watch Guru"));
+  assert.ok(html.includes('href="/get?src=profile"'));
+  assert.ok(html.includes('href="watchguru://profiles/film_fan"'));
 });
 
 test("leaves out empty sections", () => {
@@ -74,4 +75,19 @@ test("the avatar letter keeps emoji whole, and posters are decorative", () => {
   const html = renderProfile(profile, env, origin);
   assert.ok(html.includes('alt=""'));
   assert.ok(html.includes("Day streak"));
+});
+
+test("a shared list's page leads to the app, or to getting it", () => {
+  const html = renderListInvite("AbC-def_123456789012", env, origin);
+  assert.ok(html.includes('href="watchguru://lists/shared/AbC-def_123456789012"'));
+  assert.ok(html.includes('href="/get?src=list"'));
+});
+
+test("Safari's app banner comes with the App Store listing", () => {
+  assert.ok(!renderProfile(profile, env, origin).includes("apple-itunes-app"));
+  const live = { ...env, APP_STORE_URL: "https://apps.apple.com/app/id123456789" };
+  assert.ok(renderProfile(profile, live, origin)
+    .includes('<meta name="apple-itunes-app" content="app-id=123456789, app-argument=watchguru://profiles/film_fan">'));
+  assert.ok(renderListInvite("AbC-def_123456789012", live, origin)
+    .includes("app-argument=watchguru://lists/shared/AbC-def_123456789012"));
 });

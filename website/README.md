@@ -4,7 +4,8 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 
 | Path | What |
 |---|---|
-| `/` | Redirects (301) to the app's page on the studio site, https://moonwiselabs.com/watch-guru |
+| `/` | Redirects (301) to the app's page on the studio site, https://moonwiselabs.com/watch-guru, with the query kept |
+| `/get?src=<where>` | The measured install link (#428): counts the visit, then the phone's store, or the app's page while that listing is not public (`PLAY_URL`, `APP_STORE_URL` in `wrangler.toml`) and on a computer. The sources are in `src/get.js`; anything else counts as `other` |
 | `/u/<handle>` | Public profile, rendered by `src/worker.js` from `GET /api/v1/public/profiles/{handle}`; the 404 page unless its owner turned on "Show my profile on the web" |
 | `/l/<token>` | A shared list's link (#295): hands over to the app (`watchguru://lists/shared/<token>`) or the store. Shows nothing of the list, since reading one needs sign-in. `noindex`. |
 | `/.well-known/apple-app-site-association` | iOS Universal Links (#256): `/l/*` opens the app for `P46W22T3X8.dev.huelin.watchguru` |
@@ -49,7 +50,19 @@ cd website && npm test
    - `fly secrets set WATCH_GURU_WEB_KEY='<key>' -a watch-guru-api`
    - `cd website && npx --yes wrangler@4.173.1 secret put WEB_KEY` (paste the same key)
 5. Uptime checks in `dhuelin/huelin-ops` `src/checks.ts`: `watchguru-web` asks for `/u/huelin_ops_check` (a reserved handle) and expects the Worker's 404 page, which needs a working API (502 otherwise); `watchguru-old-host` expects the 301 from `watchguru.huelin.dev`. `/` only redirects to moonwiselabs.com, so it proves little.
-6. When the App Store listing is live, set `APP_STORE_URL` in `wrangler.toml`.
+6. When a store listing is public, set `PLAY_URL` or `APP_STORE_URL` in `wrangler.toml` (values are written there), and for the App Store also `APP_STORE_PROVIDER`: App Store Connect → Analytics → Campaigns → create a link, the number after `pt=`.
+
+## What the install link counted
+
+Every surface links `/get?src=…`, never a store. Each visit is one row in the Analytics Engine dataset `watchguru_get`, kept by Cloudflare for three months: `blob1` the source, `blob2` the phone (`ios`, `android`, `other`), `blob3` the country. No cookie, address or identifier. Link previews and crawlers are not counted. With an API token that has **Account Analytics: Read**:
+
+```sh
+curl "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/analytics_engine/sql" \
+  -H "Authorization: Bearer $CLOUDFLARE_ANALYTICS_TOKEN" \
+  -d "SELECT blob1 AS source, blob2 AS phone, SUM(_sample_interval) AS visits FROM watchguru_get WHERE timestamp > NOW() - INTERVAL '30' DAY GROUP BY source, phone ORDER BY visits DESC"
+```
+
+Installs are on the stores' side: Play passes the source to Firebase Analytics (`first_open`, medium), Apple shows it in App Store Connect under Campaigns once a campaign has five.
 
 ## Shared-list links open the app (#256, owner, once)
 

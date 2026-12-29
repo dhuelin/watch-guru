@@ -14,15 +14,22 @@ routes = [
 directory = "./public"
 binding = "ASSETS"
 not_found_handling = "404-page"
-# Profile and shared-list pages go to the Worker, and so does "/", which
+# Profile and shared-list pages and /get go to the Worker, and so does "/", which
 # redirects to the app's page on moonwiselabs.com; everything else is a static file.
-run_worker_first = ["/", "/index.html", "/u/*", "/l/*", "/.well-known/*"]
+run_worker_first = ["/", "/index.html", "/get", "/get/", "/u/*", "/l/*", "/.well-known/*"]
 
 [vars]
 API_BASE = "https://watch-guru-api.fly.dev"
-PLAY_URL = "https://play.google.com/store/apps/details?id=dev.huelin.watchguru"
-# Empty until the App Store listing is live; the button is hidden while empty.
+# Where /get sends a phone (#428). Each stays empty until that listing is
+# public; until then /get goes to the app's page on moonwiselabs.com.
+# Play, once production access is through:
+# "https://play.google.com/store/apps/details?id=dev.huelin.watchguru"
+PLAY_URL = ""
+# "https://apps.apple.com/app/id<number>"; also turns on Safari's app banner.
 APP_STORE_URL = ""
+# The number after pt= in a campaign link from App Store Connect (Analytics,
+# Campaigns). Without it Apple does not show which link brought an install.
+APP_STORE_PROVIDER = ""
 # SHA-256 fingerprints of the Android signing keys, comma-separated: Play's
 # app signing key (Play Console → Test and release → App integrity), then the
 # upload key. /.well-known/assetlinks.json is served only once this is set,
@@ -30,3 +37,9 @@ APP_STORE_URL = ""
 ANDROID_CERT_SHA256 = ""
 # Secret, set once with `npx wrangler secret put WEB_KEY`: the same value as
 # the backend's WATCH_GURU_WEB_KEY.
+
+# Counts of /get by where the link stood (src/get.js). Cloudflare makes the
+# dataset with the first write; how to read it is in README.md.
+[[analytics_engine_datasets]]
+binding = "GETS"
+dataset = "watchguru_get"

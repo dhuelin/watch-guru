@@ -131,6 +131,12 @@ account.
 **Ordinary server logs.** Requests to the API are logged with their time, path
 and outcome, for diagnosing faults and detecting abuse.
 
+**Our website.** When somebody follows a link to get the app, the website
+counts it: where the link stood (a shared card, a profile page, a list), the
+kind of phone and the country. It sets no cookie, and stores no IP address and
+nothing that could recognise a visitor. Cloudflare, which runs the website,
+keeps these counts for three months.
+
 ## Advertising
 
 Watch Guru is free, and a small banner from **Google AdMob** along the bottom
