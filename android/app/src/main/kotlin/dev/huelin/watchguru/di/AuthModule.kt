@@ -22,6 +22,7 @@ import dev.huelin.watchguru.data.offline.AndroidFileStore
 import dev.huelin.watchguru.data.offline.FileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.SnapshotCache
+import dev.huelin.watchguru.data.review.ReviewPrompt
 import dev.huelin.watchguru.widget.widgetDependencies
 import kotlinx.serialization.json.Json
 import javax.inject.Singleton
@@ -101,9 +102,13 @@ object AuthModule {
         // Looked up at each write rather than injected: the widgets read
         // through the repository being built here.
         val redrawWidgets = { context.widgetDependencies().widgets().refreshSoon() }
+        val reviewPrompt = ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME)
         return OfflineRepository(
             network, cache, queue,
-            onUsage = analytics::log,
+            onUsage = { event ->
+                analytics.log(event)
+                if (event.isViewing) reviewPrompt.record()
+            },
             onSynced = { outcome ->
                 // What waited has reached the server, or never will: either
                 // way Up Next, the Library and the widget no longer show what

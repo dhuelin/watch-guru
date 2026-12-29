@@ -112,6 +112,10 @@ final class TitleDetailModel {
         }
     }
 
+    /// Set anew each time this film is rated 4 stars or more, and nil after
+    /// any other rating: a moment to ask for a rating of the app (#430).
+    private(set) var filmRatedHigh: UUID?
+
     init(client: WatchGuruClient, offline: OfflineClient, titleId: Int64) {
         self.client = client
         self.offline = offline
@@ -829,7 +833,18 @@ final class TitleDetailModel {
     ///
     /// - Parameter rating: 1 to 10, or nil to remove the rating.
     func setRating(itemId: Int64, rating: Int?) async {
-        await updateEntry(itemId: itemId, Self.ratingUpdate(rating), showing: .rating(rating))
+        filmRatedHigh = nil
+        await updateEntry(itemId: itemId, Self.ratingUpdate(rating), showing: .rating(rating)) { [self] _ in
+            if state.value?.titleType == .movie, let rating, rating >= ReviewPrompt.happyRating {
+                filmRatedHigh = UUID()
+            }
+        }
+    }
+
+    /// Asked, or left it: one rating is one moment, also when the screen
+    /// comes back. - Parameter moment: not one that has begun since.
+    func filmRatedHighSeen(_ moment: UUID) {
+        if filmRatedHigh == moment { filmRatedHigh = nil }
     }
 
     /// Nil becomes `clearRating` rather than a nil rating: the generated client

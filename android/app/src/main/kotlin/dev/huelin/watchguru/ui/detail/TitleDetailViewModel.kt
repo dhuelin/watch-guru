@@ -23,6 +23,7 @@ import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.offline.PendingMutation
+import dev.huelin.watchguru.data.review.ReviewPrompt
 import dev.huelin.watchguru.data.valueOrNull
 import dev.huelin.watchguru.ui.components.Refused
 import dev.huelin.watchguru.ui.components.UiState
@@ -91,6 +92,13 @@ class TitleDetailViewModel @Inject constructor(
     val notifyNewEpisodes: StateFlow<Boolean?> = _notifyNewEpisodes.asStateFlow()
 
     /** What happened to the last film viewing logged here, if any. */
+    /**
+     * New each time this film is rated 4 stars or more, and null after any
+     * other rating: a moment to ask for a rating of the app (#430).
+     */
+    private val _filmRatedHigh = MutableStateFlow<Any?>(null)
+    val filmRatedHigh: StateFlow<Any?> = _filmRatedHigh.asStateFlow()
+
     private val _filmLog = MutableStateFlow<FilmLog?>(null)
     val filmLog: StateFlow<FilmLog?> = _filmLog.asStateFlow()
 
@@ -790,7 +798,11 @@ class TitleDetailViewModel @Inject constructor(
      * @param rating 1 to 10, or null to remove the rating
      */
     fun setRating(itemId: Long, rating: Int?) {
-        updateEntry(itemId, ratingUpdate(rating), TitleChange.Rating(rating))
+        _filmRatedHigh.value = null
+        updateEntry(itemId, ratingUpdate(rating), TitleChange.Rating(rating)) {
+            val film = _title.value.contentOrNull()?.titleType == TitleResponse.TitleType.MOVIE
+            if (film && rating != null && rating >= ReviewPrompt.HAPPY_RATING) _filmRatedHigh.value = Any()
+        }
     }
 
     fun removeFromLibrary(itemId: Long) {
@@ -823,6 +835,16 @@ class TitleDetailViewModel @Inject constructor(
             }
             if (written !is OfflineRepository.Written.Failed) then(asked)
         }
+    }
+
+    /**
+     * Asked, or left it: one rating is one moment, also when the screen comes
+     * back.
+     *
+     * @param moment not one that has begun since
+     */
+    fun filmRatedHighSeen(moment: Any) {
+        _filmRatedHigh.compareAndSet(moment, null)
     }
 
     /** Dismisses the confirmation, so it does not outlive the moment. */

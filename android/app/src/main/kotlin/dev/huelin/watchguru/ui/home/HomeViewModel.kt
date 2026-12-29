@@ -182,7 +182,12 @@ class HomeViewModel @Inject constructor(
             val written = repository.markEpisodeWatched(entry.nextEpisodeId, entry.titleId, source) { eventId = it }
             when (written) {
                 OfflineRepository.Written.Sent -> {
-                    eventId?.let { _lastMarked.value = Marked(it, entry.nextEpisodeCode, entry.primaryTitle) }
+                    eventId?.let {
+                        _lastMarked.value = Marked(
+                            it, entry.nextEpisodeCode, entry.primaryTitle,
+                            finished = entry.watchedEpisodes + 1 == entry.airedEpisodes,
+                        )
+                    }
                     refresh()
                     awaitRefresh()
                     // Still there only if the reload failed: a card that was
@@ -272,5 +277,11 @@ class HomeViewModel @Inject constructor(
     }
 
     /** One mark that may still be undone. */
-    data class Marked(val eventId: Long, val episodeCode: String, val title: String)
+    data class Marked(
+        val eventId: Long,
+        val episodeCode: String,
+        val title: String,
+        /** The last episode there is of the series: a moment to ask for a rating of the app (#430). */
+        val finished: Boolean = false,
+    )
 }

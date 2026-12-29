@@ -68,6 +68,8 @@ actor OfflineClient {
     private var recent = RecentMarks()
     /// How long a change waits for an answer; see ``patient(_:)``.
     private let patience: Duration
+    /// Told of each viewing the user recorded, sent or queued (#430).
+    private let onViewing: @Sendable () -> Void
 
     init(
         client: WatchGuruClient,
@@ -76,7 +78,8 @@ actor OfflineClient {
         feed: WidgetFeedStore = WidgetFeedStore(),
         comingUpFeed: ComingUpFeedStore = ComingUpFeedStore(),
         artwork: WidgetArtwork = WidgetArtwork(),
-        patience: Duration = OfflineClient.patience
+        patience: Duration = OfflineClient.patience,
+        onViewing: @escaping @Sendable () -> Void = {}
     ) {
         self.client = client
         self.cache = cache
@@ -85,6 +88,7 @@ actor OfflineClient {
         self.comingUpFeed = comingUpFeed
         self.artwork = artwork
         self.patience = patience
+        self.onViewing = onViewing
     }
 
     // MARK: - Reads
@@ -275,7 +279,7 @@ actor OfflineClient {
         case .sent, .queued: advanceWidget(past: episodeId)
         case .failed: break
         }
-        return counted(written, .episodeWatched(source))
+        return viewing(written, .episodeWatched(source))
     }
 
     /// Logs a film, on the date the user says they watched it.
@@ -293,7 +297,7 @@ actor OfflineClient {
         } queueing: { id in
             .logFilmWatched(id: id, titleId: titleId, watchedAt: watchedAt, clientRef: clientRef)
         }
-        return counted(written, .filmWatched)
+        return viewing(written, .filmWatched)
     }
 
     /// Unticks episodes for an undo (#224).
@@ -413,7 +417,7 @@ actor OfflineClient {
             .markWatchedUpTo(id: id, episodeId: episodeId, titleId: titleId)
         }
         leaveOutOfWidget(titleId, after: written)
-        return counted(written, .episodesCaughtUp)
+        return viewing(written, .episodesCaughtUp)
     }
 
     func markSeasonWatched(titleId: Int64, seasonNumber: Int) async -> Written {
@@ -424,7 +428,7 @@ actor OfflineClient {
             .markSeasonWatched(id: id, titleId: titleId, seasonNumber: seasonNumber)
         }
         leaveOutOfWidget(titleId, after: written)
-        return counted(written, .seasonWatched)
+        return viewing(written, .seasonWatched)
     }
 
     /// - Parameter forceStatus: make the requested status win over an entry
@@ -481,6 +485,16 @@ actor OfflineClient {
         case .failed: break
         }
         return written
+    }
+
+    /// ``counted(_:_:)`` for something watched, which also counts towards
+    /// "has used the app for a while" (`ReviewPrompt`).
+    private func viewing(_ written: Written, _ event: UsageAnalytics.Event) -> Written {
+        switch written {
+        case .sent, .queued: onViewing()
+        case .failed: break
+        }
+        return counted(written, event)
     }
 
     /// Changes what the user has recorded about a title they added.

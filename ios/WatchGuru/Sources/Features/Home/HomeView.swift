@@ -1,3 +1,4 @@
+import StoreKit
 import SwiftUI
 import WatchGuruAPI
 
@@ -29,6 +30,9 @@ struct HomeView: View {
     @State private var linked: Int64?
     /// The history import, opened from an empty Up Next (#416).
     @State private var bringingHistory = false
+    @Environment(\.requestReview) private var requestReview
+    /// Whether Home is the tab in front.
+    @State private var inFront = false
     /// How often an open Up Next re-reads itself, to pick up syncs.
     private static let quietRefreshInterval = Duration.seconds(120)
 
@@ -140,6 +144,14 @@ struct HomeView: View {
         .onChange(of: section) {
             chosen = nil
             linked = nil
+        }
+        .onAppear { inFront = true }
+        .onDisappear { inFront = false }
+        // The end of a series, with its Undo gone (#430). Only over the list
+        // itself: elsewhere the user is in the middle of something.
+        .onChange(of: model?.seriesFinished) { _, count in
+            guard let count, count > 0, inFront, scenePhase == .active else { return }
+            if ReviewPrompt().shouldAsk() { requestReview() }
         }
         // The Coming up widget's header (#281).
         .onChange(of: DeepLinks.shared.pendingComingUp, initial: true) { _, pending in

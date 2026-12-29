@@ -22,6 +22,10 @@ final class HomeModel {
     /// once dismissed, or when nothing was watched.
     private(set) var wrap: MonthlyWrapResponse?
 
+    /// How often a series was watched to its last aired episode from here and
+    /// left so: a moment to ask for a rating of the app (#430).
+    private(set) var seriesFinished = 0
+
     private let client: WatchGuruClient
     private let offline: OfflineClient
     /// Called after a mark the server accepted, so other screens can catch up.
@@ -173,7 +177,11 @@ final class HomeModel {
         // Queued counts too: the mark will reach the server, and the undo
         // flushes the queue first so the unmark lands after it.
         let offline = offline
-        undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle)) {
+        // Not while it waits for a connection, where nothing could be shown.
+        let finished = written == .sent && entry.watchedEpisodes + 1 == entry.airedEpisodes
+        undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle), kept: { [weak self] in
+            if finished { self?.seriesFinished += 1 }
+        }) {
             await offline.unmark([episodeId])
         }
         if written == .sent {

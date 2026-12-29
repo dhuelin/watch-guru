@@ -1,6 +1,8 @@
 package dev.huelin.watchguru.ui.detail
 
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
+import dev.huelin.watchguru.ui.components.reviewPrompt
+import dev.huelin.watchguru.ui.components.showRatingDialog
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -44,14 +46,12 @@ import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -82,13 +82,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.google.android.play.core.review.ReviewManagerFactory
-import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.data.EpisodePlace
-import dev.huelin.watchguru.data.review.ReviewPrompt
-import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.share.ShareCard
 import dev.huelin.watchguru.ui.share.rememberShareCardSharer
 import java.time.format.DateTimeFormatter
@@ -133,28 +129,12 @@ fun LogSheet(
     val context = LocalContext.current
     // Done slides the sheet away as a swipe would, then clears it, and at a
     // happy moment asks for a Play rating once it has gone (#255).
-    // Every logged viewing counts towards "used it for a while", also the
-    // ones closed with Next in the middle of a binge. Saved, so turning the
-    // phone doesn't count the same viewing twice.
-    var recordedEpisode by rememberSaveable { mutableStateOf<Long?>(null) }
-    LaunchedEffect(logged.episodeId) {
-        if (recordedEpisode != logged.episodeId) {
-            recordedEpisode = logged.episodeId
-            ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME).record()
-        }
-    }
     val close: () -> Unit = {
-        val ask = ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME)
+        val ask = reviewPrompt(context)
             .shouldAsk(rating = logged.review.rating, streak = logged.streak?.current)
         scope.launch { sheetState.hide() }.invokeOnCompletion {
             onDismiss()
-            if (ask) {
-                val activity = context.findActivity()
-                val manager = ReviewManagerFactory.create(activity)
-                manager.requestReviewFlow().addOnSuccessListener { info ->
-                    manager.launchReviewFlow(activity, info)
-                }
-            }
+            if (ask) showRatingDialog(context)
         }
     }
 

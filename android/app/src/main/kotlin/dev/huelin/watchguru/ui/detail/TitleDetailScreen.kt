@@ -76,6 +76,8 @@ import dev.huelin.watchguru.ui.components.TitleDetailSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.confirm
 import dev.huelin.watchguru.ui.components.rememberGestureTip
+import dev.huelin.watchguru.ui.components.reviewPrompt
+import dev.huelin.watchguru.ui.components.showRatingDialog
 import dev.huelin.watchguru.ui.lists.AddToListAction
 import dev.huelin.watchguru.ui.social.RecommendAction
 import dev.huelin.watchguru.ui.social.FriendsWatched
@@ -89,6 +91,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import dev.huelin.watchguru.data.UsageEvent
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -117,6 +122,21 @@ fun TitleDetailScreen(
         UsageEvent.Tip.EPISODES,
         ready = seasons?.seasons.orEmpty().any { season -> season.episodes.any { it.aired } },
     )
+
+    // A film rated high (#430). A moment later, so that somebody still choosing
+    // between the stars is not interrupted; leaving the screen or another
+    // rating calls it off.
+    val filmRatedHigh by viewModel.filmRatedHigh.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    LaunchedEffect(filmRatedHigh) {
+        val moment = filmRatedHigh ?: return@LaunchedEffect
+        try {
+            delay(2.seconds)
+        } finally {
+            viewModel.filmRatedHighSeen(moment)
+        }
+        if (reviewPrompt(context).shouldAsk()) showRatingDialog(context)
+    }
 
     val catchUpOffer by viewModel.catchUpOffer.collectAsStateWithLifecycle()
     // By id, so the sheet reads the current state from the list and a mark
