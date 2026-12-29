@@ -28,6 +28,19 @@ class TraktPropertiesTest {
     }
 
     @Test
+    @DisplayName("a client id alone is enough: Trakt issues new applications no secret (#556)")
+    void configuredWithoutASecret() {
+        TraktProperties properties = bound(Map.of("watch-guru.trakt.client-id", "id"));
+
+        assertThat(properties.isConfigured()).isTrue();
+        assertThat(properties.hasClientSecret()).isFalse();
+        assertThat(bound(Map.of("watch-guru.trakt.client-id", "id", "watch-guru.trakt.client-secret", "s"))
+                .hasClientSecret()).isTrue();
+        assertThat(bound(Map.of("watch-guru.trakt.client-id", " ", "watch-guru.trakt.client-secret", "s"))
+                .isConfigured()).isFalse();
+    }
+
+    @Test
     @DisplayName("nothing set means Trakt's two hosts of today")
     void defaults() {
         TraktProperties properties = bound(Map.of("watch-guru.trakt.client-id", "id"));

@@ -10,11 +10,13 @@ import java.time.Duration;
 /**
  * Connecting Trakt (#39).
  *
- * <p>Off unless a client id and secret are configured. Trakt applications are
- * free but have to be registered by a person, and an "enabled" flag without
+ * <p>Off unless a client id is configured. Trakt applications are free but
+ * have to be registered by a person, and an "enabled" flag without
  * credentials would offer a Connect button that fails after the user has
  * already authorised -- the worst place to discover a deployment is not
- * configured.
+ * configured. Trakt signs users in with PKCE and issues new applications no
+ * client secret (#556), so the client id is all it takes; a secret is sent
+ * only when one is set.
  *
  * <p>Trakt serves sign-in and data from two hosts (#489): every OAuth route
  * (the page the user approves on, the token exchange and renewal, the revoke)
@@ -26,9 +28,9 @@ import java.time.Duration;
  * whatever the data host is, with no error anywhere.
  *
  * @param clientId     from the Trakt application registration
- * @param clientSecret likewise. Never leaves this service: the apps do not see
- *                     it, which is why the OAuth code is exchanged here rather
- *                     than on the phone
+ * @param clientSecret optional: Trakt issues one only when it is asked for in
+ *                     the Production access request. Sent with the token
+ *                     calls when set; never leaves this service
  * @param baseUrl      where the data calls go (history, watchlist)
  * @param authBaseUrl  where the token calls go: {@code /oauth/token} and
  *                     {@code /oauth/revoke} are appended to it
@@ -125,7 +127,11 @@ public record TraktProperties(
 
     /** Whether this deployment has been given a Trakt application to act as. */
     public boolean isConfigured() {
-        return clientId != null && !clientId.isBlank()
-                && clientSecret != null && !clientSecret.isBlank();
+        return clientId != null && !clientId.isBlank();
+    }
+
+    /** Whether a client secret was set, to send along with the token calls. */
+    public boolean hasClientSecret() {
+        return clientSecret != null && !clientSecret.isBlank();
     }
 }

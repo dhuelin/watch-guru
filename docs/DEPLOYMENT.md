@@ -120,6 +120,15 @@ half of the tables have no entity, so a clean start proves little). So:
   transaction. If it fails, drop the half-built index and delete its row
   (`DELETE FROM flyway_schema_history WHERE NOT success;`), or the next deploy
   is refused.
+- **Every migration has a version of its own, above everything on dev.** Two
+  pull requests that each add the next number are both green on their own and
+  break dev together (#553, #560). Backend CI runs
+  `python3 tools/check-migrations.py`. Right before merging a pull request
+  that adds a migration, re-run its *Migration versions* job (its checkout
+  fetches the current dev), or on its branch run
+  `git fetch origin dev && python3 tools/check-migrations.py --base origin/dev`:
+  the check that ran when the pull request was pushed knows nothing of what
+  merged after it.
 
 ### Going back
 
@@ -307,7 +316,7 @@ leave it empty.
 | `WATCH_GURU_IMDB_ENABLED` | Off by default, for licensing reasons — see the roadmap. |
 | `WATCH_GURU_NOTIFICATIONS_ENABLED` | On by default, but nothing is delivered — see below. |
 | `WATCH_GURU_PUSH_PROVIDER` | `log` is the only value that exists today. |
-| `WATCH_GURU_TRAKT_CLIENT_ID` / `_SECRET` | A free Trakt application ([My Apps](https://developer.trakt.tv/apps)), whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`. Without both, connecting Trakt is refused up front rather than after the user has approved — see [`TRAKT.md`](TRAKT.md). The application needs a GitHub account linked to it under My Apps, or Trakt unapproves it. |
+| `WATCH_GURU_TRAKT_CLIENT_ID` / `_SECRET` | A free Trakt application ([My Apps](https://developer.trakt.tv/apps)), whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`. The client id is required: without it, connecting Trakt is refused up front rather than after the user has approved — see [`TRAKT.md`](TRAKT.md). The secret is optional (sign-in uses PKCE, #556; Trakt issues new applications no secret) and is sent only when set. The application needs a GitHub account linked to it under My Apps, or Trakt unapproves it. Production access brings a new client id. |
 | `WATCH_GURU_TRAKT_AUTHORIZE_URL` / `_AUTH_BASE_URL` / `_BASE_URL` | Optional. Trakt's sign-in page (default `https://auth.trakt.tv/oauth/authorize`), the host of its token calls (default `https://auth.trakt.tv`) and the host of its data calls (default `https://api.trakt.tv`). Set one only when Trakt moves it; see [`TRAKT.md`](TRAKT.md#what-trakt-asks-of-the-application). An empty value counts as not set; anything that is not an http(s) address stops the start-up. The sign-in page has to stay on `trakt.tv` or a host under it: the released apps open nothing else. |
 | `WATCH_GURU_APPLE_TEAM_ID` / `_KEY_ID` / `_PRIVATE_KEY` | A Sign in with Apple key, all three or none: with it, deleting an account also ends its Sign in with Apple, which Apple requires. Without it, or with a value that cannot be used (an ERROR in the log at start-up), everything else works. Needs `WATCH_GURU_CREDENTIALS_SECRET` too. Setup in [The Sign in with Apple key, once](#the-sign-in-with-apple-key-once). |
 | `WATCH_GURU_CREDENTIALS_SECRET` | Base64 of at least 32 random bytes (`openssl rand -base64 32`): the AES-GCM key that seals third-party access tokens. No generated fallback, for the same reason as the session secret — a key invented at boot would lose every connection on the next restart, and every user would have to reconnect without being told why. Needed for Trakt and for signing in with Plex; without it both are refused up front. To rotate it, see [`TRAKT.md`](TRAKT.md#rotating-the-key). |

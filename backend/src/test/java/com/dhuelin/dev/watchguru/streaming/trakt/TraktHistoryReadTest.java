@@ -93,7 +93,6 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @TestPropertySource(properties = {
         "watch-guru.credentials.secret=c2l4dGVlbmJ5dGVzc2l4dGVlbmJ5dGVzc2l4dGVlbmI=",
         "watch-guru.trakt.client-id=test-client",
-        "watch-guru.trakt.client-secret=test-secret",
         "watch-guru.public-base-url=https://api.watch-guru.test",
         "watch-guru.trakt.max-pages=2",
         "watch-guru.trakt.max-rounds=50",
@@ -185,7 +184,7 @@ class TraktHistoryReadTest {
         pageCountSaid = pages -> pages;
         repeatsPastTheEnd = false;
         beforeAnswer = call -> { };
-        when(trakt.exchange(eq("the-code"), any()))
+        when(trakt.exchange(eq("the-code"), any(), any()))
                 .thenReturn(new TraktResponses.Token("access-token-1", "refresh-token-1",
                         Duration.ofDays(90).toSeconds(), 0L, "public", "Bearer"));
         when(trakt.history(any(), any(), any(), anyInt())).thenAnswer(invocation -> {
@@ -1111,7 +1110,7 @@ class TraktHistoryReadTest {
 
     /** A second authorisation of the same person, with a token of its own. */
     private void connectAgain() {
-        when(trakt.exchange(eq("the-code-2"), any()))
+        when(trakt.exchange(eq("the-code-2"), any(), any()))
                 .thenReturn(new TraktResponses.Token("access-token-2", "refresh-token-2",
                         Duration.ofDays(90).toSeconds(), 0L, "public", "Bearer"));
         String state = states.issue(user.getId(), "trakt", Duration.ofMinutes(10));

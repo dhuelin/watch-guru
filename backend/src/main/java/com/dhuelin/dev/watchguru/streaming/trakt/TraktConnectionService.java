@@ -27,10 +27,12 @@ import java.util.Optional;
 /**
  * Authorising Trakt, and keeping that authorisation usable.
  *
- * <p>The OAuth exchange happens here and not on the phone, which is the whole
- * reason for the round trip through this service: the client secret is part of
- * the exchange, and a secret shipped inside two app binaries is not a secret.
- * The apps only ever see a URL to open and, later, whether it worked.
+ * <p>The OAuth exchange happens here and not on the phone. Trakt signs users in
+ * with PKCE (#556): the code verifier is made and kept here, and only its
+ * challenge goes on the authorisation, so a code caught on its way through the
+ * browser or the app's URL scheme cannot be exchanged by whoever caught it.
+ * The tokens never reach the apps either: they only ever see a URL to open
+ * and, later, whether it worked.
  */
 @Service
 public class TraktConnectionService {
@@ -106,12 +108,15 @@ public class TraktConnectionService {
                             + "connected here.");
         }
 
-        String state = oauthStates.issue(user.getId(), TRAKT_SLUG, properties.stateTtl());
+        String verifier = OAuthStateService.newCodeVerifier();
+        String state = oauthStates.issue(user.getId(), TRAKT_SLUG, properties.stateTtl(), verifier);
         return UriComponentsBuilder.fromUriString(properties.authorizeUrl())
                 .queryParam("response_type", "code")
                 .queryParam("client_id", properties.clientId())
                 .queryParam("redirect_uri", redirectUri(requestBaseUrl))
                 .queryParam("state", state)
+                .queryParam("code_challenge", OAuthStateService.codeChallenge(verifier))
+                .queryParam("code_challenge_method", "S256")
                 .build()
                 .toUriString();
     }
@@ -150,9 +155,10 @@ public class TraktConnectionService {
     // leave it redeemable: the "spent either way" above depends on it.
     @Transactional(noRollbackFor = NotAvailableException.class)
     public LinkedStreamingAccount complete(AppUser caller, String state, String code, String requestBaseUrl) {
-        Long userId = oauthStates.redeem(state, TRAKT_SLUG)
+        OAuthStateService.Redeemed flow = oauthStates.redeemFlow(state, TRAKT_SLUG)
                 .orElseThrow(() -> new NotAvailableException(
                         "That authorisation link is not valid any more. Start again from the app."));
+        Long userId = flow.userId();
         if (!userId.equals(caller.getId())) {
             log.warn("A Trakt authorisation started by user {} was presented by user {}",
                     userId, caller.getId());
@@ -165,7 +171,7 @@ public class TraktConnectionService {
         StreamingService service = services.findBySlug(TRAKT_SLUG)
                 .orElseThrow(() -> NotFoundException.of("StreamingService", TRAKT_SLUG));
 
-        TraktResponses.Token token = trakt.exchange(code, redirectUri(requestBaseUrl));
+        TraktResponses.Token token = trakt.exchange(code, redirectUri(requestBaseUrl), flow.codeVerifier());
         TraktTokens tokens = TraktTokens.from(token, clock.instant());
 
         LinkedStreamingAccount account = accounts
