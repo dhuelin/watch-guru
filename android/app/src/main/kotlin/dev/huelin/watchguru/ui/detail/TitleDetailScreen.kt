@@ -13,6 +13,7 @@ import androidx.compose.material.icons.outlined.NotificationsNone
 import androidx.compose.material3.FilledTonalIconToggleButton
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
@@ -68,6 +69,8 @@ import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.TitleDetailSkeleton
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.confirm
+import dev.huelin.watchguru.ui.components.refuse
 import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.lists.AddToListAction
 import dev.huelin.watchguru.ui.social.RecommendAction
@@ -96,6 +99,8 @@ fun TitleDetailScreen(
     val cast by viewModel.cast.collectAsStateWithLifecycle()
     val progress by viewModel.progress.collectAsStateWithLifecycle()
     val marking by viewModel.marking.collectAsStateWithLifecycle()
+    val adding by viewModel.adding.collectAsStateWithLifecycle()
+    val refused by viewModel.refused.collectAsStateWithLifecycle()
     val seasons by viewModel.seasons.collectAsStateWithLifecycle()
     val selectedSeason by viewModel.selectedSeason.collectAsStateWithLifecycle()
     val filmLog by viewModel.filmLog.collectAsStateWithLifecycle()
@@ -139,6 +144,35 @@ fun TitleDetailScreen(
         }
     }
 
+    // Refused by the server: the screen has gone back to what it was, and
+    // that needs saying (#414), before whatever else the snackbar was asking.
+    val haptics = LocalHapticFeedback.current
+    val refusedMessage = refused?.let {
+        val episode = it.episode
+        if (episode == null) {
+            stringResource(R.string.change_refused)
+        } else {
+            stringResource(R.string.change_refused_episode, EpisodePlace.short(episode, LocalResources.current))
+        }
+    }
+    val retryLabel = stringResource(R.string.action_retry)
+    LaunchedEffect(refused) {
+        val told = refused ?: return@LaunchedEffect
+        try {
+            haptics.refuse()
+            snackbar.currentSnackbarData?.dismiss()
+            val result = snackbar.showSnackbar(
+                message = refusedMessage.orEmpty(),
+                actionLabel = retryLabel,
+                withDismissAction = true,
+                duration = SnackbarDuration.Long,
+            )
+            if (result == SnackbarResult.ActionPerformed) told.retry()
+        } finally {
+            viewModel.refusalShown(told)
+        }
+    }
+
     Scaffold(
         snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
@@ -172,6 +206,7 @@ fun TitleDetailScreen(
                 title = state.value,
                 progress = progress,
                 marking = marking,
+                adding = adding,
                 seasons = seasons,
                 selectedSeason = selectedSeason,
                 filmLog = filmLog,
@@ -232,7 +267,6 @@ fun TitleDetailScreen(
             episode = openEpisode,
             seriesTitle = openTitle.primaryTitle,
             posterUrl = openTitle.posterUrl,
-            marking = marking,
             onToggleWatched = { viewModel.toggleEpisode(openEpisode.id, openEpisode.watched, offerCatchUp = false) },
             onDismiss = { openEpisodeId = null },
         )
@@ -256,6 +290,7 @@ private fun TitleDetailContent(
     title: TitleResponse,
     progress: TitleProgress?,
     marking: Boolean,
+    adding: TitleDetailViewModel.Adding,
     seasons: SeasonsResponse?,
     selectedSeason: Int?,
     filmLog: TitleDetailViewModel.FilmLog?,
@@ -293,7 +328,7 @@ private fun TitleDetailContent(
             val libraryEntry: @Composable (Modifier) -> Unit = { entryModifier ->
                 LibraryEntrySection(
                     title = title,
-                    busy = marking,
+                    adding = adding,
                     onAdd = onAddToLibrary,
                     onStatus = onStatus,
                     onRating = onRating,
@@ -414,7 +449,6 @@ private fun TitleDetailContent(
                     selected = selectedSeason,
                     nextEpisodeId = progress?.nextEpisodeId,
                     fallbackStillUrl = title.backdropUrl ?: title.posterUrl,
-                    marking = marking,
                     onSelect = onSelectSeason,
                     onToggleEpisode = onToggleEpisode,
                     onMarkUpTo = onMarkUpTo,
@@ -548,6 +582,7 @@ private fun EpisodeProgress(
     onNotifying: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val haptics = LocalHapticFeedback.current
     // Hoisted: the semantics lambda below is not composable, so the label
     // it needs has to be resolved out here.
     val progressLabel = pluralStringResource(
@@ -565,7 +600,10 @@ private fun EpisodeProgress(
             val nextCode = progress.nextEpisodeCode
             if (nextCode != null) {
                 Button(
-                    onClick = onMarkNext,
+                    onClick = {
+                        haptics.confirm()
+                        onMarkNext()
+                    },
                     enabled = !marking,
                     shape = RoundedCornerShape(16.dp),
                     modifier = Modifier

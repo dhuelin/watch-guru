@@ -65,7 +65,14 @@ class HomeViewModel @Inject constructor(
     private val _upNext = MutableStateFlow<UiState<List<UpNextResponse>>>(UiState.Loading)
     val upNext: StateFlow<UiState<List<UpNextResponse>>> = _upNext.asStateFlow()
 
-    /** Title ids with a mark in flight, so one card can be busy without the rest. */
+    /**
+     * The episodes being marked, so one card can be busy without the rest.
+     *
+     * By episode, not by series: the moment the reload brings the next one,
+     * the card is ready for it, and until then it is not (#414). A card that
+     * was live again on the episode just marked took a second tap for a
+     * rewatch.
+     */
     private val _marking = MutableStateFlow<Set<Long>>(emptySet())
     val marking: StateFlow<Set<Long>> = _marking.asStateFlow()
 
@@ -147,20 +154,25 @@ class HomeViewModel @Inject constructor(
      *
      * The whole point of this screen: record an episode without navigating
      * anywhere. Progress is re-read afterwards rather than guessed, because the
-     * server decides what "next" is and the card must not claim otherwise.
+     * server decides what "next" is and the card must not claim otherwise. The
+     * tick itself shows with the tap ([marking]) and stays until the next
+     * episode is there.
+     *
+     * @param source a button on Up Next, or a swipe on its row.
      */
-    /** @param source a button on Up Next, or a swipe on its row. */
     fun markWatched(entry: UpNextResponse, source: UsageEvent.EpisodeSource = UsageEvent.EpisodeSource.UP_NEXT) {
-        if (entry.titleId in _marking.value) return
+        val episode = entry.nextEpisodeId
+        if (episode in _marking.value) return
+        _marking.value = _marking.value + episode
 
         viewModelScope.launch {
-            _marking.value = _marking.value + entry.titleId
             var eventId: Long? = null
             val written = repository.markEpisodeWatched(entry.nextEpisodeId, entry.titleId, source) { eventId = it }
             when (written) {
                 OfflineRepository.Written.Sent -> {
                     eventId?.let { _lastMarked.value = Marked(it, entry.nextEpisodeCode, entry.primaryTitle) }
                     refresh()
+                    awaitRefresh()
                 }
                 // Queued counts as done from here: it is stored and it will be
                 // sent. The card goes (#412): one that stayed was tapped again
@@ -176,8 +188,16 @@ class HomeViewModel @Inject constructor(
                 }
                 is OfflineRepository.Written.Failed -> _failure.value = written.failure
             }
-            _marking.value = _marking.value - entry.titleId
+            _marking.value = _marking.value - episode
         }
+    }
+
+    /** Until no reload is under way, whichever one took over from another. */
+    private suspend fun awaitRefresh() {
+        do {
+            val current = loading
+            current?.join()
+        } while (current !== loading)
     }
 
     /**

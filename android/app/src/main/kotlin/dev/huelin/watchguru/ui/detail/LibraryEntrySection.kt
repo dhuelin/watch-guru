@@ -43,7 +43,7 @@ import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 @Composable
 fun LibraryEntrySection(
     title: TitleResponse,
-    busy: Boolean,
+    adding: TitleDetailViewModel.Adding,
     onAdd: () -> Unit,
     onStatus: (Long, UpdateWatchlistItem.Status) -> Unit,
     onRating: (Long, Int?) -> Unit,
@@ -57,6 +57,24 @@ fun LibraryEntrySection(
         )
 
         val entry = title.library
+        if (entry == null && adding != TitleDetailViewModel.Adding.NO) {
+            // Where it is going, before there is an entry to change (#413).
+            FilterChip(
+                selected = true,
+                onClick = {},
+                label = { Text(stringResource(R.string.status_watchlist)) },
+                modifier = Modifier.padding(top = 8.dp),
+            )
+            if (adding == TitleDetailViewModel.Adding.WAITING) {
+                Text(
+                    text = stringResource(R.string.log_queued),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+            }
+            return@Column
+        }
         if (entry == null) {
             Text(
                 text = stringResource(R.string.library_not_tracked),
@@ -64,7 +82,7 @@ fun LibraryEntrySection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 4.dp),
             )
-            Button(onClick = onAdd, enabled = !busy, modifier = Modifier.padding(top = 8.dp)) {
+            Button(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {
                 Text(stringResource(R.string.action_add_to_library))
             }
             return@Column
@@ -80,7 +98,6 @@ fun LibraryEntrySection(
                 FilterChip(
                     selected = entry.status.value == status.value,
                     onClick = { onStatus(entry.itemId, status) },
-                    enabled = !busy,
                     label = { Text(stringResource(status.label())) },
                     modifier = Modifier.padding(end = 8.dp),
                 )
@@ -89,14 +106,12 @@ fun LibraryEntrySection(
 
         RatingRow(
             entry = entry,
-            busy = busy,
             onRating = onRating,
             modifier = Modifier.padding(top = 12.dp),
         )
 
         TextButton(
             onClick = { onRemove(entry.itemId) },
-            enabled = !busy,
             modifier = Modifier.padding(top = 4.dp),
         ) {
             Text(stringResource(R.string.action_remove_from_library))
@@ -121,7 +136,6 @@ fun LibraryEntrySection(
 @Composable
 private fun RatingRow(
     entry: LibraryEntry,
-    busy: Boolean,
     onRating: (Long, Int?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -153,10 +167,7 @@ private fun RatingRow(
             )
             if (entry.rating != null) {
                 Spacer(Modifier.weight(1f))
-                TextButton(
-                    onClick = { onRating(entry.itemId, null) },
-                    enabled = !busy,
-                ) {
+                TextButton(onClick = { onRating(entry.itemId, null) }) {
                     Text(stringResource(R.string.action_clear_rating))
                 }
             }
@@ -180,7 +191,6 @@ private fun RatingRow(
             // point is a value the backend stores rather than something it
             // rounds behind the user's back.
             steps = 9,
-            enabled = !busy,
             modifier = Modifier.semantics {
                 contentDescription = ratingLabel
             },
