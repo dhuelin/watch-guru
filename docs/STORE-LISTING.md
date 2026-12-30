@@ -135,7 +135,8 @@ WAS DIE APP KANN
   Abgebrochen.
 • Bewerte, was du gesehen hast, und führe einen Verlauf, den du filtern,
   durchsuchen und bearbeiten kannst.
-• Statistiken und Strähnen: was du diesen Monat gesehen hast, deine längste Strähne, wie sich dein Sehverhalten verändert.
+• Statistiken und Tage in Folge: was du diesen Monat gesehen hast, dein
+  Rekord, wie sich dein Sehverhalten verändert.
 
 WO LÄUFT ES
 

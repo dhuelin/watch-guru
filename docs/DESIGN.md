@@ -378,10 +378,10 @@ contradicting itself.
 | Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
 | The whole series, from its long press on iOS (#415) | Mark all episodes watched | Alle Folgen als gesehen markieren | Marcar todos los episodios como vistos | Marquer tous les épisodes comme vus | Marcar todos os episódios como assistidos |
 | Take a finished season back (#415), after a question | Mark season unwatched | Staffel als ungesehen markieren | Marcar temporada como no vista | Marquer la saison comme non vue | Marcar temporada como não assistida |
-| Save for later | Add to watchlist | Auf die Merkliste | Añadir a pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
+| Save for later | Add to watchlist | Auf die Merkliste | Añadir a Pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
 | Up Next | Up Next | Als Nächstes | A continuación | À suivre | A seguir |
 | Place in a series (#289, #347): every screen and widget, read in full by VoiceOver and TalkBack ("season 2, episode 5"); a range in one season is S2 E1–E8 | S2 E5 | S2 F5 | T2 E5 | S2 É5 | T2 E5 |
-| Streak | Day streak | Strähne | Racha | Jours d'affilée (never "série", which is a TV series) | Sequência |
+| Streak | Day streak | Tage in Folge, the longest one Rekord (never "Strähne") | Racha | Jours d'affilée (never "série", which is a TV series) | Sequência |
 | Friends | Friends | Freunde | Amigos | Amis | Amigos |
 | Custom list (#256) | List | Liste | Lista | Liste | Lista |
 | Put on a list | Add to list | Zur Liste hinzufügen | Añadir a una lista | Ajouter à une liste | Adicionar a uma lista |

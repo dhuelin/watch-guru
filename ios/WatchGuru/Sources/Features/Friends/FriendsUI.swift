@@ -276,7 +276,9 @@ struct FollowButton: View {
             Button(action: action) { Text("Requested").frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)
         case .following:
-            Button(action: action) { Text("Following").frame(maxWidth: .infinity) }
+            // A key of its own: French has one word for the list of people
+            // and another for this state.
+            Button(action: action) { Text("Following (state)").frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)
         // No button rather than one that says or does the wrong thing (#438).
         case .unknownDefaultOpenApi:
