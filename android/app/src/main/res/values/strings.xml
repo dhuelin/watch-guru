@@ -103,6 +103,8 @@
         <item quantity="other">%1$d changes have not synced yet and will be lost.</item>
     </plurals>
     <string name="action_delete_account">Delete account</string>
+    <!-- Takes the place of "Delete account" while the server deletes it. -->
+    <string name="delete_account_running">Deleting your account…</string>
     <string name="action_cancel">Cancel</string>
     <string name="delete_account_title">Delete your account?</string>
     <string name="delete_account_message">This removes your library, progress and history permanently. It cannot be undone.</string>

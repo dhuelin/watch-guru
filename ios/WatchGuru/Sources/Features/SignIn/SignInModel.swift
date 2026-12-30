@@ -40,6 +40,10 @@ final class SignInModel {
     /// leaves the user signed in, so it cannot travel as `.failed`.
     var accountError: String?
 
+    /// While the server deletes the account, which takes seconds when Apple
+    /// or Trakt has to be told first (#548).
+    private(set) var isDeletingAccount = false
+
     /// Cleared local data belongs to whoever was signed in. Set by ``Session``.
     ///
     /// Not observed: a callback is wiring, not state, and nothing renders it.
@@ -339,6 +343,9 @@ final class SignInModel {
     /// Required by App Review for any app offering account creation, and the
     /// backend cascades the delete rather than setting a flag.
     func deleteAccount() async {
+        guard !isDeletingAccount else { return }
+        isDeletingAccount = true
+        defer { isDeletingAccount = false }
         do {
             try await client.deleteAccount()
             signOut()

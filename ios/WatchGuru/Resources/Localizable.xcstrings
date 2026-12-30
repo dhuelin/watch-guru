@@ -11899,6 +11899,42 @@
         }
       }
     },
+    "Deleting your account…" : {
+      "comment" : "Takes the place of \"Delete account\" while the server deletes it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting your account…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Konto wird gelöscht…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando tu cuenta…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression de votre compte…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagando sua conta…"
+          }
+        }
+      }
+    },
     "Description (optional)" : {
       "extractionState" : "manual",
       "localizations" : {

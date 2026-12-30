@@ -49,10 +49,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -111,6 +115,7 @@ fun SettingsScreen(
     val connections by viewModel.connections.collectAsStateWithLifecycle()
     val notificationsReachable by viewModel.notificationsReachable.collectAsStateWithLifecycle()
     val accountError by signIn.accountError.collectAsStateWithLifecycle()
+    val deletingAccount by signIn.deletingAccount.collectAsStateWithLifecycle()
     val regionError by viewModel.regionError.collectAsStateWithLifecycle()
     val savingRegion by viewModel.savingRegion.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
@@ -308,6 +313,9 @@ fun SettingsScreen(
                         // then has less to say.
                         if (unsynced > 0) sync.syncNow()
                     },
+                    // The end of the deletion signs out, and it must not be
+                    // whoever signs in next.
+                    enabled = !deletingAccount,
                     content = { Text(stringResource(R.string.action_sign_out)) },
                 )
                 ListItem(
@@ -319,11 +327,21 @@ fun SettingsScreen(
                             tint = MaterialTheme.colorScheme.error,
                         )
                     },
+                    trailingContent = if (deletingAccount) {
+                        { CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    } else {
+                        null
+                    },
                     onClick = { confirmingDelete = true },
+                    enabled = !deletingAccount,
                     content = {
+                        // One text that changes, so TalkBack says that it did.
                         Text(
-                            text = stringResource(R.string.action_delete_account),
-                            color = MaterialTheme.colorScheme.error,
+                            text = stringResource(
+                                if (deletingAccount) R.string.delete_account_running else R.string.action_delete_account,
+                            ),
+                            color = if (deletingAccount) Color.Unspecified else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     },
                 )

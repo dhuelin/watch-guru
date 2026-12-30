@@ -103,6 +103,8 @@
         <item quantity="other">%1$d modifications ne sont pas encore synchronisées et seront perdues.</item>
     </plurals>
     <string name="action_delete_account">Supprimer le compte</string>
+    <!-- Takes the place of "Delete account" while the server deletes it. -->
+    <string name="delete_account_running">Suppression de votre compte…</string>
     <string name="action_cancel">Annuler</string>
     <string name="delete_account_title">Supprimer votre compte ?</string>
     <string name="delete_account_message">Cela efface définitivement votre bibliothèque, votre progression et votre historique. Action irréversible.</string>

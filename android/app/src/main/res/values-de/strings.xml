@@ -103,6 +103,8 @@
         <item quantity="other">%1$d Änderungen sind noch nicht synchronisiert und gehen verloren.</item>
     </plurals>
     <string name="action_delete_account">Konto löschen</string>
+    <!-- Takes the place of "Delete account" while the server deletes it. -->
+    <string name="delete_account_running">Dein Konto wird gelöscht…</string>
     <string name="action_cancel">Abbrechen</string>
     <string name="delete_account_title">Konto löschen?</string>
     <string name="delete_account_message">Das entfernt deine Bibliothek, deinen Fortschritt und deinen Verlauf dauerhaft. Es kann nicht rückgängig gemacht werden.</string>
