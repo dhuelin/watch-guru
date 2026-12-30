@@ -19,6 +19,8 @@ struct FriendsView: View {
     @State private var editing = false
     /// The profile's web address, while the share sheet is up.
     @State private var sharing: ShareItem?
+    /// The invitation, while its share sheet is up.
+    @State private var inviting: ShareItem?
     @State private var confirmingLeave = false
     @State private var failure: String?
     /// A list opened from a control that cannot itself be a link: two counts
@@ -69,6 +71,7 @@ struct FriendsView: View {
         }
         .navigationTitle("Friends")
         .shareSheet($sharing, counting: .profile)
+        .shareSheet($inviting, counting: .invite)
         .toolbar { toolbar }
         // Every time the tab comes back into view: the screens it opens are
         // where counts and requests change.
@@ -117,6 +120,9 @@ struct FriendsView: View {
                             sharing = ShareItem(url: url)
                         }
                     }
+                    Button("Invite friends", systemImage: "person.badge.plus") {
+                        inviting = Invite.item(from: status.profile)
+                    }
                     Button("Blocked accounts") { openList = PeopleListDestination(kind: .blocked) }
                     if let url = URL(string: status.guidelinesUrl) {
                         Button("Community guidelines") { openURL(url) }
@@ -149,6 +155,7 @@ struct FriendsView: View {
             if !banned {
                 Button("Create your profile") { editing = true }
                     .prominentAction()
+                Button("Invite friends") { inviting = Invite.item(from: nil) }
             }
             if let url = URL(string: status.guidelinesUrl) {
                 Button("Community guidelines") { openURL(url) }
@@ -349,6 +356,7 @@ struct FriendsView: View {
                 if !own.shareWatching {
                     Button("Share what you watch") { editing = true }
                 }
+                Button("Invite friends") { inviting = Invite.item(from: own) }
             }
         }
     }

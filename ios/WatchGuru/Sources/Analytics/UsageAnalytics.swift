@@ -245,7 +245,7 @@ enum UsageAnalytics {
     /// `app` is kept for suggestions the app makes itself; none yet.
     enum RecommendationSource: String, Sendable { case friend, app }
 
-    enum ShareContent: String, Sendable { case title, profile, list }
+    enum ShareContent: String, Sendable { case title, profile, list, invite }
 
     /// The app language is the system's setting, so it is a user property.
     enum Setting: String, Sendable {

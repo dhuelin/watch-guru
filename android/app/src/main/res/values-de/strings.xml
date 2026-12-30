@@ -529,6 +529,12 @@
     <string name="social_web_profile_detail">Alle mit dem Link sehen eine Seite mit deinem Namen, Benutzernamen, deinen Top 4 und deinen Zahlen auf watchguru.moonwiselabs.com. Wenn dir alle folgen können und du teilst, was du schaust, zeigt die Seite auch das. Suchmaschinen können sie aufnehmen.</string>
     <string name="social_web_profile_unavailable">Nicht verfügbar mit „Nur ich“. Wähle oben, wer dir folgen kann.</string>
     <string name="social_share_profile">Profil teilen</string>
+    <!-- Button in Friends: opens the share sheet with a text and a link. -->
+    <string name="social_invite">Freunde einladen</string>
+    <!-- What an invited friend reads, from somebody without a Friends profile. The value is a link. -->
+    <string name="social_invite_text">Ich halte mit Watch Guru fest, was ich schaue: %1$s</string>
+    <!-- What an invited friend reads. The first value is the handle, the second a link. -->
+    <string name="social_invite_text_profile">Ich halte mit Watch Guru fest, was ich schaue. Folge mir dort, ich bin @%1$s: %2$s</string>
     <string name="social_feed_title">Von Leuten, denen du folgst</string>
     <string name="social_feed_empty">Noch nichts. Wenn Leute, denen du folgst, teilen, was sie schauen, erscheint es hier.</string>
     <string name="social_feed_open_title">Titel öffnen</string>

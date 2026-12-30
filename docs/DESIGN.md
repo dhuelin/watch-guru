@@ -415,6 +415,7 @@ retired; what differs on purpose is listed in it with the reason (#459).
 | Web profile (#258) | Show my profile on the web | Mein Profil im Web zeigen | Mostrar mi perfil en la web | Afficher mon profil sur le web | Mostrar meu perfil na web |
 | Share the web profile | Share profile | Profil teilen | Compartir perfil | Partager le profil | Compartilhar perfil |
 | Share a list by link (#295) | Share list | Liste teilen | Compartir lista | Partager la liste | Compartilhar lista |
+| Send somebody a link to join Friends (#467) | Invite friends | Freunde einladen | Invitar a amigos | Inviter des amis | Convidar amigos |
 | Take a list's link back | Stop sharing | Nicht mehr teilen | Dejar de compartir | Ne plus partager | Parar de compartilhar |
 | Japanese animation (#263): TMDB Animation genre, Japanese original language (Chinese and Korean animation deliberately not) | Anime | Anime | Anime | Anime | Anime |
 | Likes on what you watched (#186) | Likes | „Gefällt mir“-Angaben | Me gusta | J'aime | Curtidas |

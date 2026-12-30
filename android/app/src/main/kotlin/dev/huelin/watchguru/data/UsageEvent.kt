@@ -75,7 +75,7 @@ data class UsageEvent private constructor(val eventName: String, val params: Map
     /** `APP` is kept for suggestions the app makes itself; none yet. */
     enum class RecommendationSource(val value: String) { FRIEND("friend"), APP("app") }
 
-    enum class ShareContent(val value: String) { TITLE("title"), PROFILE("profile"), LIST("list") }
+    enum class ShareContent(val value: String) { TITLE("title"), PROFILE("profile"), LIST("list"), INVITE("invite") }
 
     /** The share cards (#257). */
     enum class CardType(val value: String) {
