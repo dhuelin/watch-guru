@@ -24046,7 +24046,7 @@
       }
     },
     "Privacy policy" : {
-      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323) / a link on the sign-in screen",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {

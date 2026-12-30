@@ -60,6 +60,12 @@ struct SignInView: View {
 
                     highlights
                         .padding(.top, 24)
+
+                    if dynamicTypeSize.isAccessibilitySize {
+                        smallPrint
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 24)
+                    }
                 }
                 .padding(.horizontal, 28)
                 .padding(.vertical, 24)
@@ -207,6 +213,19 @@ struct SignInView: View {
                     .padding(.top, 10)
             }
 
+            if !dynamicTypeSize.isAccessibilitySize { smallPrint }
+        }
+        .padding(.horizontal, 28)
+        .padding(.top, 12)
+        .padding(.bottom, 8)
+        .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
+    }
+
+    /// Under the buttons. At the largest text sizes at the end of what
+    /// scrolls instead: the sign-in block would not fit a small phone with it.
+    private var smallPrint: some View {
+        VStack(spacing: 0) {
             // Before there is an account, not only in Settings (#470).
             Link(destination: HelpSection.privacyPolicy) {
                 Text("Privacy policy")
@@ -215,18 +234,12 @@ struct SignInView: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .foregroundStyle(Color.textSecondary)
 
             Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                 .font(.caption2)
-                .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
         }
-        .padding(.horizontal, 28)
-        .padding(.top, 12)
-        .padding(.bottom, 8)
-        .frame(maxWidth: 520)
-        .frame(maxWidth: .infinity)
+        .foregroundStyle(Color.textSecondary)
     }
 
     /// Covers the button that was used while the session is being made.
