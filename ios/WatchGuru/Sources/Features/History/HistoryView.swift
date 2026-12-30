@@ -350,7 +350,10 @@ private struct EditEventView: View {
             }
 
             Section {
-                DatePicker("Watched on", selection: $date, displayedComponents: .date)
+                // Not past today (#611), or past the day it already has.
+                DatePicker(
+                    "Watched on", selection: $date, in: ...max(event.watchedAt, .now), displayedComponents: .date
+                )
             }
 
             if !choices.isEmpty {
@@ -369,7 +372,8 @@ private struct EditEventView: View {
                     // Only what changed is sent: nil leaves a field alone
                     // server-side, so an untouched service is not resent and
                     // cannot be got wrong on the way.
-                    onSave(movedDate, serviceId == event.streamingServiceId ? nil : serviceId)
+                    // Today at a time still to come is the future too.
+                    onSave(movedDate.map { min($0, .now) }, serviceId == event.streamingServiceId ? nil : serviceId)
                 }
                 .disabled(movedDate == nil && serviceId == event.streamingServiceId)
             }
