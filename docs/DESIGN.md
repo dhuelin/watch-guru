@@ -200,7 +200,8 @@ edge read as a settings page, however nicely they are carded.
 |---|---|---|
 | Up Next | "Continue watching": the 5 most recent series as 16:9 cards of the next episode's still (`StillView`, poster as fallback), swiped sideways, then "Your queue" as compact rows in one card; both say how many aired episodes are left, and tag an episode that aired within a week as "New" (`TagLabel`, #482); a full list (50 series) ends by saying that any others are in Library, with a button that opens it | The same: `Still`, a `LazyRow` of hero cards, then queue rows sharing one card |
 | Library, trending Search | A poster shelf at every width: 3 columns on a phone (2 at accessibility sizes), adaptive on iPad, a `ProgressStrip` along each poster's bottom edge | `LazyVerticalGrid` with 96dp minimum cells that grow with the text (two across on a phone with larger text), the same strip |
-| Filters | `FilterChip` row, always visible; no filter menu behind an icon | Material `FilterChip` row |
+| Filters | `FilterChip` row, always visible; no filter menu behind an icon | Material `FilterChip` row that stays above the list as it scrolls (Library, History) |
+| Search in a list of one's own | The system's search field (`.searchable`) | A search button in the top bar that puts the box in the title's place (`BarSearchField`); Back closes it |
 | Search results for a query | Rows (`CardRow`): year, type and rating tell two matches apart | `RowCard`s |
 | Profile | Initials avatar; rows with a coloured `SettingsLabel` icon tile | `InitialsAvatar`; `IconTile` in each `NavRow` |
 | Title screen header | `BackdropView`, 240pt, poster over its faded lower edge | `Backdrop` and `DetailHeader`, 240dp and the status bar: the artwork runs up under a clear bar (`TitleTopBar`) that turns solid on scroll and shows the name once the page's own has gone |

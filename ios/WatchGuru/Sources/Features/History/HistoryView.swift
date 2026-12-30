@@ -73,6 +73,8 @@ struct HistoryView: View {
                 // a scroll back to the top.
                 placement: .navigationBarDrawer(displayMode: .always),
                 prompt: "Search your history")
+            // Names of series and films are not words to correct.
+            .autocorrectionDisabled()
             .scrollDismissesKeyboard(.immediately)
             .onSubmit(of: .search) { Task { await model.search() } }
             // A moment after the last letter: each search is a request. The
@@ -235,6 +237,8 @@ struct HistoryView: View {
                     // What the chip is for, before what it says.
                     .accessibilityLabel("Dates")
                     .accessibilityValue(model.range.label)
+                    // Voice Control hears what the chip shows as well.
+                    .accessibilityInputLabels([Text(model.range.label), Text("Dates")])
                     if !model.services.isEmpty {
                         FilterChip(
                             title: serviceLabel(model), isSelected: model.serviceId != nil,
@@ -242,6 +246,7 @@ struct HistoryView: View {
                         ) { pickingService = true }
                         .accessibilityLabel("Service")
                         .accessibilityValue(serviceLabel(model))
+                        .accessibilityInputLabels([serviceLabel(model), Text("Service")])
                     }
                 }
                 // 4 more for each chip's tap area, as in the Library.
