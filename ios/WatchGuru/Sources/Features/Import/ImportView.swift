@@ -467,7 +467,8 @@ private struct MatchedRow: View {
         }
         if let code = row.episodeCode { parts.append(EpisodePlace.short(code)) }
         if let watchedAt = row.watchedAt {
-            parts.append(watchedAt.formatted(date: .abbreviated, time: .omitted))
+            // A day here, not a moment: the file says no more.
+            parts.append(Calendar.current.startOfDay(fromServer: watchedAt).formatted(date: .abbreviated, time: .omitted))
         }
         if let rating = row.rating {
             parts.append(rating.formatted(.number.precision(.fractionLength(0...1))))

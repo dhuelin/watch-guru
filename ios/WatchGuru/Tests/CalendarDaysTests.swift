@@ -1,5 +1,6 @@
 import Foundation
 import Testing
+import WatchGuruAPI
 @testable import WatchGuru
 
 /// The server's days on phones that are elsewhere or count in another
@@ -54,6 +55,13 @@ struct CalendarDaysTests {
 
         #expect(MonthlyWrapCard.previousMonthKey(january, calendar: phone) == "2026-12")
         #expect(MonthlyWrapCard.isShown(on: january, calendar: phone))
+    }
+
+    @Test("a month of the chart keeps its Gregorian name", arguments: phones)
+    func monthOfTheChart(phone: Calendar) {
+        let march = MonthBucket(minutes: 60, month: 3, viewings: 1, year: 2026)
+
+        #expect(MonthlyBreakdown.label(march, locale: Locale(identifier: "en_US"), calendar: phone) == "Mar 2026")
     }
 
     @Test("a film out on 1 January is of that year, wherever the phone is")

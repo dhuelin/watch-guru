@@ -99,11 +99,7 @@ struct EpisodeDetailView: View {
     private var facts: String? {
         var parts: [String] = []
         if let airDate = episode.airDate {
-            // A calendar date sent as midnight UTC: formatted in UTC, or
-            // anyone west of Greenwich sees the day before.
-            var style = Date.FormatStyle.dateTime.day().month().year()
-            style.timeZone = .gmt
-            let day = airDate.formatted(style)
+            let day = Calendar.current.startOfDay(fromServer: airDate).formatted(.dateTime.day().month().year())
             parts.append(episode.aired ? day : String(localized: "Airs \(day)"))
         } else if !episode.aired {
             parts.append(String(localized: "Not yet aired"))
