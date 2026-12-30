@@ -133,7 +133,8 @@ class PeopleListViewModel @Inject constructor(
                     // The rows as they are now: one answered meanwhile stays away.
                     val current = (_people.value as? UiState.Content)?.value.orEmpty()
                     val seen = current.map { it.handle }.toSet()
-                    _people.value = UiState.Content(current + result.value.filter { it.handle !in seen })
+                    val rows = current + result.value.filter { it.handle !in seen }
+                    _people.value = if (rows.isEmpty()) UiState.Empty else UiState.Content(rows)
                 }
                 is ApiResult.Failure -> _end.value = ListEnd.FAILED
             }

@@ -124,6 +124,7 @@ fun FriendsScreen(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val feedMore by viewModel.feedMore.collectAsStateWithLifecycle()
+    val feedReloading by viewModel.feedReloading.collectAsStateWithLifecycle()
     val newestRecommendation by viewModel.newestRecommendation.collectAsStateWithLifecycle()
     val wanted by viewModel.wanted.collectAsStateWithLifecycle()
     val likes by viewModel.likes.collectAsStateWithLifecycle()
@@ -228,6 +229,7 @@ fun FriendsScreen(
                         onRetrySearch = viewModel::retrySearch,
                         feed = feed,
                         feedMore = feedMore,
+                        feedReloading = feedReloading,
                         onMoreFeed = viewModel::loadMoreFeed,
                         onRetryMoreFeed = viewModel::retryMoreFeed,
                         onRetryFeed = viewModel::retryFeed,
@@ -329,6 +331,7 @@ private fun ProfileAndSearch(
     onRetrySearch: () -> Unit,
     feed: UiState<List<FeedItemResponse>>,
     feedMore: ListEnd,
+    feedReloading: Boolean,
     onMoreFeed: () -> Unit,
     onRetryMoreFeed: () -> Unit,
     onRetryFeed: () -> Unit,
@@ -405,6 +408,7 @@ private fun ProfileAndSearch(
                     own = own,
                     feed = feed,
                     more = feedMore,
+                    reloading = feedReloading,
                     onMore = onMoreFeed,
                     onRetryMore = onRetryMoreFeed,
                     onRetry = onRetryFeed,
@@ -567,6 +571,7 @@ private fun LazyListScope.feedItems(
     own: OwnSocialProfileResponse,
     feed: UiState<List<FeedItemResponse>>,
     more: ListEnd,
+    reloading: Boolean,
     onMore: () -> Unit,
     onRetryMore: () -> Unit,
     onRetry: () -> Unit,
@@ -607,7 +612,7 @@ private fun LazyListScope.feedItems(
                 feed.value,
                 key = { index, it -> "feed-$index-${it.id}" },
             ) { index, entry ->
-                AskForMore(index, feed.value.size, canAsk = more == ListEnd.MORE, onMore = onMore)
+                AskForMore(index, feed.value.size, canAsk = more == ListEnd.MORE && !reloading, onMore = onMore)
                 FeedCard(
                     item = entry,
                     want = wanted[entry.titleId],

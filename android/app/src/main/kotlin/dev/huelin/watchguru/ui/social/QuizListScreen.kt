@@ -116,6 +116,7 @@ fun QuizListScreen(
                     filtered = level != null,
                     onRetry = viewModel::load,
                     end = end,
+                    refreshing = refreshing,
                     onLoadMore = viewModel::loadMore,
                     onRetryMore = viewModel::retryMore,
                     onOpenQuiz = onOpenQuiz,
@@ -170,6 +171,7 @@ private fun QuizListContent(
     filtered: Boolean,
     onRetry: () -> Unit,
     end: ListEnd,
+    refreshing: Boolean,
     onLoadMore: () -> Unit,
     onRetryMore: () -> Unit,
     onOpenQuiz: (Long) -> Unit,
@@ -180,7 +182,7 @@ private fun QuizListContent(
         is UiState.Error -> PullScrollable { SocialErrorView(state.failure, onRetry = onRetry, modifier = modifier) }
         is UiState.Content -> LazyColumn(modifier) {
             itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->
-                AskForMore(index, state.value.size, canAsk = end == ListEnd.MORE, onMore = onLoadMore)
+                AskForMore(index, state.value.size, canAsk = end == ListEnd.MORE && !refreshing, onMore = onLoadMore)
                 QuizRow(item, showTitle = titleId == null, onClick = { onOpenQuiz(item.id) })
             }
             listEnd(end, onRetry = onRetryMore)

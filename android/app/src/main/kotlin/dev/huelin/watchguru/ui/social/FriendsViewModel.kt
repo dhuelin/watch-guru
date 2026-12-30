@@ -70,6 +70,10 @@ class FriendsViewModel @Inject constructor(
     private val _feedMore = MutableStateFlow(ListEnd.COMPLETE)
     val feedMore: StateFlow<ListEnd> = _feedMore.asStateFlow()
 
+    /** The first page is on its way again: the next one is asked for after it. */
+    private val _feedReloading = MutableStateFlow(false)
+    val feedReloading: StateFlow<Boolean> = _feedReloading.asStateFlow()
+
     /** The newest recommendation not yet looked at, shown as a card in the feed. */
     private val _newestRecommendation = MutableStateFlow<RecommendationResponse?>(null)
     val newestRecommendation: StateFlow<RecommendationResponse?> = _newestRecommendation.asStateFlow()
@@ -239,8 +243,10 @@ class FriendsViewModel @Inject constructor(
         val shown = _feed.value
         val likesBefore = _likes.value
         val sendingBefore = likesSending.toSet()
+        _feedReloading.value = true
         val result = social.feed(null)
         if (generation != feedGeneration) return
+        _feedReloading.value = false
         when (result) {
             is ApiResult.Success -> {
                 feedNext = result.value.next
@@ -273,7 +279,7 @@ class FriendsViewModel @Inject constructor(
     fun loadMoreFeed() {
         if (_feed.value !is UiState.Content) return
         val cursor = feedNext ?: return
-        if (_feedMore.value != ListEnd.MORE) return
+        if (_feedMore.value != ListEnd.MORE || _feedReloading.value) return
         val generation = feedGeneration
         _feedMore.value = ListEnd.LOADING
         viewModelScope.launch {
@@ -354,7 +360,6 @@ class FriendsViewModel @Inject constructor(
         _actionFailure.value = null
     }
 }
-
 
 /** Where a feed card's "Add to Watchlist" stands. */
 enum class WantState { ADDING, ADDED, ALREADY_IN_LIBRARY }

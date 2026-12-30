@@ -28,6 +28,8 @@ struct FriendsView: View {
     @State private var feed: ViewState<[FeedItemResponse]> = .loading
     @State private var feedNext: String?
     @State private var feedEnd = ListEnd.complete
+    /// The first page is on its way again: the next one is asked for after it.
+    @State private var feedReloading = false
     /// Bumped by every fresh load, so a page that arrives after one is dropped
     /// rather than appended to a list it no longer follows.
     @State private var feedGeneration = 0
@@ -323,7 +325,7 @@ struct FriendsView: View {
                         toggleLike: { toggleLike(item) }
                     )
                     .buttonStyle(.borderless)
-                    .asksForMore(feedEnd == .more && index >= items.count - 5) { await loadMoreFeed() }
+                    .asksForMore(feedEnd == .more && !feedReloading && index >= items.count - 5) { await loadMoreFeed() }
                 }
             }
             ListEndRow(end: feedEnd) { await loadMoreFeed(retry: true) }
@@ -484,11 +486,13 @@ struct FriendsView: View {
     private func loadFeed() async {
         feedGeneration += 1
         let generation = feedGeneration
+        feedReloading = true
         let likesBefore = likes
         let sendingBefore = likesSending
         do {
             let page = try await session.client.socialFeed(cursor: nil)
             guard generation == feedGeneration else { return }
+            feedReloading = false
             feedNext = page.next
             feedEnd = page.next == nil ? .complete : .more
             // The fresh page knows the likes that were settled before it was
@@ -499,6 +503,7 @@ struct FriendsView: View {
             feed = page.items.isEmpty ? .empty : .content(page.items)
         } catch {
             guard generation == feedGeneration else { return }
+            feedReloading = false
             // A refresh that fails keeps the entries already shown. The page
             // it dropped is asked for by the button.
             if feedEnd == .loading { feedEnd = .failed }
@@ -507,7 +512,7 @@ struct FriendsView: View {
     }
 
     private func loadMoreFeed(retry: Bool = false) async {
-        guard feed.value != nil, let cursor = feedNext else { return }
+        guard feed.value != nil, !feedReloading, let cursor = feedNext else { return }
         guard feedEnd == .more || (retry && feedEnd == .failed) else { return }
         let generation = feedGeneration
         feedEnd = .loading

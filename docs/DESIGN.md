@@ -466,12 +466,13 @@ spinner over a blank screen is not a loading state; it is the absence of one.
 - **Error** — says what failed and what still works. Distinguish "we couldn't
   reach the catalogue" from "you're offline".
 - **Populated.**
-- **More** — a list that arrives a page at a time (History, the Friends
-  feed, and the lists of people, likes, recommendations and quizzes) asks for
-  the next page a few rows before its end, so it usually just goes on. While that page loads, a spinner row at the foot; when it failed,
-  a row that is one button, "Couldn't load more. Try again", and scrolling
-  does not ask again. Nothing at the foot once everything is there. One row
-  for all of them: `ListEndRow` (iOS), `listEnd` (Android).
+- **More** — a list that arrives a page at a time (History, the Friends feed,
+  and the lists of people, likes, recommendations and quizzes) asks for the
+  next page a few rows before its end, so it usually just goes on. While that
+  page loads, a spinner row at the foot; when it failed, a row that is one
+  button, "Couldn't load more. Try again", and scrolling does not ask again.
+  Nothing at the foot once everything is there. One row for all of them:
+  `ListEndRow` (iOS), `listEnd` (Android).
 
 ### Tips for hidden gestures
 

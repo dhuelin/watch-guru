@@ -119,7 +119,8 @@ class RecommendationsViewModel @Inject constructor(
                 _end.value = ListEnd.after(result.value.size, full = PAGE_SIZE)
                 // The rows as they are now: one dismissed meanwhile stays away.
                 val shown = (_items.value as? UiState.Content)?.value.orEmpty()
-                _items.value = UiState.Content(shown + result.value.filter { new -> shown.none { it.id == new.id } })
+                val rows = shown + result.value.filter { new -> shown.none { it.id == new.id } }
+                _items.value = if (rows.isEmpty()) UiState.Empty else UiState.Content(rows)
             } else {
                 _end.value = ListEnd.FAILED
             }

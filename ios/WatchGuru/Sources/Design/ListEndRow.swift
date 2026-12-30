@@ -15,9 +15,9 @@ struct ListEndRow: View {
         switch end {
         case .loading:
             Section {
-                ProgressView()
-                    .id(spinner)
-                    .accessibilityLabel("Loading")
+                // Inside a container that stays: the identity of a row's own
+                // root is the row's, and a new row would appear again.
+                ZStack { ProgressView().id(spinner).accessibilityLabel("Loading") }
                     .frame(maxWidth: .infinity)
                     .onAppear { spinner = UUID() }
             }

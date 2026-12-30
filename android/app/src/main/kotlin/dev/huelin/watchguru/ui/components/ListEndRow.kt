@@ -32,11 +32,12 @@ fun LazyListScope.listEnd(end: ListEnd, onRetry: () -> Unit) {
             }
         }
         ListEnd.FAILED -> item(key = "list-end") {
-            Box(
-                Modifier.fillMaxWidth().padding(8.dp).semantics { liveRegion = LiveRegionMode.Polite },
-                contentAlignment = Alignment.Center,
-            ) {
-                TextButton(onClick = onRetry) { Text(stringResource(R.string.list_more_failed)) }
+            Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
+                TextButton(
+                    onClick = onRetry,
+                    // On the button, whose text is what there is to say.
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                ) { Text(stringResource(R.string.list_more_failed)) }
             }
         }
         ListEnd.MORE, ListEnd.COMPLETE -> Unit

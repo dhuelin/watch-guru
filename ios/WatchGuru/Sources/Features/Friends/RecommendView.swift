@@ -94,6 +94,10 @@ struct RecommendView: View {
                     }
                 }
             }
+            // Not beside a search that failed, which has its own Retry.
+            if followers.value != nil {
+                ListEndRow(end: pages.end) { await loadMore(retry: true) }
+            }
         }
         .navigationTitle(Text("Recommend \(titleName)"))
         .navigationBarTitleDisplayMode(.inline)
