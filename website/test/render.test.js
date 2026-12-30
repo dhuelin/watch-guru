@@ -63,6 +63,15 @@ test("shows stats, favourites, recent viewings, OG tags and the way to the app",
   assert.ok(html.includes('href="watchguru://profiles/film_fan"'));
 });
 
+test("credits TMDB for what comes from it, and only then", () => {
+  const notice = "This product uses the TMDB API but is not endorsed or certified by TMDB.";
+  const credit = (changes) => renderProfile({ ...profile, ...changes }, env, origin).split("<footer>")[1];
+  assert.ok(credit({}).includes('Titles and posters from <a href="https://www.themoviedb.org/">TMDB</a>. ' + notice));
+  assert.ok(credit({ favourites: [] }).includes("Titles from <a"));
+  assert.ok(!credit({ favourites: [], recent: [] }).includes("TMDB"));
+  assert.ok(renderTitle({ titleId: 1, title: "Heat", titleType: "MOVIE" }, "movie", "1", env, origin).includes(notice));
+});
+
 test("leaves out empty sections", () => {
   const html = renderProfile({ ...profile, favourites: [], recent: [] }, env, origin);
   assert.ok(!html.includes("Favourite four"));
