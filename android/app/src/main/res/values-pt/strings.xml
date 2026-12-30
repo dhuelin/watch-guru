@@ -369,6 +369,7 @@
     <string name="import_done_title">Importado</string>
     <string name="import_done_body">%1$d adicionados, %2$d já estavam lá.</string>
     <string name="import_done_failed">%1$d não puderam ser salvos.</string>
+    <string name="action_see_library">Ver sua biblioteca</string>
     <string name="action_import_another">Importar outro arquivo</string>
     <string name="error_import_unreadable">Não foi possível ler esse arquivo.</string>
     <string name="error_import_too_large">Esse arquivo é grande demais para importar.</string>

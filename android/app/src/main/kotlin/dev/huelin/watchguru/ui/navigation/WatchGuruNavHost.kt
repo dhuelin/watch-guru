@@ -76,6 +76,12 @@ fun WatchGuruNavHost(
         navController.popBackStack(TopLevelDestination.SEARCH.rootRoute, inclusive = false)
         Unit
     }
+    // After an import, and from the end of Up Next (#455).
+    val openLibrary = {
+        navController.openTab(TopLevelDestination.LIBRARY)
+        navController.popBackStack(TopLevelDestination.LIBRARY.rootRoute, inclusive = false)
+        Unit
+    }
     NavHost(
         navController = navController,
         startDestination = TopLevelDestination.HOME.route,
@@ -102,10 +108,7 @@ fun WatchGuruNavHost(
                 HomeScreen(
                     onOpenTitle = { navController.openTitle(TopLevelDestination.HOME, it) },
                     onOpenSearch = openSearch,
-                    onOpenLibrary = {
-                        navController.openTab(TopLevelDestination.LIBRARY)
-                        navController.popBackStack(TopLevelDestination.LIBRARY.rootRoute, inclusive = false)
-                    },
+                    onOpenLibrary = openLibrary,
                 )
             }
             titleDetail(TopLevelDestination.HOME, navController, deepLinks = listOf(Routes.TITLE_DEEP_LINK, Routes.EPISODE_DEEP_LINK))
@@ -176,7 +179,7 @@ fun WatchGuruNavHost(
             startDestination = TopLevelDestination.PROFILE.rootRoute,
             route = TopLevelDestination.PROFILE.route,
         ) {
-            profileGraph(navController, signIn, onOpenTaste, openSearch)
+            profileGraph(navController, signIn, onOpenTaste, openSearch, openLibrary)
         }
     }
 }
@@ -380,6 +383,7 @@ private fun NavGraphBuilder.profileGraph(
     signIn: SignInViewModel,
     onOpenTaste: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenLibrary: () -> Unit,
 ) {
     composable(TopLevelDestination.PROFILE.rootRoute) {
         ProfileScreen(
@@ -388,6 +392,7 @@ private fun NavGraphBuilder.profileGraph(
             onOpenSettings = { navController.navigate(Routes.SETTINGS) },
             onOpenTitle = { navController.openTitle(TopLevelDestination.PROFILE, TitleId(it)) },
             onOpenTaste = onOpenTaste,
+            onOpenLibrary = onOpenLibrary,
         )
     }
     composable(Routes.SETTINGS) { entry ->
@@ -411,10 +416,18 @@ private fun NavGraphBuilder.profileGraph(
     }
     titleDetail(TopLevelDestination.PROFILE, navController)
     composable(Routes.HISTORY) {
-        HistoryScreen(onBack = { navController.popBackStack() }, onOpenSearch = onOpenSearch)
+        HistoryScreen(
+            onBack = { navController.popBackStack() },
+            onOpenSearch = onOpenSearch,
+            onOpenLibrary = onOpenLibrary,
+        )
     }
     composable(Routes.STATS) {
-        StatsScreen(onBack = { navController.popBackStack() }, onOpenSearch = onOpenSearch)
+        StatsScreen(
+            onBack = { navController.popBackStack() },
+            onOpenSearch = onOpenSearch,
+            onOpenLibrary = onOpenLibrary,
+        )
     }
     composable(
         route = Routes.MEDIA_SERVER,
@@ -432,7 +445,15 @@ private fun NavGraphBuilder.profileGraph(
         )
     }
     composable(Routes.IMPORT) {
-        ImportScreen(onBack = { navController.popBackStack() })
+        ImportScreen(
+            onBack = { navController.popBackStack() },
+            onSeeLibrary = {
+                // Not left behind on Profile, where the finished import would
+                // still be on screen on the way back.
+                navController.popBackStack()
+                onOpenLibrary()
+            },
+        )
     }
     composable(Routes.NOTIFICATIONS) {
         NotificationSettingsScreen(onBack = { navController.popBackStack() })

@@ -414,7 +414,8 @@ spinner over a blank screen is not a loading state; it is the absence of one.
 - **Empty** — says why it is empty and offers the action that fills it.
   Where only watching something fills it (Library, Coming Up, History,
   Statistics, a new list), that action is **Find something to watch**, which
-  opens Search. Where a filter left nothing, it is **Show all**, and the
+  opens Search; on Library, History and Statistics **Bring your history** is
+  offered under it (#455). Where a filter left nothing, it is **Show all**, and the
   filters stay on screen. Up Next has the most to offer, as the first screen
   after the taste setup (#416): the series on the Watchlist to start, or
   **Bring your history** when there are none.

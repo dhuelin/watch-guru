@@ -9,6 +9,7 @@ struct HistoryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: HistoryModel?
     @State private var editing: WatchEventResponse?
+    @State private var bringingHistory = false
 
     var body: some View {
         // Not a Group: that hands its modifiers to whatever it holds, and the
@@ -40,6 +41,11 @@ struct HistoryView: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $bringingHistory, onDismiss: {
+            Task { await model?.load() }
+        }) {
+            BringHistoryView()
         }
         // Leaving ends the chance to undo, as it does on Android.
         .onDisappear { session.undo.settle() }
@@ -186,6 +192,8 @@ struct HistoryView: View {
                     .buttonStyle(.bordered)
             } else {
                 FindSomethingButton()
+                Button("Bring your history") { bringingHistory = true }
+                    .frame(minHeight: 44)
             }
         }
     }

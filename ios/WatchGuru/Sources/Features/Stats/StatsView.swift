@@ -11,6 +11,7 @@ struct StatsView: View {
 
     @Environment(Session.self) private var session
     @State private var model: StatsModel?
+    @State private var bringingHistory = false
 
     var body: some View {
         Group {
@@ -29,6 +30,8 @@ struct StatsView: View {
                         Text("Mark something watched and this fills in.")
                     } actions: {
                         FindSomethingButton()
+                        Button("Bring your history") { bringingHistory = true }
+                            .frame(minHeight: 44)
                     }
                 }
             } else {
@@ -43,6 +46,11 @@ struct StatsView: View {
                 model = created
                 await created.load()
             }
+        }
+        .sheet(isPresented: $bringingHistory, onDismiss: {
+            Task { await model?.load() }
+        }) {
+            BringHistoryView()
         }
         .screenView(.stats)
     }

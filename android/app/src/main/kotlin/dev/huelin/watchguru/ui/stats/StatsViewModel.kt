@@ -64,10 +64,21 @@ class StatsViewModel @Inject constructor(
                 is UiState.Content -> UiState.Refreshing(current.value)
                 else -> UiState.Loading
             }
-            _stats.value = when (val result = repository.stats(period = _period.value.api)) {
-                is ApiResult.Success -> UiState.Content(result.value)
+            val asked = _period.value
+            _stats.value = when (val result = repository.stats(period = asked.api)) {
+                // Nothing ever, rather than nothing in this period: the
+                // screen says how to start instead of showing zeroes.
+                is ApiResult.Success ->
+                    if (asked == StatsPeriod.ALL_TIME && result.value.hasNoViewings) {
+                        UiState.Empty
+                    } else {
+                        UiState.Content(result.value)
+                    }
                 is ApiResult.Failure -> UiState.Error(result)
             }
         }
     }
 }
+
+private val WatchStats.hasNoViewings: Boolean
+    get() = totalEpisodeViewings + totalMovieViewings == 0L

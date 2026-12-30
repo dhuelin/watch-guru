@@ -45,10 +45,13 @@ import java.util.UUID
  * Full screen over the taste setup rather than a route: the setup is an
  * overlay above the navigation graph, so a route would open underneath it.
  * Every row opens a screen that already exists (the file import, Trakt).
+ *
+ * @param onSeeLibrary shows the Library after an import; the dialog closes
+ *   first. Null where that is not the next step, as in the taste setup.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BringHistoryDialog(onDismiss: () -> Unit) {
+fun BringHistoryDialog(onDismiss: () -> Unit, onSeeLibrary: (() -> Unit)? = null) {
     var page by rememberSaveable { mutableStateOf(Page.LIST) }
     // Each file row opens a fresh import, as on iOS: without a key every row
     // would share one view model, and Letterboxd would open on the TV Time
@@ -71,6 +74,12 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
                     BackHandler { page = Page.LIST }
                     ImportScreen(
                         onBack = { page = Page.LIST },
+                        onSeeLibrary = onSeeLibrary?.let { see ->
+                            {
+                                onDismiss()
+                                see()
+                            }
+                        },
                         viewModel = hiltViewModel(key = "bring-history-import-$importKey"),
                     )
                 }

@@ -12,7 +12,14 @@ import WatchGuruAPI
 /// behalf is the failure this two-step shape exists to avoid.
 struct ImportView: View {
 
+    /// Inside a sheet, which closes as a whole on the way to the Library;
+    /// elsewhere this screen steps back first, so that its own tab does not
+    /// come back to a finished import.
+    var inSheet = false
+
     @Environment(Session.self) private var session
+    @Environment(\.openLibrary) private var openLibrary
+    @Environment(\.dismiss) private var dismiss
     @State private var model: ImportModel?
     @State private var picking = false
     /// The file being read and matched, for as long as this screen is there.
@@ -32,7 +39,9 @@ struct ImportView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if model == nil {
-                model = ImportModel(client: session.client)
+                let created = ImportModel(client: session.client)
+                created.onCommitted = { [session] in session.watchRevision += 1 }
+                model = created
             }
         }
         .fileImporter(
@@ -74,10 +83,10 @@ struct ImportView: View {
             // A TV Time export is hundreds of titles, matched a batch at a
             // time, and a moving count says it has not stalled. It stands
             // still while the server is busy (RetryAfter).
-            busy("Matching titles… \(done) of \(total)")
+            busy("Matching titles… \(done) of \(total)", done: done, total: total)
         case .committing:
             if let progress = model.commitProgress, progress.total > ImportModel.commitSlice {
-                busy("Importing… \(progress.done) of \(progress.total)")
+                busy("Importing… \(progress.done) of \(progress.total)", done: progress.done, total: progress.total)
             } else {
                 busy("Importing…")
             }
@@ -102,13 +111,21 @@ struct ImportView: View {
         }
     }
 
-    private func busy(_ message: LocalizedStringKey) -> some View {
+    private func busy(_ message: LocalizedStringKey, done: Int = 0, total: Int = 0) -> some View {
         VStack(spacing: 16) {
-            ProgressView()
+            if total > 0 {
+                ProgressView(value: Double(min(done, total)), total: Double(total))
+                    .animation(.default, value: done)
+                    .frame(maxWidth: 280)
+            } else {
+                ProgressView()
+            }
             Text(message)
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
+                .monospacedDigit()
         }
+        .padding(.horizontal, 32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
@@ -122,6 +139,21 @@ struct ImportView: View {
                 }
             } header: {
                 Text("Imported")
+            }
+            // Not when nothing in the file was, or is now, in the library.
+            if let openLibrary, result.imported + result.skipped > 0 {
+                Section {
+                    Button {
+                        if !inSheet { dismiss() }
+                        openLibrary()
+                    } label: {
+                        Text("See your library").frame(maxWidth: .infinity)
+                    }
+                    .prominentAction()
+                    .controlSize(.large)
+                    .listRowInsets(EdgeInsets())
+                    .listRowBackground(Color.clear)
+                }
             }
             if result.imported > 0, session.notifications.isOffered {
                 Section {

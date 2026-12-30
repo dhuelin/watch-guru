@@ -43,6 +43,8 @@ fun FullScreenMessage(
     modifier: Modifier = Modifier,
     actionLabel: String? = null,
     onAction: (() -> Unit)? = null,
+    secondActionLabel: String? = null,
+    onSecondAction: (() -> Unit)? = null,
     verticalArrangement: Arrangement.Vertical = Arrangement.Center,
 ) {
     Column(
@@ -69,6 +71,11 @@ fun FullScreenMessage(
         if (actionLabel != null && onAction != null) {
             TextButton(onClick = onAction, modifier = Modifier.padding(top = 8.dp)) {
                 Text(actionLabel)
+            }
+        }
+        if (secondActionLabel != null && onSecondAction != null) {
+            TextButton(onClick = onSecondAction) {
+                Text(secondActionLabel)
             }
         }
     }

@@ -23,6 +23,7 @@ struct ProfileView: View {
     @State private var editingFavourites = false
     @State private var openFavourite: Int64?
     @State private var tuningTaste = false
+    @State private var bringingHistory = false
 
     var body: some View {
         Group {
@@ -110,6 +111,14 @@ struct ProfileView: View {
                             SettingsLabel("Tune your taste", systemImage: "rectangle.stack.fill", tint: .pink)
                         }
                         .foregroundStyle(.primary)
+                        // Here as well as in Settings: whoever comes from
+                        // another app looks for it on the profile first (#455).
+                        Button {
+                            bringingHistory = true
+                        } label: {
+                            SettingsLabel("Bring your history", systemImage: "square.and.arrow.down.fill", tint: .teal)
+                        }
+                        .foregroundStyle(.primary)
                     }
                 }
                 .screenBackground()
@@ -158,6 +167,9 @@ struct ProfileView: View {
             NavigationStack {
                 FavouritesEditor(initial: favourites ?? []) { favourites = $0 }
             }
+        }
+        .sheet(isPresented: $bringingHistory, onDismiss: { Task { await loadSummary() } }) {
+            BringHistoryView()
         }
         // On the screen rather than the row: a sheet hung on a List row can
         // lose its presenter when the row scrolls out of the lazy list.
@@ -246,6 +258,10 @@ struct ProfileView: View {
             state = .failed(error)
             return
         }
+        await loadSummary()
+    }
+
+    private func loadSummary() async {
         // After the profile, and allowed to fail on their own: the settings
         // below them matter more than the figures, and must not wait or
         // vanish because of them. Kept on a failed refresh.

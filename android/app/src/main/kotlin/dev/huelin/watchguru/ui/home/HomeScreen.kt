@@ -225,6 +225,7 @@ fun HomeScreen(
                 bringingHistory = false
                 viewModel.refresh()
             },
+            onSeeLibrary = onOpenLibrary,
         )
     }
 

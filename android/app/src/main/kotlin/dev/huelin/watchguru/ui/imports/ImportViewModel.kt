@@ -14,6 +14,7 @@ import dev.huelin.watchguru.api.models.ImportRowResponse
 import dev.huelin.watchguru.api.models.ImportSelection
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.ImportFile
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.UsageEvent
@@ -110,6 +111,7 @@ class ImportViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     @ApplicationContext private val context: Context,
     private val analytics: Analytics,
+    private val profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     private val _stage = MutableStateFlow<ImportStage>(ImportStage.Choosing)
@@ -231,47 +233,54 @@ class ImportViewModel @Inject constructor(
 
         viewModelScope.launch {
             _stage.value = ImportStage.Committing(previewing.preview)
-            // In slices: a TV Time history is ten thousand episodes, more than
-            // the server takes in one request. Each row is written on its own
-            // and a repeat is a no-op, so a slice that fails after others
-            // landed can simply be tried again with the same file.
-            var imported = 0
-            var skipped = 0
-            var failed = 0
-            val problems = mutableListOf<String>()
-            var sent = 0
-            for (slice in selections.chunked(COMMIT_SLICE)) {
-                _stage.value = ImportStage.Committing(previewing.preview, done = sent, total = selections.size)
-                when (val result = repository.commitImport(CommitImport(rows = slice))) {
-                    is ApiResult.Success -> {
-                        imported += result.value.imported
-                        skipped += result.value.skipped
-                        failed += result.value.failed
-                        // A series can go on in the next slice, and what to do
-                        // about the failed ones is said once, at the end.
-                        problems.removeAll(result.value.problems)
-                        problems += result.value.problems
-                        sent += slice.size
-                    }
-                    is ApiResult.Failure -> {
-                        if (sent == 0) {
-                            _error.value = ImportError.COMMIT_FAILED
-                            _stage.value = previewing
-                        } else {
-                            _error.value = ImportError.COMMIT_PARTIAL
-                            _stage.value = ImportStage.Finished(
-                                ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
-                            )
+            try {
+                // In slices: a TV Time history is ten thousand episodes, more than
+                // the server takes in one request. Each row is written on its own
+                // and a repeat is a no-op, so a slice that fails after others
+                // landed can simply be tried again with the same file.
+                var imported = 0
+                var skipped = 0
+                var failed = 0
+                val problems = mutableListOf<String>()
+                var sent = 0
+                for (slice in selections.chunked(COMMIT_SLICE)) {
+                    _stage.value = ImportStage.Committing(previewing.preview, done = sent, total = selections.size)
+                    when (val result = repository.commitImport(CommitImport(rows = slice))) {
+                        is ApiResult.Success -> {
+                            imported += result.value.imported
+                            skipped += result.value.skipped
+                            failed += result.value.failed
+                            // A series can go on in the next slice, and what to do
+                            // about the failed ones is said once, at the end.
+                            problems.removeAll(result.value.problems)
+                            problems += result.value.problems
+                            sent += slice.size
                         }
-                        analytics.log(UsageEvent.importFailed(source))
-                        return@launch
+                        is ApiResult.Failure -> {
+                            if (sent == 0) {
+                                _error.value = ImportError.COMMIT_FAILED
+                                _stage.value = previewing
+                            } else {
+                                _error.value = ImportError.COMMIT_PARTIAL
+                                _stage.value = ImportStage.Finished(
+                                    ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
+                                )
+                            }
+                            analytics.log(UsageEvent.importFailed(source))
+                            return@launch
+                        }
                     }
                 }
+                _stage.value = ImportStage.Finished(
+                    ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
+                )
+                analytics.log(UsageEvent.importFinished(source, imported))
+            } finally {
+                // However it ended, and also when the screen was left half
+                // way: rows may have landed, and Up Next and the Library
+                // must not go on showing what was there before.
+                profileEvents.watchesChanged()
             }
-            _stage.value = ImportStage.Finished(
-                ImportResultResponse(failed = failed, imported = imported, problems = problems, skipped = skipped),
-            )
-            analytics.log(UsageEvent.importFinished(source, imported))
         }
     }
 

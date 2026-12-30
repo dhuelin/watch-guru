@@ -41,6 +41,7 @@ struct LibraryView: View {
     @State private var addingToList: AddToListTarget?
     /// The one-time tip about touching and holding a title (#336).
     @State private var holdTipAvailable = false
+    @State private var bringingHistory = false
 
     var body: some View {
         Group {
@@ -76,6 +77,9 @@ struct LibraryView: View {
             if hasTitles { await GestureTips.countVisit(.library) }
         }
         .gestureTip(LibraryHoldTip(), name: .library, isShown: $holdTipAvailable)
+        // Here rather than on the empty shelf that offers it, which the first
+        // imported titles replace.
+        .sheet(isPresented: $bringingHistory) { BringHistoryView() }
         .screenView(.library)
     }
 
@@ -306,6 +310,8 @@ struct LibraryView: View {
                     Text("Search for a film or series to get started.")
                 } actions: {
                     FindSomethingButton()
+                    Button("Bring your history") { bringingHistory = true }
+                        .frame(minHeight: 44)
                 }
                 .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
             }

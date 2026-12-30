@@ -87,4 +87,26 @@ struct ImportPagesTests {
         await model.fileChosen(file)
         #expect(model.chosen == ["same": 0])
     }
+
+    /// Up Next and the Library read again once an import has ended, also one
+    /// that failed: rows may have landed all the same (#455).
+    @Test func tellsTheOtherScreensWhenItHasEnded() async throws {
+        let model = ImportModel(client: client)
+        var told = 0
+        model.onCommitted = { told += 1 }
+
+        server.answers { _ in .status(500) }
+        model.stage = .previewing(Self.preview(Self.rows(0..<2), of: 2, continuation: nil))
+        await model.commit()
+        #expect(told == 0, "nothing was selected, so nothing was sent")
+
+        model.choose(Self.rows(0..<1)[0], titleId: 1)
+        await model.commit()
+        #expect(told == 1)
+
+        server.answers { _ in .json(ImportResultResponse(failed: 0, imported: 1, problems: [], skipped: 0)) }
+        await model.commit()
+        #expect(told == 2)
+        #expect(model.commitProgress == nil)
+    }
 }
