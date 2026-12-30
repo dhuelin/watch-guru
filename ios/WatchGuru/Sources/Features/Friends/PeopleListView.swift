@@ -89,9 +89,9 @@ struct PeopleListView: View {
                         .prominentAction()
                         .disabled(busy)
                 case .requested:
-                    Text("Requested").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Requested").font(.subheadline).foregroundStyle(Color.textSecondary)
                 case .following:
-                    Text("Following (state)").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Following (state)").font(.subheadline).foregroundStyle(Color.textSecondary)
                 case .unknownDefaultOpenApi:
                     EmptyView()
                 }

@@ -315,7 +315,7 @@ struct SearchView: View {
                     } else {
                         Text(hit.subtitle)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
                 // The add control on the poster's corner, beside the
@@ -576,7 +576,7 @@ private struct SearchResultRow: View {
                     .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                 Text(hit.subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 // Words as well as the check, which on its own reads as

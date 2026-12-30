@@ -470,7 +470,7 @@ private struct UpNextRow: View {
 
                         Text(episodeLabel())
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .lineLimit(large ? 3 : 1)
                             .accessibilityLabel(episodeLabel(EpisodePlace.spoken))
 
@@ -492,14 +492,18 @@ private struct UpNextRow: View {
                 Button(action: markWatched) {
                     // A check, as on the title screen: this records the
                     // episode, and play is the WATCHING status's symbol.
-                    if done {
-                        Label("Watched", systemImage: "checkmark.circle.fill")
-                    } else {
-                        Label("Mark watched", systemImage: "checkmark.circle")
+                    Group {
+                        if done {
+                            Label("Watched", systemImage: "checkmark.circle.fill")
+                        } else {
+                            Label("Mark watched", systemImage: "checkmark.circle")
+                        }
                     }
+                    .font(.subheadline)
+                    // 44 pt with the button's own padding.
+                    .frame(minHeight: 30)
                 }
                 .buttonStyle(.bordered)
-                .controlSize(.small)
                 .disabled(done)
                 // Names the episode and the series, so VoiceOver says which one
                 // is about to be marked rather than just "button".
@@ -569,7 +573,7 @@ private struct MoreInLibrary: View {
         VStack(spacing: 8) {
             Text("Up Next shows up to \(WatchGuruClient.upNextLimit) series. Any others are in Library.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
             // Its own style, or in a list the whole row would be the button.
             Button("Open Library", action: open)
@@ -840,7 +844,7 @@ private struct UpNextQueueRow: View {
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                         Text(line(EpisodePlace.short))
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                             .accessibilityLabel(line(EpisodePlace.spoken))
                         // Always laid out, hidden when there is nothing to

@@ -135,7 +135,7 @@ struct MediaServerView: View {
                     """
                 )
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             }
         }
         .onAppear {
@@ -179,7 +179,7 @@ private struct StatusRow: View {
             if let lastSyncAt = status.account?.lastSyncAt {
                 Text("Last heard from your server \(lastSyncAt.formatted(.relative(presentation: .named)))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }
@@ -201,7 +201,7 @@ private struct StatusRow: View {
         switch health {
         case .needsAttention: .caution
         case .working: .positive
-        default: .secondary
+        default: .textSecondary
         }
     }
 }
@@ -242,7 +242,7 @@ private struct DeliveryRow: View {
             Spacer(minLength: 12)
             Text(run.startedAt.formatted(.relative(presentation: .named)))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 }

@@ -15,7 +15,7 @@ struct FriendsWatchedSection: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("Friends who watched").font(.title3.bold())
                 .accessibilityAddTraits(.isHeader)
-            Text(summary).font(.subheadline).foregroundStyle(.secondary)
+            Text(summary).font(.subheadline).foregroundStyle(Color.textSecondary)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 14) {
                     ForEach(watchers, id: \.handle) { watcher in
@@ -38,7 +38,7 @@ struct FriendsWatchedSection: View {
                 .lineLimit(1)
             Text(verbatim: detail(watcher))
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
         }

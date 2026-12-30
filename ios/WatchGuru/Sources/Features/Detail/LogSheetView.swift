@@ -63,7 +63,7 @@ struct LogSheetView: View {
                     if logged.reviewFailed {
                         Label("Couldn't save your review. It will be tried again when you close this.", systemImage: "exclamationmark.triangle")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
             }
@@ -149,12 +149,12 @@ struct LogSheetView: View {
 
             Text("\(logged.titleName) · Today, \(logged.watchedAt.formatted(date: .omitted, time: .shortened))")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
 
             if logged.queued {
                 Label("Saved. It will be sent when you are back online.", systemImage: "icloud.slash")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .padding(.top, 4)
             }
         }
@@ -271,7 +271,7 @@ private struct LogShareCard: View {
                 if content.name != nil {
                     Text(verbatim: content.titleName)
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .lineLimit(1)
                 }
                 if let rating = content.rating {
@@ -314,7 +314,7 @@ private struct StreakLine: View {
                     }
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -365,7 +365,7 @@ struct RatingBlock: View {
                     }
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
             }
 
@@ -386,7 +386,7 @@ struct RatingBlock: View {
 
             Text("Slide across the stars, or tap. Half a star is an odd number.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
         .sensoryFeedback(.selection, trigger: dragging) { _, new in new != nil }
     }
@@ -399,7 +399,7 @@ struct RatingBlock: View {
             ForEach(1...5, id: \.self) { star in
                 Image(systemName: symbol(for: star))
                     .font(.system(size: size))
-                    .foregroundStyle(fill(of: star) > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(fill(of: star) > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.controlOutline))
                     .frame(width: cell, height: cell)
             }
         }
@@ -529,7 +529,7 @@ struct ViewingReview: View {
             // Two lines of the note, not of the breaks in it.
             Text(verbatim: note.split(whereSeparator: \.isNewline).joined(separator: " "))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(2)
                 .accessibilityLabel(Text(verbatim: note))
         }
@@ -551,7 +551,7 @@ struct ViewingReview: View {
     @ViewBuilder
     private var mood: some View {
         if let mood = event.moodText {
-            Text(verbatim: "\(mood.emoji) \(mood.label)").foregroundStyle(.secondary)
+            Text(verbatim: "\(mood.emoji) \(mood.label)").foregroundStyle(Color.textSecondary)
         }
     }
 }

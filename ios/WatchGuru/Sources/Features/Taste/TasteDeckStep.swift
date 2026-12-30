@@ -89,13 +89,13 @@ struct TasteDeckStep: View {
         HStack(spacing: 6) {
             Text("Learning")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .textCase(.uppercase)
             let top = (model.profile?.topGenres ?? []).prefix(3)
             if top.isEmpty {
                 Text("Swipe to start")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             } else {
                 ForEach(Array(top), id: \.genre) { share in
                     Text(verbatim: TasteGenreName.label(share.genre.rawValue))
@@ -151,7 +151,7 @@ struct TasteDeckStep: View {
                     Text("That's all for now")
                         .font(.title2.bold())
                     Text("You have sorted every card we had. More arrive as new titles come out.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.center)
                     Button("See your taste", action: done)
                         .prominentAction()
@@ -210,10 +210,10 @@ struct TasteDeckStep: View {
                 .fixedSize()
                 .padding(.horizontal, 16)
                 .frame(minHeight: 48)
-                .overlay(Capsule().strokeBorder(.secondary.opacity(0.4)))
+                .overlay(Capsule().strokeBorder(Color.controlOutline))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.textSecondary)
         .accessibilityLabel("Don't know it")
     }
 
@@ -247,7 +247,7 @@ struct TasteDeckStep: View {
                     }
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             }
             if model.unsaved > 0 {
                 TasteUnsavedLine()

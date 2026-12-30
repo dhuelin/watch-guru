@@ -9,7 +9,9 @@
    tint, UIKit system colour). They measure 2.0
    to 3.2:1 on the light screen, so text in them fails AA. Use Color.positive,
    .caution or .negative. A decorative glyph on artwork or a coloured fill may
-   opt out with "a11y: glyph" on the same line.
+   opt out with "a11y: glyph" on the same line. So do the system's secondary
+   and fainter styles, 3.3:1 and less there: use Color.textSecondary, or
+   .controlOutline (3:1) for the outline of a control.
 3. iOS: chevron.left/right and arrow.left/right, which do not mirror in
    right-to-left languages. Use chevron.backward/forward. A physical direction
    (a swipe) may opt out with "a11y: physical".
@@ -94,14 +96,15 @@ def check_contrast(problems):
     }
     backgrounds = {"ScreenBackground": ios_colorset("ScreenBackground"),
                    "CardBackground": ios_colorset("CardBackground"), **system}
-    text_colours = ["Positive", "Caution", "Negative", "AccentColor"]
-    for name in text_colours:
+    text_colours = ["Positive", "Caution", "Negative", "AccentColor", "TextSecondary"]
+    for name in [*text_colours, "ControlOutline"]:
+        needed = AA_GLYPH if name == "ControlOutline" else AA_TEXT
         colour = ios_colorset(name)
         for bg_name, background in backgrounds.items():
             for variant, value in colour.items():
                 ratio = contrast(value, background[variant])
-                if ratio < AA_TEXT:
-                    problems.append(f"iOS {name} on {bg_name} ({variant}): {ratio:.2f}:1, needs {AA_TEXT}")
+                if ratio < needed:
+                    problems.append(f"iOS {name} on {bg_name} ({variant}): {ratio:.2f}:1, needs {needed}")
     surfaces_swift = (IOS / "WatchGuru" / "Sources" / "Design" / "Surfaces.swift").read_text()
     for fill, r_, g, b in re.findall(
             r"static let (\w+Fill) = Color\(red: 0x(\w\w) / 255, green: 0x(\w\w) / 255, blue: (?:0x)?(\w+)", surfaces_swift):
@@ -157,6 +160,12 @@ SYSTEM_COLOUR = re.compile(
     r"|\.?system(Green|Orange|Yellow|Red)\b"
 )
 PLAIN_PROMINENT = re.compile(r"\.buttonStyle\(\s*\.borderedProminent\s*\)")
+SYSTEM_SECONDARY = re.compile(
+    r"(foregroundStyle|foregroundColor|strokeBorder|stroke|tint)\(.*(?<!\.fill)\.(secondary|tertiary|quaternary)\b"
+    # On its own line, or a value of type Color, and a measured colour made
+    # fainter than what was measured.
+    r"|\bColor\.secondary\b|secondaryLabel\b|tertiaryLabel\b|(\bdefault:|[cC]olor:|\btint:|\bcase [^:]*:|\breturn|AnyShapeStyle\() ?\.(secondary|tertiary)\b|^\s*[?:] \.(secondary|tertiary)\b"
+    r"|(textSecondary|controlOutline)\.opacity\(")
 NOT_MIRRORED = re.compile(r'"(chevron|arrow)\.(left|right)(\.[\w.]+)?"')
 ANDROID_DIRECTIONAL = re.compile(
     r"Icons\.(?:Default|Filled|Outlined|Rounded|Sharp|TwoTone)\."
@@ -181,6 +190,12 @@ def check_sources(problems):
             if SYSTEM_COLOUR.search(code) and "a11y: glyph" not in line:
                 problems.append(f"{where}: system green/orange/yellow/red; use Color.positive/.caution/.negative"
                                 " (or .cautionFill/.negativeFill under white text)")
+            # Widgets sit on the system's own background, for which the system
+            # styles are made; a disabled prominent button is the system's too.
+            if (SYSTEM_SECONDARY.search(code) and "a11y: glyph" not in line
+                    and "WatchGuruWidgets" not in path.parts and path.name != "ProminentAction.swift"):
+                problems.append(f"{where}: system secondary or fainter; use Color.textSecondary for words,"
+                                " .controlOutline for a control")
             # The widget has no copy of the app's asset catalog, so its accent
             # is the system blue, where a white label reads fine.
             if (PLAIN_PROMINENT.search(code) and path.name != "ProminentAction.swift"

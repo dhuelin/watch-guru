@@ -38,20 +38,20 @@ extension WatchlistItemResponse.Status {
     var style: WatchStatusStyle {
         switch self {
         case .watchlist:
-            WatchStatusStyle(color: .secondary, symbol: "bookmark", label: "Watchlist")
+            WatchStatusStyle(color: .textSecondary, symbol: "bookmark", label: "Watchlist")
         case .watching:
             WatchStatusStyle(color: .accentColor, symbol: "play.circle.fill", label: "Watching")
         case .completed:
             WatchStatusStyle(
-                color: .positive, symbol: "checkmark.circle.fill", label: "Watched", textColor: .secondary)
+                color: .positive, symbol: "checkmark.circle.fill", label: "Watched", textColor: .textSecondary)
         case .onHold:
             WatchStatusStyle(
-                color: .caution, symbol: "pause.circle", label: "On hold", textColor: .secondary)
+                color: .caution, symbol: "pause.circle", label: "On hold", textColor: .textSecondary)
         case .dropped:
-            WatchStatusStyle(color: .secondary, symbol: "xmark.circle", label: "Dropped")
+            WatchStatusStyle(color: .textSecondary, symbol: "xmark.circle", label: "Dropped")
         // A status the server learned about after this build (#438).
         case .unknownDefaultOpenApi:
-            WatchStatusStyle(color: .secondary, symbol: "bookmark", label: "In your library")
+            WatchStatusStyle(color: .textSecondary, symbol: "bookmark", label: "In your library")
         }
     }
 }

@@ -374,7 +374,7 @@ struct TitleDetailView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("About").font(.title3.bold())
                             .accessibilityAddTraits(.isHeader)
-                        Text(overview).font(.body).foregroundStyle(.secondary)
+                        Text(overview).font(.body).foregroundStyle(Color.textSecondary)
                     }
                 }
 
@@ -430,7 +430,7 @@ struct TitleDetailView: View {
                 // Required by TMDB's terms of use wherever their data is shown.
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
@@ -519,7 +519,7 @@ private struct TitleHeader: View {
                 if let facts = facts {
                     Text(facts)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.center)
                 }
 
@@ -613,7 +613,7 @@ private struct EpisodeProgressView: View {
                     // Caught up is a real state and deserves saying, not a gap.
                     Label("You're all caught up.", systemImage: "checkmark.circle.fill")
                         .font(.headline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
@@ -649,7 +649,7 @@ private struct EpisodeProgressView: View {
                     )
                 Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) episodes")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()
                     .accessibilityHidden(true)
             }
@@ -657,7 +657,7 @@ private struct EpisodeProgressView: View {
             if progress.nextEpisodeCode != nil, let name = progress.nextEpisodeName {
                 Text("Next: \(name)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }

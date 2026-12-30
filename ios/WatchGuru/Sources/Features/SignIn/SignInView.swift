@@ -51,7 +51,7 @@ struct SignInView: View {
                             .accessibilityAddTraits(.isHeader)
                         Text("Track films and series, see where to stream them, and share what you watch with friends.")
                             .font(.body)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                     .multilineTextAlignment(.center)
                     .padding(.top, 24)
@@ -207,7 +207,7 @@ struct SignInView: View {
 
             Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
                 .padding(.top, 12)
         }

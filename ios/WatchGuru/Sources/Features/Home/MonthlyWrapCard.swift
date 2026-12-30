@@ -43,7 +43,7 @@ struct MonthlyWrapCard: View {
                 Button(action: dismiss) {
                     Image(systemName: "xmark")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .frame(minWidth: 44, minHeight: 44)
                         .contentShape(Rectangle())
                 }
@@ -56,7 +56,7 @@ struct MonthlyWrapCard: View {
                 .font(.system(size: 40, weight: .heavy))
             Text("\(wrap.titles) titles · \(wrap.films) films · \(wrap.episodes) episodes")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
 
             if !wrap.topTitles.isEmpty {
                 HStack(spacing: 10) {
@@ -142,13 +142,13 @@ private struct MonthlyWrapShareCard: View {
                     .lineLimit(1)
                 Text("\(wrap.titles) titles · \(wrap.films) films · \(wrap.episodes) episodes")
                     .font(.system(size: 16))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 if !wrap.topTitles.isEmpty {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Most watched")
                             .font(.system(size: 14, weight: .semibold))
                             .textCase(.uppercase)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                         // HStack, not a lazy container: ImageRenderer draws
                         // in one pass.
                         HStack(alignment: .top, spacing: 12) {

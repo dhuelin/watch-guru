@@ -106,7 +106,7 @@ struct ImportView: View {
             Section("Files this reads") {
                 Text("IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), TodoMovies (the .todomovieslist backup file), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }
@@ -122,7 +122,7 @@ struct ImportView: View {
             }
             Text(message)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
         }
         .padding(.horizontal, 32)
@@ -167,7 +167,7 @@ struct ImportView: View {
                     ForEach(result.problems, id: \.self) { problem in
                         Text(problem)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
             }
@@ -225,7 +225,7 @@ private struct PreviewList: View {
                     if preview.alreadyImported > 0 {
                         Text("\(preview.alreadyImported) already imported. These are skipped.")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
 
@@ -256,7 +256,7 @@ private struct PreviewList: View {
                         // Every selected row, including a choice made above.
                         let summary = model.summary(of: preview.rows)
                         if summary.isEmpty {
-                            Text("Nothing selected").foregroundStyle(.secondary)
+                            Text("Nothing selected").foregroundStyle(Color.textSecondary)
                         }
                         if summary.episodes > 0 {
                             LabeledContent("Episodes", value: summary.episodes.formatted())
@@ -297,7 +297,7 @@ private struct PreviewList: View {
                                         Text(note).font(.footnote)
                                     }
                                 }
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                             }
                         }
                     } header: {
@@ -333,7 +333,7 @@ private struct PreviewList: View {
             ForEach(lines, id: \.self) { line in
                 Text(line)
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }
@@ -374,13 +374,13 @@ private struct MatchedRow: View {
                 // The row is the control: the tick is what it looks like, not
                 // a second smaller control saying the same thing.
                 Image(systemName: model.isSelected(row) ? "checkmark.circle.fill" : "circle")
-                    .foregroundStyle(model.isSelected(row) ? Color.accentColor : .secondary)
+                    .foregroundStyle(model.isSelected(row) ? Color.accentColor : .textSecondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(row.titleName ?? row.titleText)
                     if let detail = Self.detail(for: row) {
                         Text(detail)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
             }
@@ -435,7 +435,7 @@ private struct AmbiguousRow: View {
                               : "circle")
                             .foregroundStyle(model.chosenTitle(for: row) == candidate.titleId
                                              ? Color.accentColor
-                                             : .secondary)
+                                             : .textSecondary)
                         Text(Self.candidateLabel(candidate))
                             .font(.subheadline)
                     }

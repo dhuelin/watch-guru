@@ -33,7 +33,7 @@ struct WhereToWatchView: View {
                     Text("Where to watch").font(.headline)
                     Text("Not on any streaming service in your region.")
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                     RegionCaption(region: region)
                     CheckedAtLabel(checkedAt: checkedAt)
                 }
@@ -47,7 +47,7 @@ struct WhereToWatchView: View {
                         HStack(spacing: 8) {
                             Text(WatchOffers.label(for: group.offerType))
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                             // Says why this group moved. Reordering with no
                             // visible reason reads as arbitrary: this turns
                             // "why is Rent above Free" into "because I pay for
@@ -84,7 +84,7 @@ struct WhereToWatchView: View {
                 // data is JustWatch's, and TMDB's terms say so.
                 Text("Streaming availability data provided by JustWatch.")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }
@@ -107,7 +107,7 @@ private struct RegionCaption: View {
             }
         }
         .font(.caption2)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.textSecondary)
     }
 }
 
@@ -122,7 +122,7 @@ private struct CheckedAtLabel: View {
         if let checkedAt {
             Text("Checked \(checkedAt.formatted(.relative(presentation: .named)))")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 }
@@ -178,7 +178,7 @@ private struct ServiceLogo: View {
     private var initial: some View {
         Text(Self.initial(of: name))
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.textSecondary)
     }
 
     /// `nonisolated` for the same reason `PosterView.initials` is: pure, and

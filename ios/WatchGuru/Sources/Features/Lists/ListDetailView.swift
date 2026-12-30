@@ -172,7 +172,7 @@ struct ListDetailView: View {
                 if let description = list.description, !description.isEmpty {
                     Text(verbatim: description)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .listRowSeparator(.hidden)
                 }
                 ForEach(list.items, id: \.titleId) { item in
@@ -209,7 +209,7 @@ struct ListDetailView: View {
                 }
                 Text("\(list.items.count) titles")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden, edges: .bottom)
                     .moveDisabled(true)
@@ -282,11 +282,11 @@ struct ListItemRow: View {
                     .lineLimit(2)
                 Text(verbatim: kindAndYear)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 if let note = item.note {
                     Text(verbatim: note)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .italic()
                         .lineLimit(3)
                 }

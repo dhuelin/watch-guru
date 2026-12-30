@@ -50,7 +50,7 @@ struct SettingsView: View {
                                 .font(.footnote.weight(.semibold))
                                 .accessibilityHidden(true)
                         }
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                     } label: {
                         SettingsLabel("Region", systemImage: "globe.europe.africa.fill", tint: .green) // a11y: glyph on a fill
                     }
@@ -221,7 +221,7 @@ struct SettingsView: View {
             Section {
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
         .screenBackground()

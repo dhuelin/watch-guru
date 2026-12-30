@@ -223,7 +223,7 @@ private struct RecommendationRow: View {
                                 Text(verbatim: "“\(note)”").font(.callout).lineLimit(4)
                             }
                             Text(verbatim: item.createdAt.formatted(.relative(presentation: .named)))
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(Color.textSecondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
@@ -268,7 +268,7 @@ private struct RecommendationRow: View {
         case .inLibrary:
             Label("In your library", systemImage: "checkmark")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 

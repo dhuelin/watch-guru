@@ -58,7 +58,7 @@ struct SkeletonRow: View {
             }
             Spacer(minLength: 0)
         }
-        .foregroundStyle(.quaternary)
+        .foregroundStyle(.quaternary) // a11y: glyph
         .padding(.vertical, 4)
         .modifier(OptionalPulse(on: pulses))
     }
@@ -149,7 +149,7 @@ struct TitleDetailSkeleton: View {
             .frame(maxWidth: .infinity)
         }
         .scrollDisabled(true)
-        .foregroundStyle(.quaternary)
+        .foregroundStyle(.quaternary) // a11y: glyph
         .skeletonPulse()
         .skeletonAccessibility()
         .screenBackground()
@@ -183,7 +183,7 @@ struct ProfileSkeleton: View {
             .padding()
         }
         .scrollDisabled(true)
-        .foregroundStyle(.quaternary)
+        .foregroundStyle(.quaternary) // a11y: glyph
         .skeletonPulse()
         .skeletonAccessibility()
     }
@@ -204,7 +204,7 @@ struct StatsSkeleton: View {
             .padding()
         }
         .scrollDisabled(true)
-        .foregroundStyle(.quaternary)
+        .foregroundStyle(.quaternary) // a11y: glyph
         .skeletonPulse()
         .skeletonAccessibility()
         .readableWidth()

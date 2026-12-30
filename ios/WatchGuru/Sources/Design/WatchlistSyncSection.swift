@@ -112,7 +112,7 @@ struct WatchlistSyncSection: View {
                         }
                     }
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 }
                 .accessibilityElement(children: .combine)
             }
@@ -124,7 +124,7 @@ struct WatchlistSyncSection: View {
                     if notice == .failed {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.caution)
                     } else {
-                        Image(systemName: "info.circle").foregroundStyle(.secondary)
+                        Image(systemName: "info.circle").foregroundStyle(Color.textSecondary)
                     }
                 }
                 .font(.subheadline)

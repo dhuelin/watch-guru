@@ -367,7 +367,7 @@ private struct EditEventView: View {
             Section {
                 Text(event.primaryTitle).font(.headline)
                 if let subtitle = episodeLine(), let heard = episodeLine(EpisodePlace.spoken) {
-                    Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                    Text(subtitle).font(.subheadline).foregroundStyle(Color.textSecondary)
                         .accessibilityLabel(heard)
                 }
             }
@@ -473,12 +473,12 @@ private struct HistoryRow: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text(event.primaryTitle).font(.body).lineLimit(1)
+            Text(event.primaryTitle).font(.body).roomyLineLimit()
             if !subtitle().isEmpty {
                 Text(subtitle())
                     .font(.caption)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .foregroundStyle(Color.textSecondary)
+                    .roomyLineLimit()
                     .accessibilityLabel(subtitle(EpisodePlace.spoken))
             }
             ViewingReview(event: event)

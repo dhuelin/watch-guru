@@ -94,7 +94,7 @@ struct WriteQuizView: View {
             Section {
                 Text("3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines.")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             Section {
                 Picker("Difficulty", selection: $difficulty) {
@@ -131,7 +131,7 @@ struct WriteQuizView: View {
                                 question.correct = option
                             } label: {
                                 Image(systemName: question.correct == option ? "checkmark.circle.fill" : "circle")
-                                    .foregroundStyle(question.correct == option ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                                    .foregroundStyle(question.correct == option ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.textSecondary))
                                     .frame(minWidth: 44, minHeight: 44)
                             }
                             .buttonStyle(.borderless)

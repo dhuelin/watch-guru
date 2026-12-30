@@ -118,7 +118,7 @@ private struct TasteWelcomeStep: View {
             HStack {
                 Spacer()
                 Button("Skip setup", action: skip)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(minWidth: 44, minHeight: 44)
             }
 
@@ -137,7 +137,7 @@ private struct TasteWelcomeStep: View {
                 .padding(.top, 24)
             Text("Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next.")
                 .font(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .padding(.top, 8)
 
             HStack(spacing: 8) {
@@ -174,7 +174,7 @@ private struct TasteWelcomeStep: View {
             .padding(.top, 4)
             Text("Takes about two minutes. You can do it again in Profile.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(maxWidth: .infinity)
                 .multilineTextAlignment(.center)
                 .padding(.top, 4)
@@ -251,7 +251,7 @@ private struct TastePicksStep: View {
                 .accessibilityLabel(closes ? Text("Close") : Text("Back"))
                 Spacer()
                 Button("No preference", action: next)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(minHeight: 44)
             }
             .frame(minHeight: 44)
@@ -262,7 +262,7 @@ private struct TastePicksStep: View {
                         .font(.title.bold())
                         .padding(.top, 8)
                     Text("A head start for your first cards. Optional.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .padding(.top, 6)
 
                     Picker("Series or movies", selection: $model.kinds) {
@@ -275,7 +275,7 @@ private struct TastePicksStep: View {
 
                     Text("Genres you like")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .textCase(.uppercase)
                         .padding(.top, 26)
 
@@ -314,7 +314,7 @@ private struct TastePicksStep: View {
                 .frame(minHeight: 44)
                 .foregroundStyle(on ? Color.onAccent : Color.primary)
                 .background(on ? Color.accentColor : Color.clear, in: Capsule())
-                .overlay(Capsule().strokeBorder(on ? Color.accentColor : Color.secondary.opacity(0.4)))
+                .overlay(Capsule().strokeBorder(on ? Color.accentColor : Color.controlOutline))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -388,7 +388,7 @@ private struct TasteSummaryStep: View {
                         .padding(.top, 20)
                     if let line = tasteLine {
                         Text(verbatim: line)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .padding(.top, 8)
                     }
 
@@ -401,7 +401,7 @@ private struct TasteSummaryStep: View {
                     if let profile = model.profile {
                         Text("So far")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .textCase(.uppercase)
                             .padding(.top, 24)
                         HStack(spacing: 10) {
@@ -414,7 +414,7 @@ private struct TasteSummaryStep: View {
                         if !profile.topGenres.isEmpty {
                             Text("Your top genres")
                                 .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                                 .textCase(.uppercase)
                                 .padding(.top, 26)
                             VStack(spacing: 10) {
@@ -430,7 +430,7 @@ private struct TasteSummaryStep: View {
                     Label {
                         Text("Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     } icon: {
                         Image(systemName: "sparkles").foregroundStyle(Color.accentColor)
                     }
@@ -469,7 +469,7 @@ private struct TasteSummaryStep: View {
                 .padding(.top, 26)
             Text("Tap the ones you're in the middle of and they go to Up Next. Open one there to mark how far you are.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .padding(.top, 4)
             ScrollView(.horizontal, showsIndicators: false) {
                 LazyHStack(alignment: .top, spacing: 12) {
@@ -533,7 +533,7 @@ private struct CountTile: View {
                 .foregroundStyle(tint)
             Text(label)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -547,11 +547,19 @@ private struct GenreBar: View {
     let name: String
     let share: Double
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 12) {
+        // Above the bar at the accessibility sizes, where a genre's name does
+        // not fit a column beside it.
+        let large = typeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             Text(verbatim: name)
                 .font(.subheadline.weight(.semibold))
-                .frame(width: 110, alignment: .leading)
+                .frame(width: large ? nil : 110, alignment: .leading)
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.quaternary)
