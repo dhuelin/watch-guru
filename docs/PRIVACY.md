@@ -140,8 +140,8 @@ and outcome, for diagnosing faults and detecting abuse.
 
 **Our website.** When somebody follows a link to get the app, the website
 counts it: where the link stood (a shared card, a profile page, a title, a
-list, an invitation), the kind of phone and the country. It sets no cookie, and stores no IP
-address and nothing that could recognise a visitor. Cloudflare, which runs the
+list, an invitation), the kind of phone and the country. It sets no cookie, and
+stores no IP address and nothing that could recognise a visitor. Cloudflare, which runs the
 website, keeps these counts for three months.
 
 ## Advertising
