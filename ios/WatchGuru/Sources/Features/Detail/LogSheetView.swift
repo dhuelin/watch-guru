@@ -560,15 +560,19 @@ extension WatchEventResponse {
     /// The mood as the sheet offers it; nil for none, and for one that a
     /// newer server knows and this app does not.
     var moodText: (emoji: String, label: String)? {
-        guard let mood, mood != .unknownDefaultOpenApi,
-              let known = ReviewWatch.Mood(rawValue: mood.rawValue)
-        else { return nil }
+        guard let known = knownMood else { return nil }
         return (MoodChips.emoji(known), MoodChips.label(known))
     }
 
-    /// What was said about this viewing, to be put right in the history.
+    /// What was said about this viewing, to be put right in the history. A
+    /// mood this app does not know cannot be sent back: saving clears it.
     var review: TitleDetailModel.LoggedEpisode.Review {
-        .init(rating: rating, mood: mood.flatMap { ReviewWatch.Mood(rawValue: $0.rawValue) }, note: note ?? "")
+        .init(rating: rating, mood: knownMood, note: note ?? "")
+    }
+
+    private var knownMood: ReviewWatch.Mood? {
+        guard let mood, mood != .unknownDefaultOpenApi else { return nil }
+        return ReviewWatch.Mood(rawValue: mood.rawValue)
     }
 
     /// The rating and the mood as VoiceOver says them.

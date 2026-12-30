@@ -11,6 +11,7 @@ import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.alphabeticalServices
+import dev.huelin.watchguru.ui.components.Refused
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.UsageEvent
@@ -125,9 +126,12 @@ class HistoryViewModel @Inject constructor(
     private val _deleteFailure = MutableStateFlow<ApiResult.Failure?>(null)
     val deleteFailure: StateFlow<ApiResult.Failure?> = _deleteFailure.asStateFlow()
 
-    /** A correction that did not go through, offered again. */
-    private val _editFailure = MutableStateFlow<Edit?>(null)
-    val editFailure: StateFlow<Edit?> = _editFailure.asStateFlow()
+    /** Corrections the server would not take, offered again. */
+    private val _refused = MutableStateFlow<Refused?>(null)
+    val refused: StateFlow<Refused?> = _refused.asStateFlow()
+
+    /** The latest correction asked for each entry. */
+    private val corrections = mutableMapOf<Long, Any>()
 
     private val pages = HistoryPages()
 
@@ -281,44 +285,44 @@ class HistoryViewModel @Inject constructor(
      * would show something that disagrees with the next refresh.
      */
     fun edit(event: WatchEventResponse, watchedAt: Instant?, serviceId: Long?, review: ReviewWatch? = null) {
-        val edit = Edit(event, watchedAt, serviceId, review)
+        val asked = Any()
+        corrections[event.id] = asked
         viewModelScope.launch {
-            _editFailure.value = null
-            val result = send(edit)
-            // A note that was typed must not go without a word (#456).
-            if (result is ApiResult.Failure) _editFailure.value = edit
+            // NonCancellable, as a delete: leaving the screen must not drop a
+            // note that was typed (#456).
+            val result = withContext(NonCancellable) { send(event, watchedAt, serviceId, review) }
+            if (result is ApiResult.Failure) {
+                // Tried again whole: repeating the half that went through does
+                // no harm. Not over a correction made since.
+                _refused.value = Refused {
+                    if (corrections[event.id] === asked) edit(event, watchedAt, serviceId, review)
+                }.after(_refused.value)
+            }
             // Also after a refusal: the date may have gone through before it.
             reload()
         }
     }
 
-    private suspend fun send(edit: Edit): ApiResult<WatchEventResponse>? {
-        val moved = if (edit.watchedAt == null && edit.serviceId == null) null else repository.updateWatchEvent(
-            eventId = edit.event.id,
-            watchedAt = edit.watchedAt?.atOffset(OffsetDateTime.now(ZoneId.systemDefault()).offset),
-            serviceId = edit.serviceId,
+    /** Only what changed; the review replaces rating, mood and note together. */
+    private suspend fun send(
+        event: WatchEventResponse,
+        watchedAt: Instant?,
+        serviceId: Long?,
+        review: ReviewWatch?,
+    ): ApiResult<WatchEventResponse>? {
+        val moved = if (watchedAt == null && serviceId == null) null else repository.updateWatchEvent(
+            eventId = event.id,
+            watchedAt = watchedAt?.atOffset(OffsetDateTime.now(ZoneId.systemDefault()).offset),
+            serviceId = serviceId,
         )
-        if (moved is ApiResult.Failure || edit.review == null) return moved
-        return repository.reviewWatchEvent(edit.event.id, edit.review)
+        if (moved is ApiResult.Failure || review == null) return moved
+        return repository.reviewWatchEvent(event.id, review)
     }
 
-    /** Sends a refused correction once more; repeating the half that went through does no harm. */
-    fun retryEdit() {
-        val edit = _editFailure.value ?: return
-        edit(edit.event, edit.watchedAt, edit.serviceId, edit.review)
+    /** The message about [refused] has been read; a newer one stays. */
+    fun refusalShown(refused: Refused) {
+        if (_refused.value === refused) _refused.value = null
     }
-
-    fun dismissEditFailure() {
-        _editFailure.value = null
-    }
-
-    /** One correction: only what changed; the review replaces rating, mood and note together. */
-    data class Edit(
-        val event: WatchEventResponse,
-        val watchedAt: Instant?,
-        val serviceId: Long?,
-        val review: ReviewWatch?,
-    )
 
     /**
      * Hides one entry and offers to bring it back.

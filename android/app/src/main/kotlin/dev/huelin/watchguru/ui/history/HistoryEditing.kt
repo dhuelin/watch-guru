@@ -21,9 +21,12 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
@@ -45,6 +48,7 @@ import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.DatesUntil
 import dev.huelin.watchguru.ui.detail.MAX_NOTE
+import dev.huelin.watchguru.ui.detail.MOODS
 import dev.huelin.watchguru.ui.detail.MoodChips
 import dev.huelin.watchguru.ui.detail.NoteField
 import dev.huelin.watchguru.ui.detail.RatingBlock
@@ -261,7 +265,8 @@ fun EditEventSheet(
     val said = remember(event.id) {
         TitleDetailViewModel.LoggedEpisode.Review(
             rating = event.rating,
-            mood = ReviewWatch.Mood.entries.firstOrNull { it.name == event.mood?.name },
+            // One this app does not know cannot be sent back: saving clears it.
+            mood = MOODS.firstOrNull { (mood, _) -> mood.name == event.mood?.name }?.first,
             note = event.note.orEmpty(),
         )
     }
@@ -275,7 +280,20 @@ fun EditEventSheet(
     // recorded before the list was trimmed, must still show where it was.
     val choices = remember(event.id, services) { servicesWithCurrent(event, services) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        // Whole at once: half open, Save would be below the edge.
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+        // Only Cancel drops a note that was typed, as on iOS.
+        sheetGesturesEnabled = !reviewChanged,
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = !reviewChanged,
+            shouldDismissOnClickOutside = !reviewChanged,
+        ),
+    ) {
         if (pickingService) {
             // In place of the editor, not a second sheet on top of it (#537).
             BackHandler { pickingService = false }

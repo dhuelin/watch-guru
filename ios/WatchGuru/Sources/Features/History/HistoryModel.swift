@@ -125,6 +125,9 @@ final class HistoryModel {
     /// Run after a delete went through: the episode may be unwatched again.
     @ObservationIgnored var onDeleted: (() -> Void)?
 
+    /// How often each entry was corrected here.
+    @ObservationIgnored private var corrections: [Int64: Int] = [:]
+
     private let client: WatchGuruClient
     private let pages = HistoryPages()
 
@@ -260,6 +263,8 @@ final class HistoryModel {
     func edit(
         _ event: WatchEventResponse, watchedAt: Date? = nil, serviceId: Int64? = nil, review: ReviewWatch? = nil
     ) async {
+        let asked = (corrections[event.id] ?? 0) + 1
+        corrections[event.id] = asked
         var failure: APIFailure?
         if watchedAt != nil || serviceId != nil {
             do {
@@ -279,6 +284,8 @@ final class HistoryModel {
         // Signed out meanwhile: nothing to tell whoever comes next.
         if let failure, failure != .unauthorised {
             undo?.refused(nil) { [self] in
+                // Not over a correction made since.
+                guard corrections[event.id] == asked else { return }
                 await edit(event, watchedAt: watchedAt, serviceId: serviceId, review: review)
             }
         }

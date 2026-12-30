@@ -27,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
@@ -64,6 +63,8 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
+import dev.huelin.watchguru.ui.components.RefusedSnackbar
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.ViewingReview
@@ -109,7 +110,6 @@ fun HistoryScreen(
     // saver, and the event it names is in the list on screen anyway.
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val pendingDelete by viewModel.pendingDelete.collectAsStateWithLifecycle()
-    val editFailure by viewModel.editFailure.collectAsStateWithLifecycle()
     val deleteFailure by viewModel.deleteFailure.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -136,21 +136,9 @@ fun HistoryScreen(
         }
     }
 
-    val refusedText = stringResource(R.string.change_refused)
-    val retryLabel = stringResource(R.string.action_retry)
-    LaunchedEffect(editFailure) {
-        if (editFailure == null) return@LaunchedEffect
-        val result = snackbarHostState.showSnackbar(
-            message = refusedText,
-            actionLabel = retryLabel,
-            withDismissAction = true,
-            duration = SnackbarDuration.Indefinite,
-        )
-        when (result) {
-            SnackbarResult.ActionPerformed -> viewModel.retryEdit()
-            SnackbarResult.Dismissed -> viewModel.dismissEditFailure()
-        }
-    }
+    // A correction that did not get through, with Retry (#456).
+    val refused by viewModel.refused.collectAsStateWithLifecycle()
+    RefusedSnackbar(refused, snackbarHostState, onTold = viewModel::refusalShown)
 
     // Leaving the screen ends the chance to undo, so the held-back delete goes
     // now rather than never. (A rotation sends it a little early too, which is
@@ -160,7 +148,7 @@ fun HistoryScreen(
     }
 
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        snackbarHost = { RoomySnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.title_history)) },
