@@ -58,6 +58,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
@@ -88,6 +89,7 @@ import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.components.leavingTopBar
 
 /**
  * The Friends tab.
@@ -142,10 +144,15 @@ fun FriendsScreen(
     val own = current?.profile
     val context = LocalContext.current
 
+    val bar = leavingTopBar(
+        showing = listOf(own == null, current?.enabled, status is UiState.Error, query.isNotBlank()),
+    )
     Scaffold(
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                scrollBehavior = bar,
                 title = { Text(stringResource(R.string.tab_friends)) },
                 actions = {
                     if (own != null && current != null && current.enabled) {

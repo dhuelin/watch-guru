@@ -1,5 +1,7 @@
 package dev.huelin.watchguru.ui.home
 
+import androidx.compose.material3.TopAppBarDefaults
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import dev.huelin.watchguru.ui.components.askForRating
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.animation.core.updateTransition
@@ -109,6 +111,7 @@ import dev.huelin.watchguru.ui.components.SwipeToMark
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
+import dev.huelin.watchguru.ui.components.leavingTopBar
 import dev.huelin.watchguru.ui.components.markAction
 import dev.huelin.watchguru.ui.components.refuse
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
@@ -252,13 +255,20 @@ fun HomeScreen(
         )
     }
 
+    val bar = leavingTopBar(
+        showing = listOf(section, layout, upNext.contentOrNull().isNullOrEmpty(), comingUp.contentOrNull() == null),
+    )
     Scaffold(
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         snackbarHost = { RoomySnackbarHost(snackbarHostState) },
         topBar = {
             Column {
                 // Named for what it shows rather than for the tab: "Home" says
                 // where you are, "Up Next" says what the list is.
                 TopAppBar(
+                    scrollBehavior = bar,
+                    // The colour of the switch's strip under it, which stays.
+                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                     title = {
                         Text(
                             stringResource(
