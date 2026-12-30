@@ -79,6 +79,7 @@ import dev.huelin.watchguru.ui.sync.OnNetworkReturn
 import dev.huelin.watchguru.ui.sync.SyncViewModel
 import dev.huelin.watchguru.ui.taste.TasteSetupOverlay
 import dev.huelin.watchguru.ui.taste.TasteViewModel
+import kotlinx.coroutines.flow.first
 
 /**
  * The whole app, gated on having a token.
@@ -231,10 +232,11 @@ private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkO
     // A watchguru:// link (a shared list, #295) arriving while the app runs
     // comes here instead of starting a second copy.
     OnNewIntent { open(Intent(it)) }
-    // And the one that arrived on the sign-in screen (#572). An effect, so the
-    // screens it leads to are there by now.
+    // And the one that arrived on the sign-in screen (#572), once the
+    // screens it leads to are there: before that it could not be opened.
     LaunchedEffect(waitingLink) {
         if (waitingLink != null) {
+            navController.currentBackStackEntryFlow.first()
             open(Intent(Intent.ACTION_VIEW, waitingLink))
             onLinkOpened()
         }

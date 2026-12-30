@@ -45,7 +45,7 @@ class UserProfileViewModel @Inject constructor(
     /**
      * A moderator has barred the caller from Friends: an invite to create a
      * profile could only fail (#572). Set before [profile] says that one is
-     * needed; unknown counts as not.
+     * needed; while unknown, what was known before stands.
      */
     private val _banned = MutableStateFlow(false)
     val banned: StateFlow<Boolean> = _banned.asStateFlow()
@@ -77,7 +77,7 @@ class UserProfileViewModel @Inject constructor(
                 is ApiResult.Success -> UiState.Content(result.value)
                 is ApiResult.Failure -> {
                     if (result.socialCode == SocialCodes.PROFILE_REQUIRED) {
-                        _banned.value = (social.status() as? ApiResult.Success)?.value?.banned == true
+                        (social.status() as? ApiResult.Success)?.let { _banned.value = it.value.banned == true }
                     }
                     UiState.Error(result)
                 }

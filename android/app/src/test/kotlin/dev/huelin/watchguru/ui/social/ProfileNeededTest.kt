@@ -67,6 +67,23 @@ class ProfileNeededTest {
     }
 
     @Test
+    fun `coming back, the answer is asked for again and kept when there is none`() = runTest(main) {
+        status = barred(true)
+        val screen = opened()
+        advanceUntilIdle()
+
+        status = null
+        screen.returned()
+        advanceUntilIdle()
+        assertEquals(true, screen.banned.value)
+
+        status = barred(false)
+        screen.returned()
+        advanceUntilIdle()
+        assertEquals(false, screen.banned.value)
+    }
+
+    @Test
     fun `anybody else is invited, also when their status is not known`() = runTest(main) {
         for (answer in listOf(barred(false), barred(null), null)) {
             status = answer
