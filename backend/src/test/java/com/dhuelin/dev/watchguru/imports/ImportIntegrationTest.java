@@ -8,6 +8,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.SeasonRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
 import com.dhuelin.dev.watchguru.imports.service.ImportParser;
@@ -26,7 +27,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -130,6 +133,39 @@ class ImportIntegrationTest {
                 });
         assertThat(eventCount()).isZero();
         assertThat(items.findByUserIdAndTitleId(user.getId(), film.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a row with a day still to come is reported and leaves nothing behind")
+    void dayStillToComeIsNotWritten() {
+        ImportRow row = new ImportRow("csv:1", filmName, 1996, null, null, null, null, null,
+                LocalDate.now(ZoneOffset.UTC).plusDays(2), new BigDecimal("8.0"));
+
+        ImportService.Result result = imports.commit(user,
+                List.of(MatchedRow.matched(row, film.getId(), filmName, null, null, null)));
+
+        assertThat(result.imported()).isZero();
+        assertThat(result.failed()).isOne();
+        assertThat(result.problems()).anyMatch(problem -> problem.contains(filmName));
+        assertThat(eventCount()).isZero();
+        assertThat(items.findByUserIdAndTitleId(user.getId(), film.getId())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a day still to come does not matter where another source has the viewing")
+    void dayStillToComeOfAHeldViewingIsSkipped() {
+        ImportRow first = new ImportRow("letterboxd:1", filmName, 1996, null, null, null, null, null,
+                LocalDate.of(2024, 1, 15), null);
+        ImportRow again = new ImportRow("csv:1", filmName, 1996, null, null, null, null, null,
+                LocalDate.now(ZoneOffset.UTC).plusDays(2), new BigDecimal("8.0"));
+        imports.commit(user, List.of(MatchedRow.matched(first, film.getId(), filmName, null, null, null)));
+
+        ImportService.Result result = imports.commit(user,
+                List.of(MatchedRow.matched(again, film.getId(), filmName, null, null, null)));
+
+        assertThat(result.skipped()).isOne();
+        assertThat(result.problems()).isEmpty();
+        assertThat(eventCount()).isOne();
     }
 
     @Test

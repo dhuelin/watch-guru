@@ -6,6 +6,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.common.WatchedDates;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -156,6 +157,12 @@ public class ImportWriter {
                 applyRating(held, row.row().rating());
             }
             return false;
+        }
+
+        // Not every file's dates are checked when it is read, and the rows
+        // come back from the app (#611). Reported as a row not written.
+        if (row.row().watchedAt() != null && WatchedDates.stillToCome(row.row().watchedAt(), clock)) {
+            throw new IllegalArgumentException("watched on a day still to come: " + row.row().watchedAt());
         }
 
         // The library entry first: a watch event for a title that is not in

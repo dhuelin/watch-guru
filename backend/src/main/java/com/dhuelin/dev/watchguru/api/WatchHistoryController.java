@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
+import com.dhuelin.dev.watchguru.common.WatchedDates;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
@@ -32,6 +33,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -51,6 +54,7 @@ public class WatchHistoryController {
     private final CurrentUserService currentUser;
     private final ApiMapper mapper;
     private final PlexActivitySync plexActivity;
+    private final Clock clock;
 
     public WatchHistoryController(WatchlistService watchlist,
                                   StatsService stats,
@@ -59,7 +63,9 @@ public class WatchHistoryController {
                                   WatchHistoryService history,
                                   CurrentUserService currentUser,
                                   ApiMapper mapper,
-                                  PlexActivitySync plexActivity) {
+                                  PlexActivitySync plexActivity,
+                                  Clock clock) {
+        this.clock = clock;
         this.plexActivity = plexActivity;
         this.watchlist = watchlist;
         this.stats = stats;
@@ -84,7 +90,7 @@ public class WatchHistoryController {
     public Responses.WatchEventResponse logMovie(@Valid @RequestBody Requests.LogMovieWatched request) {
         return mapper.toWatchEvent(watchlist.logMovieWatched(
                 currentUser.require().getId(),
-                request.titleId(), request.watchedAt(), request.streamingServiceId(), request.clientRef()));
+                request.titleId(), when(request.watchedAt()), request.streamingServiceId(), request.clientRef()));
     }
 
     @PostMapping("/watch-events/episode")
@@ -93,7 +99,7 @@ public class WatchHistoryController {
     public Responses.WatchEventResponse logEpisode(@Valid @RequestBody Requests.LogEpisodeWatched request) {
         return mapper.toWatchEvent(watchlist.logEpisodeWatched(
                 currentUser.require().getId(),
-                request.episodeId(), request.watchedAt(), request.streamingServiceId(), request.clientRef()));
+                request.episodeId(), when(request.watchedAt()), request.streamingServiceId(), request.clientRef()));
     }
 
     /**
@@ -108,7 +114,7 @@ public class WatchHistoryController {
     @Operation(operationId = "markWatchedUpTo")
     public Responses.BulkMarkResponse markUpTo(@Valid @RequestBody Requests.MarkWatchedUpTo request) {
         return mapper.toBulkMark(watchlist.markWatchedUpTo(
-                currentUser.require().getId(), request.episodeId(), request.watchedAt()));
+                currentUser.require().getId(), request.episodeId(), when(request.watchedAt())));
     }
 
     /**
@@ -121,7 +127,19 @@ public class WatchHistoryController {
     @Operation(operationId = "markSeasonWatched")
     public Responses.BulkMarkResponse markSeason(@Valid @RequestBody Requests.MarkSeasonWatched request) {
         return mapper.toBulkMark(watchlist.markSeasonWatched(
-                currentUser.require().getId(), request.titleId(), request.seasonNumber(), request.watchedAt()));
+                currentUser.require().getId(), request.titleId(), request.seasonNumber(), when(request.watchedAt())));
+    }
+
+    /**
+     * When a viewing that is being logged took place; null for now.
+     *
+     * <p>A date still to come is a phone whose clock is wrong: the apps offer
+     * none, and send the phone's own time with a mark. It counts as now rather
+     * than being refused, because the apps drop a change the server refuses,
+     * and the viewing itself is real (#611).
+     */
+    private Instant when(Instant watchedAt) {
+        return watchedAt == null || WatchedDates.stillToCome(watchedAt, clock) ? null : watchedAt;
     }
 
     /**
@@ -247,12 +265,19 @@ public class WatchHistoryController {
      * same: relogging loses the event's identity, and with it whatever an
      * import or a media server recorded against it -- which is what stops the
      * same viewing arriving twice.
+     *
+     * <p>400 for a date still to come: here the date is the whole request, so
+     * nothing is lost by saying no.
      */
     @PatchMapping("/watch-events/{eventId}")
     @Operation(operationId = "updateWatchEvent")
     public Responses.WatchEventResponse updateWatchEvent(
             @PathVariable Long eventId,
             @Valid @RequestBody Requests.UpdateWatchEvent request) {
+
+        if (request.watchedAt() != null && WatchedDates.stillToCome(request.watchedAt(), clock)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That date is still to come");
+        }
 
         return mapper.toWatchEvent(history.update(currentUser.require().getId(), eventId,
                 request.watchedAt(), request.streamingServiceId()));
