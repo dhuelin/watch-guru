@@ -21,6 +21,7 @@ import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.OpenInBrowser
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
 import androidx.compose.material.icons.outlined.Swipe
@@ -53,6 +54,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -67,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FavouriteTitleResponse
 import dev.huelin.watchguru.api.models.UserResponse
+import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.data.AccountIdentity
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.ui.components.ErrorView
@@ -78,6 +81,7 @@ import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.share.ShareCard
 import dev.huelin.watchguru.ui.share.rememberShareCardSharer
+import dev.huelin.watchguru.ui.social.shareWebProfile
 import dev.huelin.watchguru.ui.theme.TileColors
 
 /**
@@ -95,6 +99,7 @@ fun ProfileScreen(
     onOpenTitle: (Long) -> Unit,
     onOpenTaste: () -> Unit,
     onOpenLibrary: () -> Unit,
+    onEditFriendsProfile: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -103,7 +108,9 @@ fun ProfileScreen(
     val stats by viewModel.stats.collectAsStateWithLifecycle()
     val diary by viewModel.diary.collectAsStateWithLifecycle()
     val favourites by viewModel.favourites.collectAsStateWithLifecycle()
+    val friendsProfile by viewModel.friendsProfile.collectAsStateWithLifecycle()
     val favouritesEditor by viewModel.editor.collectAsStateWithLifecycle()
+    val context = LocalContext.current
     var editingName by rememberSaveable { mutableStateOf(false) }
     val nameError by viewModel.nameError.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
@@ -168,6 +175,29 @@ fun ProfileScreen(
                             viewModel.setDisplayName(name)
                         },
                     )
+                }
+
+                // The profile's web page, or the switch that makes one: until
+                // now both were behind the Friends tab's menu (#455).
+                // Not for "Only me", where the web page cannot be turned on.
+                friendsProfile?.takeUnless { it.hidden || it.visibility == Visibility.ONLY_ME }?.let { own ->
+                    if (own.webProfile == true) {
+                        NavRow(
+                            icon = Icons.Outlined.Share,
+                            title = stringResource(R.string.social_share_profile),
+                            supporting = null,
+                            onClick = { shareWebProfile(context, own.handle) },
+                            tint = TileColors.violet,
+                        )
+                    } else {
+                        NavRow(
+                            icon = Icons.Outlined.OpenInBrowser,
+                            title = stringResource(R.string.social_web_profile),
+                            supporting = null,
+                            onClick = onEditFriendsProfile,
+                            tint = TileColors.violet,
+                        )
+                    }
                 }
 
                 // Settings-screen grouping rather than a column of links: each

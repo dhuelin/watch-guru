@@ -15366,41 +15366,6 @@
         }
       }
     },
-    "IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), TodoMovies (the .todomovieslist backup file), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), TodoMovies (the .todomovieslist backup file), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IMDb (Bewertungen, Watchlist oder eine Liste → Export), Letterboxd (Einstellungen → Import & Export, die ZIP-Datei so, wie sie ist), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out), TodoMovies (die Backup-Datei .todomovieslist) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IMDb (Valoraciones, Watchlist o una lista → Exportar), Letterboxd (Settings → Import & Export, el ZIP tal cual), Netflix (Actividad de visionado → Descargar todo), TV Time (los archivos tvtime-movies y tvtime-series de TV Time Out), TodoMovies (el archivo de copia de seguridad .todomovieslist) y el CSV propio de Watch Guru. El formato se detecta a partir del archivo, así que no hay nada que elegir."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IMDb (Ratings, Watchlist ou une liste → Export), Letterboxd (Settings → Import & Export, le ZIP tel quel), Netflix (Activité de visionnage → Tout télécharger), TV Time (les fichiers tvtime-movies et tvtime-series de TV Time Out), TodoMovies (le fichier de sauvegarde .todomovieslist) et le CSV de Watch Guru. Le format est déduit du fichier, il n'y a donc rien à choisir."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IMDb (Ratings, Watchlist ou uma lista → Export), Letterboxd (Settings → Import & Export, o ZIP como está), Netflix (Atividade de exibição → Baixar tudo), TV Time (os arquivos tvtime-movies e tvtime-series do TV Time Out), TodoMovies (o arquivo de backup .todomovieslist) e o CSV do próprio Watch Guru. O formato é identificado pelo arquivo, então não há nada para escolher."
-          }
-        }
-      }
-    },
     "IMDb, Netflix or a CSV file" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28514,37 +28479,37 @@
         }
       }
     },
-    "Settings › Import & Export on letterboxd.com, the ZIP as it is" : {
+    "“Export your data” in the settings on letterboxd.com, the ZIP as it is" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Settings › Import & Export on letterboxd.com, the ZIP as it is"
+            "value" : "“Export your data” in the settings on letterboxd.com, the ZIP as it is"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf letterboxd.com unter Settings › Import & Export, die ZIP-Datei unverändert"
+            "value" : "„Export your data“ in den Einstellungen auf letterboxd.com, die ZIP-Datei unverändert"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En letterboxd.com, Settings › Import & Export, el ZIP tal cual"
+            "value" : "«Export your data» en los ajustes de letterboxd.com, el ZIP tal cual"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur letterboxd.com, Settings › Import & Export, le ZIP tel quel"
+            "value" : "« Export your data » dans les réglages de letterboxd.com, le ZIP tel quel"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No letterboxd.com, Settings › Import & Export, o ZIP como está"
+            "value" : "“Export your data” nos ajustes do letterboxd.com, o ZIP como está"
           }
         }
       }
@@ -40322,6 +40287,531 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Esta versão do Watch Guru não conhece sua opção atual. Escolha uma aqui ou atualize o app."
+          }
+        }
+      }
+    },
+    "How to get the file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to get the file"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So kommst du an die Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo obtener el archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment obtenir le fichier"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como obter o arquivo"
+          }
+        }
+      }
+    },
+    "Sign in on letterboxd.com in a browser and open Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in on letterboxd.com in a browser and open Settings."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich im Browser auf letterboxd.com an und öffne dort Settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en letterboxd.com desde un navegador y abre Settings."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous à letterboxd.com dans un navigateur et ouvrez Settings."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre em letterboxd.com por um navegador e abra Settings."
+          }
+        }
+      }
+    },
+    "Choose “Export your data” and save the ZIP." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose “Export your data” and save the ZIP."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „Export your data“ und speichere die ZIP-Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige «Export your data» y guarda el ZIP."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez « Export your data » et enregistrez le ZIP."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha “Export your data” e salve o ZIP."
+          }
+        }
+      }
+    },
+    "Come back here and choose the ZIP as it is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Come back here and choose the ZIP as it is."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komm hierher zurück und wähle die ZIP-Datei unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve aquí y elige el ZIP tal cual."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenez ici et choisissez le ZIP tel quel."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volte aqui e escolha o ZIP como está."
+          }
+        }
+      }
+    },
+    "TV Time has closed. Look for the file you saved before: the ZIP from TV Time, or the two files from TV Time Out." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV Time has closed. Look for the file you saved before: the ZIP from TV Time, or the two files from TV Time Out."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV Time gibt es nicht mehr. Such die Datei, die du vorher gespeichert hast: die ZIP-Datei von TV Time oder die zwei Dateien aus TV Time Out."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV Time ha cerrado. Busca el archivo que guardaste antes: el ZIP de TV Time o los dos archivos de TV Time Out."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV Time a fermé. Cherchez le fichier enregistré avant : le ZIP de TV Time, ou les deux fichiers de TV Time Out."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O TV Time encerrou. Procure o arquivo que você salvou antes: o ZIP do TV Time ou os dois arquivos do TV Time Out."
+          }
+        }
+      }
+    },
+    "Choose the ZIP as it is; films and series are both in it. If it asks for a password, unpack it first and choose a file from it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the ZIP as it is; films and series are both in it. If it asks for a password, unpack it first and choose a file from it."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle die ZIP-Datei unverändert. Filme und Serien sind beide darin. Wenn sie ein Passwort verlangt, entpacke sie zuerst und wähle eine Datei daraus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el ZIP tal cual; contiene las películas y las series. Si pide una contraseña, descomprímelo antes y elige un archivo de dentro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le ZIP tel quel ; il contient les films et les séries. S'il demande un mot de passe, décompressez-le d'abord et choisissez un fichier qu'il contient."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha o ZIP como está; ele tem os filmes e as séries. Se ele pedir uma senha, descompacte antes e escolha um arquivo de dentro."
+          }
+        }
+      }
+    },
+    "With TV Time Out, import tvtime-movies first, then tvtime-series." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With TV Time Out, import tvtime-movies first, then tvtime-series."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei TV Time Out importierst du zuerst tvtime-movies, dann tvtime-series."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con TV Time Out, importa primero tvtime-movies y después tvtime-series."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec TV Time Out, importez d'abord tvtime-movies, puis tvtime-series."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com o TV Time Out, importe primeiro tvtime-movies e depois tvtime-series."
+          }
+        }
+      }
+    },
+    "Settings on letterboxd.com, “Export your data”. The ZIP as it is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings on letterboxd.com, “Export your data”. The ZIP as it is."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf letterboxd.com unter Settings „Export your data“. Die ZIP-Datei unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En letterboxd.com, Settings, «Export your data». El ZIP tal cual."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur letterboxd.com, Settings, « Export your data ». Le ZIP tel quel."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em letterboxd.com, Settings, “Export your data”. O ZIP como está."
+          }
+        }
+      }
+    },
+    "The ZIP that TV Time gave out, or tvtime-movies and tvtime-series from TV Time Out." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ZIP that TV Time gave out, or tvtime-movies and tvtime-series from TV Time Out."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ZIP-Datei, die TV Time ausgegeben hat, oder tvtime-movies und tvtime-series aus TV Time Out."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El ZIP que entregaba TV Time, o tvtime-movies y tvtime-series de TV Time Out."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le ZIP que TV Time fournissait, ou tvtime-movies et tvtime-series de TV Time Out."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ZIP que o TV Time fornecia, ou tvtime-movies e tvtime-series do TV Time Out."
+          }
+        }
+      }
+    },
+    "Open your ratings, the Watchlist or a list on imdb.com and choose “Export”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open your ratings, the Watchlist or a list on imdb.com and choose “Export”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne auf imdb.com deine Bewertungen, die Watchlist oder eine Liste und wähle „Export“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre en imdb.com tus valoraciones, la Watchlist o una lista y elige «Exportar»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez vos notes, la Watchlist ou une liste sur imdb.com et choisissez « Export »."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra em imdb.com suas avaliações, a Watchlist ou uma lista e escolha “Export”."
+          }
+        }
+      }
+    },
+    "Account › Profiles on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account › Profiles on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf netflix.com unter Konto › Profile dein Profil, „Titelverlauf“, dann ganz unten „Alle herunterladen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En netflix.com, Cuenta › Perfiles, tu perfil, «Actividad de visionado» y, al final, «Descargar todo»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur netflix.com, Compte › Profils, votre profil, « Historique », puis « Tout télécharger » en bas."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em netflix.com, Conta › Perfis, seu perfil, “O que foi assistido” e, no fim, “Baixar todos”."
+          }
+        }
+      }
+    },
+    "The backup file, which ends in .todomovieslist." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The backup file, which ends in .todomovieslist."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Backup-Datei mit der Endung .todomovieslist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de copia de seguridad, que termina en .todomovieslist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de sauvegarde, qui se termine par .todomovieslist."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo de backup, que termina em .todomovieslist."
+          }
+        }
+      }
+    },
+    "A CSV file in Watch Guru's own format." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A CSV file in Watch Guru's own format."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine CSV-Datei in Watch Gurus eigenem Format."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un archivo CSV en el formato propio de Watch Guru."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un fichier CSV au format de Watch Guru."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um arquivo CSV no formato do próprio Watch Guru."
+          }
+        }
+      }
+    },
+    "The format is worked out from the file, so there is nothing to pick." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The format is worked out from the file, so there is nothing to pick."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El formato se detecta a partir del archivo, así que no hay nada que elegir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le format est déduit du fichier, il n'y a donc rien à choisir."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O formato é identificado pelo arquivo, então não há nada para escolher."
+          }
+        }
+      }
+    },
+    "Open %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir %@"
           }
         }
       }

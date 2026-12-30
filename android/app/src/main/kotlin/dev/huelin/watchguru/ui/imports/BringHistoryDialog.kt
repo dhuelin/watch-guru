@@ -59,7 +59,9 @@ fun BringHistoryDialog(onDismiss: () -> Unit, onSeeLibrary: (() -> Unit)? = null
     // models outlive the dialog (they belong to the taste screen), and a
     // counter would start again at the same key when the dialog is reopened.
     var importKey by rememberSaveable { mutableStateOf("") }
-    fun openImport() {
+    var source by rememberSaveable { mutableStateOf(ImportSource.OTHER) }
+    fun openImport(from: ImportSource) {
+        source = from
         importKey = UUID.randomUUID().toString()
         page = Page.IMPORT
     }
@@ -80,6 +82,7 @@ fun BringHistoryDialog(onDismiss: () -> Unit, onSeeLibrary: (() -> Unit)? = null
                                 see()
                             }
                         },
+                        source = source,
                         viewModel = hiltViewModel(key = "bring-history-import-$importKey"),
                     )
                 }
@@ -104,14 +107,14 @@ fun BringHistoryDialog(onDismiss: () -> Unit, onSeeLibrary: (() -> Unit)? = null
                             icon = Icons.Outlined.Tv,
                             title = stringResource(R.string.bring_history_tvtime),
                             supporting = stringResource(R.string.bring_history_tvtime_detail),
-                            onClick = { openImport() },
+                            onClick = { openImport(ImportSource.TV_TIME) },
                             tint = TileColors.amber,
                         )
                         NavRow(
                             icon = Icons.Outlined.Movie,
                             title = stringResource(R.string.bring_history_letterboxd),
                             supporting = stringResource(R.string.bring_history_letterboxd_detail),
-                            onClick = { openImport() },
+                            onClick = { openImport(ImportSource.LETTERBOXD) },
                             tint = TileColors.green,
                         )
                         NavRow(
@@ -125,7 +128,7 @@ fun BringHistoryDialog(onDismiss: () -> Unit, onSeeLibrary: (() -> Unit)? = null
                             icon = Icons.Outlined.Description,
                             title = stringResource(R.string.bring_history_other),
                             supporting = stringResource(R.string.bring_history_other_detail),
-                            onClick = { openImport() },
+                            onClick = { openImport(ImportSource.OTHER) },
                             tint = TileColors.grey,
                         )
                         Text(

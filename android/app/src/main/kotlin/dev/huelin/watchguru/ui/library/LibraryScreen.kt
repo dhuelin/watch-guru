@@ -40,6 +40,8 @@ import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -238,10 +240,6 @@ fun LibraryScreen(
                                 Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.favourites_search))
                             }
                         }
-                        // The user's own lists (#256).
-                        IconButton(onClick = onOpenLists) {
-                            Icon(Icons.AutoMirrored.Outlined.ListAlt, contentDescription = stringResource(R.string.lists_title))
-                        }
                         ViewOptions(layout, viewModel::setLayout, sort, viewModel::setSort)
                     },
                 )
@@ -256,6 +254,19 @@ fun LibraryScreen(
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // The user's own lists (#256), by name: as an icon in the bar
+                // they looked like one more way to lay out the titles (#455).
+                AssistChip(
+                    onClick = onOpenLists,
+                    label = { Text(stringResource(R.string.lists_title)) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ListAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(AssistChipDefaults.IconSize),
+                        )
+                    },
+                )
                 FilterChip(
                     selected = filter == null,
                     onClick = { viewModel.setFilter(null) },

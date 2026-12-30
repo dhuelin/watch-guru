@@ -24,6 +24,11 @@ struct ProfileView: View {
     @State private var openFavourite: Int64?
     @State private var tuningTaste = false
     @State private var bringingHistory = false
+    /// The Friends profile, whose web page can be shared from here (#455);
+    /// nil until read, and without one.
+    @State private var friendsProfile: OwnSocialProfileResponse?
+    @State private var editingFriendsProfile = false
+    @State private var sharing: ShareItem?
 
     var body: some View {
         Group {
@@ -41,6 +46,10 @@ struct ProfileView: View {
                             accountHeader(user)
                         }
                         .accessibilityHint("Changes your name")
+                    }
+                    // Not for "Only me", where the web page cannot be turned on.
+                    if let own = friendsProfile, !own.hidden, own.visibility != .onlyMe {
+                        Section { shareProfileRow(own) }
                     }
                     // What the person has watched, before any settings: the
                     // figures (opening the statistics) and the latest diary
@@ -171,6 +180,10 @@ struct ProfileView: View {
         .sheet(isPresented: $bringingHistory, onDismiss: { Task { await loadSummary() } }) {
             BringHistoryView()
         }
+        .sheet(isPresented: $editingFriendsProfile, onDismiss: { Task { await loadFriendsProfile() } }) {
+            NavigationStack { EditSocialProfileView() }
+        }
+        .shareSheet($sharing, counting: .profile)
         // On the screen rather than the row: a sheet hung on a List row can
         // lose its presenter when the row scrolls out of the lazy list.
         .fullScreenCover(isPresented: $tuningTaste) {
@@ -196,6 +209,37 @@ struct ProfileView: View {
         .screenView(.profile)
     }
 
+
+    /// The way to hand on the profile's web page, or to the switch that makes
+    /// one: until now both were behind the Friends tab's menu.
+    @ViewBuilder
+    private func shareProfileRow(_ own: OwnSocialProfileResponse) -> some View {
+        if own.webProfile == true, let url = WebProfile.url(handle: own.handle) {
+            Button {
+                sharing = ShareItem(url: url)
+            } label: {
+                SettingsLabel("Share profile", systemImage: "square.and.arrow.up.fill", tint: .indigo)
+            }
+            .foregroundStyle(.primary)
+        } else {
+            Button {
+                editingFriendsProfile = true
+            } label: {
+                SettingsLabel("Show my profile on the web", systemImage: "safari.fill", tint: .indigo)
+            }
+            .foregroundStyle(.primary)
+        }
+    }
+
+    private func loadFriendsProfile() async {
+        show(try? await session.client.recentSocialStatus())
+    }
+
+    /// A status that could not be read leaves the row as it is.
+    private func show(_ status: SocialStatusResponse?) {
+        guard let status else { return }
+        friendsProfile = status.enabled ? status.profile : nil
+    }
 
     private func accountHeader(_ user: UserResponse) -> some View {
         let placeholder = AccountIdentity.isPlaceholderName(user.displayName)
@@ -270,8 +314,10 @@ struct ProfileView: View {
         async let freshStats = try? await client.stats(months: 1, period: .allTime)
         async let freshDiary = try? await client.history(size: 5)
         async let freshFavourites = try? await client.favourites()
+        async let freshStatus = try? await client.recentSocialStatus()
         if let fresh = await freshStats { stats = fresh }
         if let fresh = await freshDiary { diary = fresh }
         if let fresh = await freshFavourites { favourites = fresh }
+        show(await freshStatus)
     }
 }

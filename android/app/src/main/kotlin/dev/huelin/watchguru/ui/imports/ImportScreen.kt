@@ -2,6 +2,7 @@ package dev.huelin.watchguru.ui.imports
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -43,9 +44,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -71,6 +74,18 @@ private val WatchedOnFormat: DateTimeFormatter =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 /**
+ * Where a file comes from, for the steps that lead to it. Only words: the
+ * format is worked out from the file, whatever was tapped on the way here.
+ */
+enum class ImportSource {
+    TV_TIME,
+    LETTERBOXD,
+
+    /** IMDb, Netflix, TodoMovies or Watch Guru's own file. */
+    OTHER,
+}
+
+/**
  * Bringing an existing history in from a file.
  *
  * The screen is built around one refusal: it will not write anything the user
@@ -85,6 +100,7 @@ private val WatchedOnFormat: DateTimeFormatter =
 fun ImportScreen(
     onBack: () -> Unit,
     onSeeLibrary: (() -> Unit)?,
+    source: ImportSource? = null,
     viewModel: ImportViewModel = hiltViewModel(),
 ) {
     val stage by viewModel.stage.collectAsStateWithLifecycle()
@@ -135,6 +151,7 @@ fun ImportScreen(
     ) { padding ->
         when (val current = stage) {
             is ImportStage.Choosing -> ChooseFile(
+                source = source,
                 onChoose = { picker.launch(ImportMimeTypes) },
                 modifier = Modifier.padding(padding),
             )
@@ -212,10 +229,11 @@ private val ImportMimeTypes = arrayOf(
 )
 
 @Composable
-private fun ChooseFile(onChoose: () -> Unit, modifier: Modifier = Modifier) {
+private fun ChooseFile(source: ImportSource?, onChoose: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 24.dp),
     ) {
         Text(
@@ -225,19 +243,94 @@ private fun ChooseFile(onChoose: () -> Unit, modifier: Modifier = Modifier) {
         Button(onClick = onChoose, modifier = Modifier.padding(top = 24.dp)) {
             Text(stringResource(R.string.action_choose_file))
         }
+        when (source) {
+            ImportSource.TV_TIME -> Steps(
+                R.string.import_step_tvtime_1,
+                R.string.import_step_tvtime_2,
+                R.string.import_step_tvtime_3,
+            )
+            ImportSource.LETTERBOXD -> {
+                Steps(
+                    R.string.import_step_letterboxd_1,
+                    R.string.import_step_letterboxd_2,
+                    R.string.import_step_letterboxd_3,
+                )
+                val uriHandler = LocalUriHandler.current
+                TextButton(onClick = { uriHandler.openUri(LETTERBOXD_SETTINGS) }) {
+                    Text(stringResource(R.string.import_open_site, LETTERBOXD_SITE))
+                }
+            }
+            ImportSource.OTHER, null -> Origins(all = source == null)
+        }
+    }
+}
+
+/** The numbered way to one service's file. */
+@Composable
+private fun Steps(@StringRes vararg steps: Int) {
+    SourcesTitle(R.string.import_steps_title)
+    steps.forEachIndexed { index, step ->
+        Row(
+            modifier = Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "${index + 1}.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(text = stringResource(step), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Every service whose files are read, or those without a row of their own on the way here. */
+@Composable
+private fun Origins(all: Boolean) {
+    SourcesTitle(R.string.import_sources_title)
+    if (all) {
+        Origin(stringResource(R.string.bring_history_tvtime), R.string.import_from_tvtime)
+        Origin(stringResource(R.string.bring_history_letterboxd), R.string.import_from_letterboxd)
+    }
+    Origin(IMDB, R.string.import_from_imdb)
+    Origin(NETFLIX, R.string.import_from_netflix)
+    Origin(TODO_MOVIES, R.string.import_from_todomovies)
+    Origin(stringResource(R.string.app_name), R.string.import_from_watch_guru)
+    Text(
+        text = stringResource(R.string.import_format_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 16.dp),
+    )
+}
+
+@Composable
+private fun Origin(name: String, @StringRes text: Int) {
+    Column(Modifier.padding(top = 12.dp).semantics(mergeDescendants = true) {}) {
+        Text(text = name, style = MaterialTheme.typography.bodyLarge)
         Text(
-            text = stringResource(R.string.import_sources_title),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(top = 32.dp),
-        )
-        Text(
-            text = stringResource(R.string.import_sources_body),
+            text = stringResource(text),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }
+
+@Composable
+private fun SourcesTitle(@StringRes title: Int) {
+    Text(
+        text = stringResource(title),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 32.dp).semantics { heading() },
+    )
+}
+
+// The services' own names, the same in every language.
+private const val IMDB = "IMDb"
+private const val NETFLIX = "Netflix"
+private const val TODO_MOVIES = "TodoMovies"
+private const val LETTERBOXD_SITE = "letterboxd.com"
+private const val LETTERBOXD_SETTINGS = "https://letterboxd.com/settings/"
 
 @Composable
 private fun Busy(message: String, modifier: Modifier = Modifier, progress: Float? = null) {
