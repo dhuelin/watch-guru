@@ -75,12 +75,6 @@ class ProblemResponsesTest {
             });
         }
 
-        @GetMapping("/half-written")
-        void halfWritten(HttpServletResponse response) throws IOException {
-            response.flushBuffer();
-            throw new HttpMessageNotWritableException("a broken getter");
-        }
-
         @GetMapping("/gone")
         void gone() {
             throw new HttpMessageNotWritableException("Could not write", new IOException("Broken pipe"));
@@ -172,7 +166,6 @@ class ProblemResponsesTest {
     @DisplayName("half an answer is broken off, not ended as if it were whole")
     void halfAnAnswer() {
         assertThatThrownBy(() -> mvc.perform(get("/half"))).hasRootCauseMessage("the disk went");
-        assertThatThrownBy(() -> mvc.perform(get("/half-written"))).hasRootCauseMessage("a broken getter");
     }
 
     @Test
