@@ -21,6 +21,9 @@ import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService;
 import com.dhuelin.dev.watchguru.tracking.service.UpNextService.UpNext;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -72,6 +75,7 @@ class ReturningSeriesTest {
     @Autowired private EpisodeWatchRepository episodeWatches;
     @Autowired private WatchlistItemRepository items;
     @Autowired private JdbcTemplate jdbc;
+    @Autowired private EntityManagerFactory entityManagers;
     @Autowired private PlatformTransactionManager transactions;
 
     private AppUser user;
@@ -211,6 +215,53 @@ class ReturningSeriesTest {
             assertThat(entry.nextEpisode().getId()).isEqualTo(all.get(5).getId());
             assertThat(entry.following()).isEmpty();
         });
+    }
+
+    @Test
+    @DisplayName("ten more series cost no more queries, and only the shown ones are read in full (#450)")
+    void queriesDoNotGrowWithTheLibrary() {
+        watchedOneOfTwo("Watching 0", 2);
+        cameBack("Back 0");
+        long few = queries(() -> assertThat(upNext()).hasSize(2));
+
+        for (int i = 1; i <= 5; i++) {
+            watchedOneOfTwo("Watching " + i, 10 + i);
+            cameBack("Back " + i);
+        }
+        assertThat(queries(() -> assertThat(upNext()).hasSize(12))).isEqualTo(few);
+        assertThat(upNext.forUser(user.getId(), 3)).hasSize(3);
+    }
+
+    private void watchedOneOfTwo(String name, int daysAgo) {
+        Title show = series(name);
+        Episode first = episode(show, 1, 1, daysAgo(60));
+        episode(show, 1, 2, daysAgo(59));
+        inLibrary(show, WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now().minus(daysAgo, ChronoUnit.DAYS), null);
+    }
+
+    private void cameBack(String name) {
+        Title show = series(name);
+        Episode first = episode(show, 1, 1, daysAgo(300));
+        inLibrary(show, WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now().minus(290, ChronoUnit.DAYS), null);
+        finishedDaysAgo(show, 290);
+        episode(show, 2, 1, daysAgo(3));
+        episode(show, 2, 2, daysAgo(2));
+    }
+
+    /** How many statements {@code read} sends to the database. */
+    private long queries(Runnable read) {
+        Statistics statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
+        boolean before = statistics.isStatisticsEnabled();
+        statistics.setStatisticsEnabled(true);
+        try {
+            long start = statistics.getPrepareStatementCount();
+            read.run();
+            return statistics.getPrepareStatementCount() - start;
+        } finally {
+            statistics.setStatisticsEnabled(before);
+        }
     }
 
     @Test
