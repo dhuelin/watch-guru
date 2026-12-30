@@ -176,6 +176,6 @@ private fun openStorePage(context: Context) {
     }
 }
 
-private fun openWeb(context: Context, url: String) {
+internal fun openWeb(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }

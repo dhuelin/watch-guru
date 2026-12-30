@@ -149,6 +149,7 @@ struct EmailSignInView: View {
             Button("New here? Create an account") { model.show(.signUp) }
         case .signUp:
             Button("Already have an account? Sign in") { model.show(.signIn) }
+            Link("Privacy policy", destination: HelpSection.privacyPolicy)
         case .verify, .reset:
             Button {
                 Task { await model.resendCode() }

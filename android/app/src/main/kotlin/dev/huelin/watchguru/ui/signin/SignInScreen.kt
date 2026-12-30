@@ -38,6 +38,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -47,8 +48,11 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.ui.diagnostics.Diagnostics
+import dev.huelin.watchguru.ui.profile.openWeb
 import dev.huelin.watchguru.ui.theme.WatchGuruTheme
 
 /**
@@ -237,12 +241,24 @@ fun SignInScreen(
                         )
                     }
 
+                    // Before there is an account, not only in Settings (#470).
+                    val context = LocalContext.current
+                    TextButton(
+                        onClick = { openWeb(context, Diagnostics.PRIVACY_POLICY) },
+                        colors = ButtonDefaults.textButtonColors(contentColor = colors.onSurfaceVariant),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.help_privacy_policy),
+                            style = MaterialTheme.typography.bodySmall,
+                            textDecoration = TextDecoration.Underline,
+                        )
+                    }
+
                     Text(
                         text = stringResource(R.string.tmdb_attribution),
                         style = MaterialTheme.typography.labelSmall,
                         color = colors.onSurfaceVariant,
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(top = 12.dp),
                     )
                 }
             }

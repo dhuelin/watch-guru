@@ -207,11 +207,20 @@ struct SignInView: View {
                     .padding(.top, 10)
             }
 
+            // Before there is an account, not only in Settings (#470).
+            Link(destination: HelpSection.privacyPolicy) {
+                Text("Privacy policy")
+                    .font(.footnote)
+                    .underline()
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .foregroundStyle(Color.textSecondary)
+
             Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                 .font(.caption2)
                 .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
-                .padding(.top, 12)
         }
         .padding(.horizontal, 28)
         .padding(.top, 12)
