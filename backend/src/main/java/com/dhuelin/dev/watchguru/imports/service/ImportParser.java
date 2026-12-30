@@ -152,8 +152,26 @@ public final class ImportParser {
         ImportLimits whole = new ImportLimits(ImportLimits.MAX_ROWS_KEPT, ImportLimits.MAX_CELLS,
                 ImportLimits.MAX_FILLED_CELLS, ImportLimits.MAX_TEXT);
         List<ImportRow> rows = new ArrayList<>(Math.min(parsed.rows().size(), ImportLimits.MAX_ROWS_KEPT));
+        // The apps tell rows apart by their reference, so no two have the
+        // same. Netflix has a line for each time an episode was started.
+        Map<String, Integer> places = new HashMap<>();
         for (ImportRow row : parsed.rows()) {
+            Integer place = places.get(row.sourceRef());
+            if (place != null && !rows.get(place).agreesWith(row)) {
+                // Our own CSV's reference does not hold the id or the type:
+                // two films of one name and year are two rows.
+                row = row.toldApart();
+                place = places.get(row.sourceRef());
+            }
+            if (place != null) {
+                rows.set(place, rows.get(place).filledFrom(row));
+                continue;
+            }
+            int before = rows.size();
             whole.keep(rows, row);
+            if (rows.size() > before) {
+                places.put(row.sourceRef(), before);
+            }
         }
         List<String> problems = new ArrayList<>();
         int leftOut = limits.leftOut() + whole.leftOut();

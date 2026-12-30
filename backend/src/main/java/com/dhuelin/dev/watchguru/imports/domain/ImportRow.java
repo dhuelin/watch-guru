@@ -145,6 +145,39 @@ public record ImportRow(
                 titleType, seasonNumber, episodeNumber, episodeName, watchedAt, rating, tmdbId, tvdbId);
     }
 
+    /** Whether another row under this reference can be the same line of history: no id or type says otherwise. */
+    public boolean agreesWith(ImportRow other) {
+        return agree(imdbId, other.imdbId) && agree(titleType, other.titleType)
+                && agree(tmdbId, other.tmdbId) && agree(tvdbId, other.tvdbId);
+    }
+
+    private static boolean agree(Object one, Object other) {
+        return one == null || other == null || one.equals(other);
+    }
+
+    /** This row, with what it leaves open said by another line of the same thing. */
+    public ImportRow filledFrom(ImportRow other) {
+        return new ImportRow(sourceRef, titleText, year,
+                imdbId != null ? imdbId : other.imdbId,
+                titleType != null ? titleType : other.titleType,
+                seasonNumber, episodeNumber, episodeName, watchedAt,
+                rating != null ? rating : other.rating,
+                tmdbId != null ? tmdbId : other.tmdbId,
+                tvdbId != null ? tvdbId : other.tvdbId);
+    }
+
+    /**
+     * The same row under a reference that holds its type and IMDb id as well,
+     * for a row that shares the plain one with another title. The same file
+     * gives the same references each time, so a second import still finds the
+     * first.
+     */
+    public ImportRow toldApart() {
+        return new ImportRow(sourceRef + ":" + (titleType == null ? "" : titleType) + ":" + (imdbId == null ? "" : imdbId),
+                titleText, year, imdbId, titleType, seasonNumber, episodeNumber, episodeName, watchedAt, rating,
+                tmdbId, tvdbId);
+    }
+
     /** The same title as a Watchlist entry: no date, no rating, no episode. */
     public ImportRow asWatchlist() {
         return isWatchlistOnly() ? this : new ImportRow(WATCHLIST_REF_PREFIX + sourceRef, titleText, year,
