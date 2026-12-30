@@ -265,9 +265,8 @@ final class HistoryModel {
             // A to Z: both pickers search, and a name is what is looked for.
             services = MyServices.alphabetical(try await client.streamingServices(withHistory: true))
         } catch {
-            // A missing picker is a smaller problem than an error over the
-            // history itself, which loaded fine.
-            services = []
+            // The list from before stays: a missing picker is a smaller
+            // problem than an error over the history itself.
         }
     }
 
