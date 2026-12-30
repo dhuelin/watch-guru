@@ -690,7 +690,7 @@ private fun rowDetail(row: ImportRowResponse): String? {
     }
     if (rating != null) {
         parts.add(
-            stringResource(R.string.import_row_rating, rating.stripTrailingZeros().toPlainString()),
+            stringResource(R.string.import_row_rating, java.text.NumberFormat.getNumberInstance().format(rating)),
         )
     }
     if (row.note != null) parts.add(row.note!!)

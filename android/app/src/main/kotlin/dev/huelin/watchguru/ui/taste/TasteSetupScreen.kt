@@ -317,12 +317,12 @@ private fun GestureHint(icon: androidx.compose.ui.graphics.vector.ImageVector, t
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 6.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(icon, contentDescription = null, tint = tint)
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 
@@ -964,21 +964,22 @@ private fun BoxScope.Stamp(text: String, color: Color, angle: Float, strength: F
 private fun DetailsDecisionBar(onDecide: (TasteVerdict) -> Unit) {
     val padding = PaddingValues(horizontal = 12.dp)
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-        // The next line for what does not fit: large text, longer languages.
+        // As wide as its words, and the next line for what does not fit:
+        // large text, longer languages.
         FlowRow(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
-            OutlinedButton(onClick = { onDecide(TasteVerdict.NOT_INTERESTED) }, modifier = Modifier.weight(1f), contentPadding = padding) {
+            OutlinedButton(onClick = { onDecide(TasteVerdict.NOT_INTERESTED) }, contentPadding = padding) {
                 Text(stringResource(R.string.taste_not_interested), maxLines = 1)
             }
-            Button(onClick = { onDecide(TasteVerdict.WANT) }, modifier = Modifier.weight(1f), contentPadding = padding) {
+            Button(onClick = { onDecide(TasteVerdict.WANT) }, contentPadding = padding) {
                 Text(stringResource(R.string.taste_want_it), maxLines = 1)
             }
-            OutlinedButton(onClick = { onDecide(TasteVerdict.SEEN) }, modifier = Modifier.weight(1f), contentPadding = padding) {
+            OutlinedButton(onClick = { onDecide(TasteVerdict.SEEN) }, contentPadding = padding) {
                 Text(stringResource(R.string.taste_seen_it), maxLines = 1)
             }
         }

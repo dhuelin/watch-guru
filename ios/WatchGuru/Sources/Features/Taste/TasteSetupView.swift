@@ -222,7 +222,9 @@ private struct GestureHint: View {
                 .foregroundStyle(tint)
             Text(text)
                 .font(.footnote.weight(.semibold))
+                .multilineTextAlignment(.center)
         }
+        .padding(.horizontal, 6)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 14))

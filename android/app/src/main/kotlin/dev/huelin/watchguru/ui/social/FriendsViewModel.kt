@@ -73,7 +73,7 @@ class FriendsViewModel @Inject constructor(
     private val _newestRecommendation = MutableStateFlow<RecommendationResponse?>(null)
     val newestRecommendation: StateFlow<RecommendationResponse?> = _newestRecommendation.asStateFlow()
 
-    /** "Add to watchlist" taps on feed cards, by title. */
+    /** "Add to Watchlist" taps on feed cards, by title. */
     private val _wanted = MutableStateFlow<Map<Long, WantState>>(emptyMap())
     val wanted: StateFlow<Map<Long, WantState>> = _wanted.asStateFlow()
 
@@ -351,7 +351,7 @@ class FriendsViewModel @Inject constructor(
 /** The foot of the feed: nothing more, more to fetch, fetching, or a fetch that failed. */
 enum class FeedMore { NONE, IDLE, LOADING, FAILED }
 
-/** Where a feed card's "Add to watchlist" stands. */
+/** Where a feed card's "Add to Watchlist" stands. */
 enum class WantState { ADDING, ADDED, ALREADY_IN_LIBRARY }
 
 /** Likes on a feed entry as shown: how many, and whether the user is one of them. */
