@@ -129,9 +129,9 @@ android {
             }
             isMinifyEnabled = true
             isShrinkResources = true
-            // Only the default rules: there has never been a proguard-rules.pro,
-            // and AGP 9 fails the build on a missing file where AGP 8 skipped it.
-            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+            // The app's own rules keep crash reports readable (#326). A file
+            // that is not named here does nothing, and says nothing (#443).
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
     }
 
