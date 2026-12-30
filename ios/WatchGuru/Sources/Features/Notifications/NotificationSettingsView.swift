@@ -45,16 +45,14 @@ struct NotificationSettingsView: View {
             await model?.load()
         }
         // This phone has just been registered, or forgotten.
-        .onChange(of: session.notifications.registeredToken) {
+        .onChange(of: session.notifications.registration) { _, registration in
+            guard registration != .underWay else { return }
             Task { await model?.load() }
         }
         // Back from the Settings app, where the permission may have changed.
         .onChange(of: scenePhase) { _, phase in
             guard phase == .active else { return }
-            Task {
-                await session.notifications.bringInLine()
-                await model?.load()
-            }
+            Task { await model?.load() }
         }
         .alert("Couldn't save notification settings", isPresented: Binding(
             get: { model?.failureMessage != nil },

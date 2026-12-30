@@ -77,6 +77,17 @@ struct NotificationObstacleTests {
         )
     }
 
+    @Test("nothing is said while the phone is being registered, unless iOS said why not")
+    func registeringIsNoObstacle() {
+        func obstacle(failure: String?) -> Model.Obstacle? {
+            Model.obstacle(
+                enabled: true, authorized: true, token: nil,
+                registeredDevices: 0, failure: failure, isRegistering: true)
+        }
+        #expect(obstacle(failure: nil) == nil)
+        #expect(obstacle(failure: "no profile") == .noToken(reason: "no profile"))
+    }
+
     @Test("all three in place is no obstacle at all")
     func readyHasNoObstacle() {
         #expect(

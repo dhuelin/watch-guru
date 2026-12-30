@@ -22,6 +22,8 @@ final class NotificationSettingsModel {
     private let push: PushTokens
 
     var state: ViewState<NotificationSettingsResponse> = .loading
+    /// Counts reads and changes: only the latest says how the switches stand.
+    private var latest = 0
     var isBusy = false
     var failureMessage: String?
 
@@ -56,7 +58,8 @@ final class NotificationSettingsModel {
             authorized: isAuthorized,
             token: push.token,
             registeredDevices: state.value?.registeredDevices ?? 0,
-            failure: push.failure
+            failure: push.failure,
+            isRegistering: notifications.registration == .underWay
         )
     }
 
@@ -71,13 +74,16 @@ final class NotificationSettingsModel {
         authorized: Bool,
         token: String?,
         registeredDevices: Int,
-        failure: String?
+        failure: String?,
+        isRegistering: Bool = false
     ) -> Obstacle? {
         // Nothing is in the way of a thing the user has switched off.
         guard enabled else { return nil }
         // Most specific first, and in the order the user would have to fix
         // them: permission, then a token, then the backend knowing about it.
         if !authorized { return .notAuthorized }
+        // On its way, unless iOS has already said why not.
+        if isRegistering, failure == nil { return nil }
         if token == nil { return .noToken(reason: failure) }
         if registeredDevices == 0 { return .notRegistered }
         return nil
@@ -93,6 +99,8 @@ final class NotificationSettingsModel {
     }
 
     func load() async {
+        latest += 1
+        let mine = latest
         isAuthorized = await push.authorized()
         if let current = state.value {
             state = .refreshing(current)
@@ -100,16 +108,17 @@ final class NotificationSettingsModel {
             state = .loading
         }
         do {
-            state = .content(try await client.notificationSettings())
+            let settings = try await client.notificationSettings()
+            if mine == latest { state = .content(settings) }
         } catch {
-            state = .failed(error)
+            if mine == latest { state = .failed(error) }
         }
     }
 
     func setEnabled(_ enabled: Bool) async {
         await change { try await self.client.setNotificationsEnabled(enabled) }
         // On: this phone is registered. Off: the backend forgets it.
-        if let settings = state.value, settings.enabled == enabled { await notifications.apply(settings) }
+        if let settings = state.value, settings.enabled == enabled { await notifications.changed(settings) }
     }
 
     func setSeries(titleId: Int64, newEpisodes: Bool) async {
@@ -130,7 +139,13 @@ final class NotificationSettingsModel {
     ) async {
         guard !isBusy else { return }
         isBusy = true
-        defer { isBusy = false }
+        latest += 1
+        defer {
+            isBusy = false
+            // A read that began meanwhile may have been answered before the change.
+            latest += 1
+            if case .refreshing(let settings) = state { state = .content(settings) }
+        }
         do {
             // The server's whole answer rather than the value just sent, so the
             // global switch and the list cannot drift apart.

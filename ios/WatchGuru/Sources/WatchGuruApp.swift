@@ -79,6 +79,8 @@ struct WatchGuruApp: App {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active {
                     Task { await session.update.checkIfDue() }
+                    // The Settings app may have changed the permission.
+                    Task { await session.notifications.cameBack() }
                 }
             }
             // At the root, sign-in included, so the choice made in Profile
@@ -325,6 +327,10 @@ final class Session {
         PushTokens.shared.onNewToken = { [signIn] token in
             guard signIn.state == .signedIn else { return }
             await notifications.received(token)
+        }
+        PushTokens.shared.onAnswer = { [signIn] granted in
+            guard signIn.state == .signedIn else { return }
+            notifications.answered(granted)
         }
 
         // On every launch that has a session, and again after each sign-in.

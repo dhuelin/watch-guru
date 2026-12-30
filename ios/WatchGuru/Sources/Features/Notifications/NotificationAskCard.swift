@@ -17,7 +17,7 @@ struct NotificationAskCard: View {
                 Text("Know when new episodes are out")
                     .font(.headline)
             } icon: {
-                Image(systemName: "bell.badge")
+                Image(systemName: "bell")
                     .foregroundStyle(Color.accentColor)
             }
             .accessibilityAddTraits(.isHeader)
@@ -38,7 +38,7 @@ struct NotificationAskCard: View {
 
     @ViewBuilder
     private var buttons: some View {
-        Button("Allow notifications") { Task { await session.notifications.allow() } }
+        Button("Turn on notifications") { Task { await session.notifications.allow() } }
             .prominentAction()
         Button("Not now") { withAnimation { session.notifications.close() } }
             .buttonStyle(.bordered)

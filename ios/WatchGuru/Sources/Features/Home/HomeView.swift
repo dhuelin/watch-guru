@@ -291,6 +291,7 @@ struct HomeView: View {
                         .listSectionSeparator(.hidden)
                     if offersNotifications(model) {
                         NotificationAskCard()
+                            .padding(.bottom, 12)
                             .listRowInsets(EdgeInsets())
                             .listRowBackground(Color.clear)
                             .listRowSeparator(.hidden)
