@@ -15,12 +15,14 @@ public struct PreviewImport: Sendable, Codable, Hashable {
     public var content: String?
     public var contentBase64: String?
     public var fileName: String?
+    public var paged: Bool?
     public var stepwise: Bool?
 
-    public init(content: String? = nil, contentBase64: String? = nil, fileName: String? = nil, stepwise: Bool? = nil) {
+    public init(content: String? = nil, contentBase64: String? = nil, fileName: String? = nil, paged: Bool? = nil, stepwise: Bool? = nil) {
         self.content = content
         self.contentBase64 = contentBase64
         self.fileName = fileName
+        self.paged = paged
         self.stepwise = stepwise
     }
 
@@ -28,6 +30,7 @@ public struct PreviewImport: Sendable, Codable, Hashable {
         case content
         case contentBase64
         case fileName
+        case paged
         case stepwise
     }
 
@@ -38,6 +41,7 @@ public struct PreviewImport: Sendable, Codable, Hashable {
         try container.encodeIfPresent(content, forKey: .content)
         try container.encodeIfPresent(contentBase64, forKey: .contentBase64)
         try container.encodeIfPresent(fileName, forKey: .fileName)
+        try container.encodeIfPresent(paged, forKey: .paged)
         try container.encodeIfPresent(stepwise, forKey: .stepwise)
     }
 }

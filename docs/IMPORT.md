@@ -328,6 +328,14 @@ its turn, and whoever waits comes before a new file; past that it gets the
 same 429, and the app says that matching stopped and asks for the file again.
 An account may start 5 files and ask for 20 next batches a minute.
 
+A finished preview of a long history is several megabytes. The app sends
+`paged: true` beside `stepwise`, and the last batch then carries the first
+2,000 rows only, with everything else a preview has. While the app has fewer
+than `totalRows` it asks `GET /api/v1/me/imports/preview/{continuation}/rows`
+with `from` set to how many it has. Rows are matched already, so a page takes
+no turn; the last one ends the file. A client that does not send `paged` gets
+all rows at once.
+
 The commit is sent in slices of 250 rows. Every row is written on its own and
 a repeat writes nothing, so an import interrupted half-way is finished by
 importing the same file again.

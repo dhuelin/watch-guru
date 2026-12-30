@@ -314,10 +314,13 @@ public final class Requests {
             // the columns of its watched.csv; the name tells them apart.
             @Size(max = 255) String fileName,
             // A ZIP (Letterboxd's export), base64-encoded, instead of content.
-            @Size(max = 10_000_000) String contentBase64
+            @Size(max = 10_000_000) String contentBase64,
+            // True from a client that fetches the rows page by page once
+            // matching is done; only together with stepwise.
+            Boolean paged
     ) {
         public PreviewImport(String content) {
-            this(content, null, null, null);
+            this(content, null, null, null, null);
         }
     }
 

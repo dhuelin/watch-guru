@@ -646,6 +646,41 @@
         "tags" : [ "import-controller" ]
       }
     },
+    "/api/v1/me/imports/preview/{continuation}/rows" : {
+      "get" : {
+        "operationId" : "getImportPreviewRows",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "continuation",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportRowsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          }
+        },
+        "tags" : [ "import-controller" ]
+      }
+    },
     "/api/v1/me/lists" : {
       "get" : {
         "operationId" : "getLists",
@@ -4147,6 +4182,18 @@
         },
         "required" : [ "candidates", "sourceRef", "status", "titleText" ]
       },
+      "ImportRowsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportRowResponse"
+            }
+          }
+        },
+        "required" : [ "rows" ]
+      },
       "ImportSelection" : {
         "type" : "object",
         "properties" : {
@@ -4796,6 +4843,9 @@
             "type" : "string",
             "maxLength" : 255,
             "minLength" : 0
+          },
+          "paged" : {
+            "type" : "boolean"
           },
           "stepwise" : {
             "type" : "boolean"
