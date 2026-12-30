@@ -41,8 +41,8 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
         data object Done : Loaded
 
         /**
-         * A first page that failed leaves nothing loaded; a reload that
-         * failed leaves the rows it found. [isLoaded] says which.
+         * A first page that failed leaves nothing loaded; a refresh or a
+         * reload that failed leaves the rows it found. [isLoaded] says which.
          */
         data class Failed(val failure: ApiResult.Failure) : Loaded
 
@@ -90,13 +90,21 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
     private var replacing = false
 
     /** The first page, in place of whatever was loaded. */
-    suspend fun first(fetch: HistoryFetch): Loaded {
+    suspend fun first(fetch: HistoryFetch): Loaded = first(fetch, keeps = false)
+
+    /**
+     * The first page again, with the filters the rows here were asked for
+     * with (a pull): if it fails they stay, as after a reload.
+     */
+    suspend fun refresh(fetch: HistoryFetch): Loaded = first(fetch, keeps = isLoaded)
+
+    private suspend fun first(fetch: HistoryFetch, keeps: Boolean): Loaded {
         val mine = begin()
         this.fetch = fetch
-        isLoaded = false
+        if (!keeps) isLoaded = false
         return when (val result = fetch(null, pageSize)) {
             is ApiResult.Success -> settle(mine, result.value, last = result.value.lastOrNull(), full = result.value.size >= pageSize)
-            is ApiResult.Failure -> failed(mine, result)
+            is ApiResult.Failure -> if (keeps) kept(mine, result) else failed(mine, result)
         }
     }
 
@@ -196,6 +204,16 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
         return rows.size != before
     }
 
+    /**
+     * The server's answer to a correction, in its row at once: the reload
+     * after it can take a while, and may fail. In the server's order too, as
+     * another date moves the row within its day. Whether it still fits the
+     * filters is the reload's to say, and so is where the next page starts.
+     */
+    fun correct(row: WatchEventResponse) {
+        rows = rows.map { if (it.id == row.id) row else it }.sortedByDescending { it.watchedAt.toInstant() }
+    }
+
     /** Takes a row off the screen; see [shown]. */
     fun hide(id: Long) {
         hidden += id
@@ -223,7 +241,7 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
         return Loaded.Done
     }
 
-    /** A reload that failed leaves the rows and their depth alone. */
+    /** A refresh or a reload that failed leaves the rows and their depth alone. */
     private fun kept(mine: Int, failure: ApiResult.Failure): Loaded {
         if (mine != generation) return Loaded.Replaced
         replacing = false

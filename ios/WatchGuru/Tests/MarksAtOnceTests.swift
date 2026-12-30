@@ -248,6 +248,67 @@ struct MarksAtOnceTests {
         #expect(model.seasons.ticked == [101, 102, 103])
     }
 
+    @Test("a refusal that arrives after the screen was left names the title")
+    func refusedAfterLeaving() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        let name = try #require(model.state.value?.primaryTitle)
+        server.answers { $0.method != "GET" ? .status(422) : series.answer($0) }
+        model.inFront = false
+
+        await model.toggleEpisode(try row(102, on: model))
+        await model.settled()
+        let first = try #require(undo.current)
+        #expect(first.message == UndoMessages.refused("S01E02", of: name))
+        #expect(first.message.contains(name))
+
+        undo.hide(first.id)
+        await model.removeFromLibrary(itemId: SeriesOnServer.itemId)
+        #expect(undo.current?.message == UndoMessages.refused(nil, of: name))
+    }
+
+    @Test("two refusals about one title become one that names it, about two titles one that names neither")
+    func refusalsMerged() {
+        undo.refused("S01E01", of: "Severance") {}
+        undo.refused("S01E02", of: "Severance") {}
+        #expect(undo.current?.message == UndoMessages.refused(nil, of: "Severance"))
+        undo.refused("S01E02", of: "Dark") {}
+        #expect(undo.current?.message == UndoMessages.refused(nil))
+    }
+
+    @Test("notes wait for their turn behind a refusal")
+    func notesAfterRefusal() throws {
+        undo.refused("S01E02") {}
+        let refusal = try #require(undo.current)
+        undo.notify("Recommended to 3 people")
+        undo.notify("Recommended to 1 person")
+        #expect(undo.current == refusal)
+        undo.hide(refusal.id)
+        let first = try #require(undo.current)
+        #expect(first.message == "Recommended to 3 people")
+        undo.hide(first.id)
+        #expect(undo.current?.message == "Recommended to 1 person")
+    }
+
+    @Test("an undo that failed leaves the refusal and its Retry on screen")
+    func failedUndoAfterRefusal() async throws {
+        undo.offer("Marked S1 E1 watched") { false }
+        let mark = try #require(undo.current)
+        undo.refused("S01E02") {}
+        let refusal = try #require(undo.current)
+        let told = Gate()
+        undo.onUndone = { told.open() }
+
+        undo.perform(mark.id)
+        await told.pass()
+        await Task.yield()
+        #expect(undo.current == refusal)
+        undo.hide(refusal.id)
+        let note = try #require(undo.current)
+        #expect(note.isError)
+        #expect(note.retry == nil)
+    }
+
     @Test("Retry of the big button marks nothing when the server took it after all")
     func retryOfWhatArrived() async throws {
         let series = SeriesOnServer()
@@ -1068,7 +1129,7 @@ struct MarksAtOnceTests {
     func libraryWithWaiting() async throws {
         server.answers {
             $0.path == "/api/v1/me/watchlist"
-                ? .json([Self.item(1, .watching), Self.item(2, .watching), Self.item(3, .watching)]) : .done
+                ? .json([Self.item(1, .watching), Self.item(2, .watching), Self.item(3, .watching)]) : .unreachable
         }
         queue.enqueue { .removeFromLibrary(id: $0, itemId: 1) }
         queue.enqueue { .updateLibraryItem(id: $0, itemId: 2, status: "ON_HOLD", rating: 9, clearRating: nil) }

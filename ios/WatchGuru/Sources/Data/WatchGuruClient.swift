@@ -27,7 +27,11 @@ actor WatchGuruClient {
     /// starting its own. The check-and-set is safe because it runs without an
     /// `await` between reading and writing, so the actor cannot interleave
     /// another task in the middle.
-    private var renewal: Task<Renewal, Never>?
+    private var renewal: Task<(outcome: Renewal, ended: Bool), Never>?
+
+    /// Asks the system for time to finish, and returns what to call when
+    /// done. The app's; a widget and most tests have none.
+    private let leaving: (@Sendable () async -> @Sendable () -> Void)?
 
     /// Called when the refresh token is refused. Not transient: it means
     /// revoked, expired, or detected as reused, and the user must sign in
@@ -38,14 +42,18 @@ actor WatchGuruClient {
     ///   - renew: answers a renewal in place of `sessions`; for tests.
     ///   - requests: makes the requests in place of the generated client's
     ///     own URL session; for tests that need a server that answers.
+    ///   - backgroundTime: asks the system for time to finish a renewal when
+    ///     the app is left, and returns what to call when it is done.
     init(
         baseURL: URL,
         tokens: TokenStore,
         sessions: SessionClient? = nil,
         renew: (@Sendable (String) async -> Renewal)? = nil,
-        requests: RequestBuilderFactory? = nil
+        requests: RequestBuilderFactory? = nil,
+        backgroundTime: (@Sendable () async -> @Sendable () -> Void)? = nil
     ) {
         self.tokens = tokens
+        self.leaving = backgroundTime
         let sessions = sessions ?? SessionClient(baseURL: baseURL)
         self.renew = renew ?? { await sessions.refresh(refreshToken: $0) }
         // A configuration of our own rather than the shared singleton, so tests
@@ -89,7 +97,7 @@ actor WatchGuruClient {
     ///   takes that result instead of spending a second, rotated token.
     private func renewSession(presented: String) async -> Renewal {
         if let existing = renewal {
-            return await existing.value
+            return await existing.value.outcome
         }
         if let current = tokens.tokens(), current.refreshToken != presented {
             // Renewed while this call was in flight. `recover` already catches
@@ -103,23 +111,33 @@ actor WatchGuruClient {
         // run first, read the old access token back from the store and retry
         // with it: a second 401, and at launch, when every screen's first call
         // is refused at once, Up Next's error page.
-        let task = Task { [renew, tokens] () -> Renewal in
+        // A refused session goes in there too, or a call that joined could
+        // send its token once more.
+        //
+        // With time from the system: a phone locked before the answer lands
+        // would leave the old token spent and the new one unread, and once
+        // the server's window for a repeat is over that ends the session
+        // (#496).
+        let task = Task { [renew, tokens, leaving] () -> (outcome: Renewal, ended: Bool) in
+            let done = await leaving?()
+            defer { done?() }
             let outcome = await renew(presented)
             // Signed out while the renewal was on the way: the answer must
             // not sign them back in.
             if case .renewed(let renewed) = outcome, tokens.tokens()?.refreshToken == presented {
                 tokens.save(renewed)
             }
-            return outcome
+            // Only the session that was refused is lost, not one the user
+            // started while the renewal was on its way.
+            let ended = outcome == .refused && tokens.tokens()?.refreshToken == presented
+            if ended { tokens.clear() }
+            return (outcome, ended)
         }
         renewal = task
         defer { renewal = nil }
 
-        let outcome = await task.value
-        // Only the session that was refused is lost, not one the user started
-        // while the renewal was on its way.
-        if outcome == .refused, tokens.tokens()?.refreshToken == presented {
-            tokens.clear()
+        let (outcome, ended) = await task.value
+        if ended {
             // Whoever signs in next must not inherit this user's Friends status.
             forgetSocialStatus()
             onSessionLost?()
@@ -630,10 +648,13 @@ actor WatchGuruClient {
     /// found"; then every service it knows is the answer, as it was before,
     /// so a build from `dev` still works against the live server until the
     /// backend is deployed.
-    func streamingServices() async throws(APIFailure) -> [StreamingServiceResponse] {
+    ///
+    /// `withHistory` adds every service the user's own viewings have.
+    func streamingServices(withHistory: Bool = false) async throws(APIFailure) -> [StreamingServiceResponse] {
         do {
             return try await run {
-                try await StreamingControllerAPI.listMyStreamingServices(apiConfiguration: $0)
+                try await StreamingControllerAPI.listMyStreamingServices(
+                    withHistory: withHistory, apiConfiguration: $0)
             }
         } catch .notFound {
             return try await everyStreamingService()

@@ -2020,6 +2020,15 @@
     "/api/v1/me/streaming-services" : {
       "get" : {
         "operationId" : "listMyStreamingServices",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "withHistory",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {

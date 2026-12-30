@@ -27119,107 +27119,107 @@
         }
       }
     },
-    "Saved for %@. It will be sent when you are back online." : {
+    "Saved for %@. It will be sent as soon as possible." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved for %@. It will be sent when you are back online."
+            "value" : "Saved for %@. It will be sent as soon as possible."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für %@ gespeichert. Wird gesendet, sobald du wieder online bist."
+            "value" : "Für %@ gespeichert. Wird so bald wie möglich gesendet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardado para el %@. Se enviará cuando vuelvas a estar en línea."
+            "value" : "Guardado para el %@. Se enviará lo antes posible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistré pour le %@. Il sera envoyé quand vous serez de nouveau en ligne."
+            "value" : "Enregistré pour le %@. Il sera envoyé dès que possible."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvo para %@. Será enviado quando você voltar a ficar online."
+            "value" : "Salvo para %@. Será enviado assim que possível."
           }
         }
       }
     },
-    "Saved for today. It will be sent when you are back online." : {
+    "Saved for today. It will be sent as soon as possible." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved for today. It will be sent when you are back online."
+            "value" : "Saved for today. It will be sent as soon as possible."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für heute gespeichert. Wird gesendet, sobald du wieder online bist."
+            "value" : "Für heute gespeichert. Wird so bald wie möglich gesendet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardado para hoy. Se enviará cuando vuelvas a estar en línea."
+            "value" : "Guardado para hoy. Se enviará lo antes posible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistré pour aujourd'hui. Il sera envoyé quand vous serez de nouveau en ligne."
+            "value" : "Enregistré pour aujourd'hui. Il sera envoyé dès que possible."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvo para hoje. Será enviado quando você voltar a ficar online."
+            "value" : "Salvo para hoje. Será enviado assim que possível."
           }
         }
       }
     },
-    "Saved. It will be sent when you are back online." : {
+    "Saved. It will be sent as soon as possible." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved. It will be sent when you are back online."
+            "value" : "Saved. It will be sent as soon as possible."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gespeichert. Wird gesendet, sobald du wieder online bist."
+            "value" : "Gespeichert. Wird so bald wie möglich gesendet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardado. Se enviará cuando vuelvas a estar en línea."
+            "value" : "Guardado. Se enviará lo antes posible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistré. Il sera envoyé quand vous serez de nouveau en ligne."
+            "value" : "Enregistré. Il sera envoyé dès que possible."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvo. Será enviado quando você voltar a ficar online."
+            "value" : "Salvo. Será enviado assim que possível."
           }
         }
       }

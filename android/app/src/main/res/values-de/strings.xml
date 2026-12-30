@@ -232,7 +232,7 @@
     <string name="action_log_film_today">Heute gesehen</string>
     <string name="action_log_film_on_a_date">An einem Datum gesehen</string>
     <string name="film_logged_on">Für %1$s in deinem Verlauf eingetragen.</string>
-    <string name="film_log_queued">Für %1$s gespeichert. Wird gesendet, sobald du wieder online bist.</string>
+    <string name="film_log_queued">Für %1$s gespeichert. Wird so bald wie möglich gesendet.</string>
 
     <string name="tmdb_attribution">Dieses Produkt nutzt die TMDB-API, wird aber von TMDB weder unterstützt noch zertifiziert.</string>
 
@@ -889,7 +889,7 @@
     <string name="log_series_watched">Du hast die ganze Serie gesehen</string>
     <string name="log_watched">Gesehen</string>
     <string name="log_when">%1$s · Heute, %2$s</string>
-    <string name="log_queued">Gespeichert. Wird gesendet, sobald du wieder online bist.</string>
+    <string name="log_queued">Gespeichert. Wird so bald wie möglich gesendet.</string>
     <string name="log_next">Weiter: %1$s %2$s</string>
     <plurals name="log_streak">
         <item quantity="one">%d Tag in Folge</item>

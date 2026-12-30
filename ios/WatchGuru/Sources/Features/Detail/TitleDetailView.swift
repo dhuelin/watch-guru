@@ -178,8 +178,10 @@ struct TitleDetailView: View {
         }
         .navigationDestination(item: $quizRoute) { QuizDestination(route: $quizRoute, value: $0) }
         .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
+        .onDisappear { model?.inFront = false }
         // Again on coming back from a quiz, so the score just taken shows.
         .onAppear {
+            model?.inFront = true
             Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) }
             // Again too, so someone followed meanwhile shows up.
             Task { if let found = try? await session.client.titleWatchers(titleId: titleId) { watchers = found } }

@@ -31,8 +31,8 @@ final class HistoryPages {
     enum Loaded: Equatable {
         /// The rows are the ones asked for.
         case done
-        /// A first page that failed leaves nothing loaded; a reload that
-        /// failed leaves the rows it found. `isLoaded` says which.
+        /// A first page that failed leaves nothing loaded; a refresh or a
+        /// reload that failed leaves the rows it found. `isLoaded` says which.
         case failed(APIFailure)
         /// A newer load began meanwhile and owns the rows.
         case replaced
@@ -87,14 +87,24 @@ final class HistoryPages {
 
     /// The first page, in place of whatever was loaded.
     func first(_ fetch: @escaping Fetch) async -> Loaded {
+        await first(fetch, keeps: false)
+    }
+
+    /// The first page again, with the filters the rows here were asked for
+    /// with (a pull): if it fails they stay, as after a reload.
+    func refresh(_ fetch: @escaping Fetch) async -> Loaded {
+        await first(fetch, keeps: isLoaded)
+    }
+
+    private func first(_ fetch: @escaping Fetch, keeps: Bool) async -> Loaded {
         let mine = begin()
         self.fetch = fetch
-        isLoaded = false
+        if !keeps { isLoaded = false }
         switch await fetch(nil, pageSize) {
         case .success(let page):
             return settle(mine, page, last: page.last, full: page.count >= pageSize)
         case .failure(let failure):
-            return failed(mine, failure)
+            return keeps ? kept(mine, failure) : failed(mine, failure)
         }
     }
 
@@ -183,6 +193,14 @@ final class HistoryPages {
         return rows.count != before
     }
 
+    /// The server's answer to a correction, in its row at once: the reload
+    /// after it can take a while, and may fail. In the server's order too, as
+    /// another date moves the row within its day. Whether it still fits the
+    /// filters is the reload's to say, and so is where the next page starts.
+    func correct(_ row: WatchEventResponse) {
+        rows = rows.map { $0.id == row.id ? row : $0 }.sorted { $0.watchedAt > $1.watchedAt }
+    }
+
     /// Takes a row off the screen; see `shown`.
     func hide(_ id: Int64) {
         hidden.insert(id)
@@ -213,7 +231,7 @@ final class HistoryPages {
         return .done
     }
 
-    /// A reload that failed leaves the rows and their depth alone.
+    /// A refresh or a reload that failed leaves the rows and their depth alone.
     private func kept(_ mine: Int, _ failure: APIFailure) -> Loaded {
         guard mine == generation else { return .replaced }
         replacing = false

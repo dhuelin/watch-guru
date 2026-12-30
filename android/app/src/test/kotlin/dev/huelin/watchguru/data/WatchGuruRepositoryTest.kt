@@ -87,7 +87,7 @@ class WatchGuruRepositoryTest {
         streaming: dev.huelin.watchguru.api.apis.StreamingControllerApi = object : dev.huelin.watchguru.api.apis.StreamingControllerApi {
             override suspend fun listLinkedAccounts() = fail()
             override suspend fun listStreamingServices() = fail()
-            override suspend fun listMyStreamingServices() = fail()
+            override suspend fun listMyStreamingServices(withHistory: Boolean?) = fail()
             override suspend fun reconcileStreamingServices(region: String?) = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
@@ -549,7 +549,7 @@ class WatchGuruRepositoryTest {
         private val mine: () -> Response<List<dev.huelin.watchguru.api.models.StreamingServiceResponse>>,
     ) : dev.huelin.watchguru.api.apis.StreamingControllerApi {
         val everyServiceAsked = mutableListOf<Unit>()
-        override suspend fun listMyStreamingServices() = mine()
+        override suspend fun listMyStreamingServices(withHistory: Boolean?) = mine()
         override suspend fun listStreamingServices(): Response<List<dev.huelin.watchguru.api.models.StreamingServiceResponse>> {
             everyServiceAsked += Unit
             return Response.success(listOf(

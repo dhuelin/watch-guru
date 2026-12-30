@@ -223,5 +223,7 @@ struct CheckCircleButton: View {
         .sensoryFeedback(.success, trigger: done) { _, now in now }
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(done ? Text("Watched") : Text(verbatim: ""))
+        // SwiftUI reads the checkmark symbol as "selected", ticked or not (#562).
+        .accessibilityRemoveTraits(.isSelected)
     }
 }

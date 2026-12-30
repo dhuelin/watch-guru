@@ -320,9 +320,11 @@ class WatchGuruRepository(
      * found"; then every service it knows is the answer, as it was before, so
      * a build from `dev` still works against the live server until the backend
      * is deployed.
+     *
+     * @param withHistory also every service the user's own viewings have.
      */
-    suspend fun streamingServices(): ApiResult<List<StreamingServiceResponse>> =
-        when (val mine = call { streaming.listMyStreamingServices() }) {
+    suspend fun streamingServices(withHistory: Boolean = false): ApiResult<List<StreamingServiceResponse>> =
+        when (val mine = call { streaming.listMyStreamingServices(withHistory) }) {
             ApiResult.Failure.NotFound -> everyStreamingService()
             else -> mine
         }
