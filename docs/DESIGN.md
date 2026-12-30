@@ -195,7 +195,7 @@ edge read as a settings page, however nicely they are carded.
 | | iOS | Android |
 |---|---|---|
 | Up Next | "Continue watching": the 5 most recent series as 16:9 cards of the next episode's still (`StillView`, poster as fallback), swiped sideways, then "Your queue" as compact rows in one card; a full list (50 series) ends by saying that any others are in Library, with a button that opens it | The same: `Still`, a `LazyRow` of hero cards, then queue rows sharing one card |
-| Library, trending Search | A poster shelf at every width: 3 columns on a phone (2 at accessibility sizes), adaptive on iPad, a `ProgressStrip` along each poster's bottom edge | `LazyVerticalGrid` with 96dp minimum cells that grow with the text (two across at the largest sizes), the same strip |
+| Library, trending Search | A poster shelf at every width: 3 columns on a phone (2 at accessibility sizes), adaptive on iPad, a `ProgressStrip` along each poster's bottom edge | `LazyVerticalGrid` with 96dp minimum cells that grow with the text (two across on a phone with larger text), the same strip |
 | Filters | `FilterChip` row, always visible; no filter menu behind an icon | Material `FilterChip` row |
 | Search results for a query | Rows (`CardRow`): year, type and rating tell two matches apart | `RowCard`s |
 | Profile | Initials avatar; rows with a coloured `SettingsLabel` icon tile | `InitialsAvatar`; `IconTile` in each `NavRow` |
@@ -205,7 +205,7 @@ edge read as a settings page, however nicely they are carded.
 | Floating elements (undo banner, sync line, episode panel, add button on a poster) | Liquid Glass on iOS 26+ via `floatingGlass(in:)`, frosted material before; the tab bar shrinks while scrolling down | Material 3 surfaces with tonal elevation |
 
 **Text on artwork only over a scrim.** A hero card's title and episode sit on
-a gradient that is 70% black or more behind them and reaches 85%, so white
+a gradient that is about 70% black behind them and reaches 85%, so white
 text clears 4.5:1 whatever the still is; the episode code badge sits on its own
 55% black chip. At iOS accessibility sizes, and from 130% font scale on
 Android, the words move below the still. Nowhere else does text go

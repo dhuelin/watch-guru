@@ -547,7 +547,8 @@ private fun MoreInLibrary(onOpenLibrary: () -> Unit, modifier: Modifier = Modifi
 
 /**
  * One series as a large card: the next episode's still, the series and the
- * episode over its darkened lower edge, a strip of progress along the bottom,
+ * episode over its darkened lower edge (below it with large text), a strip of
+ * progress along the bottom,
  * and the button that records the episode.
  */
 @Composable
@@ -664,7 +665,9 @@ private fun UpNextMenu(
 private fun HeroEpisode(entry: UpNextResponse) {
     // Large words would reach above the scrim: below the still instead.
     val below = LocalDensity.current.fontScale >= 1.3f
-    Column {
+    // The next episode fades in over the last one, which must not show through
+    // the words.
+    Column(Modifier.background(MaterialTheme.colorScheme.card)) {
         HeroStill(entry, words = !below)
         if (below) {
             HeroWords(

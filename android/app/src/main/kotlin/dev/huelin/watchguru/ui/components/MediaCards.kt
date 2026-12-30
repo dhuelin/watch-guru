@@ -91,11 +91,12 @@ fun ProgressStrip(fraction: Float, modifier: Modifier = Modifier) {
 
 /**
  * The narrowest a poster in a grid may be: three across on a phone, two with
- * large text, where a narrower one held a word or less per line.
+ * large text, where a narrower one held a word or less per line. Not wider
+ * than two of them fit on a 320dp screen.
  */
 @Composable
 @ReadOnlyComposable
-fun posterCellWidth(): Dp = 96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.6f)
+fun posterCellWidth(): Dp = 96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
 
 /**
  * An episode still at 16:9, the hero artwork on Up Next. TMDB has no still

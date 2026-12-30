@@ -135,11 +135,13 @@ def check_contrast(problems):
         checks = [(fg, bg, AA_TEXT) for fg, bg in pairs]
         checks += [(t, s, AA_TEXT) for t in text_roles for s in surfaces]
         checks += [(g, s, AA_GLYPH) for g in ("outline", "LikeRed") for s in surfaces]
+        # Material's own value would show, which nobody has measured. The
+        # outline variant is decoration: defined, but held to no ratio.
+        used = {role for fg, bg, _ in checks for role in (fg, bg)} | {"outlineVariant"}
+        for role in sorted(used - roles.keys()):
+            problems.append(f"Android {role} ({mode}): not defined in Theme.kt")
         for fg, bg, needed in checks:
-            missing = [role for role in (fg, bg) if role not in roles]
-            if missing:
-                # Material's own value would show, which nobody has measured.
-                problems.append(f"Android {', '.join(missing)} ({mode}): not defined in Theme.kt")
+            if fg not in roles or bg not in roles:
                 continue
             ratio = contrast(roles[fg], roles[bg])
             if ratio < needed:
@@ -162,6 +164,10 @@ ANDROID_DIRECTIONAL = re.compile(
     r"|NavigateBefore|NavigateNext|Send|List|Undo|Redo|Logout|Login|OpenInNew|Help|Sort|ReadMore"
     r"|LastPage|FirstPage|TrendingUp|ShowChart|VolumeUp|Comment|Chat|Article|Note|Reply|ReplyAll"
     r"|Forward|CallMade|CallReceived|ExitToApp|LibraryBooks|ManageSearch|StarHalf)\b"
+)
+# Black, white and transparent are for scrims and artwork, so they pass.
+ANDROID_COLOUR = re.compile(
+    r"\bColor\(\s*(0x|red\s*=|$)|\bColor\.(Red|Green|Blue|Yellow|Cyan|Magenta|Gray|LightGray|DarkGray|hsl|hsv)\b"
 )
 
 
@@ -189,7 +195,8 @@ def check_sources(problems):
             if match:
                 problems.append(f"{path.relative_to(ROOT)}:{number}: Icons.{match.group(1)} does not mirror in RTL;"
                                 " use Icons.AutoMirrored")
-            if ("Color(0x" in line.split("//", 1)[0] and "a11y: artwork" not in line
+            if (ANDROID_COLOUR.search(line) and not line.lstrip().startswith(("//", "*", "/*"))
+                    and "a11y: artwork" not in line
                     and THEME.parent not in path.parents):
                 problems.append(f"{path.relative_to(ROOT)}:{number}: a colour value outside ui/theme/;"
                                 " use a role, which is measured")
