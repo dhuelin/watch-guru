@@ -81,7 +81,7 @@ struct NextAiringLine: View {
             Image(systemName: "calendar.badge.clock")
         }
         .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.textSecondary)
         // Heard in full, without the dot.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(next.sentence), \(next.dayText(wide: true))"))

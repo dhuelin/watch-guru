@@ -196,7 +196,7 @@ private struct NextRelease: View {
             if let detail = release.detail {
                 Text(verbatim: detail)
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
         }
@@ -228,7 +228,7 @@ private struct ReleaseList: View {
                 if entry.stale, let feed = entry.feed {
                     Text("As of \(feed.storedAt.formatted(date: .abbreviated, time: .omitted))")
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }

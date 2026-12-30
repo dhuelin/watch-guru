@@ -124,7 +124,7 @@ struct EditSocialProfileView: View {
         Form {
             Section {
                 HStack(spacing: 2) {
-                    Text(verbatim: "@").foregroundStyle(.secondary)
+                    Text(verbatim: "@").foregroundStyle(Color.textSecondary)
                     TextField("Handle", text: $handle)
                         .textInputAutocapitalization(.never)
                         .autocorrectionDisabled()
@@ -158,7 +158,7 @@ struct EditSocialProfileView: View {
                         HStack {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(option.label).foregroundStyle(.primary)
-                                Text(option.detail).font(.footnote).foregroundStyle(.secondary)
+                                Text(option.detail).font(.footnote).foregroundStyle(Color.textSecondary)
                             }
                             Spacer()
                             if option == visibility {
@@ -204,7 +204,7 @@ struct EditSocialProfileView: View {
                             Label("Share profile", systemImage: "square.and.arrow.up")
                             Text(verbatim: url.absoluteString.replacingOccurrences(of: "https://", with: ""))
                                 .font(.footnote)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                         }
                     }
                 }

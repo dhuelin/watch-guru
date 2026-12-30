@@ -167,7 +167,7 @@ struct UserProfileView: View {
                 Avatar(name: user.name, handle: user.handle, size: 96)
                 VStack(spacing: 2) {
                     Text(user.name).font(.title2.weight(.semibold)).multilineTextAlignment(.center)
-                    Text("@\(user.handle)").foregroundStyle(.secondary)
+                    Text("@\(user.handle)").foregroundStyle(Color.textSecondary)
                 }
                 .accessibilityElement(children: .combine)
                 if user.requestedYou == true {
@@ -218,7 +218,7 @@ struct UserProfileView: View {
                 }
 
                 if user.isYou {
-                    Text("This is you.").foregroundStyle(.secondary)
+                    Text("This is you.").foregroundStyle(Color.textSecondary)
                 } else {
                     // Without canFollow there is nothing to start, but a
                     // follow that already exists can still be undone.
@@ -236,13 +236,13 @@ struct UserProfileView: View {
                     }
                     if !user.canFollow {
                         Text("\(user.name) keeps their profile private. You can still block or report them from the menu.")
-                            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .font(.footnote).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
                     } else if !user.connectionsVisible {
                         Text("Only \(user.name)'s approved followers can see these lists.")
-                            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .font(.footnote).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
                     } else if user.requiresApproval && user.followState == ._none {
                         Text("\(user.name) approves new followers.")
-                            .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                            .font(.footnote).foregroundStyle(Color.textSecondary).multilineTextAlignment(.center)
                     }
                 }
 
@@ -252,7 +252,7 @@ struct UserProfileView: View {
                             .font(.headline)
                             .accessibilityAddTraits(.isHeader)
                         if watching.isEmpty {
-                            Text("Nothing shared in the last 30 days.").foregroundStyle(.secondary)
+                            Text("Nothing shared in the last 30 days.").foregroundStyle(Color.textSecondary)
                         } else {
                             ForEach(Array(watching.enumerated()), id: \.offset) { _, item in
                                 FeedRow(

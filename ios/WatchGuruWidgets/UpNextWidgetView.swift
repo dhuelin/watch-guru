@@ -60,9 +60,17 @@ struct UpNextBackground: View {
            let image = WidgetArtworkImage.load(entry.first?.backdrop) {
             WidgetArtworkImage.picture(image)
                 .overlay {
+                    // Dark enough for white text on any still, under the
+                    // heading and from where a two-line title starts.
                     LinearGradient(
-                        colors: [.black.opacity(0), .black.opacity(0.75)],
-                        startPoint: .center,
+                        stops: [
+                            .init(color: .black.opacity(0.6), location: 0),
+                            .init(color: .black.opacity(0.55), location: 0.2),
+                            .init(color: .black.opacity(0.35), location: 0.3),
+                            .init(color: .black.opacity(0.65), location: 0.42),
+                            .init(color: .black.opacity(0.85), location: 1),
+                        ],
+                        startPoint: .top,
                         endPoint: .bottom
                     )
                 }
@@ -289,7 +297,7 @@ private struct StaleNote: View {
         if Date.now.timeIntervalSince(storedAt) > 24 * 60 * 60 {
             Text("As of \(storedAt.formatted(date: .abbreviated, time: .omitted))")
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.secondary)
         }
     }
 }

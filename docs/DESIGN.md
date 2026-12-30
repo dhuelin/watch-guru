@@ -169,8 +169,11 @@ device. `screen` and `card` are violet-tinted neutrals of the same hue.
   `Negative` (danger), read as `Color.positive`, `.caution` and `.negative`.
   System green, orange and red measure 2.0 to 3.2:1 as text on the light
   screen, so they are not used as a foreground; the sets are darker in light
-  mode, lighter in dark, and stronger again with Increase Contrast. Everything
-  else stays a semantic system colour (`.primary`, `.secondary`).
+  mode, lighter in dark, and stronger again with Increase Contrast.
+  `TextSecondary` (muted words) and `ControlOutline` (the unticked ring, a
+  chip's edge, an empty star) replace the system's `.secondary`, which is only
+  3.3:1 on the light screen; widgets keep it. Everything else stays a semantic
+  system colour (`.primary`, the fills).
 - **Android:** `ui/theme/Theme.kt`, as Material 3 roles: `primary`,
   `tertiary` (success), `error` (danger), `onSurfaceVariant` (muted),
   `ColorScheme.positive` and `ColorScheme.caution` (the iOS sets' values,

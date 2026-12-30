@@ -39,7 +39,7 @@ struct PosterView: View {
     private var initials: some View {
         Text(Self.initials(of: title))
             .font(.title2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.textSecondary)
     }
 
     /// `nonisolated` because it is pure: a String in, a String out, no view

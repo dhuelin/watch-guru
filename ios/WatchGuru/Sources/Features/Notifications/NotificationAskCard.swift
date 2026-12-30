@@ -23,7 +23,7 @@ struct NotificationAskCard: View {
             .accessibilityAddTraits(.isHeader)
             Text("Watch Guru can notify you when a new episode of a series you're watching airs.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             // One above the other where they do not fit: long in German and
             // French, and at large text sizes.
             ViewThatFits(in: .horizontal) {

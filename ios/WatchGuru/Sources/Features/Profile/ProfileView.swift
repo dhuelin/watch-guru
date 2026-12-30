@@ -219,12 +219,12 @@ struct ProfileView: View {
                 // How they signed in is what they would recognise instead.
                 Text(AccountIdentity.visibleEmail(user.email) ?? String(localized: "Signed in with Apple"))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             Spacer(minLength: 0)
             Image(systemName: "pencil")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.tertiary) // a11y: glyph
                 .accessibilityHidden(true)
         }
         .padding(.vertical, 4)

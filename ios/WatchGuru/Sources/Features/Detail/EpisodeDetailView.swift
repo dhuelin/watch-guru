@@ -31,7 +31,7 @@ struct EpisodeDetailView: View {
                     VStack(alignment: .leading, spacing: 4) {
                         Text(episode.place.short)
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .accessibilityLabel(episode.place.spoken)
                         if let name = episode.name {
                             Text(name)
@@ -41,7 +41,7 @@ struct EpisodeDetailView: View {
                         if let facts {
                             Text(facts)
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                         }
                     }
 
@@ -52,7 +52,7 @@ struct EpisodeDetailView: View {
                              ? String(localized: "Watched \(episode.watchCount) times")
                              : String(localized: "Watched"))
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
 
                     if let overview = episode.overview, !overview.isEmpty {
@@ -62,7 +62,7 @@ struct EpisodeDetailView: View {
                     } else {
                         Text("No description yet.")
                             .font(.body)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
                 .padding()

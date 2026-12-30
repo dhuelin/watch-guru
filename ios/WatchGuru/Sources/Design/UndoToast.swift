@@ -61,9 +61,17 @@ final class UndoCenter {
     /// Refusals to tell once the banner that holds something back has gone.
     @ObservationIgnored private var afterHeld: [@MainActor () -> Void] = []
 
-    /// How long the banner stays. Long enough to read and reach; with
-    /// VoiceOver or Switch Control on it stays until dismissed or replaced,
-    /// since a timed control is one those users may never reach.
+    /// Whether a banner waits to be dismissed or replaced instead of going on
+    /// its own: a timed control is one that a person who uses VoiceOver,
+    /// Switch Control, AssistiveTouch or the largest text sizes may never
+    /// reach. iOS does not say whether Voice Control is on.
+    static var staysUntilDismissed: Bool {
+        UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+            || UIAccessibility.isAssistiveTouchRunning
+            || UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
+    }
+
+    /// How long the banner stays otherwise. Long enough to read and reach.
     private static let shownFor: Duration = .seconds(6)
     /// One with a Retry says more, and what it says is news.
     private static let refusalShownFor: Duration = .seconds(10)
@@ -269,7 +277,7 @@ final class UndoCenter {
         current = offer
         if let replaced { finish(replaced) }
         hideTask?.cancel()
-        guard !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return }
+        guard !Self.staysUntilDismissed else { return }
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: offer.retry == nil ? Self.shownFor : Self.refusalShownFor)
             guard !Task.isCancelled else { return }
@@ -416,7 +424,7 @@ private struct UndoBanner: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.textSecondary)
             .accessibilityLabel("Dismiss")
         }
     }

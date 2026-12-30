@@ -767,7 +767,7 @@ private struct LibraryRow: View {
         } else {
             Text(item.title.kindAndYear)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(1)
         }
     }
@@ -783,13 +783,13 @@ private struct LibraryRow: View {
         } else if let progress = openProgress, progress.airedEpisodes > progress.watchedEpisodes {
             Text("\(progress.airedEpisodes - progress.watchedEpisodes) left")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
         } else if item.title.titleType == .movie, let minutes = item.title.runtimeMinutes, minutes > 0 {
             // Minutes, as the title screen and Android show it.
             Text("\(minutes) min")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
         }
     }
@@ -855,13 +855,13 @@ private struct LibraryStatusCaption: View {
                 if let next = progress.nextPosition {
                     Text(next.short)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .monospacedDigit()
                         .accessibilityLabel(next.spoken)
                 } else {
                     Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) watched")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .monospacedDigit()
                 }
             }

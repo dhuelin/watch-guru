@@ -106,7 +106,7 @@ struct FeedCard: View {
                         Text(item.name).font(.subheadline.weight(.semibold))
                         Text(verbatim: activity)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                     Spacer(minLength: 0)
                 }
@@ -130,7 +130,7 @@ struct FeedCard: View {
                         if let shown = episode(), let heard = episode(EpisodePlace.spoken) {
                             Text(verbatim: shown)
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                                 .lineLimit(2)
                                 .accessibilityLabel(heard)
                         }
@@ -144,7 +144,7 @@ struct FeedCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.forward")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.tertiary) // a11y: glyph
                         .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
@@ -184,12 +184,12 @@ struct FeedCard: View {
         Button(action: toggleLike) {
             HStack(spacing: 5) {
                 Image(systemName: likes.liked ? "heart.fill" : "heart")
-                    .foregroundStyle(likes.liked ? Color.pink : Color.secondary)
+                    .foregroundStyle(likes.liked ? Color.pink : Color.textSecondary)
                     .symbolEffect(.bounce, value: likes.liked)
                 if likes.count > 0 {
                     Text(verbatim: likes.count.formatted())
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .contentTransition(.numericText())
                 }
             }
@@ -212,12 +212,12 @@ struct FeedCard: View {
         case .added:
             Label("Added to your watchlist", systemImage: "checkmark")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(minHeight: 44)
         case .alreadyInLibrary:
             Label("Already in your library", systemImage: "checkmark")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(minHeight: 44)
         case .adding, nil:
             Button(action: wantToWatch) {
@@ -283,7 +283,7 @@ struct RecommendationCard: View {
                             Text("“\(note)”")
                                 .font(.subheadline)
                                 .italic()
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                                 .lineLimit(3)
                         }
                     }

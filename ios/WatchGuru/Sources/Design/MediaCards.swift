@@ -81,7 +81,7 @@ struct StillView: View {
     private var initials: some View {
         Text(PosterView.initials(of: title))
             .font(.largeTitle.bold())
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.textSecondary)
     }
 }
 
@@ -117,7 +117,7 @@ struct FilterChip: View {
                 Capsule().fill(isSelected ? Color.accentColor : Color.cardBackground)
             }
             .overlay {
-                Capsule().strokeBorder(isSelected ? Color.clear : Color.secondary.opacity(0.3))
+                Capsule().strokeBorder(isSelected ? Color.clear : Color.controlOutline)
             }
             // A 36 pt capsule, a 44 pt target (HIG minimum, #230): the
             // padding outside the background is invisible and still tappable.
@@ -157,7 +157,7 @@ struct SettingsLabel: View {
                     Text(title)
                     Text(detail)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             } else {
                 Text(title)

@@ -96,7 +96,7 @@ struct NotificationSettingsView: View {
             Section {
                 if settings.series.isEmpty {
                     Text("You have not muted anything. Every series in your library can notify you.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 } else {
                     ForEach(settings.series, id: \.titleId) { series in
                         Toggle(series.titleName, isOn: Binding(
@@ -152,7 +152,7 @@ private struct ObstacleNote: View {
                 if let reason {
                     Text(reason)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             }
 

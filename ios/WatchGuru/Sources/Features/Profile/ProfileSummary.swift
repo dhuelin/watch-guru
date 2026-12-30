@@ -49,7 +49,7 @@ struct ProfileStatsStrip: View {
                 .minimumScaleFactor(0.7)
             Text(label)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
         }
@@ -90,11 +90,11 @@ struct DiaryRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.primaryTitle)
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .roomyLineLimit()
                 Text(verbatim: detail(separator: " · ", place: EpisodePlace.short))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .foregroundStyle(Color.textSecondary)
+                    .roomyLineLimit()
                 ViewingReview(event: event)
             }
             Spacer(minLength: 0)

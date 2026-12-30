@@ -125,7 +125,7 @@ private struct ComingUpList: View {
                 ForEach(months.keys.sorted(), id: \.self) { month in
                     Text(month.formatted(.dateTime.month(.wide).year()))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(months[month] ?? []) { entry in
                         ComingUpRow(entry: entry, showDate: true) { open(entry.response.titleId) }
@@ -157,7 +157,7 @@ private struct DayHeader: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title).font(.title3.bold())
             if let subtitle {
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                Text(subtitle).font(.subheadline).foregroundStyle(Color.textSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -293,7 +293,7 @@ private struct ComingUpMonth: View {
             ForEach(symbols.indices, id: \.self) { index in
                 Text(symbols[index])
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
             }
@@ -455,7 +455,7 @@ private struct DayCell: View {
                     .frame(width: 5, height: 5)
             }
             .frame(maxWidth: .infinity, minHeight: weekday == nil ? 44 : 64)
-            .foregroundStyle(isSelected ? Color.onAccent : (isPast ? Color.secondary : Color.primary))
+            .foregroundStyle(isSelected ? Color.onAccent : (isPast ? Color.textSecondary : Color.primary))
             .background {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(isSelected ? Color.accentColor : Color.clear)
@@ -488,7 +488,7 @@ private struct SelectedDay: View {
         if entries.isEmpty {
             Text("Nothing airs this day.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             EpisodeCard(entries: entries, showDate: false, open: open)
@@ -541,7 +541,7 @@ private struct ComingUpRow: View {
                         .lineLimit(large ? 3 : 1)
                     Text(entry.episodeLine)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .lineLimit(large ? 3 : 1)
                     if let badge = KindBadge.text(for: entry.kind) {
                         Text(badge)
@@ -568,7 +568,7 @@ private struct ComingUpRow: View {
                     if let service = response.serviceName {
                         Text(service)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .lineLimit(1)
                     }
                 }

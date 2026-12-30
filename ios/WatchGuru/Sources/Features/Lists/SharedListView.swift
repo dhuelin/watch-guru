@@ -50,7 +50,7 @@ struct SharedListView: View {
                 if let description = list.description, !description.isEmpty {
                     Text(verbatim: description)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .listRowSeparator(.hidden)
                 }
             }
@@ -65,7 +65,7 @@ struct SharedListView: View {
                 }
                 Text("\(list.items.count) titles")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden, edges: .bottom)
             }
