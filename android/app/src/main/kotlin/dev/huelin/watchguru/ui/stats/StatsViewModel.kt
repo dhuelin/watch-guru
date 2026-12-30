@@ -6,12 +6,14 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.models.WatchStats
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.UiState
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -33,6 +35,7 @@ enum class StatsPeriod(val api: WatchHistoryControllerApi.PeriodGetStats) {
 @HiltViewModel
 class StatsViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
+    profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     private val _stats = MutableStateFlow<UiState<WatchStats>>(UiState.Loading)
@@ -46,6 +49,11 @@ class StatsViewModel @Inject constructor(
 
     init {
         load()
+        // An import or a sync has ended, maybe after its screen was closed:
+        // this one may no longer be empty.
+        viewModelScope.launch {
+            profileEvents.watches.drop(1).collect { if (_stats.value is UiState.Empty) load() }
+        }
     }
 
     fun setPeriod(period: StatsPeriod) {

@@ -100,10 +100,7 @@ fun HistoryScreen(
     var bringingHistory by rememberSaveable { mutableStateOf(false) }
     if (bringingHistory) {
         BringHistoryDialog(
-            onDismiss = {
-                bringingHistory = false
-                viewModel.refresh()
-            },
+            onDismiss = { bringingHistory = false },
             onSeeLibrary = onOpenLibrary,
         )
     }

@@ -310,8 +310,7 @@ struct LibraryView: View {
                     Text("Search for a film or series to get started.")
                 } actions: {
                     FindSomethingButton()
-                    Button("Bring your history") { bringingHistory = true }
-                        .frame(minHeight: 44)
+                    BringHistoryButton { bringingHistory = true }
                 }
                 .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
             }

@@ -30,8 +30,7 @@ struct StatsView: View {
                         Text("Mark something watched and this fills in.")
                     } actions: {
                         FindSomethingButton()
-                        Button("Bring your history") { bringingHistory = true }
-                            .frame(minHeight: 44)
+                        BringHistoryButton { bringingHistory = true }
                     }
                 }
             } else {
@@ -47,10 +46,12 @@ struct StatsView: View {
                 await created.load()
             }
         }
-        .sheet(isPresented: $bringingHistory, onDismiss: {
-            Task { await model?.load() }
-        }) {
-            BringHistoryView()
+        .sheet(isPresented: $bringingHistory) { BringHistoryView() }
+        // An import or a sync has ended, maybe after its sheet was closed:
+        // the screen may no longer be empty.
+        .onChange(of: session.watchRevision) {
+            guard let model, case .empty = model.state else { return }
+            Task { await model.load() }
         }
         .screenView(.stats)
     }

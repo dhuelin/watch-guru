@@ -42,10 +42,12 @@ struct HistoryView: View {
                 }
             }
         }
-        .sheet(isPresented: $bringingHistory, onDismiss: {
-            Task { await model?.load() }
-        }) {
-            BringHistoryView()
+        .sheet(isPresented: $bringingHistory) { BringHistoryView() }
+        // An import or a sync has ended, maybe after its sheet was closed:
+        // the screen may no longer be empty.
+        .onChange(of: session.watchRevision) {
+            guard let model, case .empty = model.state else { return }
+            Task { await model.load() }
         }
         // Leaving ends the chance to undo, as it does on Android.
         .onDisappear { session.undo.settle() }
@@ -192,8 +194,7 @@ struct HistoryView: View {
                     .buttonStyle(.bordered)
             } else {
                 FindSomethingButton()
-                Button("Bring your history") { bringingHistory = true }
-                    .frame(minHeight: 44)
+                BringHistoryButton { bringingHistory = true }
             }
         }
     }

@@ -7,6 +7,7 @@ import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.alphabeticalServices
 import dev.huelin.watchguru.ui.components.UiState
@@ -69,6 +70,7 @@ enum class HistoryType(val api: WatchHistoryControllerApi.TypeGetHistory?) {
 class HistoryViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     private val analytics: Analytics,
+    profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     private val _events = MutableStateFlow<UiState<List<WatchEventResponse>>>(UiState.Loading)
@@ -134,6 +136,11 @@ class HistoryViewModel @Inject constructor(
         refresh()
         loadServices()
         watchTheSearchBox()
+        // An import or a sync has ended, maybe after its screen was closed:
+        // this one may no longer be empty.
+        viewModelScope.launch {
+            profileEvents.watches.drop(1).collect { if (_events.value is UiState.Empty) refresh() }
+        }
     }
 
     /** The first page, as the filters stand now: a pull, a filter, a retry. */

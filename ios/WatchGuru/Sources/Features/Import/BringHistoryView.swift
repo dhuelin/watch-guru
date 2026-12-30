@@ -1,5 +1,24 @@
 import SwiftUI
 
+/// "Bring your history", under an empty screen's message. The screen, not the
+/// message, presents `BringHistoryView`: the first imported rows take the
+/// message away.
+struct BringHistoryButton: View {
+
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text("Bring your history")
+                .frame(minHeight: 44)
+                .contentShape(.rect)
+        }
+        // Said, because the automatic style in a List row takes taps on the
+        // whole row.
+        .buttonStyle(.borderless)
+    }
+}
+
 /// "Coming from TV Time, Trakt or Letterboxd?" (#254): one place that sends
 /// somebody switching apps straight to the right import, before the taste
 /// setup asks them to swipe through titles they have already logged elsewhere.

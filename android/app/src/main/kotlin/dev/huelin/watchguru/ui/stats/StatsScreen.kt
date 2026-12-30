@@ -91,10 +91,7 @@ fun StatsScreen(
     var bringingHistory by rememberSaveable { mutableStateOf(false) }
     if (bringingHistory) {
         BringHistoryDialog(
-            onDismiss = {
-                bringingHistory = false
-                viewModel.load()
-            },
+            onDismiss = { bringingHistory = false },
             onSeeLibrary = onOpenLibrary,
         )
     }
