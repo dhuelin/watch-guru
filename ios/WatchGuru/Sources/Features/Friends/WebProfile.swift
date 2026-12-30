@@ -20,14 +20,19 @@ enum WebProfile {
 /// same on Android (ui/social/WebProfile.kt).
 enum Invite {
     static func item(from own: OwnSocialProfileResponse?) -> ShareItem? {
-        // A profile a moderator has hidden is found by nobody.
-        guard let own, !own.hidden else {
+        guard let own, canBeFollowed(own) else {
             return app.map { ShareItem(
                 url: $0, text: String(localized: "I keep track of what I watch with Watch Guru: \($0.absoluteString)")) }
         }
         let page = own.webProfile == true ? WebProfile.url(handle: own.handle) : nil
         return (page ?? app).map { ShareItem(url: $0, text: String(
             localized: "I keep track of what I watch with Watch Guru. Follow me there, I'm @\(own.handle): \($0.absoluteString)")) }
+    }
+
+    /// Nobody finds one a moderator has hidden, or one that is for its owner
+    /// only: that handle is not the app's to hand out.
+    private static func canBeFollowed(_ own: OwnSocialProfileResponse) -> Bool {
+        !own.hidden && (own.visibility == .approved || own.visibility == .everyone)
     }
 
     /// "invite" is one of the sources website/src/get.js counts.

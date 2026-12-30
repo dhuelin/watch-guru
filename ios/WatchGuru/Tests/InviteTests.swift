@@ -7,10 +7,10 @@ struct InviteTests {
 
     private let app = "https://watchguru.moonwiselabs.com/get?src=invite"
 
-    private func own(webProfile: Bool? = nil, hidden: Bool = false) -> OwnSocialProfileResponse {
+    private func own(webProfile: Bool? = nil, hidden: Bool = false, visibility: Visibility = .approved) -> OwnSocialProfileResponse {
         OwnSocialProfileResponse(
             followers: 0, following: 0, guidelinesAccepted: true, handle: "film_fan", hidden: hidden, name: "Ann",
-            pendingRequests: 0, shareWatching: false, unseenRecommendations: 0, visibility: .approved,
+            pendingRequests: 0, shareWatching: false, unseenRecommendations: 0, visibility: visibility,
             webProfile: webProfile)
     }
 
@@ -34,10 +34,12 @@ struct InviteTests {
         #expect(published.text?.contains(page) == true)
     }
 
-    @Test("a hidden profile is not handed out")
+    @Test("a profile nobody can follow is not handed out")
     func hidden() throws {
-        let item = try #require(Invite.item(from: own(webProfile: true, hidden: true)))
-        #expect(item.url.absoluteString == app)
-        #expect(item.text?.contains("film_fan") == false)
+        for profile in [own(webProfile: true, hidden: true), own(webProfile: true, visibility: .onlyMe)] {
+            let item = try #require(Invite.item(from: profile))
+            #expect(item.url.absoluteString == app)
+            #expect(item.text?.contains("film_fan") == false)
+        }
     }
 }
