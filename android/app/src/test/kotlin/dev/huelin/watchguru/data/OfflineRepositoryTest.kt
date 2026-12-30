@@ -146,7 +146,7 @@ class OfflineRepositoryTest {
             server.respond("unmark $episodeId") { if (undo == true) server.undone += episodeId }
 
         override suspend fun deleteWatchEvent(eventId: Long, undo: Boolean?): Response<Unit> =
-            server.respond("delete $eventId") { }
+            server.respond("delete $eventId") { if (undo == true) server.undone += eventId }
 
         override suspend fun markWatchedUpTo(markWatchedUpTo: MarkWatchedUpTo): Response<BulkMarkResponse> =
             server.respond("up to ${markWatchedUpTo.episodeId}") { bulk() }
@@ -547,7 +547,7 @@ class OfflineRepositoryTest {
     fun `an undo says that it is one, sent at once and from the queue, and an unwatching does not`() = test {
         repository.takeBack(listOf(1), undo = true)
         repository.takeBack(listOf(2), undo = false)
-        repository.unmarkEpisode(3, counted = true)
+        repository.unmarkEpisode(3)
         server.online = false
         repository.takeBack(listOf(4), undo = true)
         repository.takeBack(listOf(5), undo = false)
@@ -1220,6 +1220,8 @@ class OfflineRepositoryTest {
         assertTrue(repository.undoMark(eventId!!, 5) is ApiResult.Success)
         mark(5)
         assertEquals(listOf("mark 5", "delete 1", "mark 5"), server.calls)
+        // An undo, so a sync may still bring the real viewing (#479).
+        assertEquals(listOf(1L), server.undone)
         assertEquals(2, server.marks.map { it.clientRef }.distinct().size)
     }
 

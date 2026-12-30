@@ -211,13 +211,17 @@ class WatchGuruRepository(
      * Removes an episode from the watched history entirely.
      *
      * Idempotent server-side, so a retry after a dropped response is safe.
+     *
+     * @param undo whether this takes back a mark made by mistake
      */
-    /** @param undo whether this takes back a mark made by mistake */
     suspend fun unmarkEpisode(episodeId: Long, undo: Boolean = false): ApiResult<Unit> =
         call { history.unmarkEpisode(episodeId, undo) }
 
-    /** Deletes one history entry, leaving other rewatches of it intact. */
-    /** @param undo whether this takes back a mark made by mistake */
+    /**
+     * Deletes one history entry, leaving other rewatches of it intact.
+     *
+     * @param undo whether this takes back a mark made by mistake
+     */
     suspend fun deleteWatchEvent(eventId: Long, undo: Boolean = false): ApiResult<Unit> =
         call { history.deleteWatchEvent(eventId, undo) }
 

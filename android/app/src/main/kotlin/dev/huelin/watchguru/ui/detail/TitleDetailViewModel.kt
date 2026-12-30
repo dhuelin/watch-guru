@@ -535,7 +535,7 @@ class TitleDetailViewModel @Inject constructor(
                 },
             ) {
                 if (currentlyWatched) {
-                    offline.unmarkEpisode(episodeId, counted = true)
+                    offline.unmarkEpisode(episodeId)
                 } else {
                     offline.markEpisodeWatched(episodeId, titleId, UsageEvent.EpisodeSource.DETAILS)
                 }

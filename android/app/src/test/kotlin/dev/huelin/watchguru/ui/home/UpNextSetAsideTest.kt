@@ -56,6 +56,9 @@ class UpNextSetAsideTest {
     private var online = true
     private val sent = mutableListOf<Pair<Long, UpdateWatchlistItem.Status?>>()
 
+    /** The history entries deleted, and whether each was an undo. */
+    private val deleted = mutableListOf<Pair<Long, Boolean?>>()
+
     /** Series whose last episode has been marked. */
     private val finished = mutableSetOf<Long>()
 
@@ -68,6 +71,12 @@ class UpNextSetAsideTest {
     }
 
     private val history = object : WatchHistoryControllerApi by unused<WatchHistoryControllerApi>() {
+        override suspend fun deleteWatchEvent(eventId: Long, undo: Boolean?): Response<Unit> {
+            deleted += eventId to undo
+            finished.clear()
+            return Response.success(Unit)
+        }
+
         override suspend fun getUpNext(limit: Int?): Response<List<UpNextResponse>> {
             if (!online) throw IOException("offline")
             val now = listed()
@@ -296,6 +305,19 @@ class UpNextSetAsideTest {
         assertEquals(UiState.Empty, home.upNext.value)
         advanceUntilIdle()
         assertEquals(UiState.Empty, home.upNext.value)
+    }
+
+    @Test
+    fun `Undo of a mark says that it is one and brings the card back`() = runTest(main) {
+        val home = home()
+        home.markWatched(card(2))
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 3L), home.shown)
+
+        home.undoLastMark()
+        advanceUntilIdle()
+        assertEquals(listOf<Pair<Long, Boolean?>>(1L to true), deleted)
+        assertEquals(listOf(1L, 2L, 3L), home.shown)
     }
 
     private fun card(title: Long) = UpNextResponse(

@@ -518,15 +518,15 @@ class OfflineRepository(
         }
     }
 
-    /** @param counted false for an undo, which takes back a mark rather than unwatching. */
-    suspend fun unmarkEpisode(episodeId: Long, counted: Boolean = false): Written {
+    /** The user says that they have not watched the episode. The undo of a mark is [takeBack]. */
+    suspend fun unmarkEpisode(episodeId: Long): Written {
         // Whatever comes of it, the user has said this viewing is not one:
         // the next mark of the episode is a new viewing.
         recent.forget(episodeId)
         return write(
-            if (counted) UsageEvent.EPISODE_UNWATCHED else null,
-            build = { id -> PendingMutation.UnmarkEpisode(id, episodeId, undo = !counted) },
-        ) { network.unmarkEpisode(episodeId, undo = !counted) }
+            UsageEvent.EPISODE_UNWATCHED,
+            build = { id -> PendingMutation.UnmarkEpisode(id, episodeId) },
+        ) { network.unmarkEpisode(episodeId) }
     }
 
     /**
@@ -651,7 +651,7 @@ class OfflineRepository(
      */
     suspend fun undoMark(eventId: Long, episodeId: Long): ApiResult<Unit> =
         withContext(NonCancellable) {
-            network.deleteWatchEvent(eventId).also {
+            network.deleteWatchEvent(eventId, undo = true).also {
                 if (it is ApiResult.Success) {
                     // The next mark of the episode is a new viewing.
                     recent.forget(episodeId)
