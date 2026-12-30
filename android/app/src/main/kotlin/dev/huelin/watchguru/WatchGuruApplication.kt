@@ -53,16 +53,14 @@ class WatchGuruApplication : Application() {
     private fun settleSession() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
-                if (sessionEnd.get().finishIfCutOff()) {
-                    widgets.get().signedOut()
-                } else {
-                    sessionStart.get().resume()
-                }
+                if (sessionEnd.get().finishIfCutOff()) widgets.get().signedOut()
             } catch (e: Exception) {
                 // A Keystore that fails must not end the app at every start.
                 // The mark stays, and the next start tries again.
                 crashReporting.recordNonFatal("signout.unfinished", 0)
             }
+            // Fails with the same Keystore, and the app's screen asks again.
+            runCatching { sessionStart.get().resume() }
         }
     }
 }
