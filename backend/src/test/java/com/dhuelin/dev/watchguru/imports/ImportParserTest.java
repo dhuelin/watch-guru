@@ -70,6 +70,24 @@ class ImportParserTest {
     }
 
     @Test
+    @DisplayName("a line that is there twice is one row: the apps tell rows apart by their reference (#593)")
+    void sameLineTwice() {
+        // Netflix has a line for each time an episode was started.
+        ImportParser.Parsed parsed = ImportParser.parse("""
+                Title,Date
+                "Breaking Bad: Season 5: Ozymandias",3/4/21
+                "Breaking Bad: Season 5: Felina",3/4/21
+                "Breaking Bad: Season 5: Ozymandias",3/4/21
+                "Breaking Bad: Season 5: Ozymandias",3/5/21
+                """);
+
+        assertThat(parsed.rows()).extracting(ImportRow::episodeName)
+                .containsExactly("Ozymandias", "Felina", "Ozymandias");
+        assertThat(parsed.rows()).extracting(ImportRow::sourceRef).doesNotHaveDuplicates();
+        assertThat(parsed.problems()).isEmpty();
+    }
+
+    @Test
     @DisplayName("Netflix viewing activity splits into series, season and episode name")
     void netflixEpisode() {
         String csv = """

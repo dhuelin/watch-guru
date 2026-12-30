@@ -10,9 +10,11 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Turns somebody's export into rows this codebase can act on.
@@ -152,8 +154,14 @@ public final class ImportParser {
         ImportLimits whole = new ImportLimits(ImportLimits.MAX_ROWS_KEPT, ImportLimits.MAX_CELLS,
                 ImportLimits.MAX_FILLED_CELLS, ImportLimits.MAX_TEXT);
         List<ImportRow> rows = new ArrayList<>(Math.min(parsed.rows().size(), ImportLimits.MAX_ROWS_KEPT));
+        // A line that is there twice is one viewing, and a repeat would write
+        // nothing: Netflix has a line for each time an episode was started.
+        // The apps tell rows apart by their reference.
+        Set<String> seen = new HashSet<>();
         for (ImportRow row : parsed.rows()) {
-            whole.keep(rows, row);
+            if (seen.add(row.sourceRef())) {
+                whole.keep(rows, row);
+            }
         }
         List<String> problems = new ArrayList<>();
         int leftOut = limits.leftOut() + whole.leftOut();

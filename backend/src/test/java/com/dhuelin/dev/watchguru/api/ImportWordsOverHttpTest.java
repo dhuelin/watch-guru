@@ -91,7 +91,12 @@ class ImportWordsOverHttpTest {
     }
 
     private String undated(int rows) {
-        return "title,year,type\n" + (film.getPrimaryTitle() + ",1995,movie\n").repeat(rows);
+        // With the year and without, so that two lines are not the same one.
+        StringBuilder file = new StringBuilder("title,year,type\n");
+        for (int i = 0; i < rows; i++) {
+            file.append(film.getPrimaryTitle()).append(i % 2 == 0 ? ",1995" : ",").append(",movie\n");
+        }
+        return file.toString();
     }
 
     @Test

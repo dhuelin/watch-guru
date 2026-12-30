@@ -341,7 +341,7 @@ is read from them has an end too (`ImportLimits`, #518):
 | What | At most |
 |---|---|
 | Rows of the files of one import together | 300,000 |
-| Rows the import comes to | 150,000 |
+| Rows the import comes to, a line that is there twice counted once | 150,000 |
 | Cells of one file | 5 million, 2 million of them filled |
 | A JSON file | 2 million names, values and brackets |
 | What the rows of one import carry in titles, episode names and ids | 30 million characters |

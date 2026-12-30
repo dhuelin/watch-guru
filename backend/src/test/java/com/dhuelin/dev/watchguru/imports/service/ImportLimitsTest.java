@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -148,6 +149,15 @@ class ImportLimitsTest {
     }
 
     // --------------------------------------------- the rows an import comes to
+
+    /** So many lines, no two of them alike: the pattern with a number each. */
+    private static String lines(String pattern, int count) {
+        StringBuilder lines = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            lines.append(pattern.replace("%d", Integer.toString(i)));
+        }
+        return lines.toString();
+    }
 
     private static ImportRow row(String ref, String title, String imdbId, String episodeName) {
         return new ImportRow(ref, title, null, imdbId, TitleType.MOVIE, null, null, episodeName, null, null);
@@ -286,14 +296,12 @@ class ImportLimitsTest {
     @Test
     @DisplayName("an import comes to 150,000 rows at the most: a file of more is said in the preview")
     void fileOfMoreRows() {
-        String row = "A Film,1/2/20\n";
-
-        ImportParser.Parsed read = ImportParser.parse("Title,Date\n" + row.repeat(150_000));
+        ImportParser.Parsed read = ImportParser.parse("Title,Date\n" + lines("Film %d,1/2/20\n", 150_000));
         assertThat(read.source()).isEqualTo(ImportSource.NETFLIX);
         assertThat(read.rows()).hasSize(150_000);
         assertThat(read.problems()).isEmpty();
 
-        ImportParser.Parsed said = ImportParser.parse("Title,Date\n" + row.repeat(150_001));
+        ImportParser.Parsed said = ImportParser.parse("Title,Date\n" + lines("Film %d,1/2/20\n", 150_001));
         assertThat(said.source()).isEqualTo(ImportSource.UNKNOWN);
         assertThat(said.rows()).isEmpty();
         assertThat(said.problems()).containsExactly(ROWS);
@@ -302,7 +310,7 @@ class ImportLimitsTest {
     @Test
     @DisplayName("the files of one import may have 300,000 rows together, as an export says a thing in more than one file")
     void letterboxdZip() throws IOException {
-        String diary = LETTERBOXD + "2024-01-30,F,1996,u\n".repeat(100_000);
+        String diary = LETTERBOXD + lines("2024-01-30,F%d,1996,u\n", 100_000);
         // The same film in every row: one row of the import.
         String row = "2023-06-06,G,1997,v\n";
 
@@ -322,14 +330,15 @@ class ImportLimitsTest {
     @DisplayName("and what the files of a ZIP come to together is 150,000 rows at the most")
     void letterboxdLists() throws IOException {
         String list = LIST.formatted("Best");
-        String films = "1,Heat,1995,u,\n".repeat(75_000);
+        String films = lines("1,Heat %d,1995,u,\n", 75_000);
+        String others = lines("1,Ronin %d,1998,v,\n", 75_000);
 
-        ImportParser.Parsed read = ImportParser.parseZip(zip("lists/a.csv", list + films, "lists/b.csv", list + films));
+        ImportParser.Parsed read = ImportParser.parseZip(zip("lists/a.csv", list + films, "lists/b.csv", list + others));
         assertThat(read.source()).isEqualTo(ImportSource.LETTERBOXD);
         assertThat(read.rows()).hasSize(150_000);
 
         ImportParser.Parsed said = ImportParser.parseZip(zip(
-                "lists/a.csv", list + films, "lists/b.csv", list + films + "1,Heat,1995,u,\n"));
+                "lists/a.csv", list + films, "lists/b.csv", list + others + "1,Heat,1995,u,\n"));
         assertThat(said.rows()).isEmpty();
         assertThat(said.problems()).containsExactly(ROWS_OF_A_ZIP.formatted("150,000"));
     }
@@ -678,11 +687,13 @@ class ImportLimitsTest {
     @DisplayName("and its rows are counted once more, so that no reader is outside the limits")
     void whatAPreviewCarriesInRows() {
         ImportRow film = row("r", "Heat", null, null);
+        List<ImportRow> films = IntStream.rangeClosed(0, 150_000)
+                .mapToObj(i -> row("r" + i, "Heat", null, null)).toList();
 
         assertThat(ImportParser.kept(new ImportParser.Parsed(ImportSource.NETFLIX,
-                Collections.nCopies(150_000, film), List.of()), new ImportLimits()).rows()).hasSize(150_000);
+                films.subList(0, 150_000), List.of()), new ImportLimits()).rows()).hasSize(150_000);
         assertThatThrownBy(() -> ImportParser.kept(new ImportParser.Parsed(ImportSource.NETFLIX,
-                Collections.nCopies(150_001, film), List.of()), new ImportLimits()))
+                films, List.of()), new ImportLimits()))
                 .isInstanceOf(ImportLimits.TooLarge.class).hasMessage("more than 150,000 rows");
 
         // One a reader left out, and one it did not count.
