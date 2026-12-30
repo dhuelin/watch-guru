@@ -72,6 +72,16 @@ struct DeepLinksTests {
         #expect(title("https://example.com/t/tv/95396") == nil)
     }
 
+    @MainActor
+    @Test func openingATitlePageQueuesTheTitle() {
+        let links = DeepLinks.shared
+        defer { links.pendingSharedTitle = nil }
+        #expect(links.open(URL(string: "https://watchguru.moonwiselabs.com/t/tv/95396")!))
+        #expect(links.pendingSharedTitle == ProviderTitle(providerId: 95396, titleType: .tvSeries))
+        #expect(links.pendingTitleId == nil)
+        #expect(!links.open(URL(string: "https://watchguru.moonwiselabs.com/t/person/1")!))
+    }
+
     @Test func profileLinkCarriesTheHandle() {
         func handle(_ link: String) -> String? { DeepLinks.profileHandle(in: URL(string: link)!) }
         #expect(handle("watchguru://profiles/film_fan") == "film_fan")

@@ -9,7 +9,7 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 | `/u/<handle>` | Public profile, rendered by `src/worker.js` from `GET /api/v1/public/profiles/{handle}`; the 404 page unless its owner turned on "Show my profile on the web" |
 | `/l/<token>` | A shared list's link (#295): hands over to the app (`watchguru://lists/shared/<token>`) or the store. Shows nothing of the list, since reading one needs sign-in. `noindex`. |
 | `/t/<movie\|tv>/<TMDB number>` | A shared title (#466), rendered from `GET /api/v1/public/titles/{kind}/{id}`: poster, name, year, plot, and the way into the app (`watchguru://titles/<our id>`) or to getting it. The 404 page for a title nobody has opened in the app yet. `noindex`. |
-| `/.well-known/apple-app-site-association` | iOS Universal Links (#256): `/l/*` and `/t/*` (#466) open the app for `P46W22T3X8.dev.huelin.watchguru` |
+| `/.well-known/apple-app-site-association` | iOS Universal Links (#256): `/l/*`, `/t/movie/*` and `/t/tv/*` (#466) open the app for `P46W22T3X8.dev.huelin.watchguru` |
 | `/.well-known/assetlinks.json` | Android App Links (#256) for the fingerprints in `ANDROID_CERT_SHA256` (`wrangler.toml`); the 404 page while that is empty |
 | `/privacy`, `/community-guidelines`, `/community-guidelines.de` | The privacy policy and community guidelines (#99), generated from `docs/PRIVACY.md` and `docs/COMMUNITY-GUIDELINES*.md` (see below) |
 | `/plex`, `/jellyfin`, `/de/serien-tracker`, `/pt-br/acompanhar-series` | Landing pages (#431), generated from `content/*.md` (see below) |

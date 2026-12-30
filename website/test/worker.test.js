@@ -118,7 +118,7 @@ test("app links: iOS for shared lists and titles only, Android only once a key i
   assert.equal(ios.headers.get("Content-Type"), "application/json");
   const aasa = await ios.json();
   assert.deepEqual(aasa.applinks.details[0].appIDs, ["P46W22T3X8.dev.huelin.watchguru"]);
-  assert.deepEqual(aasa.applinks.details[0].components.map((c) => c["/"]), ["/l/*", "/t/*"]);
+  assert.deepEqual(aasa.applinks.details[0].components.map((c) => c["/"]), ["/l/*", "/t/movie/*", "/t/tv/*"]);
 
   const none = await worker.fetch(get("/.well-known/assetlinks.json"), env);
   assert.equal(none.status, 404);

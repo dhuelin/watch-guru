@@ -27,7 +27,7 @@ final class DeepLinks {
     /// A shared list waiting to be shown, cleared by whoever shows it.
     var pendingSharedList: SharedListLink?
     /// A title somebody shared, by TMDB's number, cleared by Search when it
-    /// goes back from it.
+    /// shows it.
     var pendingSharedTitle: ProviderTitle?
     /// The handle of a Friends profile waiting to be shown, cleared by Friends
     /// when it shows it.

@@ -109,7 +109,7 @@
             <!--
               The widgets (#281): a series, and Coming up on Home. A title also
               from its page on the web (#466), hence BROWSABLE: it only shows
-              the title.
+              the title or one of its episodes, and changes nothing.
             -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
@@ -158,7 +158,8 @@
                     android:scheme="https"
                     android:host="watchguru.moonwiselabs.com"
                     android:pathPrefix="/l/" />
-                <data android:pathPrefix="/t/" />
+                <data android:pathPrefix="/t/movie/" />
+                <data android:pathPrefix="/t/tv/" />
             </intent-filter>
         </activity>
 
