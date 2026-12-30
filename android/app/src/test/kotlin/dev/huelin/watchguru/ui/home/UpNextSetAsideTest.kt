@@ -205,6 +205,46 @@ class UpNextSetAsideTest {
     }
 
     @Test
+    fun `a waiting Undo does not bring back an episode marked since`() = runTest(main) {
+        val home = home()
+        online = false
+        home.setAside(card(2), UpdateWatchlistItem.Status.DROPPED)
+        advanceUntilIdle()
+        home.undoSetAside()
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 2L, 3L), home.shown)
+
+        repository.markWatchedUpTo(20, 2) // on the series' own screen
+        home.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 3L), home.shown)
+    }
+
+    @Test
+    fun `a second Undo is not ended by the first one having been sent`() = runTest(main) {
+        val home = home()
+        online = false
+        home.setAside(card(2), UpdateWatchlistItem.Status.DROPPED)
+        advanceUntilIdle()
+        home.undoSetAside()
+        advanceUntilIdle()
+        home.setAside(card(2), UpdateWatchlistItem.Status.DROPPED)
+        advanceUntilIdle()
+
+        online = true
+        repository.sync()
+        home.refresh()
+        runCurrent()
+        home.undoSetAside()
+        repeat(20) {
+            assertEquals(listOf(1L, 2L, 3L), home.shown)
+            advanceTimeBy(250)
+        }
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 2L, 3L), home.shown)
+    }
+
+    @Test
     fun `the last card leaves an empty Up Next, and two in a row stay away`() = runTest(main) {
         val home = home()
         home.setAside(card(1), UpdateWatchlistItem.Status.DROPPED)

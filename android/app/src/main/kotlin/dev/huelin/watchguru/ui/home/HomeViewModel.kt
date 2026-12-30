@@ -109,12 +109,16 @@ class HomeViewModel @Inject constructor(
     /** Those of [backOn] whose Undo waits for a connection. */
     private val backLater = mutableSetOf<Long>()
 
+    /** Not once an episode was marked, on whatever screen: the card offers one that is watched. */
+    private val SetAside.current: Boolean get() = repository.marksMade(entry.titleId) == marks
+
     /** A list as it was read, with what was just decided here. */
     private fun List<UpNextResponse>.listed(): List<UpNextResponse> {
         val cards = filterNot { it.titleId in offList }.toMutableList()
         backOn.values
             // Not over a status chosen since, on whatever screen.
             .filter { repository.statusesAsked(it.itemId) in it.asked..it.asked + 1 }
+            .filter { it.current }
             .filter { back -> cards.none { it.titleId == back.entry.titleId } }
             .sortedBy { it.place }
             .forEach { cards.add(it.place.coerceIn(0, cards.size), it.entry) }
@@ -293,6 +297,7 @@ class HomeViewModel @Inject constructor(
             place = _upNext.value.contentOrNull().orEmpty().indexOfFirst { it.titleId == entry.titleId },
             // This one included.
             asked = repository.statusesAsked(itemId) + 1,
+            marks = repository.marksMade(entry.titleId),
         )
         offList[entry.titleId] = made
         backOn -= entry.titleId
@@ -333,6 +338,8 @@ class HomeViewModel @Inject constructor(
         if (repository.statusesAsked(last.itemId) != last.asked) return
         offList -= title
         backOn[title] = last
+        // That was about an earlier Undo.
+        backLater -= title
         putBack(last)
         viewModelScope.launch {
             val written = repository.updateLibraryItem(
@@ -362,7 +369,7 @@ class HomeViewModel @Inject constructor(
     }
 
     private fun putBack(back: SetAside) = redraw { cards ->
-        if (cards.any { it.titleId == back.entry.titleId }) cards
+        if (!back.current || cards.any { it.titleId == back.entry.titleId }) cards
         else cards.toMutableList().apply { add(back.place.coerceIn(0, size), back.entry) }
     }
 
@@ -445,6 +452,8 @@ class HomeViewModel @Inject constructor(
         val place: Int,
         /** How often its status had been chosen by then. */
         val asked: Int,
+        /** How often its episodes had been marked by then. */
+        val marks: Int,
     )
 
     /** One mark that may still be undone. */
