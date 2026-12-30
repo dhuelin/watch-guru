@@ -301,7 +301,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 }
             }
         }
-        return "ip:" + request.getRemoteAddr();
+        String connection = request.getRemoteAddr();
+        String address = connection == null ? null : visitorKey(connection);
+        return "ip:" + (address == null ? connection : address);
     }
 
     /**

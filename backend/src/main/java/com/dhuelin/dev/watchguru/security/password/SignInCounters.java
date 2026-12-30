@@ -9,13 +9,14 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Counts per address what email sign-in limits (#404): codes sent and failed
+ * Counts per address and per client what email sign-in limits (#404): codes sent and failed
  * password sign-ins. Kept in the database, so a deploy does not hand out a
  * new allowance.
  *
  * <p>A counter runs for a window that starts with its first hit. The key is
- * a hash of what is counted for whom, so no address is kept for somebody
- * without an account.
+ * a hash of what is counted for whom, so that no address stands in the
+ * table. It hides little of a network address, of which there are few enough
+ * to try them all: rows go within two days, and no key of one is logged.
  */
 @Component
 class SignInCounters {

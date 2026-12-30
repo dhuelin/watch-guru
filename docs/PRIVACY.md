@@ -4,7 +4,7 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 29 December 2026**
+**Last updated: 30 December 2026**
 
 <!--
 Published at https://watchguru.moonwiselabs.com/privacy (website/, #99;
@@ -66,7 +66,9 @@ you a six-digit code; the code is kept only as a hash and is deleted once
 used, or within a day. How many codes were sent to an address, and how many
 wrong passwords were tried for it, is kept for up to two days with a hash of
 that address, and of that address together with the network address that
-asked, so that guessing can be stopped. After a password was reset with a
+asked. How many wrong passwords came from one network address is kept for as
+long, with a hash of that network address. This is so that guessing can be
+stopped. After a password was reset with a
 mailed code, the address gets a mail saying so.
 
 **Your settings.** Your country (two letters, used to work out which streaming
