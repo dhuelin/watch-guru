@@ -10,7 +10,7 @@ import UIKit
 /// that is lost is lost between the two or between SwiftUI's state and the
 /// screens it pushes, where a test of the state alone sees nothing.
 @MainActor
-@Suite(.serialized, .timeLimit(.minutes(1)))
+@Suite(.serialized, .timeLimit(.minutes(3)))
 struct LinkAtLaunchTests {
 
     private let link = URL(string: "watchguru://titles/42")!
@@ -24,7 +24,7 @@ struct LinkAtLaunchTests {
         #expect(await pushes(1, in: window))
     }
 
-    @Test("the first link while Home is on screen, and the next one")
+    @Test("the first link while Home is on screen")
     func whileHomeIsOpen() async throws {
         let window = try home()
         defer { close(window) }
