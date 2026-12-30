@@ -300,8 +300,6 @@ new string uses them, never a synonym.
    more forms than `one` and `other` needs a rule in `Words` first.
 7. Run the shared check (see "The checkers"); the Translations workflow runs
    it on the pull request.
-8. Run `xcodegen generate` in `ios/` and commit the regenerated project, so
-   `knownRegions` lists the new language.
 
 Plural classes are the one thing that is not mechanical. German uses the same
 `one`/`other` pair as English; French, Italian, Spanish and Portuguese add
