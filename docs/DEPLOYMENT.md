@@ -11,7 +11,7 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 | `ios.yml` | PR that is not a draft, touching `ios/**`, the `tools/check-*.py` it runs, or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag, *Run workflow* on `main` | Test → build image → publish to GHCR → deploy; with a digest, only the deploy ([Going back](#going-back)) |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag, *Run workflow* (by hand or from `android-nightly.yml`) | Signed App Bundle; on a tag or *Run workflow*, uploaded to Play when configured; on a tag, also a GitHub release with the `.aab` attached |
-| `android-nightly.yml` | once a day, scheduled for 01:37 UTC but often started hours later | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
+| `android-nightly.yml` | once a day, scheduled for 01:37 UTC; GitHub may start it hours later | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
 | `release-ios.yml` | *Run workflow* (by hand or from `ios-nightly.yml`), a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
 | `ios-nightly.yml` | once a day, scheduled for 01:17 UTC but usually started between 07:00 and 09:00 | Starts *Release iOS* on `dev` if the iOS app changed since the last `dev` build |
 | `migrations.yml` | PR touching `backend/src/main/resources/db/migration/**` | One number per migration, above everything on `dev`; re-run it right before merging ([Migrations](#migrations)) |
@@ -491,40 +491,53 @@ Done on 2026-12-21:
 huelin-ops (ops.huelin.dev) probes every 5 minutes and sends a Telegram push
 after 2 failures in a row, and another when the check passes again.
 
-Start with `flyctl status -a watch-guru-api`. A machine that is not `started`
-is the first case below. One that is `started` while
-<https://watch-guru-api.fly.dev/actuator/health> says `DOWN` cannot reach its
-database: the second.
+Without a laptop, [fly.io/dashboard](https://fly.io/dashboard) shows both apps,
+their machines and their logs.
 
-- **`watchguru-api`** (Fly health): `flyctl logs -a watch-guru-api --no-tail`
-  for the reason. A machine that stopped: `flyctl machine
-  start <id> -a watch-guru-api`. A bad release: see [Going back](#going-back). A
-  start takes about half a minute, so wait one more round before acting twice.
-- **The database, `watch-guru-db`.** It is its own Fly app and stops on its
-  own: from 2 to 8 December 2026 it was down, and the API with it (#324). In
-  this order:
+- **`watchguru-api`** (Fly health). **Look at the database first**, whatever
+  the API's own state: `flyctl machine list -a watch-guru-db`. The API cannot
+  start without it and gives up after a few tries, so with the database down
+  its machine may be stopped too, and starting that one alone does not help.
+  While it runs without its database, the health address answers 503, `DOWN`
+  or not at all.
+  - The database machine is not `started`, or the API's log speaks of a
+    refused connection or of Flyway: the next point.
+  - Otherwise `flyctl status -a watch-guru-api` and `flyctl logs -a
+    watch-guru-api --no-tail`. A machine that stopped: `flyctl machine start
+    <id> -a watch-guru-api`. A bad release: see [Going back](#going-back). A
+    start takes about half a minute, so wait one more round before acting
+    twice.
+- **The database, `watch-guru-db`.** It is its own Fly app: from 2 to 8
+  December 2026 it was stopped, and the API was down with it (#324). In this
+  order:
 
   ```bash
   flyctl machine list -a watch-guru-db         # is it started? note the id
   flyctl machine start <id> -a watch-guru-db   # when it is not
-  flyctl checks list -a watch-guru-db          # its own health checks
+  flyctl checks list -a watch-guru-db          # its own checks: pg, vm, role
   flyctl logs -a watch-guru-db --no-tail       # when it does not stay up
   flyctl volumes list -a watch-guru-db         # the volume and its size
   ```
 
-  The checks name a full disk (`disk-capacity`); make it bigger with `flyctl
-  volumes extend <volume id> -s <GB> -a watch-guru-db` (it cannot be made
-  smaller again, and costs more). If Fly stopped the machine or it stops again
-  at once, look for a payment or trial notice under **Billing** on
-  [fly.io/dashboard](https://fly.io/dashboard). The API finds the database
-  again by itself. If the data is gone: "Real restore" in
-  [ops/backup/README.md](../ops/backup/README.md).
+  Then <https://watch-guru-api.fly.dev/actuator/health> says `UP` within a
+  minute or two. If not, start the API's machine as above.
+  - *Fly stopped it, or it stops again at once:* look for a payment or trial
+    notice under **Billing** in the dashboard.
+  - *The disk is full* (`disk-capacity` in the `pg` row, `checkDisk` in the
+    `vm` row): from 90% on Postgres only reads, so the API can say `UP` while
+    nothing can be saved. `flyctl volumes extend <volume id> -s <GB> -a
+    watch-guru-db`, and do what it says about a restart. A volume cannot be
+    made smaller again, and a bigger one costs more.
+  - *The data is gone:* "Real restore" in
+    [ops/backup/README.md](../ops/backup/README.md). Destroy neither the old
+    machine nor its volume before the restore is confirmed.
 - **`watch-guru-db-backup`** (the nightly backup failed, or no ping for 27
-  hours): the app keeps working, and the copies from the nights before are in
-  R2. `flyctl logs -a watch-guru-backup --no-tail` gives the reason, `flyctl
-  machine list -a watch-guru-backup` shows whether the "nightly" machine is
-  there. `flyctl machine start <id> -a watch-guru-backup` runs it again; the
-  log then ends with `backup ok`.
+  hours). With the database down it fails too, so that comes first. Otherwise
+  the app keeps working, and the copies from the nights before are in R2.
+  `flyctl logs -a watch-guru-backup --no-tail` gives the reason. `flyctl
+  machine list -a watch-guru-backup` shows the "nightly" machine; between two
+  nights it is `stopped`, which is right. `flyctl machine start <id> -a
+  watch-guru-backup` runs it again; the log then ends with `backup ok`.
 - **`watchguru-web`** alone (API fine): the Worker. `cd website && npx wrangler
   tail` shows its errors; rerun **Website** from `main` to redeploy. A 502 page
   with a healthy API points at the `WEB_KEY` / rate limit or the API URL.
@@ -827,7 +840,8 @@ Verified:
   merge to `main` that touches `android/`, which means the keystore, the API
   URL and the Google web client id are all set on `android-release`.
 - Release tags: `v1.0.0` and `v1.0.1` were pushed in December 2026. The bundle
-  went on the GitHub release and up to Play.
+  went on the GitHub release and up to Play. The backend deploy of `v1.0.0`
+  failed; that of `v1.0.1` went through.
 - `DatabaseUrlEnvironmentPostProcessor` is covered by tests, including the
   escaped-password and `sslmode` cases a real host produces.
 - Both apps have run on an emulator and a simulator against a local backend
