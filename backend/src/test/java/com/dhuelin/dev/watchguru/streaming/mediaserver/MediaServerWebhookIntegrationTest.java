@@ -338,6 +338,26 @@ class MediaServerWebhookIntegrationTest {
     }
 
     @Test
+    @DisplayName("a finished episode right after an empty message is recorded and clears the note")
+    void viewingAfterAnEmptyMessage() {
+        String token = connect("jellyfin");
+        webhooks.receive("jellyfin", token, "");
+        assertThat(webhooks.receive("jellyfin", token, episodePayload("jellyfin", "denis")))
+                .isEqualTo(MediaServerWebhookService.Outcome.RECORDED);
+        assertThat(link("jellyfin").getLastSyncError()).isNull();
+    }
+
+    @Test
+    @DisplayName("a housemate's episode shows that messages arrive filled")
+    void housemateAfterAnEmptyMessage() {
+        String token = connect("jellyfin");
+        webhooks.receive("jellyfin", token, "");
+        assertThat(webhooks.receive("jellyfin", token, episodePayload("jellyfin", "somebody")))
+                .isEqualTo(MediaServerWebhookService.Outcome.IGNORED);
+        assertThat(link("jellyfin").getLastSyncError()).isNull();
+    }
+
+    @Test
     @DisplayName("an empty message changes nothing on a connection that has heard more than that")
     void emptyMessagesOnAWorkingLink() {
         String token = connect("jellyfin");

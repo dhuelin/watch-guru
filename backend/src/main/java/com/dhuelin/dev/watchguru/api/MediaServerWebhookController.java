@@ -77,14 +77,23 @@ public class MediaServerWebhookController {
      * and a refusal for that shows up nowhere but in that server's log (#601).
      *
      * <p>Bytes, because JSON is UTF-8 while Spring reads {@code text/plain}
-     * without a charset as Latin-1. Not a web form's encoding, which none of
-     * them uses and which would not arrive as it was sent.
+     * without a charset as Latin-1.
+     *
+     * <p>No {@code consumes} here, not even one that only leaves something
+     * out: it would rank level with the multipart one above, and Spring
+     * answers neither when two are level.
      */
-    @PostMapping(path = "/{token}", consumes = "!" + MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+    @PostMapping(path = "/{token}")
     public ResponseEntity<Object> receiveBody(@PathVariable String service,
                                               @PathVariable String token,
                                               @RequestBody(required = false) byte[] payload) {
         return accept(service, token, payload == null ? "" : new String(payload, StandardCharsets.UTF_8));
+    }
+
+    /** A web form's encoding, which none of them uses. */
+    @PostMapping(path = "/{token}", consumes = MediaType.APPLICATION_FORM_URLENCODED_VALUE)
+    public ResponseEntity<Object> refuseWebForm() {
+        return ResponseEntity.status(HttpStatus.UNSUPPORTED_MEDIA_TYPE).build();
     }
 
     /**

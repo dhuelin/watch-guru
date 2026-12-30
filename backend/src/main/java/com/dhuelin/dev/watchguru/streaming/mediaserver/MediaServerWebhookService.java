@@ -109,7 +109,7 @@ public class MediaServerWebhookService {
         if (payload.isBlank()) {
             // What Jellyfin's plugin sends until its owner ticks "Send All
             // Properties". The server says nothing about it, so the link does:
-            // while it has never heard anything else. A template can be empty
+            // while nothing has been noted on it yet. A template can be empty
             // for some events and right for the others, and a connection that
             // works, or has something better to say, is left as it is.
             if ("jellyfin".equals(adapter.slug()) && account.getStatus() == LinkStatus.PENDING) {
@@ -121,13 +121,10 @@ public class MediaServerWebhookService {
 
         LocalDate today = LocalDate.now(clock.withZone(account.getUser().zone()));
         Optional<MediaServerEvent> event = adapter.read(payload, today);
-        if (account.lastSyncSaid(EMPTY, adapter.displayName())) {
-            // It could be read, whatever it is about: the setting is right now.
-            noteOnLink(account, null, LinkStatus.CONNECTED);
-        }
         if (event.isEmpty()) {
             // A pause, a music track, or a payload missing the fields that name
             // what was played. Nothing to record and nothing to report.
+            forgetEmpty(account, adapter);
             return Outcome.IGNORED;
         }
         if (!isThisUsers(account, adapter, event.get())) {
@@ -136,6 +133,7 @@ public class MediaServerWebhookService {
             // an error either -- so no sync run and no error on the link.
             log.debug("Ignoring a {} delivery for account {} on link {}",
                     adapter.slug(), event.get().accountName(), account.getId());
+            forgetEmpty(account, adapter);
             return Outcome.IGNORED;
         }
 
@@ -152,6 +150,16 @@ public class MediaServerWebhookService {
             noteOnLink(account, message, LinkStatus.ERROR);
             log.warn("A {} delivery failed for link {}: {}", adapter.slug(), account.getId(), e.toString());
             throw e;
+        }
+    }
+
+    /**
+     * The message could be read, whatever it is about, so the setting is right
+     * now. For the ones nothing else is noted for; a viewing notes its own.
+     */
+    private void forgetEmpty(LinkedStreamingAccount account, MediaServerAdapter adapter) {
+        if (account.lastSyncSaid(EMPTY, adapter.displayName())) {
+            noteOnLink(account, null, LinkStatus.CONNECTED);
         }
     }
 
