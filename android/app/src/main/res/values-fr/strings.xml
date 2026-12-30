@@ -1320,6 +1320,33 @@
     <string name="email_signin_error_account_conflict">Cet e-mail a déjà un compte. Connectez-vous avec Apple ou Google, comme la première fois.</string>
     <string name="email_signin_error_too_many_sign_in">Trop de tentatives. Réessayez plus tard ou réinitialisez votre mot de passe.</string>
     <string name="email_signin_error_generic">Impossible de se connecter. Veuillez réessayer.</string>
+    <string name="email_signin_newest_code">Utilisez le code de l\'e-mail le plus récent.</string>
+    <string name="email_signin_code_still_works">Un code déjà reçu fonctionne toujours.</string>
+    <string name="email_signin_resend_in">Envoyer un nouveau code dans %1$d s</string>
+    <string name="email_signin_discard_title">Abandonner ce code ?</string>
+    <string name="email_signin_discard_text">Le code envoyé ne fonctionne que tant que cette page reste ouverte. Si vous la fermez, vous devrez en demander un nouveau.</string>
+    <string name="email_signin_discard">Abandonner le code</string>
+    <string name="email_signin_keep">Garder le code</string>
+    <plurals name="email_signin_error_too_many_sign_in_minutes">
+        <item quantity="one">Trop de tentatives. Réessayez dans environ %1$d minute ou réinitialisez votre mot de passe.</item>
+        <item quantity="many">Trop de tentatives. Réessayez dans environ %1$d minutes ou réinitialisez votre mot de passe.</item>
+        <item quantity="other">Trop de tentatives. Réessayez dans environ %1$d minutes ou réinitialisez votre mot de passe.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_sign_in_hours">
+        <item quantity="one">Trop de tentatives. Réessayez dans environ %1$d heure ou réinitialisez votre mot de passe.</item>
+        <item quantity="many">Trop de tentatives. Réessayez dans environ %1$d heures ou réinitialisez votre mot de passe.</item>
+        <item quantity="other">Trop de tentatives. Réessayez dans environ %1$d heures ou réinitialisez votre mot de passe.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_codes_minutes">
+        <item quantity="one">Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %1$d minute.</item>
+        <item quantity="many">Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %1$d minutes.</item>
+        <item quantity="other">Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %1$d minutes.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_codes_hours">
+        <item quantity="one">Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %1$d heure.</item>
+        <item quantity="many">Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %1$d heures.</item>
+        <item quantity="other">Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %1$d heures.</item>
+    </plurals>
 
     <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
     <plurals name="watched_question_episodes">

@@ -1225,6 +1225,29 @@
     <string name="email_signin_error_account_conflict">Zu dieser E-Mail gibt es schon ein Konto. Melde dich wie beim ersten Mal mit Apple oder Google an.</string>
     <string name="email_signin_error_too_many_sign_in">Zu viele Versuche. Versuch es später noch einmal oder setze dein Passwort zurück.</string>
     <string name="email_signin_error_generic">Die Anmeldung hat nicht geklappt. Bitte versuch es noch einmal.</string>
+    <string name="email_signin_newest_code">Nimm den Code aus der neuesten E-Mail.</string>
+    <string name="email_signin_code_still_works">Ein Code, den du schon bekommen hast, gilt weiterhin.</string>
+    <string name="email_signin_resend_in">Neuen Code senden in %1$d s</string>
+    <string name="email_signin_discard_title">Code verwerfen?</string>
+    <string name="email_signin_discard_text">Der Code, den wir geschickt haben, gilt nur, solange das hier offen bleibt. Danach brauchst du einen neuen.</string>
+    <string name="email_signin_discard">Code verwerfen</string>
+    <string name="email_signin_keep">Code behalten</string>
+    <plurals name="email_signin_error_too_many_sign_in_minutes">
+        <item quantity="one">Zu viele Versuche. Versuch es in etwa %1$d Minute noch einmal oder setze dein Passwort zurück.</item>
+        <item quantity="other">Zu viele Versuche. Versuch es in etwa %1$d Minuten noch einmal oder setze dein Passwort zurück.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_sign_in_hours">
+        <item quantity="one">Zu viele Versuche. Versuch es in etwa %1$d Stunde noch einmal oder setze dein Passwort zurück.</item>
+        <item quantity="other">Zu viele Versuche. Versuch es in etwa %1$d Stunden noch einmal oder setze dein Passwort zurück.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_codes_minutes">
+        <item quantity="one">An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %1$d Minute noch einmal.</item>
+        <item quantity="other">An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %1$d Minuten noch einmal.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_codes_hours">
+        <item quantity="one">An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %1$d Stunde noch einmal.</item>
+        <item quantity="other">An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %1$d Stunden noch einmal.</item>
+    </plurals>
 
     <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
     <plurals name="watched_question_episodes">

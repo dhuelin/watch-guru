@@ -39,11 +39,14 @@ sealed interface ApiResult<out T> {
          *   not read the answer. For a change that was sent this means it
          *   arrived: the offline queue counts it as sent instead of sending it
          *   again to the same end (#412).
+         * @param retryAfter the seconds the server asks to wait before the
+         *   same request can succeed; read only where a screen says so.
          */
         data class Unexpected(
             val status: Int?,
             val message: String?,
             val unreadable: Boolean = false,
+            val retryAfter: Long? = null,
         ) : Failure
     }
 }

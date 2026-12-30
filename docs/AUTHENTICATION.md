@@ -152,7 +152,7 @@ Why it is built this way:
   that are still good. Both apps keep the verifier in memory only, for as
   long as the email sheet is open (`DeviceProof` in each app): a code is
   entered where it was asked for, and closing the sheet and starting again
-  asks for a new one.
+  asks for a new one. So both apps ask before they close the code step.
 - **A sign-up code belongs to its sign-up**, too: it is checked together
   with the password the sign-up was started with.
 - **How many codes an address is sent**: 5 an hour and 10 a day, whoever
