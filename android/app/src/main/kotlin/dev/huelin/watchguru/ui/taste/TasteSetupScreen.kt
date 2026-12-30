@@ -141,11 +141,11 @@ import kotlinx.coroutines.launch
 // The stamps sit on poster artwork, the same in either theme. Everything on
 // the screen's own background uses the theme's positive and caution, which
 // pass AA as text.
-/** The summary's margin at the sides; its row of posters runs over it. */
-private val SummaryMargin = 24.dp
-
 private val StampSeenColor = Color(0xFF2E9E62) // a11y: artwork
 private val StampNopeColor = Color(0xFFE0712C) // a11y: artwork
+
+/** The summary's margin at the sides; its row of posters runs over it. */
+private val SummaryMargin = 24.dp
 
 /**
  * The full-screen taste setup (#120): welcome, quick picks, the swipe deck
@@ -956,6 +956,7 @@ private fun spokenCard(card: TasteCard): String {
         card.releaseDate?.year?.toString(),
         reasonText(card),
         card.genres.joinToString(", ").ifEmpty { null },
+        card.providerRating?.takeIf { it.signum() > 0 }?.let { "★ " + scoreText(it) },
         card.overview?.takeIf { it.isNotBlank() },
     ).joinToString(", ")
 }
@@ -1064,7 +1065,7 @@ private fun SummaryStep(viewModel: TasteViewModel) {
                 }
                 // Under each other with large text, where a third of the
                 // width broke words in the middle.
-                if (LocalDensity.current.fontScale >= 1.5f) {
+                if (LocalDensity.current.fontScale >= 1.3f) {
                     Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         counts(Modifier.fillMaxWidth())
                     }

@@ -206,18 +206,6 @@ struct SearchView: View {
         ) {
             Button("OK", role: .cancel) {}
         }
-        // A provider title, never a bare number: a hit's id is TMDB's, and the
-        // detail screen takes ours. ProviderTitleView turns one into the other.
-        // A tap slides the title in, so it can be swiped back from anywhere
-        // as in Notes; only the long-press preview zooms into it (#300).
-        .navigationDestination(for: ProviderTitle.self) { title in
-            ProviderTitleView(title: title)
-                // Opening a result counts as a search worth remembering.
-                .onAppear {
-                    remember(model.query)
-                    model.opened(title)
-                }
-        }
         // A title somebody shared (#466), from its page on the web. Taken at
         // once, so the same link tapped again later is a new one.
         .onChange(of: DeepLinks.shared.pendingSharedTitle, initial: true) { _, title in
@@ -226,12 +214,17 @@ struct SearchView: View {
             openedFromPreview = false
             opened = title
         }
+        // A provider title, never a bare number: a hit's id is TMDB's, and the
+        // detail screen takes ours. ProviderTitleView turns one into the other.
+        // A tap slides the title in, so it can be swiped back from anywhere
+        // as in Notes; only the long-press preview zooms into it (#300).
         .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
                 // A link can replace the title that is open (#466): a new
                 // screen then, not one still showing the last title.
                 .id(title)
                 .zoomTransition(from: title, in: zoom, enabled: openedFromPreview)
+                // Opening a result counts as a search worth remembering.
                 .onAppear {
                     remember(model.query)
                     model.opened(title)
@@ -352,7 +345,12 @@ struct SearchView: View {
                         }
                         .buttonStyle(.plain)
                     } else {
-                        NavigationLink(value: ProviderTitle(hit)) {
+                        // Not a link: `opened` holds whatever title is open,
+                        // so a fresh search can close it.
+                        Button {
+                            openedFromPreview = false
+                            opened = ProviderTitle(hit)
+                        } label: {
                             caption
                         }
                         .buttonStyle(.plain)
