@@ -14,6 +14,8 @@ import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
 import com.dhuelin.dev.watchguru.imports.service.ImportWriter;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
 import com.dhuelin.dev.watchguru.streaming.service.StreamingWatchWriter;
+import com.dhuelin.dev.watchguru.taste.TasteService;
+import com.dhuelin.dev.watchguru.taste.TasteVerdict;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
@@ -55,6 +57,7 @@ class OneLibraryEntryTest {
     private static final int ROUNDS = 20;
 
     @Autowired private WatchlistService watchlist;
+    @Autowired private TasteService taste;
     @Autowired private StreamingWatchWriter sync;
     @Autowired private ImportWriter file;
     @Autowired private StreamingServiceRepository services;
@@ -211,5 +214,26 @@ class OneLibraryEntryTest {
                     .as("round %d", round).isEmpty();
             assertThat(items.findByUserIdAndTitleId(user.getId(), saved.getId())).as("round %d", round).isPresent();
         }
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("one swipe sent twice makes one entry, which taking the swipe back removes")
+    void swipeSentTwice() {
+        for (int round = 0; round < ROUNDS; round++) {
+            Title film = film();
+            Step swipe = () -> taste.swipe(user.getId(), TitleType.MOVIE, film.getTmdbId(), TasteVerdict.WANT,
+                    List.of(), film.getPrimaryTitle(), false);
+            assertThat(together(swipe, swipe)).as("round %d", round).isEmpty();
+            taste.undo(user.getId(), TitleType.MOVIE, film.getTmdbId());
+            assertThat(items.findByUserIdAndTitleId(user.getId(), film.getId())).as("round %d", round).isEmpty();
+        }
+    }
+
+    private Title film() {
+        long id = TestIds.next();
+        Title film = new Title(id, TitleType.MOVIE, "Film " + id);
+        film.setDetailFetchedAt(Instant.now());
+        return titles.save(film);
     }
 }
