@@ -10,6 +10,8 @@ struct HistoryView: View {
     @State private var model: HistoryModel?
     @State private var editing: WatchEventResponse?
     @State private var bringingHistory = false
+    @State private var pickingRange = false
+    @State private var pickingService = false
 
     var body: some View {
         // Not a Group: that hands its modifiers to whatever it holds, and the
@@ -62,21 +64,51 @@ struct HistoryView: View {
     private func content(_ model: HistoryModel) -> some View {
         @Bindable var model = model
 
+        // One container for every state, so the search box and what was typed
+        // into it stay while the list under them changes.
+        ZStack { list(model) }
+            .searchable(
+                text: $model.query,
+                // Always there: on a long history a box that scrolls away is
+                // a scroll back to the top.
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Search your history")
+            .scrollDismissesKeyboard(.immediately)
+            .onSubmit(of: .search) { Task { await model.search() } }
+            // A moment after the last letter: each search is a request. The
+            // request is in a task of its own, for the next letter ends this
+            // one and must not make a failure of it.
+            .task(id: model.query) {
+                try? await Task.sleep(for: .milliseconds(300))
+                guard !Task.isCancelled else { return }
+                Task { await model.search() }
+            }
+            .sensoryFeedback(.selection, trigger: model.type)
+            .navigationDestination(isPresented: $pickingService) {
+                // A pushed list with search rather than a menu (#537): a
+                // country's services do not fit a menu anybody can scan.
+                ServicePicker(
+                    title: "Service", noneLabel: "Any service",
+                    services: model.services, selection: $model.serviceId)
+            }
+            .onChange(of: model.serviceId) { Task { await model.load() } }
+            .sheet(isPresented: $pickingRange) {
+                DateRangeSheet(range: model.range) { picked in
+                    pickingRange = false
+                    guard picked != model.range else { return }
+                    model.range = picked
+                    Task { await model.load() }
+                } cancel: {
+                    pickingRange = false
+                }
+            }
+    }
+
+    @ViewBuilder
+    private func list(_ model: HistoryModel) -> some View {
         if showsList(model) {
             List {
-                Section {
-                    Filters(model: model)
-                    if !model.services.isEmpty {
-                        // A pushed list with search rather than a menu
-                        // (#537): a country's services do not fit a menu
-                        // anybody can scan. Its own row, because a link
-                        // inside the filters' row would take the whole row.
-                        ServicePickerLink(
-                            title: "Service", noneLabel: "Any service",
-                            services: model.services, selection: $model.serviceId)
-                        .onChange(of: model.serviceId) { Task { await model.load() } }
-                    }
-                }
+                filterChips(model)
 
                 if model.state.value == nil {
                     Section {
@@ -169,10 +201,7 @@ struct HistoryView: View {
             case .failed(let failure):
                 FailureView(failure: failure) { Task { await model.load() } }
             default:
-                VStack {
-                    Filters(model: model)
-                    nothing(model)
-                }
+                nothing(model)
             }
         }
     }
@@ -182,6 +211,50 @@ struct HistoryView: View {
     private func showsList(_ model: HistoryModel) -> Bool {
         if case .failed = model.state { return false }
         return model.state.value != nil || model.hasBeenNarrowed
+    }
+
+    /// One row of chips above everything it scopes, as in the Library: what
+    /// kind of thing, then when, then where.
+    ///
+    /// "What did I watch last October" is the question, so the span of days is
+    /// a filter like any other rather than something buried in a menu.
+    private func filterChips(_ model: HistoryModel) -> some View {
+        Section {
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    ForEach(HistoryType.allCases) { type in
+                        FilterChip(title: Text(type.label), isSelected: model.type == type) {
+                            guard model.type != type else { return }
+                            model.type = type
+                            Task { await model.load() }
+                        }
+                    }
+                    FilterChip(
+                        title: Text(model.range.label), isSelected: !model.range.isAnyTime, systemImage: "calendar"
+                    ) { pickingRange = true }
+                    // What the chip is for, before what it says.
+                    .accessibilityLabel("Dates")
+                    .accessibilityValue(model.range.label)
+                    if !model.services.isEmpty {
+                        FilterChip(
+                            title: serviceLabel(model), isSelected: model.serviceId != nil,
+                            systemImage: "play.rectangle"
+                        ) { pickingService = true }
+                        .accessibilityLabel("Service")
+                        .accessibilityValue(serviceLabel(model))
+                    }
+                }
+                // 4 more for each chip's tap area, as in the Library.
+                .padding(.vertical, 4)
+            }
+            .listRowInsets(EdgeInsets())
+            .listRowBackground(Color.clear)
+        }
+    }
+
+    /// A service's name is shown as it is; only "Any service" is copy.
+    private func serviceLabel(_ model: HistoryModel) -> Text {
+        model.services.first { $0.id == model.serviceId }.map { Text(verbatim: $0.name) } ?? Text("Any service")
     }
 
     private func nothing(_ model: HistoryModel) -> some View {
@@ -203,68 +276,6 @@ struct HistoryView: View {
     }
 }
 
-/// One filter row, above everything it scopes.
-///
-/// Search, then what kind of thing, then where it was watched — the same order
-/// somebody would say them.
-private struct Filters: View {
-
-    @Bindable var model: HistoryModel
-
-    @State private var isPickingRange = false
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            TextField("Search your history", text: $model.query)
-                .textFieldStyle(.roundedBorder)
-                .autocorrectionDisabled()
-                // On submit rather than on every keystroke: each change is a
-                // request, and one per letter would be a request per letter.
-                .onSubmit { Task { await model.load() } }
-
-            Picker("Show", selection: $model.type) {
-                ForEach(HistoryType.allCases) { type in
-                    Text(type.label).tag(type)
-                }
-            }
-            .pickerStyle(.segmented)
-            .onChange(of: model.type) { Task { await model.load() } }
-
-            // "What did I watch last October" is the question, so the span of
-            // days is a filter like any other rather than something buried in
-            // a menu.
-            HStack {
-                Button {
-                    isPickingRange = true
-                } label: {
-                    Label(model.range.label, systemImage: "calendar")
-                }
-                .buttonStyle(.bordered)
-
-                if !model.range.isAnyTime {
-                    Button("Clear dates") {
-                        model.range = .anyTime
-                        Task { await model.load() }
-                    }
-                    .buttonStyle(.borderless)
-                }
-            }
-
-        }
-        .padding(.vertical, 4)
-        .sheet(isPresented: $isPickingRange) {
-            DateRangeSheet(range: model.range) { picked in
-                isPickingRange = false
-                guard picked != model.range else { return }
-                model.range = picked
-                Task { await model.load() }
-            } cancel: {
-                isPickingRange = false
-            }
-        }
-    }
-}
-
 /// Picking the span of days, both bounds inclusive.
 ///
 /// Two date pickers with switches rather than a range control, because SwiftUI
@@ -276,6 +287,8 @@ private struct DateRangeSheet: View {
 
     let apply: (DateRange) -> Void
     let cancel: () -> Void
+    /// Whether the list is scoped to some days already.
+    private let isNarrowed: Bool
 
     @State private var hasFrom: Bool
     @State private var hasTo: Bool
@@ -285,6 +298,7 @@ private struct DateRangeSheet: View {
     init(range: DateRange, apply: @escaping (DateRange) -> Void, cancel: @escaping () -> Void) {
         self.apply = apply
         self.cancel = cancel
+        isNarrowed = !range.isAnyTime
         _hasFrom = State(initialValue: range.from != nil)
         _hasTo = State(initialValue: range.to != nil)
         _from = State(initialValue: range.from ?? Date.now)
@@ -312,6 +326,9 @@ private struct DateRangeSheet: View {
                             in: (hasFrom ? from : Date.distantPast)...,
                             displayedComponents: .date)
                     }
+                }
+                if isNarrowed {
+                    Section { Button("Clear dates") { apply(.anyTime) } }
                 }
             }
             .navigationTitle("Dates")
