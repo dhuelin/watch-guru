@@ -31,8 +31,10 @@ import org.junit.jupiter.api.Timeout;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
@@ -68,6 +70,8 @@ class OneLibraryEntryTest {
     @Autowired private EpisodeWatchRepository episodeWatches;
     @Autowired private WatchlistItemRepository items;
     @Autowired private WatchEventRepository watchEvents;
+
+    @Autowired private JdbcTemplate jdbc;
 
     private AppUser user;
 
@@ -228,6 +232,33 @@ class OneLibraryEntryTest {
             taste.undo(user.getId(), TitleType.MOVIE, film.getTmdbId());
             assertThat(items.findByUserIdAndTitleId(user.getId(), film.getId())).as("round %d", round).isEmpty();
         }
+    }
+
+    @Test
+    @Timeout(60)
+    @DisplayName("a rating and a note beside a mark and a file: nothing is lost (#500)")
+    void changedBesideAMark() {
+        for (int round = 0; round < ROUNDS; round++) {
+            List<Episode> all = series();
+            Long entry = items.save(new WatchlistItem(user, all.getFirst().getTitle(), WatchStatus.WATCHLIST)).getId();
+            assertThat(together(
+                    () -> watchlist.logEpisodeWatched(user.getId(), all.get(0).getId(), Instant.now(), null),
+                    () -> watchlist.rate(user.getId(), entry, BigDecimal.TEN),
+                    () -> assertThat(file.write(user, row("tvtime", all.get(1)))).isTrue(),
+                    () -> watchlist.setNotes(user.getId(), entry, "Good")))
+                    .as("round %d", round).isEmpty();
+            hasWatched(round, all.getFirst(), 2);
+            WatchlistItem after = items.findById(entry).orElseThrow();
+            assertThat(after.getUserRating()).isEqualByComparingTo(BigDecimal.TEN);
+            assertThat(after.getNotes()).isEqualTo("Good");
+            assertThat(after.getStatus()).isEqualTo(WatchStatus.WATCHING);
+        }
+    }
+
+    @Test
+    @DisplayName("a wait for a lock has a limit (#500)")
+    void waitsHaveALimit() {
+        assertThat(jdbc.queryForObject("SHOW lock_timeout", String.class)).isEqualTo("20s");
     }
 
     private Title film() {

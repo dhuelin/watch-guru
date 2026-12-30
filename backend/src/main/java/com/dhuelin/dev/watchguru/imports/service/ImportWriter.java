@@ -148,7 +148,10 @@ public class ImportWriter {
             }
         }
 
-        WatchlistItem held = items.findByUserIdAndTitleId(user.getId(), title.getId()).orElse(null);
+        // In turn with a change the person makes at this moment, such as a
+        // rating, which would otherwise fail the row or be written over (#500).
+        WatchlistItem held = items.findByUserIdAndTitleId(user.getId(), title.getId())
+                .filter(items::lockAndRefresh).orElse(null);
 
         if (episode == null && title.getTitleType() == TitleType.TV_SERIES) {
             return writeSeries(user, title, held, row.row());

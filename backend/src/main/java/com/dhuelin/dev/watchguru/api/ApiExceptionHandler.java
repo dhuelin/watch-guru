@@ -16,6 +16,8 @@ import com.dhuelin.dev.watchguru.streaming.trakt.TraktException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -201,6 +203,31 @@ public class ApiExceptionHandler {
                 e.getMostSpecificCause().getClass().getName());
         return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
                 "That change conflicts with something already recorded.");
+    }
+
+    /**
+     * The row changed between reading and writing it. 409, which the apps'
+     * queues send again, and not the 500 that says something is broken (#500).
+     */
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail onVersionConflict(OptimisticLockingFailureException e) {
+        log.warn("A write met another one of the same row: {}", e.getClass().getSimpleName());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "That was changed at the same moment. Please try again.");
+    }
+
+    /**
+     * A lock not won within {@code lock_timeout}, or a deadlock's loser: the
+     * same request may well go through in a moment (#500).
+     */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    org.springframework.http.ResponseEntity<ProblemDetail> onLockNotWon(PessimisticLockingFailureException e) {
+        // The class only: Postgres puts the row it waited for in its message.
+        log.warn("A lock was not won: {}", e.getMostSpecificCause().getClass().getName());
+        return org.springframework.http.ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(org.springframework.http.HttpHeaders.RETRY_AFTER, "5")
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                        "Something else is still being saved. Please try again in a moment."));
     }
 
     /**
