@@ -154,6 +154,7 @@ struct RemoteImage<Placeholder: View, Fallback: View>: View {
     @Environment(\.displayScale) private var displayScale
     @State private var loaded: Loaded?
     @State private var failed: URL?
+    @State private var retries = 0
 
     init(
         url: URL,
@@ -187,8 +188,12 @@ struct RemoteImage<Placeholder: View, Fallback: View>: View {
                 }
             }
             .frame(width: space.size.width, height: space.size.height)
-            .task(id: Load(url: url, size: size, tries: ImageLoader.shared.tries)) {
+            .task(id: Load(url: url, size: size, retries: retries)) {
                 await load(size)
+            }
+            // Only what failed: one on its way must not start over.
+            .onChange(of: ImageLoader.shared.tries) {
+                if failed == url { retries += 1 }
             }
             // A grid keeps the state of rows that scrolled away; their pictures
             // stay in the memory cache, which has a limit.
@@ -226,6 +231,6 @@ struct RemoteImage<Placeholder: View, Fallback: View>: View {
     private struct Load: Hashable {
         let url: URL
         let size: PixelSize
-        let tries: Int
+        let retries: Int
     }
 }

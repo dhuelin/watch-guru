@@ -19,20 +19,26 @@ final class ImageStore: @unchecked Sendable {
 
     private let directory: URL
     private let limit: Int
-    /// Guards the folder and the two counters below.
+    /// Guards the folder and `writes`. Held while files are written and
+    /// deleted, so never waited for on the main thread but in ``clear()``.
     private let lock = NSLock()
-    private var clears = 0
     private var writes = 0
+    /// Guards `clears` alone, which the main thread reads for every picture.
+    private let counter = NSLock()
+    private var clears = 0
 
     init(directory: URL, limit: Int = 250 << 20) {
         self.directory = directory
         self.limit = limit
+        // What a clear left when the app was closed in the middle of it.
+        let removed = Self.removed(directory)
+        Task.detached(priority: .utility) { try? FileManager.default.removeItem(at: removed) }
     }
 
     /// How often it was cleared. Taken before a download and handed to
     /// ``store(_:for:since:)``, so that one under way during a sign-out leaves
     /// nothing behind.
-    var generation: Int { lock.withLock { clears } }
+    var generation: Int { counter.withLock { clears } }
 
     func data(for url: URL, now: Date = .now) -> Data? {
         let file = file(for: url)
@@ -43,7 +49,7 @@ final class ImageStore: @unchecked Sendable {
     /// Keeps a picture, unless the store was cleared since `generation`.
     func store(_ data: Data, for url: URL, since generation: Int) {
         lock.withLock {
-            guard generation == clears else { return }
+            guard generation == self.generation else { return }
             if writes % Self.writesBetweenTrims == 0 { trim() }
             writes += 1
             try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
@@ -54,12 +60,12 @@ final class ImageStore: @unchecked Sendable {
     /// Removes every picture.
     ///
     /// The folder is moved out of the way first, which takes no time whatever
-    /// it holds; its files are deleted after, off the caller's thread. Should
-    /// the app be closed before that is done, the next ``trim()`` finishes it.
+    /// it holds; its files are deleted after, off the caller's thread, or at
+    /// the next start should the app be closed before that is done.
     func clear() {
         let removed = Self.removed(directory)
         lock.withLock {
-            clears += 1
+            counter.withLock { clears += 1 }
             do {
                 try FileManager.default.createDirectory(at: removed, withIntermediateDirectories: true)
                 try FileManager.default.moveItem(
@@ -76,7 +82,6 @@ final class ImageStore: @unchecked Sendable {
 
     /// Deletes what is too old, then the oldest until there is room again.
     private func trim(now: Date = .now) {
-        try? FileManager.default.removeItem(at: Self.removed(directory))
         let files = (try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: [.contentModificationDateKey, .fileSizeKey])) ?? []
         var kept: [(file: URL, written: Date, size: Int)] = []

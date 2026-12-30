@@ -17,11 +17,12 @@
   privacy report; this file covers the app's own code only. The App Privacy
   form in App Store Connect covers both.
 
-  One required-reason API is called from the app's own code, UserDefaults,
+  Two required-reason APIs are called from the app's own code. UserDefaults,
   only for the app's own values (CA92.1): the appearance setting through
   @AppStorage, and the consent answers Google's consent tool stored there
-  (IABTCF_*), which UsageAnalytics reads. Tokens are in the Keychain, and the
-  offline store never reads file timestamps.
+  (IABTCF_*), which UsageAnalytics reads. Tokens are in the Keychain.
+  File timestamps, only of the pictures the app itself downloaded (C617.1):
+  ImageStore deletes the old ones by them.
 -->
 <plist version="1.0">
 <dict>
@@ -113,6 +114,14 @@
 			<key>NSPrivacyAccessedAPITypeReasons</key>
 			<array>
 				<string>CA92.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
 			</array>
 		</dict>
 	</array>
