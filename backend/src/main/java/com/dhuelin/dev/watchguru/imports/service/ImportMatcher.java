@@ -56,9 +56,9 @@ public class ImportMatcher {
     private static final Duration EPISODE_LIST_MAX_AGE = Duration.ofHours(1);
 
     /**
-     * The most time {@link #matchBatch} goes through rows for once its
-     * lookups are gone. With the lookups before it, it stays inside what the
-     * apps wait for an answer, 30 seconds on Android.
+     * How long {@link #matchBatch} goes on through the rows that need no
+     * lookup when the call's own time is used up or nearly so. Short, because
+     * the apps are waiting for the answer, on Android for 30 seconds.
      */
     private static final Duration WITHOUT_LOOKUPS = Duration.ofSeconds(5);
 
@@ -196,9 +196,9 @@ public class ImportMatcher {
      *                  no longer has, and answers the rows up to there: the
      *                  next call reads the rest anyway. Unless nothing was
      *                  settled before that row, when the others are gone
-     *                  through for what needs no lookup, for a few seconds
-     *                  at most: a provider that fails on the first rows must
-     *                  not cost those
+     *                  through for what needs no lookup, up to the time
+     *                  limit or a few seconds past it: a provider that fails
+     *                  on the first rows must not cost those
      */
     Counted matchBatch(List<ImportRow> rows, int providerLookups, Duration timeLimit, Learnt learnt,
                        boolean moreCalls) {
@@ -231,6 +231,10 @@ public class ImportMatcher {
                     Duration rest = timeLimit == null || timeLimit.compareTo(WITHOUT_LOOKUPS) > 0
                             ? WITHOUT_LOOKUPS : timeLimit;
                     pass.endOfRest = Math.max(System.nanoTime() + rest.toNanos(), 1);
+                    // Lookups that failed at once leave most of the call's time.
+                    if (pass.deadline != 0 && pass.deadline - pass.endOfRest > 0) {
+                        pass.endOfRest = pass.deadline;
+                    }
                 }
             }
             // Out of time, the rest waits for the next call untouched. At
