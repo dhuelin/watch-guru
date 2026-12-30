@@ -140,10 +140,10 @@ SYSTEM_COLOUR = re.compile(
 )
 PLAIN_PROMINENT = re.compile(r"\.buttonStyle\(\s*\.borderedProminent\s*\)")
 SYSTEM_SECONDARY = re.compile(
-    r"(foregroundStyle|foregroundColor|strokeBorder|stroke|tint)\(.*\.(secondary|tertiary|quaternary)\b"
+    r"(foregroundStyle|foregroundColor|strokeBorder|stroke|tint)\(.*(?<!\.fill)\.(secondary|tertiary|quaternary)\b"
     # On its own line, or a value of type Color, and a measured colour made
     # fainter than what was measured.
-    r"|\bColor\.secondary\b|secondaryLabel\b|tertiaryLabel\b|(default|[cC]olor): \.secondary\b|^\s*[?:] \.(secondary|tertiary)\b"
+    r"|\bColor\.secondary\b|secondaryLabel\b|tertiaryLabel\b|(\bdefault:|[cC]olor:|\btint:|\bcase [^:]*:|\breturn|AnyShapeStyle\() ?\.(secondary|tertiary)\b|^\s*[?:] \.(secondary|tertiary)\b"
     r"|(textSecondary|controlOutline)\.opacity\(")
 NOT_MIRRORED = re.compile(r'"(chevron|arrow)\.(left|right)(\.[\w.]+)?"')
 ANDROID_DIRECTIONAL = re.compile(

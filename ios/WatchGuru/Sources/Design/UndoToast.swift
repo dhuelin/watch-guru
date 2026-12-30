@@ -37,6 +37,8 @@ final class UndoCenter {
         var held = false
         /// What was refused, to tell a second refusal of it from another.
         var about: String?
+        /// Whether it waits to be closed, as it was when it came up.
+        var stays = false
 
         static func == (a: Offer, b: Offer) -> Bool { a.id == b.id }
     }
@@ -274,10 +276,12 @@ final class UndoCenter {
 
     private func show(_ offer: Offer) {
         let replaced = current
+        var offer = offer
+        offer.stays = Self.staysUntilDismissed
         current = offer
         if let replaced { finish(replaced) }
         hideTask?.cancel()
-        guard !Self.staysUntilDismissed else { return }
+        guard !offer.stays else { return }
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: offer.retry == nil ? Self.shownFor : Self.refusalShownFor)
             guard !Task.isCancelled else { return }
@@ -346,7 +350,9 @@ private struct UndoBanner: View {
                         dismiss
                     }
                 }
-            } else if offer.isError {
+            } else if offer.isError || (offer.undoable && offer.stays) {
+                // Undo and a button to close leave the words too little of
+                // one line on a small phone.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) {
                         icon
@@ -418,7 +424,7 @@ private struct UndoBanner: View {
     @ViewBuilder private var dismiss: some View {
         // Also beside Undo when the banner does not go on its own: a swipe
         // is no way out for everyone who needs it to stay.
-        if !offer.undoable || UndoCenter.staysUntilDismissed {
+        if !offer.undoable || offer.stays {
             Button {
                 center.hide(offer.id)
             } label: {
@@ -427,15 +433,20 @@ private struct UndoBanner: View {
                     .contentShape(Rectangle())
             }
             .foregroundStyle(Color.textSecondary)
-            .accessibilityLabel("Dismiss")
+            .accessibilityLabel("Close")
         }
     }
 }
 
 private struct BannerAction: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     func body(content: Content) -> some View {
         content
             .font(.subheadline.weight(.semibold))
+            // Never broken inside the word for want of room beside the
+            // message; at the accessibility sizes it has a row of its own.
+            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
     }

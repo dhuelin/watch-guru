@@ -211,8 +211,8 @@ edge read as a settings page, however nicely they are carded.
 a gradient that reaches 85% black, so white text clears 4.5:1 whatever the
 still is; the episode code badge sits on its own 55% black chip. At iOS
 accessibility sizes the words move below the still. The small iOS widget has
-its words on the still at every size, over a layer that is 55% black or more. Nowhere else does text go
-on an image.
+its words on the still at every size, over a layer that is 55% black or
+more. Nowhere else does text go on an image.
 
 **Mark watched stays a visible button** on every card and queue row: filled
 on artwork, outlined in a list, 44pt / 48dp.
