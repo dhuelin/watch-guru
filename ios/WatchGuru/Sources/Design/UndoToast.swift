@@ -55,6 +55,8 @@ final class UndoCenter {
     /// manager's stack never holds a step that does nothing.
     @ObservationIgnored private var registered: [UUID] = []
     @ObservationIgnored private var hideTask: Task<Void, Never>?
+    /// Refusals to tell once the banner that holds something back has gone.
+    @ObservationIgnored private var afterHeld: [@MainActor () -> Void] = []
 
     /// How long the banner stays. Long enough to read and reach; with
     /// VoiceOver or Switch Control on it stays until dismissed or replaced,
@@ -161,6 +163,12 @@ final class UndoCenter {
     ///   - title: its series, on a screen that shows several.
     ///   - retry: makes the change again, if it is still to be made.
     func refused(_ code: String?, of title: String = "", retry: @escaping @MainActor () async -> Void) {
+        // Taking its place would do what the banner on screen holds back, and
+        // end the chance to undo it.
+        if let current, current.held {
+            afterHeld.append { [weak self] in self?.refused(code, of: title, retry: retry) }
+            return
+        }
         var code = code
         var again = retry
         if let earlier = current, let first = earlier.retry {
@@ -235,6 +243,9 @@ final class UndoCenter {
             // An undo takes its action before it hides the banner.
             gone.kept?()
         }
+        let waiting = afterHeld
+        afterHeld = []
+        for tell in waiting { tell() }
     }
 
     /// Forgets every offer: on sign-out, so the next person on a shared
@@ -243,6 +254,7 @@ final class UndoCenter {
         undoManager?.removeAllActions(withTarget: self)
         actions = [:]
         registered = []
+        afterHeld = []
         hideTask?.cancel()
         current = nil
     }

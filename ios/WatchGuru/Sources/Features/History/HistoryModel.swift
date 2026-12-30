@@ -278,7 +278,15 @@ final class HistoryModel {
         guard let undo else { return }
         undo.hold(
             String(localized: "Deleted \(event.primaryTitle) from your history"),
-            then: { Task { await self.send(event) } },
+            then: {
+                // Also when the app is being left, which is one of the ways
+                // the banner goes.
+                let done = BackgroundTime.begin()
+                Task {
+                    await self.send(event)
+                    done()
+                }
+            },
             undo: { self.putBack(event) })
     }
 

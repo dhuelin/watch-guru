@@ -54,6 +54,52 @@ struct HistoryDeleteTests {
         #expect(server.changes.isEmpty)
     }
 
+    @Test("what a banner holds back is done once, and never after Undo")
+    func heldBack() async throws {
+        var done = 0
+        var undone = 0
+        undo.hold("Deleted", then: { done += 1 }, undo: { undone += 1 })
+        undo.undoFromBanner(try #require(undo.current).id)
+        undo.settle()
+        try await until { undone == 1 }
+        #expect(done == 0)
+
+        undo.hold("Deleted", then: { done += 1 }, undo: { undone += 1 })
+        let id = try #require(undo.current).id
+        undo.settle()
+        undo.settle()
+        undo.perform(id)
+        #expect(done == 1)
+        #expect(undone == 1)
+    }
+
+    @Test("a refusal waits for the banner that still offers an undo")
+    func refusalWaits() async throws {
+        var done = 0
+        undo.hold("Deleted", then: { done += 1 }, undo: {})
+        undo.refused(nil) {}
+        #expect(done == 0)
+        #expect(undo.current?.held == true)
+
+        undo.settle()
+        #expect(done == 1)
+        #expect(undo.current?.isError == true)
+    }
+
+    @Test("the only row can be brought back too")
+    func onlyRow() async throws {
+        let event = WatchEventResponse(
+            id: 1, primaryTitle: "Series", rewatch: false, titleId: 9,
+            watchedAt: Date(timeIntervalSince1970: 1_800_000_000))
+        server.answers { _ in .json([event]) }
+        await model.load()
+        model.delete(event)
+        #expect(shown.isEmpty)
+        undo.undoFromBanner(try #require(undo.current).id)
+        try await until { shown == [1] }
+        #expect(server.changes.isEmpty)
+    }
+
     @Test("the server is told once the banner has gone, and the screens behind with it")
     func done() async throws {
         let events = try await load()

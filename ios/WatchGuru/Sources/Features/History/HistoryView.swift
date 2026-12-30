@@ -11,7 +11,9 @@ struct HistoryView: View {
     @State private var editing: WatchEventResponse?
 
     var body: some View {
-        Group {
+        // Not a Group: that hands its modifiers to whatever it holds, and the
+        // list going away with its last row would count as leaving History.
+        ZStack {
             if let model {
                 content(model)
             } else {
