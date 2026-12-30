@@ -242,6 +242,7 @@ extension Diagnostics {
         for key in defaults.dictionaryRepresentation().keys where prefixes.contains(where: key.hasPrefix) {
             defaults.removeObject(forKey: key)
         }
+        WidgetMarkCount().clear()
         defaults.set(true, forKey: resetTipsKey)
     }
 

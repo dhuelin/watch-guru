@@ -73,6 +73,14 @@ struct ReviewPromptTests {
         #expect(prompt().shouldAsk())
     }
 
+    @Test("starting over forgets the widget's count")
+    func clears() {
+        suite.widget.record(at: clock.date)
+        suite.widget.clear()
+        #expect(suite.widget.read() == nil)
+        #expect(!prompt().hasRecorded)
+    }
+
     @Test("an unhappy moment never asks")
     func notUnhappy() {
         use(logs: 10)

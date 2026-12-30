@@ -199,8 +199,10 @@ extension WidgetFeedStore {
 /// How many episodes were marked from the home screen, and since when (#576).
 ///
 /// For the app's `ReviewPrompt`, which counts what is recorded in the app
-/// itself. Only the widget writes it, so the two processes never write over
-/// each other. A file rather than shared `UserDefaults`, which would need a
+/// itself. Only the widget counts in it, so the two processes never write over
+/// each other; the app removes it at most (Diagnostics). It says how much this
+/// phone was used, not what was watched, so like the app's own count it
+/// outlives a sign-out. A file rather than shared `UserDefaults`, which would need a
 /// reason of its own in a privacy manifest for each of them.
 struct WidgetMarkCount: Sendable {
 
@@ -226,6 +228,10 @@ struct WidgetMarkCount: Sendable {
         marks.count += 1
         guard let data = try? JSONEncoder().encode(marks) else { return }
         try? data.write(to: url, options: .atomic)
+    }
+
+    func clear() {
+        try? FileManager.default.removeItem(at: url)
     }
 }
 
