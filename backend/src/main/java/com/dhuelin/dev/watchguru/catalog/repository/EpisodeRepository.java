@@ -19,8 +19,6 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
 
     List<Episode> findByTitleIdOrderBySeasonNumberAscEpisodeNumberAsc(Long titleId);
 
-    long countBySeasonId(Long seasonId);
-
     long countBySeasonIdAndAirDateIsNotNull(Long seasonId);
 
     /**

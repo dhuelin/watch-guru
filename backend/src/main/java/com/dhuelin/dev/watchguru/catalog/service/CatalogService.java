@@ -294,11 +294,10 @@ public class CatalogService {
 
     private boolean isHeldInFull(Title title, ProviderSeasonSummary summary) {
         return seasons.findByTitleIdAndSeasonNumber(title.getId(), summary.seasonNumber())
-                // Undated ones may or may not be on the provider's list: they
-                // are also what dropOtherEpisodes leaves of watched episodes.
+                // By the dated ones: dropOtherEpisodes leaves a watched episode
+                // without its date, and one listed again needs it back.
                 .filter(held -> summary.episodeCount() == null
-                        || (episodes.countBySeasonIdAndAirDateIsNotNull(held.getId()) <= summary.episodeCount()
-                            && episodes.countBySeasonId(held.getId()) >= summary.episodeCount()))
+                        || episodes.countBySeasonIdAndAirDateIsNotNull(held.getId()) == summary.episodeCount())
                 .isPresent();
     }
 
@@ -418,16 +417,19 @@ public class CatalogService {
                 }
             }
         }
-        // Only once every list has arrived: episodes that moved to a season
+        // An empty or a short list is an answer cut off, not a season that
+        // shrank; it counts as one that did not come.
+        complete &= listed.entrySet().stream().allMatch(entry -> {
+            Integer expected = entry.getKey().getEpisodeCount();
+            return expected == null || entry.getValue().size() >= expected;
+        });
+        // Only once every list has arrived in full: episodes that moved to a season
         // that did not come would be gone from both, and a series somebody is
         // in the middle of would look finished. And at the very end, so that
         // nobody's mark waits for the provider behind the lock.
         if (complete) {
             listed.forEach((season, numbers) -> {
-                // An empty or a short list is an answer cut off, not a season
-                // that shrank.
-                if (season.getEpisodeCount() != null && !numbers.isEmpty()
-                        && numbers.size() >= season.getEpisodeCount()) {
+                if (season.getEpisodeCount() != null && !numbers.isEmpty()) {
                     dropOtherEpisodes(title, season, numbers);
                 }
             });

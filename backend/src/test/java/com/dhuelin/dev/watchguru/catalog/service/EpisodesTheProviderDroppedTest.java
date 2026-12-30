@@ -223,6 +223,39 @@ class EpisodesTheProviderDroppedTest {
         assertThat(codes()).containsExactly("S01E01", "S01E02", "S02E01", "S02E02", "S03E01", "S03E02", "S04E01");
     }
 
+    @Test
+    @DisplayName("a short list counts as one that did not come: other seasons stay too")
+    void mergedButTheListIsShort() {
+        Season one = held(1, 2);
+        watch(episode(one, 1));
+        watch(episode(one, 2));
+        held(2, 2);
+        answer(1, season(1, 4));
+        lists(1, 2);
+
+        catalog.refreshCurrentSeasons(title.getId());
+
+        assertThat(codes()).containsExactly("S01E01", "S01E02", "S02E01", "S02E02");
+    }
+
+    @Test
+    @DisplayName("an episode listed again gets its date back, also in an old season")
+    void listedAgain() {
+        Season one = held(1, 4);
+        held(2, 1);
+        watch(episode(one, 4));
+        answer(2, season(1, 3), season(2, 1));
+        lists(1, 3);
+        lists(2, 1);
+        catalog.refreshCurrentSeasons(title.getId());
+        assertThat(episode(one, 4).getAirDate()).isNull();
+
+        answer(2, season(1, 4), season(2, 1));
+        lists(1, 4);
+        catalog.refreshCurrentSeasons(title.getId());
+        assertThat(episode(one, 4).getAirDate()).isEqualTo(past);
+    }
+
     private Season held(int number, int count) {
         Season season = seasons.save(new Season(title, number));
         IntStream.rangeClosed(1, count).forEach(i -> {
