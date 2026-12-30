@@ -9,6 +9,7 @@ import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.notifications.domain.DevicePlatform;
 import com.dhuelin.dev.watchguru.notifications.domain.DeviceToken;
 import com.dhuelin.dev.watchguru.notifications.repository.DeviceTokenRepository;
+import com.dhuelin.dev.watchguru.notifications.service.DeviceTokenCleanupJob;
 import com.dhuelin.dev.watchguru.notifications.service.NotificationSettingsService;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -21,6 +22,9 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Duration;
+import java.time.Instant;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -32,6 +36,8 @@ class NotificationSettingsServiceTest {
 
     @Autowired
     private NotificationSettingsService settings;
+    @Autowired
+    private DeviceTokenCleanupJob cleanup;
     @Autowired
     private AppUserRepository users;
     @Autowired
@@ -151,5 +157,48 @@ class NotificationSettingsServiceTest {
         assertThat(settings.settings(users.findById(alice.getId()).orElseThrow()).enabled()).isFalse();
 
         assertThat(settings.setEnabled(users.findById(alice.getId()).orElseThrow(), true).enabled()).isTrue();
+    }
+
+    private DeviceToken seen(AppUser user, String token, Instant at) {
+        DeviceToken device = new DeviceToken(user, token, DevicePlatform.IOS);
+        device.setLastSeenAt(at);
+        return devices.save(device);
+    }
+
+    @Test
+    @DisplayName("an account keeps the ten devices seen last, the new one among them (#478)")
+    void atMostTenDevices() {
+        Instant now = Instant.now();
+        for (int i = 0; i < NotificationSettingsService.MAX_DEVICES; i++) {
+            seen(alice, token + "-" + i, now.minus(Duration.ofDays(i + 1)));
+        }
+        seen(bob, token + "-bob", now.minus(Duration.ofDays(100)));
+
+        settings.register(alice, token, DevicePlatform.IOS);
+
+        assertThat(devices.findByUserId(alice.getId())).extracting(DeviceToken::getToken)
+                .hasSize(NotificationSettingsService.MAX_DEVICES)
+                .contains(token, token + "-0", token + "-8")
+                .doesNotContain(token + "-9");
+        assertThat(devices.findByUserId(bob.getId())).hasSize(1);
+
+        // One handed over from another account counts too.
+        settings.register(alice, token + "-bob", DevicePlatform.IOS);
+        assertThat(devices.findByUserId(alice.getId())).extracting(DeviceToken::getToken)
+                .hasSize(NotificationSettingsService.MAX_DEVICES)
+                .contains(token + "-bob")
+                .doesNotContain(token + "-8");
+    }
+
+    @Test
+    @DisplayName("a device not seen for nine months is forgotten, a quiet one is not (#478)")
+    void cleanup() {
+        seen(alice, token + "-gone", Instant.now().minus(Duration.ofDays(271)));
+        seen(alice, token + "-quiet", Instant.now().minus(Duration.ofDays(269)));
+
+        assertThat(cleanup.run()).isPositive();
+
+        assertThat(devices.findByUserId(alice.getId())).extracting(DeviceToken::getToken)
+                .containsExactly(token + "-quiet");
     }
 }
