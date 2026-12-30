@@ -13,10 +13,8 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
 import java.time.Clock;
-import java.time.DateTimeException;
 import java.time.Instant;
 import java.time.ZoneId;
-import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.zip.ZipEntry;
@@ -47,7 +45,7 @@ public class DataExport {
     @Transactional(readOnly = true)
     public byte[] export(AppUser user) {
         long id = user.getId();
-        ZoneId zone = zone(user.getTimeZone());
+        ZoneId zone = user.zone();
         var out = new ByteArrayOutputStream();
         try (var zip = new ZipOutputStream(out, StandardCharsets.UTF_8)) {
             add(zip, "README.txt", readme(user));
@@ -276,7 +274,7 @@ public class DataExport {
 
                 Questions: support@moonwiselabs.com
                 """.formatted(Instant.now(clock).truncatedTo(java.time.temporal.ChronoUnit.SECONDS),
-                user.getTimeZone());
+                user.zone().getId());
     }
 
     // --- CSV -----------------------------------------------------------------
@@ -321,14 +319,6 @@ public class DataExport {
         zip.write(new byte[] {(byte) 0xEF, (byte) 0xBB, (byte) 0xBF});
         zip.write(content.getBytes(StandardCharsets.UTF_8));
         zip.closeEntry();
-    }
-
-    private static ZoneId zone(String id) {
-        try {
-            return ZoneId.of(id);
-        } catch (DateTimeException | NullPointerException e) {
-            return ZoneOffset.UTC;
-        }
     }
 
     private static String type(String titleType) {

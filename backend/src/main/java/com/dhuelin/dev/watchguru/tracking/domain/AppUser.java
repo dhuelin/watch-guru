@@ -99,13 +99,9 @@ public class AppUser {
         this.displayName = displayName;
     }
 
-    /** Resolved zone for day-bucketing stats; falls back to UTC if unparseable. */
+    /** The zone every date is cut by; UTC for a stored one that is no region. */
     public ZoneId zone() {
-        try {
-            return ZoneId.of(timeZone);
-        } catch (RuntimeException e) {
-            return ZoneId.of("UTC");
-        }
+        return ZoneId.of(TimeZones.isRegion(timeZone) ? timeZone : "UTC");
     }
 
     @PrePersist

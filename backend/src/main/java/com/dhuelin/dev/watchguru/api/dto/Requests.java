@@ -12,6 +12,7 @@ import com.dhuelin.dev.watchguru.security.password.DeviceProof;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.api.validation.CountryCode;
 import com.dhuelin.dev.watchguru.api.validation.LanguageTag;
+import com.dhuelin.dev.watchguru.api.validation.TimeZoneName;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -141,7 +142,7 @@ public final class Requests {
             @Size(max = 128) String displayName,
             @CountryCode String region,
             @LanguageTag String language,
-            @Size(max = 64) String timeZone
+            @Size(max = 64) @TimeZoneName String timeZone
     ) {
     }
 

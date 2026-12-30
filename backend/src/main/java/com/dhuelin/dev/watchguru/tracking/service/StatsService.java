@@ -41,13 +41,15 @@ public class StatsService {
     private final WatchlistItemRepository items;
     private final AppUserRepository users;
     private final CatalogText text;
+    private final DatabaseZones zones;
 
     public StatsService(WatchEventRepository events, WatchlistItemRepository items, AppUserRepository users,
-                        CatalogText text) {
+                        CatalogText text, DatabaseZones zones) {
         this.events = events;
         this.items = items;
         this.users = users;
         this.text = text;
+        this.zones = zones;
     }
 
     /** Titles a monthly wrap names. */
@@ -89,7 +91,7 @@ public class StatsService {
     public Strip strip(Long userId) {
         AppUser user = users.findById(userId).orElseThrow(() -> NotFoundException.of("User", userId));
         Instant now = Instant.now();
-        List<LocalDate> watchDays = events.distinctWatchDays(userId, user.getTimeZone());
+        List<LocalDate> watchDays = events.distinctWatchDays(userId, zones.nameOf(user.zone()));
         return new Strip(
                 events.minutesWatchedSince(userId, now.minus(ONE_YEAR)),
                 events.countMovieViewings(userId, null),
@@ -126,12 +128,15 @@ public class StatsService {
         // exclude.
         Instant monthlyFrom = from != null
                 ? from
+                // Whole months, or the first bar would be a part of one.
                 // Bounded both ways: the number is the caller's, and a huge
                 // one is a date no calendar or database has.
-                : now.minus(Duration.ofDays(31L * Math.clamp(monthsOfHistory, 1, MAX_MONTHS)));
+                : LocalDate.now(user.zone()).withDayOfMonth(1)
+                        .minusMonths(Math.clamp(monthsOfHistory, 1, MAX_MONTHS))
+                        .atStartOfDay(user.zone()).toInstant();
 
         // Streaks are deliberately whole-history: see distinctWatchDays.
-        List<LocalDate> watchDays = events.distinctWatchDays(userId, user.getTimeZone());
+        List<LocalDate> watchDays = events.distinctWatchDays(userId, zones.nameOf(user.zone()));
 
         return new WatchStats(
                 events.totalMinutesWatched(userId, from),
@@ -148,8 +153,8 @@ public class StatsService {
                 toGenreBuckets(events.totalsByGenre(userId, from)),
                 toBuckets(events.totalsByService(userId, from)),
                 toTitleBuckets(events.topTitles(userId, from, PageRequest.of(0, TOP_TITLE_LIMIT))),
-                toMonthBuckets(events.monthlyTotals(userId, monthlyFrom)),
-                toDayBuckets(events.dailyTotals(userId, user.getTimeZone(),
+                toMonthBuckets(events.monthlyTotals(userId, zones.nameOf(user.zone()), monthlyFrom)),
+                toDayBuckets(events.dailyTotals(userId, zones.nameOf(user.zone()),
                         LocalDate.now(user.zone()).minusDays(DAYS_OF_ACTIVITY - 1L)
                                 .atStartOfDay(user.zone()).toInstant())),
                 animeBucket(events.animeTotals(userId, from, Anime.ANIMATION_GENRE, Anime.LANGUAGE)));

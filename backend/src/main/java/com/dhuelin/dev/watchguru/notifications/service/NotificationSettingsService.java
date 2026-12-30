@@ -10,15 +10,14 @@ import com.dhuelin.dev.watchguru.notifications.domain.NotificationPreference;
 import com.dhuelin.dev.watchguru.notifications.repository.DeviceTokenRepository;
 import com.dhuelin.dev.watchguru.notifications.repository.NotificationPreferenceRepository;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.domain.TimeZones;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DateTimeException;
 import java.time.Instant;
-import java.time.ZoneId;
 import java.util.Arrays;
 import java.util.List;
 
@@ -95,12 +94,12 @@ public class NotificationSettingsService {
         if (timeZone == null || timeZone.isBlank() || timeZone.equals(user.getTimeZone())) {
             return;
         }
-        try {
-            user.setTimeZone(ZoneId.of(timeZone).getId());
-            users.save(user);
-        } catch (DateTimeException e) {
-            log.debug("Ignoring unknown time zone \"{}\" from a device registration", timeZone);
+        if (!TimeZones.isRegion(timeZone)) {
+            log.debug("Ignoring a time zone that is no region from a device registration");
+            return;
         }
+        user.setTimeZone(timeZone);
+        users.save(user);
     }
 
     /**
