@@ -12,7 +12,9 @@ was written.
 ### What counts
 
 Only the text a Compose control is actually given -- the argument of `Text(`
-and anything assigned to `text =`. That is deliberately narrower than every
+and anything assigned to `text =`, the argument of `showSnackbar(`, and what is
+assigned to a `MutableStateFlow<String?>`, which is how a view model hands a
+message to its screen. That is deliberately narrower than every
 string literal in the file: a resource key, a log line, a JSON filename and a
 test tag are all literals too, and flagging them would make this noisy enough
 to start ignoring.
@@ -32,6 +34,9 @@ UI = ROOT / "android/app/src/main/kotlin"
 # A Compose control's own text, wherever the call happens to wrap.
 TEXT_CALL = re.compile(r'\bText\s*\(')
 DESCRIPTION = re.compile(r'\bcontentDescription\s*=\s*(?!null)')
+# A message a view model hands to a screen, and one given to a snackbar (#480).
+STRING_FLOW = re.compile(r'\b(\w+)\s*(?::[^=\n]+)?=\s*MutableStateFlow<String\?>\(')
+SNACKBAR = re.compile(r'\bshowSnackbar\s*\(')
 SIMPLE_INTERPOLATION = re.compile(r'\$[A-Za-z_][A-Za-z0-9_]*')
 LETTERS = re.compile(r'[A-Za-z]{2}')
 
@@ -118,6 +123,11 @@ def findings():
             spans.append((m.start(), call_span(source, m.end() - 1)))
         for m in DESCRIPTION.finditer(source):
             spans.append((m.start(), source[m.end():source.find("\n", m.end())]))
+        for m in SNACKBAR.finditer(source):
+            spans.append((m.start(), call_span(source, m.end() - 1)))
+        for flow in STRING_FLOW.findall(source):
+            for m in re.finditer(r'\b%s\.value\s*=(?!=)\s*' % flow, source):
+                spans.append((m.start(), source[m.end():source.find("\n", m.end())]))
         for offset, span in spans:
             if "stringResource" in span or "pluralStringResource" in span:
                 continue

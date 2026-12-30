@@ -130,6 +130,7 @@ import dev.huelin.watchguru.ui.components.SelectionMark
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.Routes
+import dev.huelin.watchguru.ui.navigation.closeScreen
 import dev.huelin.watchguru.ui.theme.caution
 import dev.huelin.watchguru.ui.theme.positive
 import kotlin.math.abs
@@ -175,13 +176,13 @@ fun TasteSetupOverlay(viewModel: TasteViewModel) {
                 val cardKey = entry.arguments?.getString("card").orEmpty()
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
-                        TitleDetailScreen(onBack = { nav.popBackStack() })
+                        TitleDetailScreen(onBack = { nav.closeScreen(entry) })
                     }
                     DetailsDecisionBar(onDecide = { verdict ->
                         // The card these details were opened for, and only if
                         // it is still on top.
                         viewModel.swipe(verdict, cardKey)
-                        nav.popBackStack()
+                        nav.closeScreen(entry)
                     })
                 }
             }

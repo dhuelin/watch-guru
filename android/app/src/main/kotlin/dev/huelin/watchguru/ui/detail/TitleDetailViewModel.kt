@@ -38,6 +38,8 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -285,24 +287,26 @@ class TitleDetailViewModel @Inject constructor(
     }
 
     /** The first read, shown piece by piece as it arrives. */
-    private suspend fun readFirst(): Boolean {
+    private suspend fun readFirst(): Boolean = coroutineScope {
         val waiting = offline.waiting()
         val title = when (val result = repository.title(titleId)) {
             is ApiResult.Success -> result.value
             is ApiResult.Failure -> {
                 _title.value = UiState.Error(result)
-                return false
+                return@coroutineScope false
             }
         }
         take(TitlePage(title), waiting, made = kept.size)
         // A film has neither episodes nor a next one to be told about.
-        if (!title.isSeries) return true
+        if (!title.isSeries) return@coroutineScope true
+        // All three at once: none needs another's answer.
+        launch { refreshNotification() }
+        val readingSeasons = async { repository.seasons(titleId).valueOrNull() }
         val progress = repository.progress(titleId).valueOrNull()
         take(TitlePage(title, progress), waiting, made = 0)
-        val seasons = repository.seasons(titleId).valueOrNull()
+        val seasons = readingSeasons.await()
         take(TitlePage(title, progress, seasons), waiting, made = 0)
-        refreshNotification()
-        return progress != null && seasons != null
+        progress != null && seasons != null
     }
 
     /**
@@ -328,8 +332,11 @@ class TitleDetailViewModel @Inject constructor(
             take(TitlePage(title), waiting, made)
             return true
         }
-        val progress = repository.progress(titleId).valueOrNull() ?: return false
-        val seasons = repository.seasons(titleId).valueOrNull() ?: return false
+        val (progress, seasons) = coroutineScope {
+            val readingSeasons = async { repository.seasons(titleId).valueOrNull() }
+            repository.progress(titleId).valueOrNull() to readingSeasons.await()
+        }
+        if (progress == null || seasons == null) return false
         if (!everything && entryMayHaveMoved(title.library?.status, progress)) {
             title = repository.title(titleId).valueOrNull() ?: title
         }
