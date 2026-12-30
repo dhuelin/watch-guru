@@ -1320,6 +1320,33 @@
     <string name="email_signin_error_account_conflict">Este correo ya tiene una cuenta. Inicia sesión con Apple o Google, como la primera vez.</string>
     <string name="email_signin_error_too_many_sign_in">Demasiados intentos. Inténtalo más tarde o restablece tu contraseña.</string>
     <string name="email_signin_error_generic">No se pudo iniciar sesión. Inténtalo de nuevo.</string>
+    <string name="email_signin_newest_code">Usa el código del correo más reciente.</string>
+    <string name="email_signin_code_still_works">Un código que ya hayas recibido sigue sirviendo.</string>
+    <string name="email_signin_resend_in">Enviar un código nuevo en %1$d s</string>
+    <string name="email_signin_discard_title">¿Descartar este código?</string>
+    <string name="email_signin_discard_text">El código que enviamos solo sirve mientras esto siga abierto. Si lo cierras, tendrás que pedir uno nuevo.</string>
+    <string name="email_signin_discard">Descartar código</string>
+    <string name="email_signin_keep">Conservar código</string>
+    <plurals name="email_signin_error_too_many_sign_in_minutes">
+        <item quantity="one">Demasiados intentos. Inténtalo en aproximadamente %1$d minuto o restablece tu contraseña.</item>
+        <item quantity="many">Demasiados intentos. Inténtalo en unos %1$d minutos o restablece tu contraseña.</item>
+        <item quantity="other">Demasiados intentos. Inténtalo en unos %1$d minutos o restablece tu contraseña.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_sign_in_hours">
+        <item quantity="one">Demasiados intentos. Inténtalo en aproximadamente %1$d hora o restablece tu contraseña.</item>
+        <item quantity="many">Demasiados intentos. Inténtalo en unas %1$d horas o restablece tu contraseña.</item>
+        <item quantity="other">Demasiados intentos. Inténtalo en unas %1$d horas o restablece tu contraseña.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_codes_minutes">
+        <item quantity="one">Se han enviado demasiados códigos a esta dirección. Inténtalo en aproximadamente %1$d minuto.</item>
+        <item quantity="many">Se han enviado demasiados códigos a esta dirección. Inténtalo en unos %1$d minutos.</item>
+        <item quantity="other">Se han enviado demasiados códigos a esta dirección. Inténtalo en unos %1$d minutos.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_codes_hours">
+        <item quantity="one">Se han enviado demasiados códigos a esta dirección. Inténtalo en aproximadamente %1$d hora.</item>
+        <item quantity="many">Se han enviado demasiados códigos a esta dirección. Inténtalo en unas %1$d horas.</item>
+        <item quantity="other">Se han enviado demasiados códigos a esta dirección. Inténtalo en unas %1$d horas.</item>
+    </plurals>
 
     <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
     <plurals name="watched_question_episodes">

@@ -131,7 +131,15 @@ class SessionRepository(
         try {
             val response = block()
             val code = if (response.isSuccessful) null else SocialRepository.problemCode(response.errorBody()?.string())
-            if (code != null) ApiResult.Failure.Unexpected(response.code(), code) else apiCall { response }
+            if (code != null) {
+                ApiResult.Failure.Unexpected(
+                    response.code(),
+                    code,
+                    retryAfter = response.headers()["Retry-After"]?.trim()?.toLongOrNull()?.takeIf { it > 0 },
+                )
+            } else {
+                apiCall { response }
+            }
         } catch (e: java.io.IOException) {
             ApiResult.Failure.Offline
         } catch (e: Exception) {

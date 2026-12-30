@@ -3,6 +3,7 @@ package dev.huelin.watchguru.ui.signin
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
@@ -330,7 +331,7 @@ class SignInViewModel @Inject constructor(
 
     fun openEmailSignIn() {
         if (_state.value == AuthState.SigningIn) return
-        _emailSignIn.value = EmailSignIn(sessions, viewModelScope) { signedIn ->
+        _emailSignIn.value = EmailSignIn(sessions, viewModelScope, now = SystemClock::elapsedRealtime) { signedIn ->
             sessionEnd.finished()
             tokens.save(signedIn.tokens)
             registerDevice()

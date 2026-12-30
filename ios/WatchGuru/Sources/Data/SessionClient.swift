@@ -131,12 +131,23 @@ actor SessionClient {
         do {
             try await operation(configuration)
         } catch let error as ErrorResponse {
-            throw WatchGuruClient.failure(for: error)
+            throw Self.refusal(for: error)
         } catch let error as URLError {
             throw WatchGuruClient.failure(for: error)
         } catch {
             throw .unexpected(status: nil, message: error.localizedDescription)
         }
+    }
+
+    /// The failure, and how long to wait where the server says so.
+    static func refusal(for error: ErrorResponse) -> APIFailure {
+        let failure = WatchGuruClient.failure(for: error)
+        guard case .unexpected(429, let code?) = failure,
+              case .error(_, _, let response, _) = error,
+              let header = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After"),
+              let seconds = Int(header), seconds > 0
+        else { return failure }
+        return .paused(code: code, seconds: seconds)
     }
 
     /// How long a refresh may take. Well inside the server's grace window for
@@ -297,7 +308,7 @@ actor SessionClient {
                 expiresIn: response.expiresIn
             )
         } catch let error as ErrorResponse {
-            throw WatchGuruClient.failure(for: error)
+            throw Self.refusal(for: error)
         } catch let error as URLError {
             throw WatchGuruClient.failure(for: error)
         } catch {

@@ -1313,13 +1313,40 @@
     <string name="email_signin_code_resent">Enviamos um novo código.</string>
     <string name="email_signin_error_invalid_email">Isso não parece um endereço de e-mail.</string>
     <string name="email_signin_error_weak_password">Use uma senha de 8 a 64 caracteres.</string>
-    <string name="email_signin_error_invalid_code">Esse código está errado ou expirou.</string>
+    <string name="email_signin_error_invalid_code">Esse código está incorreto ou expirou.</string>
     <string name="email_signin_error_invalid_credentials">O e-mail e a senha não correspondem.</string>
     <string name="email_signin_error_too_many_attempts">Muitos códigos incorretos. Peça um novo.</string>
     <string name="email_signin_error_too_many_codes">Muitos códigos foram enviados para este endereço. Tente novamente mais tarde.</string>
     <string name="email_signin_error_account_conflict">Este e-mail já tem uma conta. Entre com a Apple ou o Google, como da primeira vez.</string>
     <string name="email_signin_error_too_many_sign_in">Muitas tentativas. Tente novamente mais tarde ou redefina sua senha.</string>
     <string name="email_signin_error_generic">Não foi possível entrar. Tente novamente.</string>
+    <string name="email_signin_newest_code">Use o código do e-mail mais recente.</string>
+    <string name="email_signin_code_still_works">Um código que você já recebeu ainda funciona.</string>
+    <string name="email_signin_resend_in">Enviar um novo código em %1$d s</string>
+    <string name="email_signin_discard_title">Descartar este código?</string>
+    <string name="email_signin_discard_text">O código que enviamos só funciona enquanto esta tela estiver aberta. Se você a fechar, precisará pedir um novo.</string>
+    <string name="email_signin_discard">Descartar código</string>
+    <string name="email_signin_keep">Manter código</string>
+    <plurals name="email_signin_error_too_many_sign_in_minutes">
+        <item quantity="one">Muitas tentativas. Tente novamente em cerca de %1$d minuto ou redefina sua senha.</item>
+        <item quantity="many">Muitas tentativas. Tente novamente em cerca de %1$d minutos ou redefina sua senha.</item>
+        <item quantity="other">Muitas tentativas. Tente novamente em cerca de %1$d minutos ou redefina sua senha.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_sign_in_hours">
+        <item quantity="one">Muitas tentativas. Tente novamente em cerca de %1$d hora ou redefina sua senha.</item>
+        <item quantity="many">Muitas tentativas. Tente novamente em cerca de %1$d horas ou redefina sua senha.</item>
+        <item quantity="other">Muitas tentativas. Tente novamente em cerca de %1$d horas ou redefina sua senha.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_codes_minutes">
+        <item quantity="one">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d minuto.</item>
+        <item quantity="many">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d minutos.</item>
+        <item quantity="other">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d minutos.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_codes_hours">
+        <item quantity="one">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d hora.</item>
+        <item quantity="many">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d horas.</item>
+        <item quantity="other">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d horas.</item>
+    </plurals>
 
     <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
     <plurals name="watched_question_episodes">

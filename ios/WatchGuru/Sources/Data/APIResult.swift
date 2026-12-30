@@ -18,6 +18,9 @@ enum APIFailure: Error, Equatable, Sendable {
     /// The backend reached us but could not reach TMDB.
     case upstream
     case unexpected(status: Int?, message: String?)
+    /// Refused for now, with the server's reason and the seconds it asks to
+    /// wait. Only from the email sign-in calls, which say how long.
+    case paused(code: String, seconds: Int)
 }
 
 extension APIFailure {
@@ -46,7 +49,7 @@ extension APIFailure {
         case .offline: String(localized: "Offline")
         case .upstream: String(localized: "Catalogue unavailable")
         case .notFound: String(localized: "Not available")
-        case .unauthorised, .unexpected: String(localized: "Couldn't load this")
+        case .unauthorised, .unexpected, .paused: String(localized: "Couldn't load this")
         }
     }
 
@@ -60,7 +63,7 @@ extension APIFailure {
             String(localized: "Couldn't reach the catalogue. Your library is still up to date.")
         case .notFound:
             String(localized: "This may have been removed, or it isn't in the catalogue yet.")
-        case .unauthorised, .unexpected:
+        case .unauthorised, .unexpected, .paused:
             String(localized: "Something went wrong.")
         }
     }
@@ -70,7 +73,7 @@ extension APIFailure {
         case .offline, .upstream: "icloud.slash"
         // A warning, not a magnifying glass: the glass is this app's symbol
         // for search, and on a failure it read as "no results".
-        case .notFound, .unauthorised, .unexpected: "exclamationmark.triangle"
+        case .notFound, .unauthorised, .unexpected, .paused: "exclamationmark.triangle"
         }
     }
 }
@@ -134,7 +137,7 @@ enum FirstLoad {
     nonisolated static func mayPass(_ failure: APIFailure) -> Bool {
         switch failure {
         case .unexpected, .upstream: true
-        case .offline, .unauthorised, .notFound: false
+        case .offline, .unauthorised, .notFound, .paused: false
         }
     }
 }
