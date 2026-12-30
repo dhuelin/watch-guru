@@ -9,6 +9,7 @@ import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository
 import com.dhuelin.dev.watchguru.streaming.service.AvailabilityService;
 import com.dhuelin.dev.watchguru.streaming.service.StreamingServicePicker;
 import com.dhuelin.dev.watchguru.config.TmdbProperties;
+import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import io.swagger.v3.oas.annotations.Operation;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -73,13 +74,20 @@ public class StreamingController {
      * carried in their country, most popular there first, without add-on
      * channels and ad tiers, then the connections (Plex, Jellyfin, Emby,
      * Trakt) a viewing can come from.
+     *
+     * @param withHistory also every service the user's own viewings have, for
+     *                    the filter of the history and its editor (#550)
      */
     @GetMapping("/me/streaming-services")
     @Operation(operationId = "listMyStreamingServices")
-    public List<Responses.StreamingServiceResponse> mine() {
-        String region = currentUser.require().getRegion();
+    public List<Responses.StreamingServiceResponse> mine(
+            @RequestParam(defaultValue = "false") boolean withHistory) {
+        AppUser user = currentUser.require();
+        String region = user.getRegion();
         String country = region == null || region.isBlank() ? tmdbProperties.defaultRegion() : region;
-        return picker.forRegion(country.toUpperCase(Locale.ROOT)).stream().map(mapper::toService).toList();
+        country = country.toUpperCase(Locale.ROOT);
+        return (withHistory ? picker.forHistory(country, user.getId()) : picker.forRegion(country))
+                .stream().map(mapper::toService).toList();
     }
 
     /** Pulls the provider's streaming-service catalogue into the local table. */

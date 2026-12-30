@@ -7,6 +7,8 @@ import com.dhuelin.dev.watchguru.streaming.domain.StreamingService;
 import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.support.TestIds;
+import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -45,6 +47,8 @@ class StreamingServicePickerTest {
     private AvailabilityService availability;
     @Autowired
     private StreamingServiceRepository services;
+    @Autowired
+    private AppUserRepository users;
     @Autowired
     private JdbcTemplate jdbc;
 
@@ -197,5 +201,46 @@ class StreamingServicePickerTest {
         }
         assertThat(StreamingServicePicker.nameKey("Paramount+"))
                 .isEqualTo(StreamingServicePicker.nameKey("Paramount Plus"));
+    }
+
+    @Test
+    @DisplayName("the history adds the services of the person's own viewings, once and after the country's")
+    void theHistoryAddsWhatWasWatchedOn() {
+        ProviderWatchService here = service("Here", 1);
+        ProviderWatchService abroad = service("Abroad", 1);
+        ProviderWatchService channel = named(here.name() + " Amazon Channel", 2);
+        ProviderWatchService notWatched = service("Not watched", 3);
+        when(provider.listWatchServices(COUNTRY)).thenReturn(List.of(here, channel));
+        when(provider.listWatchServices(OTHER_COUNTRY)).thenReturn(List.of(abroad, notWatched));
+        availability.reconcileServices(OTHER_COUNTRY);
+        availability.reconcileServices(COUNTRY);
+        long user = user();
+        for (ProviderWatchService watchedOn : List.of(here, abroad, abroad, channel)) {
+            watched(user, watchedOn);
+        }
+        watched(user(), notWatched);
+
+        List<String> picked = names(picker.forHistory(COUNTRY, user));
+
+        assertThat(picked).startsWith(here.name())
+                .endsWith(abroad.name(), channel.name())
+                .doesNotContain(notWatched.name())
+                .doesNotHaveDuplicates();
+        // Any other picker stays as it was.
+        assertThat(names(picker.forRegion(COUNTRY))).doesNotContain(abroad.name(), channel.name());
+    }
+
+    private long user() {
+        return users.save(new AppUser("picker-" + TestIds.next() + "@example.com", "Picker")).getId();
+    }
+
+    private void watched(long user, ProviderWatchService service) {
+        Long title = jdbc.queryForObject("""
+                INSERT INTO title (tmdb_id, title_type, primary_title, adult)
+                VALUES (?, 'MOVIE', 'Watched somewhere', FALSE) RETURNING id""", Long.class, TestIds.next());
+        jdbc.update("""
+                INSERT INTO watch_event (user_id, title_id, watched_at, origin, streaming_service_id)
+                VALUES (?, ?, now(), 'MANUAL', ?)""",
+                user, title, services.findByTmdbProviderId(service.serviceProviderId()).orElseThrow().getId());
     }
 }

@@ -133,6 +133,21 @@ public class StreamingServicePicker {
         return picked;
     }
 
+    /**
+     * The services to filter one person's history by (#550): those of a
+     * picker in their country, and after them every other one a viewing of
+     * theirs has. That can be another country's service, an add-on channel or
+     * an ad tier: a sync from abroad, or a year before they moved.
+     */
+    public List<StreamingService> forHistory(String region, long userId) {
+        List<StreamingService> picked = new ArrayList<>(forRegion(region));
+        Set<Long> offered = picked.stream().map(StreamingService::getId).collect(Collectors.toSet());
+        services.findUsedBy(userId).stream()
+                .filter(service -> !offered.contains(service.getId()))
+                .forEach(picked::add);
+        return picked;
+    }
+
     /** Forgets every attempt, so a test starts from "never fetched". */
     void forgetAttempts() {
         attempts.clear();

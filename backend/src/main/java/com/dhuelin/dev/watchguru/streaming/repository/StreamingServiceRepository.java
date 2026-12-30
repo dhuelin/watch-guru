@@ -38,6 +38,15 @@ public interface StreamingServiceRepository extends JpaRepository<StreamingServi
 
     List<StreamingService> findBySlugIn(java.util.Collection<String> slugs);
 
+    /** The services one person's own viewings were recorded under, by name. */
+    @Query(value = """
+            SELECT s.*
+            FROM streaming_service s
+            WHERE s.id IN (SELECT e.streaming_service_id FROM watch_event e WHERE e.user_id = :userId)
+            ORDER BY s.name
+            """, nativeQuery = true)
+    List<StreamingService> findUsedBy(@Param("userId") long userId);
+
     /**
      * Records that TMDB lists a service in a country. An upsert, so two
      * refreshes of one country at once cannot trip over each other's rows.
