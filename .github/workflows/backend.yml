@@ -9,13 +9,11 @@ on:
       - 'backend/**'
       - '.github/workflows/backend.yml'
       - '.github/scripts/smoke-image.sh'
-      - 'tools/check-migrations.py'
   pull_request:
     paths:
       - 'backend/**'
       - '.github/workflows/backend.yml'
       - '.github/scripts/smoke-image.sh'
-      - 'tools/check-migrations.py'
 
 # A second push to the same branch makes the first run irrelevant, except on
 # a release PR into main: that one always finishes, so the release PR shows a
@@ -34,28 +32,6 @@ permissions:
   contents: read
 
 jobs:
-  # Two pull requests that each add the next migration number are green on
-  # their own and break dev together: Flyway refuses two files with one
-  # version (#560). Seconds, so it says so before the long jobs do. A pull
-  # request is also held to its base as it is now; right before merging, run
-  # it again against a fresh dev (docs/DEPLOYMENT.md, "Migrations").
-  migrations:
-    name: Migration versions
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    defaults:
-      run:
-        working-directory: .
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          fetch-depth: 0
-      - name: Each migration has its own version
-        run: python3 tools/check-migrations.py
-      - name: New migrations come after the base's
-        if: github.event_name == 'pull_request'
-        run: python3 tools/check-migrations.py --base "origin/${GITHUB_BASE_REF}"
-
   build:
     name: Build and test
     runs-on: ubuntu-latest
@@ -117,7 +93,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:18-alpine
         env:
           POSTGRES_USER: watchguru
           POSTGRES_PASSWORD: watchguru

@@ -3,6 +3,7 @@ package com.dhuelin.dev.watchguru.api.dto;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
+import com.dhuelin.dev.watchguru.notifications.domain.DevicePlatform;
 import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
 import com.dhuelin.dev.watchguru.streaming.domain.OfferType;
 import com.dhuelin.dev.watchguru.streaming.domain.SyncStatus;
@@ -378,7 +379,30 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int watchedEpisodes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int airedEpisodes,
             /** When this series was last watched; drives the ordering. */
-            Instant lastWatchedAt
+            Instant lastWatchedAt,
+            /**
+             * What comes after the next episode once that has been watched, a
+             * few at most. For a home-screen widget, which has to go on after a
+             * mark before it can ask again. Optional, so an app reading an older
+             * server treats it as unknown.
+             */
+            List<UpNextFollowing> following,
+            /**
+             * The series' library entry, for a change of its status from Up Next
+             * (#458). Optional, so an app reading an older server does not offer
+             * one.
+             */
+            Long libraryItemId,
+            /** When the next episode aired, so an app can mark a new one (#482). Null when undated. */
+            LocalDate nextEpisodeAirDate
+    ) {
+    }
+
+    /** An episode further along in a series of Up Next. */
+    public record UpNextFollowing(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long episodeId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code,
+            String name
     ) {
     }
 
@@ -429,11 +453,19 @@ public final class Responses {
     ) {
     }
 
-    /** The notification settings screen, in one response. */
+    /**
+     * The notification settings screen, in one response.
+     *
+     * @param reachable the platforms this server can send a notification to
+     *                  at all. An app whose own is not among them does not
+     *                  offer what cannot arrive (#422). Not required, so that
+     *                  an app also works with a server from before this
+     */
     public record NotificationSettingsResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) boolean enabled,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<SeriesNotificationResponse> series,
-            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int registeredDevices
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int registeredDevices,
+            List<DevicePlatform> reachable
     ) {
     }
 
@@ -493,7 +525,16 @@ public final class Responses {
             Integer totalRows,
             // Where to ask for the next batch: POST .../preview/{continuation}.
             // Absent once nothing is pending.
+            // For a client that asked for pages it stays while there are rows
+            // to fetch: GET .../preview/{continuation}/rows, until it has
+            // totalRows of them.
             String continuation
+    ) {
+    }
+
+    /** More rows of a finished preview, in the order of the file. */
+    public record ImportRowsResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ImportRowResponse> rows
     ) {
     }
 
@@ -771,6 +812,18 @@ public final class Responses {
             @Schema(description = "Newest first; empty unless the owner shares what they watch with everyone.",
                     requiredMode = Schema.RequiredMode.REQUIRED)
             java.util.List<PublicViewingResponse> recent
+    ) {
+    }
+
+    /** A title as its public web page shows it (#466): the same for everyone. */
+    public record PublicTitleResponse(
+            @Schema(description = "Ours, for the link into the app.", requiredMode = Schema.RequiredMode.REQUIRED)
+            Long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            Integer year,
+            String posterUrl,
+            String overview
     ) {
     }
 

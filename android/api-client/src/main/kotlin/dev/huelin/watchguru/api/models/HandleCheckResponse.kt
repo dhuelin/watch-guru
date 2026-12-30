@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -45,15 +50,30 @@ data class HandleCheckResponse (
     /**
      * 
      *
-     * Values: AVAILABLE,YOURS,TAKEN,INVALID,NOT_ALLOWED
+     * Values: AVAILABLE,YOURS,TAKEN,INVALID,NOT_ALLOWED,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = ResultSerializer::class)
     enum class Result(val value: kotlin.String) {
         @SerialName(value = "AVAILABLE") AVAILABLE("AVAILABLE"),
         @SerialName(value = "YOURS") YOURS("YOURS"),
         @SerialName(value = "TAKEN") TAKEN("TAKEN"),
         @SerialName(value = "INVALID") INVALID("INVALID"),
-        @SerialName(value = "NOT_ALLOWED") NOT_ALLOWED("NOT_ALLOWED");
+        @SerialName(value = "NOT_ALLOWED") NOT_ALLOWED("NOT_ALLOWED"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object ResultSerializer : KSerializer<Result> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Result {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Result.entries.firstOrNull { it.value == value }
+                ?: Result.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Result) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

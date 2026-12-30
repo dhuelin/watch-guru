@@ -23,10 +23,16 @@
 
 package dev.huelin.watchguru.api.models
 
+import dev.huelin.watchguru.api.models.UpNextFollowing
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -37,7 +43,10 @@ import kotlinx.serialization.Contextual
  * @param primaryTitle 
  * @param titleId 
  * @param watchedEpisodes 
+ * @param following 
  * @param lastWatchedAt 
+ * @param libraryItemId 
+ * @param nextEpisodeAirDate 
  * @param nextEpisodeName 
  * @param nextEpisodeStillUrl 
  * @param posterUrl 
@@ -64,8 +73,17 @@ data class UpNextResponse (
     @SerialName(value = "watchedEpisodes")
     val watchedEpisodes: kotlin.Int,
 
+    @SerialName(value = "following")
+    val following: kotlin.collections.List<UpNextFollowing>? = null,
+
     @Contextual @SerialName(value = "lastWatchedAt")
     val lastWatchedAt: java.time.OffsetDateTime? = null,
+
+    @SerialName(value = "libraryItemId")
+    val libraryItemId: kotlin.Long? = null,
+
+    @Contextual @SerialName(value = "nextEpisodeAirDate")
+    val nextEpisodeAirDate: java.time.LocalDate? = null,
 
     @SerialName(value = "nextEpisodeName")
     val nextEpisodeName: kotlin.String? = null,

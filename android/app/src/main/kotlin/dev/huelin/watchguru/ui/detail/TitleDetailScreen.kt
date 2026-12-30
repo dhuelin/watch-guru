@@ -1,7 +1,19 @@
 package dev.huelin.watchguru.ui.detail
 
+import androidx.compose.material.icons.outlined.Share
+import dev.huelin.watchguru.ui.components.askForRating
+import dev.huelin.watchguru.ui.components.scoreText
+import dev.huelin.watchguru.ui.notifications.rememberNotificationPermission
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
@@ -30,7 +42,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -41,7 +52,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -54,6 +64,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.CastMemberResponse
@@ -67,7 +78,10 @@ import dev.huelin.watchguru.ui.components.Backdrop
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.GestureTipCard
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.ConfirmDialog
 import dev.huelin.watchguru.ui.components.RefusedSnackbar
+import dev.huelin.watchguru.ui.components.WatchedDialog
+import dev.huelin.watchguru.ui.components.WatchedQuestion
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.TitleDetailSkeleton
 import dev.huelin.watchguru.ui.components.UiState
@@ -79,6 +93,7 @@ import dev.huelin.watchguru.ui.social.FriendsWatched
 import dev.huelin.watchguru.ui.social.TitleQuizzes
 import dev.huelin.watchguru.ui.sync.OnNetworkReturn
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.LaunchedEffect
@@ -86,6 +101,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import dev.huelin.watchguru.data.UsageEvent
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -115,12 +133,40 @@ fun TitleDetailScreen(
         ready = seasons?.seasons.orEmpty().any { season -> season.episodes.any { it.aired } },
     )
 
+    // A film rated high (#430). A moment later, so that somebody still choosing
+    // between the stars is not interrupted; leaving the screen or another
+    // rating calls it off.
+    val filmRatedHigh by viewModel.filmRatedHigh.collectAsStateWithLifecycle()
+    val context = LocalContext.current
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(filmRatedHigh) {
+        val moment = filmRatedHigh ?: return@LaunchedEffect
+        try {
+            delay(2.seconds)
+        } finally {
+            viewModel.filmRatedHighSeen(moment)
+        }
+        askForRating(context, lifecycle)
+    }
+
     val catchUpOffer by viewModel.catchUpOffer.collectAsStateWithLifecycle()
     // By id, so the sheet reads the current state from the list and a mark
     // made in it shows at once.
-    var openEpisodeId by rememberSaveable { mutableStateOf<Long?>(null) }
+    var openEpisodeId by rememberSaveable { mutableStateOf(viewModel.linkedEpisodeId) }
 
     val snackbar = remember { SnackbarHostState() }
+
+    val permission = rememberNotificationPermission(snackbar)
+
+    // The first mark puts a series in the library, further up the page than
+    // where it was made (#491). Before the offer below, which waits its turn.
+    val added by viewModel.added.collectAsStateWithLifecycle()
+    val addedMessage = added?.let { stringResource(R.string.snackbar_added_to_library, it.title) }
+    LaunchedEffect(added) {
+        val news = added ?: return@LaunchedEffect
+        snackbar.showSnackbar(addedMessage.orEmpty())
+        viewModel.addedShown(news)
+    }
 
     // A snackbar rather than a dialog: someone who skipped a recap on purpose
     // should be able to ignore it. Keyed on the offer, so ticking another
@@ -146,6 +192,26 @@ fun TitleDetailScreen(
         }
     }
 
+    // Several episodes marked with one tap: how many, and the way back (#415).
+    val marked by viewModel.marked.collectAsStateWithLifecycle()
+    val markedMessage = marked?.let {
+        val words = pluralStringResource(R.plurals.snackbar_marked_episodes, it.ids.size, it.ids.size, it.title)
+        if (it.added) stringResource(R.string.snackbar_marked_and_added, words) else words
+    }
+    val undoLabel = stringResource(R.string.action_undo)
+    LaunchedEffect(marked) {
+        val offer = marked ?: return@LaunchedEffect
+        val result = snackbar.showSnackbar(
+            message = markedMessage.orEmpty(),
+            actionLabel = undoLabel,
+            withDismissAction = true,
+            duration = SnackbarDuration.Long,
+        )
+        // Only once it has been read or used, not when the screen went away
+        // under it (turned, unfolded): the offer comes back with the screen.
+        if (result == SnackbarResult.ActionPerformed) viewModel.undo(offer) else viewModel.undoShown(offer)
+    }
+
     RefusedSnackbar(refused, snackbar, onTold = viewModel::refusalShown)
 
     // What could not be read in a tunnel is read on the way out of it.
@@ -161,31 +227,83 @@ fun TitleDetailScreen(
     }
     LaunchedEffect(openEpisode) { if (openEpisode != null) lastOpenEpisode = openEpisode }
     val openTitle = (title as? UiState.Content)?.value
+
+    // What is asked first (#415): one tap would change more than can be seen.
+    var askWatched by rememberSaveable { mutableStateOf<Long?>(null) }
+    askWatched?.takeIf { openTitle != null }?.let { itemId ->
+        WatchedDialog(
+            question = WatchedQuestion(1, openTitle?.primaryTitle.orEmpty(), viewModel.episodesLeft()),
+            onConfirm = { viewModel.setStatus(itemId, UpdateWatchlistItem.Status.COMPLETED) },
+            onDismiss = { askWatched = null },
+        )
+    }
+    var askRemoval by rememberSaveable { mutableStateOf<Long?>(null) }
+    askRemoval?.takeIf { openTitle != null }?.let { itemId ->
+        ConfirmDialog(
+            title = stringResource(R.string.remove_from_library_question, openTitle?.primaryTitle.orEmpty()),
+            text = stringResource(R.string.remove_from_library_message),
+            action = stringResource(R.string.action_remove_from_library),
+            onConfirm = { viewModel.removeFromLibrary(itemId) },
+            onDismiss = { askRemoval = null },
+            destructive = true,
+        )
+    }
+    var askSeason by rememberSaveable { mutableStateOf<Int?>(null) }
+    val seasonCount = seasons?.seasons.orEmpty().firstOrNull { it.seasonNumber == askSeason }
+        ?.episodes.orEmpty().count { it.watched }
+    askSeason?.takeIf { seasonCount > 0 }?.let { number ->
+        ConfirmDialog(
+            title = if (number == 0) {
+                pluralStringResource(R.plurals.specials_unwatched_question, seasonCount, seasonCount)
+            } else {
+                pluralStringResource(R.plurals.season_unwatched_question, seasonCount, seasonCount, number)
+            },
+            text = stringResource(R.string.season_unwatched_message),
+            action = stringResource(R.string.action_mark_unwatched),
+            onConfirm = { viewModel.unmarkSeason(number) },
+            onDismiss = { askSeason = null },
+            destructive = true,
+        )
+    }
     val sheetOpen = (openEpisode != null && openTitle != null) || loggedEpisode != null
+
+    // The name moves into the bar once the one on the page has gone under it.
+    val scroll = rememberScrollState()
+    var barHeight by remember { mutableIntStateOf(0) }
+    var nameBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val nameIsGone by remember { derivedStateOf { scroll.value > nameBottom - barHeight } }
 
     Scaffold(
         // An open sheet covers this one, and shows the message itself.
         snackbarHost = { if (!sheetOpen) RoomySnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                title = { Text((title as? UiState.Content)?.value?.primaryTitle.orEmpty()) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
+            TitleTopBar(
+                onBack = onBack,
+                modifier = Modifier.onSizeChanged { barHeight = it.height },
+                name = openTitle?.primaryTitle.orEmpty(),
+                showsName = nameIsGone,
+                scrolled = { scroll.value },
                 actions = {
-                    (title as? UiState.Content)?.value?.let {
+                    openTitle?.let {
                         // Custom lists (#256), beside Recommend.
                         AddToListAction()
                         RecommendAction(titleName = it.primaryTitle, snackbar = snackbar)
+                        // Last, as on iOS (#466).
+                        titleUrl(it.titleType, it.providerId)?.let { url ->
+                            IconButton(onClick = { shareTitle(context, url, it.primaryTitle) }) {
+                                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.stats_share))
+                            }
+                        }
                     }
                 },
             )
         },
     ) { padding ->
         when (val state = title) {
-            is UiState.Loading, is UiState.Refreshing -> TitleDetailSkeleton(Modifier.padding(padding))
+            is UiState.Loading, is UiState.Refreshing -> TitleDetailSkeleton(
+                modifier = Modifier.underTheBar(padding),
+                backdropHeight = backdropHeight(padding),
+            )
 
             is UiState.Error -> ErrorView(
                 failure = state.failure,
@@ -204,9 +322,17 @@ fun TitleDetailScreen(
                 onLogFilm = viewModel::logFilmWatched,
                 onDismissFilmLog = viewModel::clearFilmLog,
                 onAddToLibrary = { viewModel.addToLibrary(state.value) },
-                onStatus = viewModel::setStatus,
+                onStatus = { itemId, status ->
+                    // Asked without a number while that is not known.
+                    val left = viewModel.episodesLeft()
+                    if (status == UpdateWatchlistItem.Status.COMPLETED && (left == null || left > 1)) {
+                        askWatched = itemId
+                    } else {
+                        viewModel.setStatus(itemId, status)
+                    }
+                },
                 onRating = viewModel::setRating,
-                onRemoveFromLibrary = viewModel::removeFromLibrary,
+                onRemoveFromLibrary = { askRemoval = it },
                 onMarkNext = viewModel::markNextEpisodeWatched,
                 onSelectSeason = viewModel::selectSeason,
                 onToggleEpisode = { episode ->
@@ -214,6 +340,7 @@ fun TitleDetailScreen(
                 },
                 onMarkUpTo = { episode -> viewModel.markUpTo(episode.id) },
                 onMarkSeason = viewModel::markSeason,
+                onUnmarkSeason = { askSeason = it },
                 onOpenEpisode = { episode -> openEpisodeId = episode.id },
                 onEpisodeGesture = episodeTip::used,
                 episodeTip = {
@@ -224,8 +351,12 @@ fun TitleDetailScreen(
                         modifier = Modifier.padding(vertical = 4.dp),
                     )
                 },
-                notifyNewEpisodes = notifyNewEpisodes,
-                onNotifyNewEpisodes = viewModel::setNotifyNewEpisodes,
+                // On only when it can ring: Android's permission counts too.
+                notifyNewEpisodes = notifyNewEpisodes?.let { it && permission.allowed },
+                onNotifyNewEpisodes = { on ->
+                    if (on) permission.ask { viewModel.setNotifyNewEpisodes(true) }
+                    else viewModel.setNotifyNewEpisodes(false)
+                },
                 myServices = myServices,
                 cast = cast,
                 quizzes = {
@@ -237,7 +368,10 @@ fun TitleDetailScreen(
                         modifier = Modifier.padding(top = 24.dp),
                     )
                 },
-                modifier = Modifier.padding(padding),
+                scroll = scroll,
+                backdropHeight = backdropHeight(padding),
+                onNamePlaced = { nameBottom = it },
+                modifier = Modifier.underTheBar(padding),
             )
 
             UiState.Empty -> Unit
@@ -289,6 +423,7 @@ private fun TitleDetailContent(
     onToggleEpisode: (EpisodeResponse) -> Unit,
     onMarkUpTo: (EpisodeResponse) -> Unit,
     onMarkSeason: (Int) -> Unit,
+    onUnmarkSeason: (Int) -> Unit,
     onOpenEpisode: (EpisodeResponse) -> Unit,
     onEpisodeGesture: () -> Unit,
     episodeTip: @Composable () -> Unit,
@@ -296,15 +431,19 @@ private fun TitleDetailContent(
     onNotifyNewEpisodes: (Boolean) -> Unit,
     myServices: Set<Long>,
     quizzes: @Composable () -> Unit,
+    scroll: ScrollState,
+    backdropHeight: Dp,
+    /** Where the name on the page ends, in pixels from the top of the page. */
+    onNamePlaced: (Int) -> Unit,
     cast: List<CastMemberResponse> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scroll),
     ) {
-        DetailHeader(title)
+        DetailHeader(title, backdropHeight, onNamePlaced)
 
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             // Status, rating, or Add -- one block, placed by whether the title
@@ -437,6 +576,7 @@ private fun TitleDetailContent(
                     onToggleEpisode = onToggleEpisode,
                     onMarkUpTo = onMarkUpTo,
                     onMarkSeason = onMarkSeason,
+                    onUnmarkSeason = onUnmarkSeason,
                     onOpenEpisode = onOpenEpisode,
                     onEpisodeGesture = onEpisodeGesture,
                     tip = episodeTip,
@@ -456,8 +596,9 @@ private fun TitleDetailContent(
 
 /**
  * A cinematic header: the backdrop (or the blurred poster when there is none)
- * across the top, the poster centred over its faded lower edge, and the title,
- * year, runtime and ratings centred under it on the plain screen.
+ * across the top, up under the bar, the poster centred over its faded lower
+ * edge, and the title, year, runtime and ratings centred under it on the plain
+ * screen.
  *
  * Only the poster sits on the artwork. Text on a backdrop is only as legible
  * as the image behind it allows, and at a large font scale or with a long
@@ -465,14 +606,18 @@ private fun TitleDetailContent(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailHeader(title: TitleResponse) {
+private fun DetailHeader(title: TitleResponse, backdropHeight: Dp, onNamePlaced: (Int) -> Unit) {
     val overlap = 150.dp
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Backdrop(url = title.backdropUrl, fallbackUrl = title.posterUrl)
+        Backdrop(
+            url = title.backdropUrl,
+            fallbackUrl = title.posterUrl,
+            modifier = Modifier.height(backdropHeight),
+        )
         // Pulled up over the backdrop by laying the poster out shorter than it
         // is: an offset would move it but leave its whole height as a gap below.
         Poster(
@@ -495,6 +640,7 @@ private fun DetailHeader(title: TitleResponse) {
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier
+                .onGloballyPositioned { onNamePlaced(it.positionInParent().y.roundToInt() + it.size.height) }
                 .padding(start = 16.dp, end = 16.dp, top = 14.dp)
                 .semantics { heading() },
         )
@@ -516,14 +662,14 @@ private fun DetailHeader(title: TitleResponse) {
 
         // Two rating sources, always labelled so they cannot be confused, and
         // each omitted entirely when absent rather than rendered as 0.0. The
-        // database stores two decimal places, so 8.4 arrives as 8.40; the
-        // trailing zero is noise on screen.
+        // database stores two decimal places, so 8.4 arrives as 8.40;
+        // scoreText writes one.
         val ratings = listOfNotNull(
             title.providerRating?.let {
-                stringResource(R.string.detail_rating_tmdb, it.stripTrailingZeros().toPlainString())
+                stringResource(R.string.detail_rating_tmdb, scoreText(it))
             },
             title.imdbRating?.let {
-                stringResource(R.string.detail_rating_imdb, it.stripTrailingZeros().toPlainString())
+                stringResource(R.string.detail_rating_imdb, scoreText(it))
             },
         )
         if (ratings.isNotEmpty()) {

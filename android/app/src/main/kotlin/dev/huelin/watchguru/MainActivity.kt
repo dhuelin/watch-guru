@@ -9,27 +9,34 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.AppearanceStore
 import dev.huelin.watchguru.data.HomePrefs
 import dev.huelin.watchguru.data.HomeSection
+import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.push.EpisodeNotifications
 import dev.huelin.watchguru.ui.WatchGuruApp
 import dev.huelin.watchguru.ui.signin.AuthState
 import dev.huelin.watchguru.ui.signin.SignInViewModel
 import dev.huelin.watchguru.ui.theme.WatchGuruTheme
 import dev.huelin.watchguru.ui.update.UpdateGate
 import dev.huelin.watchguru.ui.update.UpdateViewModel
+import dev.huelin.watchguru.widget.HomeScreenWidgets
 import javax.inject.Inject
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
 
     @Inject lateinit var appearanceStore: AppearanceStore
+    @Inject lateinit var analytics: Analytics
     @Inject lateinit var homePrefs: HomePrefs
+    @Inject lateinit var widgets: HomeScreenWidgets
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Edge to edge before setContent, so the first frame already accounts
@@ -45,8 +52,8 @@ class MainActivity : ComponentActivity() {
         // The Coming up widget's header (#281): Home opens on Coming up. Set
         // before the first frame, so Home never shows Up Next first; the link
         // itself takes the app to Home (WatchGuruNavHost).
-        if (savedInstanceState == null) showComingUpIfAsked(intent)
-        addOnNewIntentListener { showComingUpIfAsked(it) }
+        if (savedInstanceState == null) arrivedWith(intent)
+        addOnNewIntentListener { arrivedWith(it) }
         setContent {
             val appearance by appearanceStore.appearance.collectAsStateWithLifecycle()
             val wallpaperColours by appearanceStore.wallpaperColours.collectAsStateWithLifecycle()
@@ -64,6 +71,16 @@ class MainActivity : ComponentActivity() {
             val authState by signIn.state.collectAsStateWithLifecycle()
             val welcomeShowing = authState != AuthState.SignedIn && authState != AuthState.Checking
             val barsDark = darkTheme || welcomeShowing
+
+            // The home screen follows the session at once (#417): what a
+            // widget shows of one person must not outlast their sign-out.
+            LaunchedEffect(authState) {
+                when (authState) {
+                    AuthState.SignedIn -> widgets.signedIn()
+                    AuthState.SignedOut, is AuthState.Failed -> widgets.signedOut()
+                    else -> Unit
+                }
+            }
 
             // Again whenever that changes: by default the bar icons follow the
             // system, which leaves dark icons on a dark app when the phone is
@@ -92,6 +109,18 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        widgets.appOpened()
+    }
+
+    private fun arrivedWith(intent: Intent?) {
+        showComingUpIfAsked(intent)
+        if (EpisodeNotifications.opened(intent)) {
+            analytics.logOnceConsented(UsageEvent.notificationOpened(UsageEvent.NotificationKind.NEW_EPISODE))
+        }
+    }
+
     private fun showComingUpIfAsked(intent: Intent?) {
         val link = intent?.data ?: return
         if (link.scheme == "watchguru" && link.host == "coming-up") homePrefs.setSection(HomeSection.COMING_UP)
@@ -105,10 +134,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** A link this app opens itself: watchguru://, or a shared list's page (#256). */
+/** A link this app opens itself: watchguru://, or the page of a shared list (#256) or title (#466). */
 internal fun isAppLink(uri: android.net.Uri?): Boolean = when {
     uri == null -> false
     uri.scheme == "watchguru" -> true
     else -> uri.scheme == "https" && uri.host.equals("watchguru.moonwiselabs.com", ignoreCase = true) &&
-        uri.path?.startsWith("/l/") == true
+        uri.path.orEmpty().let { it.startsWith("/l/") || it.startsWith("/t/") }
 }

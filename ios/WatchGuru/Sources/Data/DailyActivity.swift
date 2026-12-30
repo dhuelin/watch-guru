@@ -30,12 +30,9 @@ enum DailyActivity {
     ///     midnight UTC, so they are read in UTC, not the phone's zone
     ///   - today: the phone's today, in `calendar`
     static func columns(byDay: [DayBucket], today: Date, calendar: Calendar) -> [[Cell]] {
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(identifier: "UTC")! // not copy
-
         var minutesByDay: [DateComponents: Int64] = [:]
         for bucket in byDay {
-            let parts = utc.dateComponents([.year, .month, .day], from: bucket.date)
+            let parts = Calendar.server.dateComponents([.year, .month, .day], from: bucket.date)
             minutesByDay[parts, default: 0] += bucket.minutes
         }
         let peak = max(minutesByDay.values.max() ?? 0, 1)
@@ -43,8 +40,7 @@ enum DailyActivity {
         // Lookups are keyed by Gregorian year/month/day in the phone's zone:
         // `calendar` may be Buddhist or Japanese, whose years would never
         // match the API's. It still decides where weeks start.
-        var gregorian = Calendar(identifier: .gregorian)
-        gregorian.timeZone = calendar.timeZone
+        let gregorian = calendar.gregorian
 
         let startOfToday = calendar.startOfDay(for: today)
         // Back to the first weekday of this week, then 25 more weeks.

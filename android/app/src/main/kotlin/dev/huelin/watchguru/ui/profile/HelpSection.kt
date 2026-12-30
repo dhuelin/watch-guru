@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ui.diagnostics.Diagnostics
 import dev.huelin.watchguru.ui.diagnostics.sendMail
+import dev.huelin.watchguru.ui.theme.TileColors
 import kotlinx.coroutines.launch
 
 /**
@@ -175,6 +176,6 @@ private fun openStorePage(context: Context) {
     }
 }
 
-private fun openWeb(context: Context, url: String) {
+internal fun openWeb(context: Context, url: String) {
     runCatching { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
 }

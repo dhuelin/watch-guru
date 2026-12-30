@@ -30,6 +30,16 @@
               }
             },
             "description" : "The versions; a missing value means any version is fine"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "security" : [ ],
@@ -54,6 +64,16 @@
         "responses" : {
           "200" : {
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "summary" : "Revoke a session",
@@ -77,6 +97,16 @@
         "responses" : {
           "200" : {
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "summary" : "Mail a code to set a new password",
@@ -107,6 +137,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "summary" : "Set a new password with the mailed code",
@@ -137,6 +177,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "summary" : "Sign in with email and password",
@@ -160,6 +210,16 @@
         "responses" : {
           "200" : {
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "summary" : "Mail a code to finish signing up with email and password",
@@ -190,6 +250,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "summary" : "Finish signing up with the mailed code",
@@ -220,6 +290,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "summary" : "Exchange a refresh token for a new session",
@@ -250,6 +330,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "summary" : "Exchange a provider ID token for a session",
@@ -277,6 +367,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "lists-controller" ]
@@ -288,6 +388,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "me-controller" ]
@@ -304,6 +414,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "me-controller" ]
@@ -330,6 +450,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "me-controller" ]
@@ -368,6 +498,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -389,6 +529,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "notification-controller" ]
@@ -408,6 +558,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "notification-controller" ]
@@ -430,6 +590,16 @@
           },
           "429" : {
             "description" : "An export was made less than five minutes ago"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "export-controller" ]
@@ -451,6 +621,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "favourites-controller" ]
@@ -480,6 +660,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "favourites-controller" ]
@@ -545,6 +735,22 @@
           "schema" : {
             "type" : "string"
           }
+        }, {
+          "in" : "query",
+          "name" : "beforeId",
+          "required" : false,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        }, {
+          "in" : "query",
+          "name" : "beforeAt",
+          "required" : false,
+          "schema" : {
+            "type" : "string",
+            "format" : "date-time"
+          }
         } ],
         "responses" : {
           "200" : {
@@ -559,6 +765,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -587,6 +803,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "import-controller" ]
@@ -615,6 +841,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "import-controller" ]
@@ -641,6 +877,61 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
+          }
+        },
+        "tags" : [ "import-controller" ]
+      }
+    },
+    "/api/v1/me/imports/preview/{continuation}/rows" : {
+      "get" : {
+        "operationId" : "getImportPreviewRows",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "continuation",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "query",
+          "name" : "from",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int32",
+            "minimum" : 0
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ImportRowsResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "import-controller" ]
@@ -671,6 +962,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "lists-controller" ]
@@ -697,6 +998,16 @@
               }
             },
             "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "lists-controller" ]
@@ -717,6 +1028,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "lists-controller" ]
@@ -742,6 +1063,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "lists-controller" ]
@@ -777,6 +1108,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "lists-controller" ]
@@ -814,6 +1155,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "lists-controller" ]
@@ -842,6 +1193,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "lists-controller" ]
@@ -885,6 +1246,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "lists-controller" ]
@@ -922,6 +1293,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "lists-controller" ]
@@ -940,6 +1321,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "notification-controller" ]
@@ -966,6 +1357,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "notification-controller" ]
@@ -1003,6 +1404,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "notification-controller" ]
@@ -1040,6 +1451,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1058,6 +1479,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1079,6 +1510,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "streaming-controller" ]
@@ -1090,6 +1531,16 @@
         "responses" : {
           "200" : {
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "plex-account-controller" ]
@@ -1106,6 +1557,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "plex-account-controller" ]
@@ -1124,6 +1585,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "plex-account-controller" ]
@@ -1152,6 +1623,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "plex-account-controller" ]
@@ -1170,6 +1651,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "plex-account-controller" ]
@@ -1188,6 +1679,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "plex-account-controller" ]
@@ -1216,6 +1717,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "plex-account-controller" ]
@@ -1235,6 +1746,16 @@
         "responses" : {
           "200" : {
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "media-server-controller" ]
@@ -1259,6 +1780,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "media-server-controller" ]
@@ -1292,6 +1823,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "media-server-controller" ]
@@ -1303,6 +1844,16 @@
         "responses" : {
           "200" : {
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "trakt-controller" ]
@@ -1319,6 +1870,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "trakt-controller" ]
@@ -1337,6 +1898,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "trakt-controller" ]
@@ -1365,6 +1936,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "trakt-controller" ]
@@ -1383,6 +1964,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "trakt-controller" ]
@@ -1411,6 +2002,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "trakt-controller" ]
@@ -1419,6 +2020,15 @@
     "/api/v1/me/streaming-services" : {
       "get" : {
         "operationId" : "listMyStreamingServices",
+        "parameters" : [ {
+          "in" : "query",
+          "name" : "withHistory",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
+        } ],
         "responses" : {
           "200" : {
             "content" : {
@@ -1432,6 +2042,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "streaming-controller" ]
@@ -1450,6 +2070,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "taste-controller" ]
@@ -1487,6 +2117,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "taste-controller" ]
@@ -1498,6 +2138,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "taste-controller" ]
@@ -1519,6 +2169,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "taste-controller" ]
@@ -1547,6 +2207,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "taste-controller" ]
@@ -1576,6 +2246,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "taste-controller" ]
@@ -1607,6 +2287,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1635,6 +2325,16 @@
               }
             },
             "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1663,6 +2363,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1691,6 +2401,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1707,10 +2427,28 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "in" : "query",
+          "name" : "undo",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
         } ],
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1748,6 +2486,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1776,6 +2524,16 @@
               }
             },
             "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1792,10 +2550,28 @@
             "type" : "integer",
             "format" : "int64"
           }
+        }, {
+          "in" : "query",
+          "name" : "undo",
+          "required" : false,
+          "schema" : {
+            "type" : "boolean",
+            "default" : false
+          }
         } ],
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1831,6 +2607,63 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
+          }
+        },
+        "tags" : [ "watch-history-controller" ]
+      }
+    },
+    "/api/v1/me/watch-events/{eventId}/review" : {
+      "put" : {
+        "operationId" : "reviewWatchEvent",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "eventId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "requestBody" : {
+          "content" : {
+            "application/json" : {
+              "schema" : {
+                "$ref" : "#/components/schemas/ReviewWatch"
+              }
+            }
+          },
+          "required" : true
+        },
+        "responses" : {
+          "200" : {
+            "content" : {
+              "*/*" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/WatchEventResponse"
+                }
+              }
+            },
+            "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watch-history-controller" ]
@@ -1879,6 +2712,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watchlist-controller" ]
@@ -1905,6 +2748,16 @@
               }
             },
             "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watchlist-controller" ]
@@ -1932,6 +2785,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watchlist-controller" ]
@@ -1952,6 +2815,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watchlist-controller" ]
@@ -1987,6 +2860,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "watchlist-controller" ]
@@ -2016,11 +2899,70 @@
           },
           "404" : {
             "description" : "No such page: unknown, switched off, private, hidden or banned"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "security" : [ ],
         "summary" : "A public web profile; 404 unless its owner turned it on",
         "tags" : [ "public-profile-controller" ]
+      }
+    },
+    "/api/v1/public/titles/{kind}/{providerId}" : {
+      "get" : {
+        "operationId" : "getPublicTitle",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "kind",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "providerId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicTitleResponse"
+                }
+              }
+            },
+            "description" : "The title"
+          },
+          "404" : {
+            "description" : "Not in the catalogue, or not for everyone"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
+          }
+        },
+        "security" : [ ],
+        "summary" : "A title as its public web page shows it",
+        "tags" : [ "public-title-controller" ]
       }
     },
     "/api/v1/social/blocks" : {
@@ -2049,6 +2991,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2068,6 +3020,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2085,6 +3047,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2111,6 +3083,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2130,6 +3112,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2156,6 +3148,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2187,6 +3189,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2207,6 +3219,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2218,6 +3240,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2234,6 +3266,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2260,6 +3302,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2315,6 +3367,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "quiz-controller" ]
@@ -2341,6 +3403,16 @@
               }
             },
             "description" : "Created"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "quiz-controller" ]
@@ -2361,6 +3433,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "quiz-controller" ]
@@ -2386,6 +3468,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "quiz-controller" ]
@@ -2421,6 +3513,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "quiz-controller" ]
@@ -2458,6 +3560,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "quiz-controller" ]
@@ -2488,6 +3600,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "quiz-controller" ]
@@ -2525,6 +3647,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "quiz-controller" ]
@@ -2555,6 +3687,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "quiz-controller" ]
@@ -2586,6 +3728,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2605,6 +3757,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2625,6 +3787,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2645,6 +3817,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2675,6 +3857,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2706,6 +3898,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2725,6 +3927,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2744,6 +3956,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2771,6 +3993,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2800,6 +4032,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2826,6 +4068,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2845,6 +4097,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2869,6 +4131,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2915,6 +4187,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2961,6 +4243,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -2990,6 +4282,16 @@
         "responses" : {
           "204" : {
             "description" : "No Content"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -3023,6 +4325,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -3050,6 +4362,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -3075,6 +4397,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -3105,6 +4437,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "social-controller" ]
@@ -3126,6 +4468,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "streaming-controller" ]
@@ -3153,6 +4505,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "streaming-controller" ]
@@ -3190,6 +4552,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "title-controller" ]
@@ -3232,6 +4604,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "title-controller" ]
@@ -3285,6 +4667,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "title-controller" ]
@@ -3322,6 +4714,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "title-controller" ]
@@ -3356,6 +4758,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "title-controller" ]
@@ -3386,6 +4798,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "cast-controller" ]
@@ -3413,6 +4835,16 @@
               }
             },
             "description" : "OK"
+          },
+          "default" : {
+            "content" : {
+              "application/problem+json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/ProblemResponse"
+                }
+              }
+            },
+            "description" : "Refused or failed. A 401 may come without a body"
           }
         },
         "tags" : [ "title-controller" ]
@@ -4147,6 +5579,18 @@
         },
         "required" : [ "candidates", "sourceRef", "status", "titleText" ]
       },
+      "ImportRowsResponse" : {
+        "type" : "object",
+        "properties" : {
+          "rows" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/ImportRowResponse"
+            }
+          }
+        },
+        "required" : [ "rows" ]
+      },
       "ImportSelection" : {
         "type" : "object",
         "properties" : {
@@ -4154,10 +5598,23 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "episodeName" : {
+            "type" : "string",
+            "maxLength" : 512,
+            "minLength" : 0
+          },
+          "episodeNumber" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
           "rating" : {
             "type" : "number",
             "maximum" : 10.0,
             "minimum" : 0.0
+          },
+          "seasonNumber" : {
+            "type" : "integer",
+            "format" : "int32"
           },
           "sourceRef" : {
             "type" : "string",
@@ -4568,6 +6025,13 @@
           "enabled" : {
             "type" : "boolean"
           },
+          "reachable" : {
+            "type" : "array",
+            "items" : {
+              "type" : "string",
+              "enum" : [ "IOS", "ANDROID" ]
+            }
+          },
           "registeredDevices" : {
             "type" : "integer",
             "format" : "int32"
@@ -4777,8 +6241,39 @@
             "maxLength" : 255,
             "minLength" : 0
           },
+          "paged" : {
+            "type" : "boolean"
+          },
           "stepwise" : {
             "type" : "boolean"
+          }
+        }
+      },
+      "ProblemResponse" : {
+        "type" : "object",
+        "description" : "Why a request was refused (RFC 9457)",
+        "properties" : {
+          "code" : {
+            "type" : "string",
+            "description" : "Why, where the apps can say more than the status does",
+            "enum" : [ "busy", "invalid_credentials", "invalid_code", "invalid_email", "weak_password", "too_many_attempts", "too_many_codes", "account_conflict", "not_available", "social_disabled", "social_profile_required", "guidelines_not_accepted", "handle_taken", "handle_invalid", "content_not_allowed", "user_not_found", "not_yourself", "profile_hidden", "social_banned", "too_many_follows", "too_many_reports", "too_many_recommendations", "recipients_invalid", "note_invalid", "title_not_found", "recommendation_not_found", "profile_private", "quiz_not_found", "quiz_invalid", "too_many_quizzes", "quiz_own", "quiz_not_taken", "connections_private", "name_invalid" ]
+          },
+          "detail" : {
+            "type" : "string",
+            "description" : "In English, for a developer"
+          },
+          "instance" : {
+            "type" : "string"
+          },
+          "status" : {
+            "type" : "integer",
+            "format" : "int32"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "type" : {
+            "type" : "string"
           }
         }
       },
@@ -4831,6 +6326,34 @@
           }
         },
         "required" : [ "currentStreakDays", "episodes", "films", "hoursLast12Months" ]
+      },
+      "PublicTitleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "overview" : {
+            "type" : "string"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Ours, for the link into the app."
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "title", "titleId", "titleType" ]
       },
       "PublicViewingResponse" : {
         "type" : "object",
@@ -6155,6 +7678,22 @@
         },
         "required" : [ "connected", "recentRuns", "watchlistSync" ]
       },
+      "UpNextFollowing" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "episodeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "episodeId" ]
+      },
       "UpNextResponse" : {
         "type" : "object",
         "properties" : {
@@ -6162,9 +7701,23 @@
             "type" : "integer",
             "format" : "int32"
           },
+          "following" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UpNextFollowing"
+            }
+          },
           "lastWatchedAt" : {
             "type" : "string",
             "format" : "date-time"
+          },
+          "libraryItemId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "nextEpisodeAirDate" : {
+            "type" : "string",
+            "format" : "date"
           },
           "nextEpisodeCode" : {
             "type" : "string"

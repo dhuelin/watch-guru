@@ -28,7 +28,8 @@ don't count; Firebase's "Active users" misses people who declined consent).
 ## What the user sees (once on)
 
 - **Where:** one standard 320×50 banner along the bottom of the signed-in app,
-  above the navigation bar (Android) or tab bar (iOS), separated from the
+  above the navigation bar (Android; at the bottom edge where the tabs are in a
+  rail at the side) or tab bar (iOS), separated from the
   content by a hairline. Nothing on the sign-in screen, nothing full-screen,
   nothing between actions. The size is fixed on purpose: anchored *adaptive*
   banners grow to as much as a fifth of the screen.
@@ -36,7 +37,8 @@ don't count; Firebase's "Active users" misses people who declined consent).
   consent has settled, without network, behind an ad blocker or with no fill
   there is no banner, not a grey box. Declining consent does not remove the
   banner: Google then serves limited, non-personalised ads.
-- **Consent:** after sign-in, Google's consent form (UMP) where the law
+- **Consent:** after sign-in, and for a new account after the taste setup
+  (#232, #418), Google's consent form (UMP) where the law
   requires it (EEA, UK, Switzerland), then on iOS Apple's tracking prompt if it
   has never been answered. Ads are requested only once that has settled.
 - **Changing it later:** **Profile → Ad privacy settings**, shown only where

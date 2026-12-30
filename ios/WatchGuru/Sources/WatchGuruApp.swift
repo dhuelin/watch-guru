@@ -79,6 +79,8 @@ struct WatchGuruApp: App {
             .onChange(of: scenePhase, initial: true) { _, phase in
                 if phase == .active {
                     Task { await session.update.checkIfDue() }
+                    // The Settings app may have changed the permission.
+                    Task { await session.notifications.cameBack() }
                 }
             }
             // At the root, sign-in included, so the choice made in Profile
@@ -131,6 +133,8 @@ final class Session {
     let offline: OfflineClient
     let tokens: TokenStore
     let signIn: SignInModel
+    /// Whether this phone hears of new episodes (#422).
+    let notifications: Notifications
 
     /// Which services the user says they pay for. Held here rather than per
     /// screen because the picker writes it and the title screen reads it, and
@@ -156,6 +160,15 @@ final class Session {
     /// recorded it twice. Screens reload when this moves, skipping a change
     /// they made themselves.
     var watchRevision = 0
+
+    /// The taste setup has closed with its last answers still on their way:
+    /// until they have arrived, an empty Up Next is not yet known to be
+    /// empty (#416).
+    var libraryFilling = false
+
+    /// Counts "Find something to watch" (#565): Search starts over then,
+    /// rather than with the last search still in it.
+    var freshSearches = 0
 
     /// Undo for marks, shared by every screen (#224).
     let undo = UndoCenter()
@@ -234,7 +247,10 @@ final class Session {
         let sessions = SessionClient(baseURL: baseURL)
         self.sessions = sessions
         self.update = AppUpdate(sessions: sessions)
-        let client = WatchGuruClient(baseURL: baseURL, tokens: tokens, sessions: sessions)
+        let client = WatchGuruClient(
+            baseURL: baseURL, tokens: tokens, sessions: sessions,
+            // A renewal under way when the phone is locked is finished first.
+            backgroundTime: { @Sendable in await BackgroundTime.begin(for: "session-renewal") }) // not copy
         self.client = client
 
         let store = FileOfflineStore()
@@ -243,43 +259,71 @@ final class Session {
         let offline = OfflineClient(
             client: client,
             cache: SnapshotCache(store: store),
-            queue: MutationQueue(store: store)
+            queue: MutationQueue(store: store),
+            onViewing: { ReviewPrompt().record() }
         )
         self.offline = offline
         let signIn = SignInModel(tokens: tokens, client: client, sessions: sessions)
         self.signIn = signIn
+        let notifications = Notifications(client: client)
+        self.notifications = notifications
 
         // When the refresh token is refused there is nothing left to try, and
         // the app has to say so rather than 401 quietly on every screen. The
         // client discovers this deep inside a request, so it needs a way back
         // out to the state the UI is gated on.
         Task { await client.setOnSessionLost { @Sendable in
-            Task { @MainActor in signIn.sessionExpired() }
+            Task { @MainActor in
+                signIn.sessionExpired()
+                notifications.silence()
+            }
         } }
 
-        // Signing out must leave nothing of the previous user behind. The
-        // cached library is their watch history in all but name, and the queue
-        // may hold changes that would otherwise be replayed against whoever
-        // signs in next -- attributing one person's viewing to another.
-        signIn.onSignedOut = { @Sendable [weak self] in
-            // The queue and the kept lists first, then what the sync line
-            // said about them: a run that ended a moment ago must not put a
-            // count back for the sign-in screen.
-            Task { @MainActor in
-                await offline.clearLocalData()
-                self?.pendingChanges = 0
-                self?.lostChanges = 0
-            }
-            // What they searched for, too (#227).
+        // Nothing of one person may be left for the next. The cached library is
+        // their watch history in all but name, and the queue may hold changes
+        // that would otherwise be replayed against whoever signs in next --
+        // attributing one person's viewing to another.
+        let forgetPerson: @MainActor () async -> Void = { [weak self] in
+            // What they searched for (#227).
             UserDefaults.standard.removeObject(forKey: RecentSearches.key)
             // Which services somebody subscribes to is a fact about them, not
             // about the phone. On a shared device, leaving it would greet the
             // next user with the last one's subscriptions.
-            Task { @MainActor in myServices.clear() }
+            myServices.clear()
             // The same for the country: the next user's offers are for theirs.
-            Task { @MainActor in self?.region = nil }
+            self?.region = nil
+            // The queue and the kept lists first, then what the sync line
+            // said about them: a run that ended a moment ago must not put a
+            // count back for the sign-in screen.
+            await offline.clearLocalData()
+            self?.pendingChanges = 0
+            self?.lostChanges = 0
             // And whether they are in Friends, which the title screen remembers.
-            Task { await client.forgetSocialStatus() }
+            await client.forgetSocialStatus()
+        }
+
+        let owner = DataOwner(store: store)
+        owner.claim(tokens.tokens()?.accountId)
+
+        signIn.onSignedOut = { @Sendable in
+            Task { @MainActor in
+                // Before the backend is told, which takes a network and a moment.
+                notifications.silence()
+                owner.forget()
+                await forgetPerson()
+            }
+        }
+
+        // A session that ended by itself leaves everything in place, for the
+        // same person to come back to. Anybody else starts empty.
+        signIn.onStarting = { session in
+            await owner.handOver(to: session.accountId) {
+                URLCache.shared.removeAllCachedResponses()
+                ImageLoader.shared.clear()
+                // Google's own record of the last person, as on sign-out.
+                GIDSignIn.sharedInstance.signOut()
+                await forgetPerson()
+            }
         }
 
         // An undo changes what every screen shows, like a mark does.
@@ -302,47 +346,42 @@ final class Session {
         }
 
         // A change made just before the app is left is sent or kept first.
-        Task { await offline.setBackgroundTime { @Sendable in await BackgroundTime.begin() } }
+        Task { await offline.setBackgroundTime { @Sendable in await BackgroundTime.begin(for: "offline-change") } }
 
-        // Where this user's new-episode notifications go (#19).
-        let devices = DeviceRegistrar(client: client)
-        // A token that arrives after the prompt (from a title's bell, say)
-        // reaches the server now, not on the next launch.
+        // Where this user's new-episode notifications go (#19). A token that
+        // arrives after the prompt (from a title's bell, say) reaches the
+        // server now, not on the next launch.
         PushTokens.shared.onNewToken = { [signIn] token in
             guard signIn.state == .signedIn else { return }
-            _ = await devices.register(token: token)
+            await notifications.received(token)
+        }
+        PushTokens.shared.onAnswer = { [signIn] granted in
+            guard signIn.state == .signedIn else { return }
+            notifications.answered(granted)
         }
 
         // On every launch that has a session, and again after each sign-in.
-        // APNs reissues tokens without saying which launch was the one that
-        // changed, so the only reliable policy is to send whatever this device
-        // has each time; the server treats a token it knows as the same device.
         signIn.onSignedIn = { @Sendable in
             // Nothing remembered from whoever was signed in before.
             await client.forgetSocialStatus()
-            guard let token = await PushTokens.shared.token else { return }
-            await devices.register(token: token)
+            await notifications.bringInLine()
         }
 
         // Before the token is cleared, because forgetting a device is an
         // authenticated call about the caller's own device. On a shared phone
         // this is what stops the next user being notified about the last one's
         // series.
-        signIn.onSigningOut = { @Sendable in
-            guard let token = await PushTokens.shared.token else { return }
-            await devices.unregister(token: token)
-        }
+        signIn.onSigningOut = { @Sendable in await notifications.unregister() }
 
         // A launch that is already signed in never passes through sign-in, so
-        // it needs asking here. Only when iOS has already agreed: registering
-        // with APNs is what prompts, and a prompt on first launch — before the
-        // user has seen what the app is — is the one that gets refused.
-        if signIn.state == .signedIn {
-            Task { @MainActor in
-                if await PushTokens.shared.authorized() {
-                    PushTokens.shared.registerWithAPNs()
-                }
+        // it needs asking here. It never prompts: that waits until the user
+        // has seen what the app is. A launch that is signed out, also after a
+        // session that ended in the background, shows nothing of it.
+        Task { @MainActor in
+            if signIn.state == .signedIn {
                 await signIn.onSignedIn?()
+            } else {
+                notifications.silence()
             }
         }
     }

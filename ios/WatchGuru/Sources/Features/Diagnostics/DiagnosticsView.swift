@@ -17,8 +17,17 @@ struct DiagnosticsView: View {
     @State private var copied = false
     @State private var noMailApp = false
     @State private var confirmingCrash = false
+    @AppStorage(Diagnostics.unlockedKey) private var unlocked = false
     @State private var cleared = false
     @State private var reset = false
+
+    private var offersCrash: Bool {
+        switch Diagnostics.Channel.current {
+        case .debug: true
+        case .testFlight: unlocked
+        case .appStore: false
+        }
+    }
 
     var body: some View {
         List {
@@ -53,7 +62,7 @@ struct DiagnosticsView: View {
             Section {
                 if requests.isEmpty {
                     Text("No requests yet")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
                 ForEach(Array(requests.enumerated()), id: \.offset) { _, entry in
                     RequestRow(entry: entry)
@@ -75,13 +84,16 @@ struct DiagnosticsView: View {
             Section {
                 Button("Clear cached images") {
                     URLCache.shared.removeAllCachedResponses()
+                    ImageLoader.shared.clear()
                     cleared = true
                 }
                 Button("Show tips and prompts again") {
                     Diagnostics.resetTipsAndPrompts()
                     reset = true
                 }
-                if Diagnostics.Channel.current != .appStore {
+                // On TestFlight only after the seven taps: App Review looks at
+                // an install that cannot be told from one (#481).
+                if offersCrash {
                     Button("Test a crash", role: .destructive) { confirmingCrash = true }
                 }
             }
@@ -249,11 +261,11 @@ private struct RequestRow: View {
             HStack {
                 Text(verbatim: Diagnostics.time(entry.date))
                 Text(verbatim: entry.status.map(String.init) ?? "–")
-                    .foregroundStyle(entry.status.map { $0 < 400 } ?? false ? Color.secondary : Color.negative)
+                    .foregroundStyle(entry.status.map { $0 < 400 } ?? false ? Color.textSecondary : Color.negative)
                 Text(verbatim: Diagnostics.duration(entry.milliseconds))
             }
             .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.textSecondary)
         }
         .textSelection(.enabled)
         .accessibilityElement(children: .combine)

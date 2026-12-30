@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -35,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -49,10 +49,15 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -60,12 +65,16 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ads.AdsViewModel
 import dev.huelin.watchguru.data.AppLanguage
 import dev.huelin.watchguru.data.Regions
+import dev.huelin.watchguru.ui.components.ConfirmDialog
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.FormSkeleton
 import dev.huelin.watchguru.ui.components.IconTile
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.signin.SignInViewModel
+import dev.huelin.watchguru.ui.sync.SyncViewModel
+import dev.huelin.watchguru.ui.theme.TileColors
 
 /**
  * Everything on the profile that is a setting rather than about what the
@@ -96,12 +105,18 @@ fun SettingsScreen(
     signIn: SignInViewModel,
     viewModel: ProfileViewModel,
     ads: AdsViewModel = hiltViewModel(),
+    sync: SyncViewModel = hiltViewModel(),
 ) {
+    val unsynced by sync.pending.collectAsStateWithLifecycle()
+    var confirmingSignOut by rememberSaveable { mutableStateOf(false) }
     val adsState by ads.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val connections by viewModel.connections.collectAsStateWithLifecycle()
+    val notificationsReachable by viewModel.notificationsReachable.collectAsStateWithLifecycle()
     val accountError by signIn.accountError.collectAsStateWithLifecycle()
+    val deletingAccount by signIn.deletingAccount.collectAsStateWithLifecycle()
     val regionError by viewModel.regionError.collectAsStateWithLifecycle()
     val savingRegion by viewModel.savingRegion.collectAsStateWithLifecycle()
     val appearance by viewModel.appearance.collectAsStateWithLifecycle()
@@ -116,7 +131,7 @@ fun SettingsScreen(
 
     LaunchedEffect(accountError) {
         accountError?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(resources.getString(it))
             signIn.dismissAccountError()
         }
     }
@@ -232,14 +247,18 @@ fun SettingsScreen(
                 // Its own row rather than a switch here: there is a global
                 // setting and one per series, and a list of series does not
                 // belong on the profile screen.
-                GroupHeader(stringResource(R.string.title_notifications))
-                NavRow(
-                    icon = Icons.Outlined.Notifications,
-                    title = stringResource(R.string.notifications_new_episodes),
-                    supporting = stringResource(R.string.profile_notifications_detail),
-                    onClick = onOpenNotifications,
-                    tint = TileColors.pink,
-                )
+                // Hidden while the server has no way to send to Android: it
+                // would lead to switches that do nothing (#422).
+                if (notificationsReachable) {
+                    GroupHeader(stringResource(R.string.title_notifications))
+                    NavRow(
+                        icon = Icons.Outlined.Notifications,
+                        title = stringResource(R.string.notifications_new_episodes),
+                        supporting = stringResource(R.string.profile_notifications_detail),
+                        onClick = onOpenNotifications,
+                        tint = TileColors.pink,
+                    )
+                }
 
                 // Android 13 and up keep a language per app in system
                 // settings, and that is where this row goes: one answer the
@@ -289,7 +308,14 @@ fun SettingsScreen(
                     leadingContent = {
                         Icon(Icons.AutoMirrored.Outlined.Logout, contentDescription = null)
                     },
-                    onClick = signIn::signOut,
+                    onClick = {
+                        confirmingSignOut = true
+                        // What waits is sent if it can be, and the question
+                        // then has less to say.
+                        if (unsynced > 0) sync.syncNow()
+                    },
+                    // The end of the deletion signs out anyway.
+                    enabled = !deletingAccount,
                     content = { Text(stringResource(R.string.action_sign_out)) },
                 )
                 ListItem(
@@ -298,14 +324,24 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.Outlined.DeleteForever,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = if (deletingAccount) LocalContentColor.current else MaterialTheme.colorScheme.error,
                         )
                     },
+                    trailingContent = if (deletingAccount) {
+                        { CircularProgressIndicator(modifier = Modifier.size(20.dp), strokeWidth = 2.dp) }
+                    } else {
+                        null
+                    },
                     onClick = { confirmingDelete = true },
+                    enabled = !deletingAccount,
                     content = {
+                        // One text that changes, so TalkBack says that it did.
                         Text(
-                            text = stringResource(R.string.action_delete_account),
-                            color = MaterialTheme.colorScheme.error,
+                            text = stringResource(
+                                if (deletingAccount) R.string.delete_account_running else R.string.action_delete_account,
+                            ),
+                            color = if (deletingAccount) Color.Unspecified else MaterialTheme.colorScheme.error,
+                            modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         )
                     },
                 )
@@ -337,10 +373,22 @@ fun SettingsScreen(
                 )
             }
 
-            else -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            else -> FormSkeleton(Modifier.padding(padding))
         }
+    }
+
+    // Deletes what has not been sent, so it says how much that is (#457).
+    if (confirmingSignOut) {
+        val stays = stringResource(R.string.sign_out_message)
+        ConfirmDialog(
+            title = stringResource(R.string.sign_out_title),
+            text = if (unsynced == 0) stays
+            else stays + " " + pluralStringResource(R.plurals.sign_out_unsynced, unsynced, unsynced),
+            action = stringResource(R.string.action_sign_out),
+            onConfirm = signIn::signOut,
+            onDismiss = { confirmingSignOut = false },
+            destructive = true,
+        )
     }
 
     // Irreversible and cascading, so it asks first.

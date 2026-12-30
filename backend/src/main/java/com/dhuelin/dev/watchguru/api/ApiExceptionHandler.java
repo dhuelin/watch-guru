@@ -1,6 +1,8 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.common.DatabaseTrouble;
 import com.dhuelin.dev.watchguru.common.NotFoundException;
+import com.dhuelin.dev.watchguru.common.ProblemCode;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderNotConfiguredException;
 import com.dhuelin.dev.watchguru.security.AccountConflictException;
@@ -13,22 +15,41 @@ import com.dhuelin.dev.watchguru.streaming.plex.PlexConnectionService;
 import com.dhuelin.dev.watchguru.streaming.plex.PlexException;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktException;
+import jakarta.servlet.http.HttpServletResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
+import org.springframework.dao.PessimisticLockingFailureException;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.jdbc.UncategorizedSQLException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.HandlerMapping;
+import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 import java.util.stream.Collectors;
 
-/** Maps application exceptions onto RFC 9457 problem responses. */
+/**
+ * Maps every exception onto an RFC 9457 problem response: the application's
+ * own below, and through the base class what Spring raises itself, a missing
+ * parameter or an unknown path, which used to be answered in Boot's own shape
+ * without the message (#476).
+ */
 @RestControllerAdvice
-public class ApiExceptionHandler {
+public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(ApiExceptionHandler.class);
 
@@ -159,7 +180,7 @@ public class ApiExceptionHandler {
     @ExceptionHandler(com.dhuelin.dev.watchguru.social.SocialException.class)
     ProblemDetail onSocial(com.dhuelin.dev.watchguru.social.SocialException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
-        problem.setProperty("code", e.code());
+        problem.setProperty("code", e.code().wire());
         return problem;
     }
 
@@ -168,7 +189,7 @@ public class ApiExceptionHandler {
     org.springframework.http.ResponseEntity<ProblemDetail> onPasswordAuth(
             com.dhuelin.dev.watchguru.security.password.PasswordAuthException e) {
         ProblemDetail problem = ProblemDetail.forStatusAndDetail(e.status(), e.getMessage());
-        problem.setProperty("code", e.code());
+        problem.setProperty("code", e.code().wire());
         var answer = org.springframework.http.ResponseEntity.status(e.status());
         if (e.retryAfter() != null) {
             answer.header(org.springframework.http.HttpHeaders.RETRY_AFTER,
@@ -204,30 +225,121 @@ public class ApiExceptionHandler {
     }
 
     /**
-     * A body that ran past {@link RequestBodyLimitFilter}'s cap while being
-     * read: 413, the same answer a declared oversize length gets.
-     *
-     * <p>Anything else unreadable is rethrown, which hands it back to Spring's
-     * default handling and the 400 it has always produced.
+     * The row changed between reading and writing it. 409, which the apps'
+     * queues send again, and not the 500 that says something is broken (#500).
      */
-    @ExceptionHandler(HttpMessageNotReadableException.class)
-    ProblemDetail onUnreadable(HttpMessageNotReadableException e) {
-        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
-            if (cause instanceof RequestBodyLimitFilter.BodyTooLargeException) {
-                return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE,
-                        "That request is too large.");
-            }
+    @ExceptionHandler(OptimisticLockingFailureException.class)
+    ProblemDetail onVersionConflict(OptimisticLockingFailureException e) {
+        log.warn("A write met another one of the same row: {}", e.getClass().getSimpleName());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+                "That was changed at the same moment. Please try again.");
+    }
+
+    /**
+     * A lock not won within {@code lock_timeout}, or a deadlock's loser: the
+     * same request may well go through in a moment (#500). The code and the
+     * header tell the apps this 503 from the one for a catalogue that is down.
+     */
+    @ExceptionHandler(PessimisticLockingFailureException.class)
+    org.springframework.http.ResponseEntity<ProblemDetail> onLockNotWon(PessimisticLockingFailureException e) {
+        return busy(e);
+    }
+
+    /**
+     * The same from plain SQL: Spring does not know Postgres' state for a
+     * lock timeout and calls it uncategorized. Any other is as unexpected as
+     * the rest.
+     */
+    @ExceptionHandler(UncategorizedSQLException.class)
+    org.springframework.http.ResponseEntity<ProblemDetail> onUncategorized(
+            UncategorizedSQLException e, WebRequest request, HttpServletResponse response) throws Exception {
+        return DatabaseTrouble.isLockTimeout(e) ? busy(e) : onAnythingElse(e, request, response);
+    }
+
+    /**
+     * What nothing above expects: logged here, since nothing is thrown past
+     * this for the container to log, and answered without a word of it.
+     *
+     * <p>Rethrown once an answer is on its way: the container then breaks the
+     * connection off, where a normal end would pass half an export off as a
+     * whole one.
+     *
+     * <p>Because this matches everything, Spring no longer looks at causes:
+     * an exception handled above has to arrive here as itself, not wrapped.
+     */
+    @ExceptionHandler(Exception.class)
+    org.springframework.http.ResponseEntity<ProblemDetail> onAnythingElse(
+            Exception e, WebRequest request, HttpServletResponse response) throws Exception {
+        if (response.isCommitted()) {
+            throw e;
         }
+        logFailure(e, request);
+        return org.springframework.http.ResponseEntity.internalServerError()
+                .body(ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
+                        "Something went wrong. Please try again later."));
+    }
+
+    /** Not ours: Spring Security turns these into its 401 and 403. */
+    @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+    void onSecurity(Exception e) throws Exception {
         throw e;
     }
 
-    @ExceptionHandler(MethodArgumentNotValidException.class)
-    ProblemDetail onInvalid(MethodArgumentNotValidException e) {
+    /**
+     * What the base class answers with a 500, such as a response that cannot
+     * be written as JSON, it answers without a word in the log. A phone that
+     * hung up is no failure.
+     */
+    @Override
+    protected org.springframework.http.ResponseEntity<Object> handleExceptionInternal(
+            Exception e, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (status.is5xxServerError() && !DisconnectedClientHelper.isClientDisconnectedException(e)) {
+            logFailure(e, request);
+        }
+        return super.handleExceptionInternal(e, body, headers, status, request);
+    }
+
+    private static void logFailure(Exception e, WebRequest request) {
+        // The route's pattern, never the address: a webhook's holds its secret.
+        log.error("A request failed: {}", request.getAttribute(
+                HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST), e);
+    }
+
+    private static org.springframework.http.ResponseEntity<ProblemDetail> busy(DataAccessException e) {
+        // The class only: Postgres puts the row it waited for in its message.
+        log.warn("A lock was not won: {}", e.getMostSpecificCause().getClass().getName());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Something else is still being saved. Please try again in a moment.");
+        problem.setProperty("code", ProblemCode.BUSY.wire());
+        return org.springframework.http.ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
+                .header(org.springframework.http.HttpHeaders.RETRY_AFTER, "5")
+                .body(problem);
+    }
+
+    /**
+     * A body that ran past {@link RequestBodyLimitFilter}'s cap while being
+     * read: 413, the same answer a declared oversize length gets.
+     */
+    @Override
+    protected org.springframework.http.ResponseEntity<Object> handleHttpMessageNotReadable(
+            HttpMessageNotReadableException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+            if (cause instanceof RequestBodyLimitFilter.BodyTooLargeException) {
+                return handleExceptionInternal(e, ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE,
+                        "That request is too large."), headers, HttpStatus.CONTENT_TOO_LARGE, request);
+            }
+        }
+        return super.handleHttpMessageNotReadable(e, headers, status, request);
+    }
+
+    @Override
+    protected org.springframework.http.ResponseEntity<Object> handleMethodArgumentNotValid(
+            MethodArgumentNotValidException e, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
         String detail = e.getBindingResult().getFieldErrors().stream()
                 .map(error -> error.getField() + " " + error.getDefaultMessage())
                 .collect(Collectors.joining("; "));
-        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
-                detail.isBlank() ? "Request validation failed" : detail);
+        return handleExceptionInternal(e, ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST,
+                detail.isBlank() ? "Request validation failed" : detail), headers, status, request);
     }
 
     /**

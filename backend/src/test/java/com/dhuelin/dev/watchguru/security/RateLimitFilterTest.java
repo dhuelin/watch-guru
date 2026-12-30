@@ -87,6 +87,35 @@ class RateLimitFilterTest {
     }
 
     @Test
+    @DisplayName("the batches of a file have a budget of their own, beside the files")
+    void nextBatchesAreBudgetedApart() throws Exception {
+        signedInAs("u-1");
+        AtomicInteger passed = new AtomicInteger();
+        for (int i = 0; i < 5; i++) {
+            send("POST", "/api/v1/me/imports/preview", "10.0.0.1", passed);
+        }
+        for (int i = 0; i < 20; i++) {
+            assertThat(send("POST", "/api/v1/me/imports/preview/some-file", "10.0.0.1", passed)).isEqualTo(200);
+        }
+
+        assertThat(send("POST", "/api/v1/me/imports/preview/some-file", "10.0.0.1", passed)).isEqualTo(429);
+        assertThat(send("POST", "/api/v1/me/imports/preview", "10.0.0.1", passed)).isEqualTo(429);
+    }
+
+    @Test
+    @DisplayName("the pages of a preview have a budget that two of the longest histories fit in")
+    void previewPagesAreBudgeted() throws Exception {
+        signedInAs("u-1");
+        AtomicInteger passed = new AtomicInteger();
+        for (int i = 0; i < 150; i++) {
+            assertThat(send("GET", "/api/v1/me/imports/preview/some-file/rows", "10.0.0.1", passed)).isEqualTo(200);
+        }
+
+        assertThat(send("GET", "/api/v1/me/imports/preview/some-file/rows", "10.0.0.1", passed)).isEqualTo(429);
+        assertThat(send("POST", "/api/v1/me/imports/preview/some-file", "10.0.0.1", passed)).isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("one user's budget is not another's")
     void budgetIsPerUser() throws Exception {
         AtomicInteger passed = new AtomicInteger();

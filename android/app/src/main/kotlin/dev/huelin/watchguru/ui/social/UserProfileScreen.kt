@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
@@ -57,6 +58,10 @@ import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.FollowState
 import dev.huelin.watchguru.api.models.ReportReason
 import dev.huelin.watchguru.api.models.SocialProfileResponse
+import dev.huelin.watchguru.data.SocialCodes
+import dev.huelin.watchguru.data.socialCode
+import dev.huelin.watchguru.ui.components.ConfirmDialog
+import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.UiState
@@ -79,6 +84,7 @@ fun UserProfileScreen(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val watching by viewModel.watching.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val banned by viewModel.banned.collectAsStateWithLifecycle()
     val event by viewModel.event.collectAsStateWithLifecycle()
     ReloadOnReturn(viewModel::returned)
     var menuOpen by remember { mutableStateOf(false) }
@@ -179,7 +185,20 @@ fun UserProfileScreen(
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (val state = profile) {
-            is UiState.Error -> SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
+            // Reached from a link (#428) by somebody without a profile of
+            // their own, which seeing anybody's needs: it is made from here,
+            // and this one shows on the way back.
+            is UiState.Error -> if (state.failure.socialCode == SocialCodes.PROFILE_REQUIRED) {
+                FullScreenMessage(
+                    icon = Icons.Outlined.Groups,
+                    message = stringResource(if (banned) R.string.social_banned_body else R.string.social_intro_body),
+                    modifier = modifier,
+                    actionLabel = stringResource(R.string.social_create_profile).takeUnless { banned },
+                    onAction = onEditOwn,
+                )
+            } else {
+                SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
+            }
             is UiState.Content -> Profile(
                 user = state.value,
                 busy = busy,
@@ -190,6 +209,7 @@ fun UserProfileScreen(
                         FollowState.NONE -> viewModel.follow()
                         FollowState.REQUESTED -> confirm = Confirm.CANCEL_REQUEST
                         FollowState.FOLLOWING -> confirm = Confirm.UNFOLLOW
+                        FollowState.unknown_default_open_api -> Unit
                     }
                 },
                 onEditOwn = onEditOwn,
@@ -427,28 +447,6 @@ private fun Profile(
     }
 }
 
-@Composable
-private fun ConfirmDialog(
-    title: String,
-    text: String?,
-    action: String,
-    onConfirm: () -> Unit,
-    onDismiss: () -> Unit,
-    destructive: Boolean = false,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(title) },
-        text = text?.let { { Text(it) } },
-        confirmButton = {
-            TextButton(onClick = { onDismiss(); onConfirm() }) {
-                Text(action, color = if (destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-            }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
-}
-
 /**
  * Why, and optionally more. The reason is required: a report with none is one
  * a moderator has to guess at.
@@ -463,7 +461,7 @@ internal fun ReportDialog(name: String, onSend: (ReportReason, String?) -> Unit,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Column(Modifier.selectableGroup()) {
-                    ReportReason.entries.forEach { option ->
+                    ReportReason.entries.filter { it != ReportReason.unknown_default_open_api }.forEach { option ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -511,5 +509,5 @@ internal fun reasonLabel(reason: ReportReason): Int = when (reason) {
     ReportReason.INAPPROPRIATE -> R.string.social_report_inappropriate
     ReportReason.IMPERSONATION -> R.string.social_report_impersonation
     ReportReason.SPAM -> R.string.social_report_spam
-    ReportReason.OTHER -> R.string.social_report_other
+    ReportReason.OTHER, ReportReason.unknown_default_open_api -> R.string.social_report_other
 }

@@ -17,6 +17,16 @@ protocol OfflineStore: Sendable {
     func read(_ name: String) -> Data?
     func write(_ name: String, _ contents: Data)
     func delete(_ name: String)
+
+    /// Runs `body` while nobody else, in this process or another, is in here
+    /// for the same files.
+    func exclusively<T>(_ body: () -> T) -> T
+}
+
+extension OfflineStore {
+    /// Enough for a store that only one process can see: its users have a
+    /// lock of their own.
+    func exclusively<T>(_ body: () -> T) -> T { body() }
 }
 
 /// Files in the App Group container shared with the widget.
@@ -55,6 +65,27 @@ struct FileOfflineStore: OfflineStore {
     func delete(_ name: String) {
         try? FileManager.default.removeItem(at: directory.appending(path: name))
     }
+
+    /// Between the app and its widget, which both add to the queue (#481): each
+    /// reads the whole file and writes it again, so one that wrote in between
+    /// would lose its change.
+    ///
+    /// Waits for at most half a second, then goes ahead without the lock. The
+    /// other side holds it for the time of one small write; if it is longer,
+    /// the system has stopped it half-way, and a tap must not hang on that.
+    func exclusively<T>(_ body: () -> T) -> T {
+        let file = open(directory.appending(path: Self.lockName).path(percentEncoded: false), O_CREAT | O_RDWR, 0o600)
+        guard file >= 0 else { return body() }
+        // Closing it also gives the lock back.
+        defer { close(file) }
+        for _ in 0..<50 {
+            if flock(file, LOCK_EX | LOCK_NB) == 0 { break }
+            usleep(10_000)
+        }
+        return body()
+    }
+
+    private static let lockName = "queue.lock"
 }
 
 /// For tests and previews.

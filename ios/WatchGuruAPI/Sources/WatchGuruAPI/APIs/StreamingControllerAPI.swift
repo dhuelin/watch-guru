@@ -46,11 +46,12 @@ open class StreamingControllerAPI {
 
     /**
 
+     - parameter withHistory: (query)  (optional, default to false)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [StreamingServiceResponse]
      */
-    open class func listMyStreamingServices(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [StreamingServiceResponse] {
-        return try await listMyStreamingServicesWithRequestBuilder(apiConfiguration: apiConfiguration).execute().body
+    open class func listMyStreamingServices(withHistory: Bool? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [StreamingServiceResponse] {
+        return try await listMyStreamingServicesWithRequestBuilder(withHistory: withHistory, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -58,15 +59,19 @@ open class StreamingControllerAPI {
      - Bearer Token:
        - type: http
        - name: bearerAuth
+     - parameter withHistory: (query)  (optional, default to false)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<[StreamingServiceResponse]> 
      */
-    open class func listMyStreamingServicesWithRequestBuilder(apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[StreamingServiceResponse]> {
+    open class func listMyStreamingServicesWithRequestBuilder(withHistory: Bool? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[StreamingServiceResponse]> {
         let localVariablePath = "/api/v1/me/streaming-services"
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: any Sendable]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "withHistory": (wrappedValue: withHistory?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [
             :

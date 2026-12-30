@@ -3,10 +3,13 @@ package com.dhuelin.dev.watchguru.security.credentials;
 import com.dhuelin.dev.watchguru.config.CredentialProperties;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.test.context.NestedTestConfiguration;
+import org.springframework.test.context.NestedTestConfiguration.EnclosingConfiguration;
 import org.springframework.test.context.TestPropertySource;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
@@ -182,6 +185,9 @@ class CredentialStoreTest {
     }
 
     /** After a rotation: a new current key, and the old one kept only to open rows. */
+    @Nested
+    // Its own keys, not the outer class's.
+    @NestedTestConfiguration(EnclosingConfiguration.OVERRIDE)
     @SpringBootTest
     @Testcontainers
     @Import(PostgresTestConfig.class)
@@ -189,7 +195,7 @@ class CredentialStoreTest {
             "watch-guru.credentials.secret=" + SECOND,
             "watch-guru.credentials.key-id=second",
             "watch-guru.credentials.retired-keys=primary:" + PRIMARY})
-    static class AfterARotation {
+    class AfterARotation {
 
         @Autowired
         private EncryptedCredentialStore store;
@@ -238,11 +244,14 @@ class CredentialStoreTest {
     }
 
     /** Without a key, nothing is stored at all -- rather than stored in the clear. */
+    @Nested
+    // Its own keys, not the outer class's.
+    @NestedTestConfiguration(EnclosingConfiguration.OVERRIDE)
     @SpringBootTest
     @Testcontainers
     @Import(PostgresTestConfig.class)
     @TestPropertySource(properties = "watch-guru.credentials.secret=")
-    static class WithoutAKey {
+    class WithoutAKey {
 
         @Autowired
         private EncryptedCredentialStore store;

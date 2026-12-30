@@ -16,9 +16,14 @@ else
   # Cloud project's OAuth clients this build signs in against.
   echo "::notice::Google sign-in uses the web client of Cloud project number ${GOOGLE_WEB_CLIENT_ID%%-*}."
 fi
+# Retrofit refuses a base URL without the trailing slash, so such a build
+# would crash at every start; without https it could reach nothing.
 case "$ANDROID_API_BASE_URL" in
   https://*/) ;;
-  *) echo "::warning::ANDROID_API_BASE_URL is usually an https URL with a trailing slash, e.g. https://api.example.com/ (is '$ANDROID_API_BASE_URL')." ;;
+  *)
+    echo "::error::ANDROID_API_BASE_URL must be an https URL with a trailing slash, e.g. https://api.example.com/ (is '$ANDROID_API_BASE_URL')."
+    fail=1
+    ;;
 esac
 # Warnings, not failures: the app works, it just shows test ads or sends no
 # analytics (docs/ADS.md, docs/ANALYTICS.md).

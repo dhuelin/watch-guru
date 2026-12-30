@@ -68,6 +68,8 @@ actor OfflineClient {
     private var recent = RecentMarks()
     /// How long a change waits for an answer; see ``patient(_:)``.
     private let patience: Duration
+    /// Told of each viewing the user recorded, sent or queued (#430).
+    private let onViewing: @Sendable () -> Void
 
     init(
         client: WatchGuruClient,
@@ -76,7 +78,8 @@ actor OfflineClient {
         feed: WidgetFeedStore = WidgetFeedStore(),
         comingUpFeed: ComingUpFeedStore = ComingUpFeedStore(),
         artwork: WidgetArtwork = WidgetArtwork(),
-        patience: Duration = OfflineClient.patience
+        patience: Duration = OfflineClient.patience,
+        onViewing: @escaping @Sendable () -> Void = {}
     ) {
         self.client = client
         self.cache = cache
@@ -85,6 +88,7 @@ actor OfflineClient {
         self.comingUpFeed = comingUpFeed
         self.artwork = artwork
         self.patience = patience
+        self.onViewing = onViewing
     }
 
     // MARK: - Reads
@@ -107,34 +111,66 @@ actor OfflineClient {
     func library(
         status: WatchlistControllerAPI.Status_listWatchlist? = nil
     ) async throws(APIFailure) -> [WatchlistItemResponse] {
+        try await libraryRead(status: status).rows
+    }
+
+    /// ``library(status:)``, and whether it is only the copy from last time.
+    func libraryRead(
+        status: WatchlistControllerAPI.Status_listWatchlist? = nil
+    ) async throws(APIFailure) -> ListRead<WatchlistItemResponse> {
         // Read before the list as well: a change sent while the pages were on
         // their way is in the queue no more, and perhaps not in the list.
         let waiting = queue.pending()
+        let known = libraryChanges.count
+        libraryReads += 1
+        defer {
+            libraryReads -= 1
+            if libraryReads == 0 { libraryChanges = [] }
+        }
         do {
             let started = generation
             // Locals, so the closure below takes nothing of the actor with it.
             let client = client
             let size = Self.libraryPageSize
-            let items = try await PagedRows<WatchlistItemResponse>.readAll(
+            let read = try await PagedRows<WatchlistItemResponse>.readAll(
                 pageSize: size, maxPages: Self.libraryMaxPages, id: { $0.id }
             ) { (page: Int) async throws(APIFailure) -> [WatchlistItemResponse] in
                 try await client.library(status: status, page: page, size: size)
             }
             // Signed out while this was in flight: hand it back, keep nothing.
-            guard generation == started else { return items }
+            guard generation == started else { return ListRead(rows: read, isKeptCopy: false) }
+            serverAnswered()
+            // A change the server took while the pages were on their way may
+            // not be in them.
+            let items = Self.changed(read, by: Array(libraryChanges.dropFirst(known)))
             // Only the unfiltered list is cached: it is what the app opens on,
             // and caching every filter would store overlapping copies of the
             // same rows.
             if status == nil { cache.put(SnapshotCache.Key.library, items) }
-            return withWaiting(items, before: waiting, status: status)
+            return ListRead(rows: withWaiting(items, before: waiting, status: status), isKeptCopy: false)
         } catch {
-            if case .offline = error, status == nil,
-               let cached: SnapshotCache.Cached<[WatchlistItemResponse]> =
-                    cache.get(SnapshotCache.Key.library) {
-                return withWaiting(cached.value, before: waiting, status: status)
+            if case .offline = error, status == nil, let kept = keptLibrary(before: waiting) {
+                return ListRead(rows: kept, isKeptCopy: true)
             }
             throw error
         }
+    }
+
+    /// How many reads of the library are under way, and the changes to it the
+    /// server has taken since the first of them began (#439).
+    private var libraryReads = 0
+    private var libraryChanges: [PendingMutation] = []
+
+    /// The whole library as it was last seen, with the changes that wait in
+    /// it; nil when there is no copy.
+    func keptLibrary() -> [WatchlistItemResponse]? {
+        keptLibrary(before: queue.pending())
+    }
+
+    private func keptLibrary(before: [PendingMutation]) -> [WatchlistItemResponse]? {
+        guard let cached: SnapshotCache.Cached<[WatchlistItemResponse]> = cache.get(SnapshotCache.Key.library)
+        else { return nil }
+        return withWaiting(cached.value, before: before, status: nil)
     }
 
     /// The library with the changes that wait already in it (#413): without
@@ -149,10 +185,17 @@ actor OfflineClient {
         status filter: WatchlistControllerAPI.Status_listWatchlist?
     ) -> [WatchlistItemResponse] {
         let waiting = before + queue.pending().filter { !before.contains($0) }
-        if waiting.isEmpty { return items }
+        return Self.changed(items, by: waiting).filter { filter == nil || filter?.rawValue == $0.status.rawValue }
+    }
+
+    /// The library with these changes made to it.
+    private static func changed(
+        _ items: [WatchlistItemResponse], by changes: [PendingMutation]
+    ) -> [WatchlistItemResponse] {
+        if changes.isEmpty { return items }
         var removed: Set<Int64> = []
         var updates: [Int64: [UpdateWatchlistItem]] = [:]
-        for mutation in waiting {
+        for mutation in changes {
             switch mutation {
             case .removeFromLibrary(_, let itemId):
                 removed.insert(itemId)
@@ -179,18 +222,25 @@ actor OfflineClient {
                     shown.userRating = rating
                 }
             }
-            if let filter, filter.rawValue != shown.status.rawValue { return nil }
             return shown
         }
     }
 
-    func upNext(limit: Int = 20) async throws(APIFailure) -> [UpNextResponse] {
+    func upNext(limit: Int = WatchGuruClient.upNextLimit) async throws(APIFailure) -> [UpNextResponse] {
+        try await upNextRead(limit: limit).rows
+    }
+
+    /// ``upNext(limit:)``, and whether it is only the copy from last time.
+    func upNextRead(
+        limit: Int = WatchGuruClient.upNextLimit
+    ) async throws(APIFailure) -> ListRead<UpNextResponse> {
         do {
             let started = generation
             let asked = recent.moment
             let entries = try await client.upNext(limit: limit)
             // Signed out while this was in flight: hand it back, keep nothing.
-            guard generation == started else { return entries }
+            guard generation == started else { return ListRead(rows: entries, isKeptCopy: false) }
+            serverAnswered()
             // A mark the server took while this list was on its way may not
             // be in it: the list was perhaps made first.
             let current = recent.without(
@@ -201,15 +251,19 @@ actor OfflineClient {
             // Not awaited: Home shows Up Next now, and the calendar for the
             // widget follows in the background.
             Task { await refreshComingUpWidget() }
-            return shown
+            return ListRead(rows: shown, isKeptCopy: false)
         } catch {
-            if case .offline = error,
-               let cached: SnapshotCache.Cached<[UpNextResponse]> =
-                    cache.get(SnapshotCache.Key.upNext) {
-                return withoutWaiting(cached.value)
-            }
+            if case .offline = error, let kept = keptUpNext() { return ListRead(rows: kept, isKeptCopy: true) }
             throw error
         }
+    }
+
+    /// Up Next as it was last seen, less what a waiting mark has dealt with;
+    /// nil when there is no copy.
+    func keptUpNext() -> [UpNextResponse]? {
+        guard let cached: SnapshotCache.Cached<[UpNextResponse]> = cache.get(SnapshotCache.Key.upNext)
+        else { return nil }
+        return withoutWaiting(cached.value)
     }
 
     /// Up Next without what a waiting mark has dealt with (#412).
@@ -223,19 +277,61 @@ actor OfflineClient {
     /// episode comes next only the server can say, so the card goes and comes
     /// back with the next episode once the mark has been sent.
     private func withoutWaiting(_ entries: [UpNextResponse]) -> [UpNextResponse] {
-        let waiting = queue.pending().compactMap(\.watched)
-        if waiting.isEmpty { return entries }
+        let pending = queue.pending()
+        let waiting = pending.compactMap(\.watched)
+        let gone = Self.offUpNext(pending)
+        if waiting.isEmpty, gone.isEmpty { return entries }
         return entries.filter { card in
             !waiting.contains { $0.covers(titleId: card.titleId, episodeId: card.nextEpisodeId) }
+                && !gone.contains(card.libraryItemId)
         }
+    }
+
+    /// The library entries these changes leave without a place on Up Next:
+    /// taken out, or with a status other than Watching (#458). The last
+    /// change to an entry counts, since an Undo puts it back.
+    private static func offUpNext(_ changes: [PendingMutation]) -> Set<Int64?> {
+        var gone: Set<Int64?> = []
+        for change in changes {
+            switch change {
+            case .updateLibraryItem(_, let itemId, let status?, _, _):
+                if status == UpdateWatchlistItem.Status.watching.rawValue {
+                    gone.remove(itemId)
+                } else {
+                    gone.insert(itemId)
+                }
+            case .removeFromLibrary(_, let itemId):
+                gone.insert(itemId)
+            default:
+                break
+            }
+        }
+        return gone
     }
 
     /// The server has taken a change, sent just now or from the queue.
     ///
     /// For a mark, the lists made before it are now wrong about that series:
     /// the one kept for a day without signal is corrected, and one still on
-    /// its way is corrected when it arrives.
+    /// its way is corrected when it arrives. A title taken out or changed is
+    /// so in the kept library too, or it would be back the next time that is
+    /// shown (#439).
     private func accepted(_ mutation: PendingMutation) {
+        switch mutation {
+        case .removeFromLibrary, .updateLibraryItem:
+            if libraryReads > 0 { libraryChanges.append(mutation) }
+            cache.amend(SnapshotCache.Key.library, as: [WatchlistItemResponse].self) {
+                Self.changed($0, by: [mutation])
+            }
+            let gone = Self.offUpNext([mutation])
+            if !gone.isEmpty {
+                cache.amend(SnapshotCache.Key.upNext, as: [UpNextResponse].self) { cards in
+                    cards.filter { !gone.contains($0.libraryItemId) }
+                }
+            }
+        default:
+            break
+        }
         guard let watched = mutation.watched else { return }
         let viewing = mutation.episodeMark.flatMap { mark in
             mark.clientRef.map { RecentMarks.Viewing(clientRef: $0, watchedAt: mark.watchedAt) }
@@ -275,7 +371,7 @@ actor OfflineClient {
         case .sent, .queued: advanceWidget(past: episodeId)
         case .failed: break
         }
-        return counted(written, .episodeWatched(source))
+        return viewing(written, .episodeWatched(source))
     }
 
     /// Logs a film, on the date the user says they watched it.
@@ -293,7 +389,7 @@ actor OfflineClient {
         } queueing: { id in
             .logFilmWatched(id: id, titleId: titleId, watchedAt: watchedAt, clientRef: clientRef)
         }
-        return counted(written, .filmWatched)
+        return viewing(written, .filmWatched)
     }
 
     /// Unticks episodes for an undo (#224).
@@ -304,11 +400,94 @@ actor OfflineClient {
     ///
     /// - Returns: false if the server refused any of them.
     func unmark(_ episodeIds: [Int64]) async -> Bool {
-        var worked = true
-        for id in episodeIds {
-            if case .failed = await unmarkEpisode(episodeId: id) { worked = false }
+        await takeBack(episodeIds, undo: true).done == episodeIds.count
+    }
+
+    /// How often a status has been chosen for each library entry, or it was
+    /// removed, on any screen. An undo that puts a status back does not go
+    /// over one chosen since (#415). Readable without waiting, so that a tick
+    /// shows with the tap.
+    nonisolated let statusChoices = StatusChoices()
+
+    /// How several changes made as one went.
+    struct Together: Equatable, Sendable {
+        /// How many of them the server has or the queue holds, from the
+        /// first on.
+        let done: Int
+        let written: Written
+    }
+
+    /// Several episodes unticked, and perhaps a status put back: one change
+    /// to whoever makes it (#415), and one turn here. Sent one by one, each
+    /// with a turn of its own, a tap made meanwhile slipped in between and
+    /// the rest then went over it.
+    ///
+    /// Once the connection goes, what is left waits in the queue together.
+    /// The first refusal ends it.
+    ///
+    /// - Parameters:
+    ///   - episodeIds: in the order they are sent.
+    ///   - undo: whether this takes back marks made a moment ago, rather
+    ///     than saying that the episodes were not watched.
+    ///   - status: the library entry and what it goes back to, sent last.
+    func takeBack(
+        _ episodeIds: [Int64],
+        undo: Bool,
+        status: (itemId: Int64, status: UpdateWatchlistItem.Status)? = nil
+    ) async -> Together {
+        var steps: [@Sendable (Int64) -> PendingMutation] = episodeIds.map { episode -> @Sendable (Int64) -> PendingMutation in
+            { id in .unmarkEpisode(id: id, episodeId: episode, undo: undo ? true : nil) }
         }
-        return worked
+        if let status {
+            steps.append { id in
+                .updateLibraryItem(
+                    id: id, itemId: status.itemId, status: status.status.rawValue, rating: nil, clearRating: nil)
+            }
+        }
+        guard !steps.isEmpty else { return Together(done: 0, written: .sent) }
+        // Whatever comes of it, these viewings are none, as in `unmarkEpisode`.
+        for episode in episodeIds { recent.forget(episodeId: episode) }
+        let user = generation
+        let all = steps
+        // Not cancelled with its caller, like every write.
+        return await Task { await together(all, by: user) }.value
+    }
+
+    private func together(_ steps: [@Sendable (Int64) -> PendingMutation], by user: Int) async -> Together {
+        if let kept = joined(steps, by: user) { return kept }
+        let finished = await leaving?()
+        defer { finished?() }
+        await enter()
+        defer { leave() }
+        // Whoever had the turn left something behind, as in `written`.
+        if let kept = joined(steps, by: user) { return kept }
+        for (done, step) in steps.enumerated() {
+            guard generation == user else { return Together(done: done, written: .signedOut) }
+            let mutation = step(0)
+            let failure = await patient { [self] in await replay(mutation) }
+            guard generation == user else { return Together(done: done, written: .signedOut) }
+            if Self.arrived(failure) {
+                accepted(mutation)
+            } else if let failure, failure.unanswered {
+                // Just tried, so no run is asked for.
+                for left in steps[done...] { queue.enqueue(left) }
+                onQueued?(queue.pending().count)
+                return Together(done: steps.count, written: .queued)
+            } else if let failure {
+                return Together(done: done, written: .failed(failure))
+            }
+        }
+        return Together(done: steps.count, written: .sent)
+    }
+
+    /// All of them behind those that wait, when any do.
+    private func joined(_ steps: [@Sendable (Int64) -> PendingMutation], by user: Int) -> Together? {
+        guard generation == user else { return Together(done: 0, written: .signedOut) }
+        guard let first = steps.first, queue.enqueueBehindWaiting(first) != nil else { return nil }
+        for step in steps.dropFirst() { queue.enqueue(step) }
+        onQueued?(queue.pending().count)
+        kick()
+        return Together(done: steps.count, written: .queued)
     }
 
     func unmarkEpisode(episodeId: Int64) async -> Written {
@@ -323,6 +502,19 @@ actor OfflineClient {
         }
     }
 
+    /// What a log sheet still held when it closed (#439): a rating, a mood and
+    /// a note on the latest viewing of the episode. Kept like any other change
+    /// when it cannot be sent, since the sheet is no longer there to say so.
+    func reviewEpisode(episodeId: Int64, _ review: ReviewWatch) async -> Written {
+        let client = client
+        return await write {
+            _ = try await client.reviewEpisodeWatch(episodeId: episodeId, review)
+        } queueing: { id in
+            .reviewEpisode(
+                id: id, episodeId: episodeId, rating: review.rating, mood: review.mood?.rawValue, note: review.note)
+        }
+    }
+
     /// - Parameter titleId: the series, so Up Next can leave it out while
     ///   this waits.
     func markWatchedUpTo(episodeId: Int64, titleId: Int64) async -> Written {
@@ -333,7 +525,7 @@ actor OfflineClient {
             .markWatchedUpTo(id: id, episodeId: episodeId, titleId: titleId)
         }
         leaveOutOfWidget(titleId, after: written)
-        return counted(written, .episodesCaughtUp)
+        return viewing(written, .episodesCaughtUp)
     }
 
     func markSeasonWatched(titleId: Int64, seasonNumber: Int) async -> Written {
@@ -344,7 +536,7 @@ actor OfflineClient {
             .markSeasonWatched(id: id, titleId: titleId, seasonNumber: seasonNumber)
         }
         leaveOutOfWidget(titleId, after: written)
-        return counted(written, .seasonWatched)
+        return viewing(written, .seasonWatched)
     }
 
     /// - Parameter forceStatus: make the requested status win over an entry
@@ -354,6 +546,11 @@ actor OfflineClient {
     func addToLibrary(
         _ request: AddToWatchlist, forceStatus: Bool = false, source: UsageAnalytics.AddSource
     ) async -> Written {
+        // A kind this build does not know (#438): the server would refuse
+        // it, now or from the queue.
+        guard request.titleType != .unknownDefaultOpenApi else {
+            return .failed(.unexpected(status: nil, message: "unknown title type")) // not copy
+        }
         // The library changed, so the Coming up widget refetches at the next
         // chance rather than up to an hour later (#281).
         comingUpFetchedAt = nil
@@ -388,6 +585,7 @@ actor OfflineClient {
         let item = try await client.addToLibrary(request)
         guard forceStatus, let wanted = request.status, item.status.rawValue != wanted.rawValue,
               let update = UpdateWatchlistItem.Status(rawValue: wanted.rawValue) else { return }
+        statusChoices.add(item.id)
         _ = try await client.updateLibraryItem(itemId: item.id, UpdateWatchlistItem(status: update))
     }
 
@@ -400,6 +598,16 @@ actor OfflineClient {
         case .failed: break
         }
         return written
+    }
+
+    /// ``counted(_:_:)`` for something watched, which also counts towards
+    /// "has used the app for a while" (`ReviewPrompt`).
+    private func viewing(_ written: Written, _ event: UsageAnalytics.Event) -> Written {
+        switch written {
+        case .sent, .queued: onViewing()
+        case .failed: break
+        }
+        return counted(written, event)
     }
 
     /// Changes what the user has recorded about a title they added.
@@ -418,6 +626,7 @@ actor OfflineClient {
         mediaType: UsageAnalytics.MediaType? = nil,
         source: UsageAnalytics.AddSource? = nil
     ) async -> Written {
+        if update.status != nil { statusChoices.add(itemId) }
         let client = client
         let written = await write {
             _ = try await client.updateLibraryItem(itemId: itemId, update)
@@ -437,11 +646,20 @@ actor OfflineClient {
         return written
     }
 
+    /// A series put on hold or dropped from Up Next (#458). The widget loses
+    /// it too, also while the change waits for a connection.
+    func takeOffUpNext(itemId: Int64, titleId: Int64, _ status: UpdateWatchlistItem.Status) async -> Written {
+        let written = await updateLibraryItem(itemId: itemId, UpdateWatchlistItem(status: status))
+        leaveOutOfWidget(titleId, after: written)
+        return written
+    }
+
     /// - Parameter wasOnWatchlist: counted as a Watchlist removal rather than
     ///   a title removal (docs/ANALYTICS.md).
     func removeFromLibrary(
         itemId: Int64, mediaType: UsageAnalytics.MediaType, wasOnWatchlist: Bool
     ) async -> Written {
+        statusChoices.add(itemId)
         comingUpFetchedAt = nil
         let client = client
         let written = await write {
@@ -470,7 +688,8 @@ actor OfflineClient {
     /// Sends whatever is queued.
     ///
     /// Called when the app comes to the foreground, when the connection comes
-    /// back, and when a change has joined the queue, not on a timer: a timer
+    /// back, when a change has joined the queue, and when a list that loaded
+    /// has shown that there is a connection. Not on a timer: a timer
     /// would either be too slow to feel immediate when the signal returns, or
     /// fast enough to be a battery cost for something that is usually a no-op.
     ///
@@ -505,6 +724,19 @@ actor OfflineClient {
         guard !kicked else { return }
         kicked = true
         Task { _ = await run(kicked: true) }
+    }
+
+    /// A list has come from the server, so there is a connection: what waits
+    /// goes out now, not at the next return to the app (#533). A change that
+    /// got no answer is queued without a run of its own, and somebody who
+    /// stays and only reads would see it wait beside lists that load.
+    ///
+    /// Not while a change or a run is on its way. Nor for a change the
+    /// server has failed on: that one has its connection, and Up Next, read
+    /// every two minutes, would use up its tries in ten.
+    private func serverAnswered() {
+        guard !busy, let next = queue.pending().first, queue.attempts(of: next.id) == nil else { return }
+        kick()
     }
 
     /// One run through the queue. Only ever called by whoever holds the turn.
@@ -631,7 +863,7 @@ actor OfflineClient {
         Task { @MainActor in WidgetCenter.shared.reloadAllTimelines() }
     }
 
-    /// Drops one episode from the feed and redraws, without a fetch.
+    /// Moves the feed past one episode and redraws, without a fetch.
     ///
     /// Marking from a title screen changes what Up Next would return, but
     /// nothing refetches it — so without this the home screen keeps offering an
@@ -687,7 +919,10 @@ actor OfflineClient {
                 watchedEpisodes: entry.watchedEpisodes,
                 airedEpisodes: entry.airedEpisodes,
                 poster: poster?.name,
-                still: still?.name
+                still: still?.name,
+                following: entry.following?.map {
+                    WidgetFeed.Episode.Following(episodeId: $0.episodeId, code: $0.code, name: $0.name)
+                }
             )
         }
         feed.write(WidgetFeed(entries: episodes, storedAt: .now))
@@ -994,8 +1229,12 @@ actor OfflineClient {
             case .logFilmWatched(_, let titleId, let watchedAt, let clientRef):
                 _ = try await client.logFilmWatched(
                     titleId: titleId, watchedAt: watchedAt, clientRef: clientRef)
-            case .unmarkEpisode(_, let episodeId):
-                try await client.unmarkEpisode(episodeId: episodeId)
+            case .unmarkEpisode(_, let episodeId, let undo):
+                try await client.unmarkEpisode(episodeId: episodeId, undo: undo == true)
+            case .reviewEpisode(_, let episodeId, let rating, let mood, let note):
+                _ = try await client.reviewEpisodeWatch(
+                    episodeId: episodeId,
+                    ReviewWatch(mood: mood.flatMap(ReviewWatch.Mood.init(rawValue:)), note: note, rating: rating))
             case .markWatchedUpTo(_, let episodeId, _):
                 _ = try await client.markWatchedUpTo(episodeId: episodeId)
             case .markSeasonWatched(_, let titleId, let seasonNumber):
@@ -1030,4 +1269,27 @@ actor OfflineClient {
             return error
         }
     }
+}
+
+/// Counts how often a status was chosen, by library entry.
+final class StatusChoices: @unchecked Sendable {
+
+    private let lock = NSLock()
+    private var counts: [Int64: Int] = [:]
+
+    func count(of itemId: Int64) -> Int {
+        lock.withLock { counts[itemId, default: 0] }
+    }
+
+    func add(_ itemId: Int64) {
+        lock.withLock { counts[itemId, default: 0] += 1 }
+    }
+}
+
+/// A list as a screen shows it.
+struct ListRead<Row: Sendable>: Sendable {
+    let rows: [Row]
+    /// The server could not be reached, so this is the list as last seen
+    /// (#439): good to show, and still to be asked for.
+    let isKeptCopy: Bool
 }

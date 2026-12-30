@@ -51,3 +51,10 @@ public struct SaveSocialProfile: Sendable, Codable, Hashable {
     }
 }
 
+
+extension SaveSocialProfile: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if visibility == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

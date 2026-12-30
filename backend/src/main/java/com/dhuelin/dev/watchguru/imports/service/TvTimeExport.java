@@ -27,6 +27,7 @@ import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 /**
  * Reads TV Time's own data export: the ZIP of CSV files an account could
@@ -92,6 +93,24 @@ final class TvTimeExport {
 
     static boolean holds(Map<String, String> archive) {
         return archive.keySet().stream().anyMatch(TvTimeExport::wants);
+    }
+
+    /**
+     * Whether all that makes an archive look like this export is a file
+     * called like a list of seen episodes that is none by its columns:
+     * nothing to put before another export in the same archive.
+     */
+    static boolean holdsByNameOnly(Map<String, String> archive) {
+        return archive.entrySet().stream()
+                .filter(file -> wants(file.getKey()))
+                .allMatch(file -> named(ExportZip.baseName(file.getKey())) == Kind.SEEN
+                        && !isListOfSeen(file.getValue()));
+    }
+
+    private static boolean isListOfSeen(String text) {
+        String first = text.lines().filter(line -> !line.isBlank()).limit(1).collect(Collectors.joining());
+        List<List<String>> start = CsvReader.parse(first, new ImportLimits());
+        return !start.isEmpty() && fits(names(start.getFirst()), Kind.SEEN);
     }
 
     /**
@@ -176,7 +195,7 @@ final class TvTimeExport {
         if (named != null && fits(header, named)) {
             return named;
         }
-        if (header.contains("tv_show_name") && header.contains("episode_number")) {
+        if (header.containsAll(Set.of("tv_show_name", "episode_season_number", "episode_number"))) {
             return Kind.SEEN;
         }
         boolean series = header.contains("series_name")
@@ -647,6 +666,7 @@ final class TvTimeExport {
             }
 
             // Counted over what is imported, not over the rows of the files.
+            counts.together(unique);
             int byName = 0;
             int undated = 0;
             String unreadable = null;

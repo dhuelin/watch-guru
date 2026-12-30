@@ -13,20 +13,19 @@ import dev.huelin.watchguru.data.CoilDataCleaner
 import dev.huelin.watchguru.data.GoogleSignIn
 import dev.huelin.watchguru.data.LocalDataCleaner
 import dev.huelin.watchguru.data.MyServices
+import dev.huelin.watchguru.data.RecentSearches
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.SessionEvents
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.offline.AndroidFileStore
+import dev.huelin.watchguru.data.offline.DataOwner
 import dev.huelin.watchguru.data.offline.FileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.SnapshotCache
-import dev.huelin.watchguru.widget.updateAllWidgets
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
+import dev.huelin.watchguru.data.review.ReviewPrompt
+import dev.huelin.watchguru.widget.widgetDependencies
 import kotlinx.serialization.json.Json
 import javax.inject.Singleton
 
@@ -49,7 +48,9 @@ object AuthModule {
         @ApplicationContext context: Context,
         offline: OfflineRepository,
         myServices: MyServices,
+        recentSearches: RecentSearches,
         social: SocialRepository,
+        owner: DataOwner,
     ): LocalDataCleaner = object : LocalDataCleaner {
         private val images = CoilDataCleaner(context)
 
@@ -61,7 +62,8 @@ object AuthModule {
         override suspend fun clear() {
             // First: it cannot fail, the others can.
             forgetSession()
-            // All three. The cached library is the previous user's watch
+            owner.forget()
+            // All of them. The cached library is the previous user's watch
             // history in all but name, the queue may still hold changes that
             // would otherwise be replayed against whoever signs in next --
             // attributing one person's viewing to another's account -- and
@@ -69,6 +71,7 @@ object AuthModule {
             // about the phone.
             offline.clearLocalData()
             myServices.clear()
+            recentSearches.clear()
             images.clear()
         }
     }
@@ -80,6 +83,10 @@ object AuthModule {
     @Provides
     @Singleton
     fun fileStore(@ApplicationContext context: Context): FileStore = AndroidFileStore(context)
+
+    @Provides
+    @Singleton
+    fun dataOwner(files: FileStore): DataOwner = DataOwner(files)
 
     @Provides
     @Singleton
@@ -99,15 +106,19 @@ object AuthModule {
         analytics: Analytics,
         profileEvents: ProfileEvents,
     ): OfflineRepository {
-        // Fire and forget, on a scope that outlives whichever screen made the
-        // write: the user may well be leaving the app at that moment, and a
-        // redraw cancelled by their own navigation is the widget going stale
-        // for no reason. Failures are swallowed -- the launcher may have no
-        // widget placed at all, and that is not an error.
-        val redrawWidgets = { widgetScope.launch { runCatching { updateAllWidgets(context) } } }
+        // Fire and forget: the widgets read again on a scope of their own,
+        // which outlives whichever screen made the write. The user may well be
+        // leaving the app at that moment, to look at the home screen.
+        // Looked up at each write rather than injected: the widgets read
+        // through the repository being built here.
+        val redrawWidgets = { context.widgetDependencies().widgets().refreshSoon() }
+        val reviewPrompt = ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME)
         return OfflineRepository(
             network, cache, queue,
-            onUsage = analytics::log,
+            onUsage = { event ->
+                analytics.log(event)
+                if (event.isViewing) reviewPrompt.record()
+            },
             onSynced = { outcome ->
                 // What waited has reached the server, or never will: either
                 // way Up Next, the Library and the widget no longer show what
@@ -122,13 +133,4 @@ object AuthModule {
             onWrite = { redrawWidgets() },
         )
     }
-
-    /**
-     * Where a widget redraw runs.
-     *
-     * Deliberately not a `@Provides`: nothing else should get hold of a scope
-     * with no lifecycle. It exists because updating a widget is suspending and
-     * the thing that triggers it -- a write completing -- is not.
-     */
-    private val widgetScope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 }

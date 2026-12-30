@@ -9,12 +9,13 @@ import Foundation
 
 public struct AvailabilityResponse: Sendable, Codable, Hashable {
 
-    public enum OfferType: String, Sendable, Codable, CaseIterable {
+    public enum OfferType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case flatrate = "FLATRATE"
         case rent = "RENT"
         case buy = "BUY"
         case ads = "ADS"
         case free = "FREE"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var fetchedAt: Date
     public var link: String?
@@ -54,3 +55,10 @@ public struct AvailabilityResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension AvailabilityResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if offerType == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

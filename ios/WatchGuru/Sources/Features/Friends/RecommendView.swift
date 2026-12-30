@@ -20,15 +20,13 @@ struct RecommendView: View {
     @Environment(Session.self) private var session
     @Environment(\.dismiss) private var dismiss
     @State private var followers: ViewState<[SocialUserResponse]> = .loading
-    @State private var nextPage = 0
-    @State private var exhausted = false
+    /// 50 is the server's page size for this list.
+    @State private var pages = PageCount(size: 50)
     @State private var selected: Set<String> = []
     @State private var note = ""
     @State private var isSending = false
     @State private var failure: String?
     @State private var query = ""
-    /// Bumped by every load, so a page that belongs to an older search is dropped.
-    @State private var generation = 0
 
     var body: some View {
         Form {
@@ -59,24 +57,24 @@ struct RecommendView: View {
                 case .loading:
                     ProgressView().frame(maxWidth: .infinity)
                 case .failed(let failure):
-                    Text(failure.socialMessage).foregroundStyle(.secondary)
+                    Text(failure.socialMessage).foregroundStyle(Color.textSecondary)
                     Button("Retry") { Task { await load() } }
                 case .empty:
                     if trimmedQuery.isEmpty {
                         Text("Nobody follows you yet. Once people follow you, you can recommend titles to them.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     } else {
                         Text("None of your followers match “\(trimmedQuery)”.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 case .content(let people), .refreshing(let people):
                     if selected.count >= Self.recipientsMax {
                         Text("You can choose up to \(Self.recipientsMax) people.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.textSecondary)
                     } else if !selected.isEmpty, !trimmedQuery.isEmpty {
                         // Chosen people stay chosen while the search hides them.
                         Text("\(selected.count) chosen")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.textSecondary)
                     }
                     ForEach(Array(people.enumerated()), id: \.element.handle) { index, user in
                         Button { toggle(user.handle) } label: {
@@ -92,11 +90,13 @@ struct RecommendView: View {
                         .buttonStyle(.plain)
                         .disabled(isSending || (!selected.contains(user.handle) && selected.count >= Self.recipientsMax))
                         .accessibilityAddTraits(selected.contains(user.handle) ? .isSelected : [])
-                        .onAppear {
-                            if index >= people.count - 5 { Task { await loadMore() } }
-                        }
+                        .asksForMore(pages.canAsk && index >= people.count - 5) { await loadMore() }
                     }
                 }
+            }
+            // Not beside a search that failed, which has its own Retry.
+            if followers.value != nil {
+                ListEndRow(end: pages.end) { await loadMore(retry: true) }
             }
         }
         .navigationTitle(Text("Recommend \(titleName)"))
@@ -119,7 +119,7 @@ struct RecommendView: View {
         .task(id: trimmedQuery) {
             // No next page until this search's first one is in: the list on
             // screen meanwhile belongs to the old search.
-            exhausted = true
+            _ = pages.beginReload()
             // A pause while typing, so each letter is not a request.
             if !trimmedQuery.isEmpty {
                 try? await Task.sleep(for: .milliseconds(300))
@@ -152,38 +152,27 @@ struct RecommendView: View {
 
     private func load() async {
         let searched = trimmedQuery
-        generation += 1
-        let mine = generation
-        exhausted = true
+        let mine = pages.beginReload()
         // The list stays while a search runs, rather than flashing a spinner per letter.
         if followers.value == nil { followers = .loading }
         do {
             let page = try await session.client.followers(
                 handle: ownHandle, page: 0, query: searched.isEmpty ? nil : searched)
             // A newer search has started: its answer is the one to show.
-            guard mine == generation, !Task.isCancelled else { return }
-            nextPage = 1
-            exhausted = page.count < 50
+            guard !Task.isCancelled, pages.endReload(mine, rows: page.count) else { return }
             followers = page.isEmpty ? .empty : .content(page)
         } catch {
-            guard mine == generation, !Task.isCancelled else { return }
+            guard !Task.isCancelled, pages.endReload(mine, rows: nil) else { return }
             followers = .failed(error)
         }
     }
 
-    private func loadMore() async {
-        guard let shown = followers.value, !exhausted else { return }
+    private func loadMore(retry: Bool = false) async {
+        guard let shown = followers.value, let mine = pages.beginPage(retry: retry) else { return }
         let searched = trimmedQuery
-        let mine = generation
-        exhausted = true
-        guard let page = try? await session.client.followers(
-            handle: ownHandle, page: nextPage, query: searched.isEmpty ? nil : searched) else {
-            exhausted = false
-            return
-        }
-        guard mine == generation else { return }
-        nextPage += 1
-        exhausted = page.count < 50
+        let page = try? await session.client.followers(
+            handle: ownHandle, page: pages.next, query: searched.isEmpty ? nil : searched)
+        guard pages.endPage(mine, rows: page?.count), let page else { return }
         followers = .content(shown + page.filter { new in !shown.contains { $0.handle == new.handle } })
     }
 

@@ -20,6 +20,8 @@ final class StubServer: @unchecked Sendable {
         let method: String
         let path: String
         let body: Data
+        /// The question after the path, as it was sent.
+        var query: String?
 
         /// Method and path, as a request line reads.
         var line: String { "\(method) \(path)" }
@@ -37,6 +39,7 @@ final class StubServer: @unchecked Sendable {
         var body = Data()
         /// Set for an answer that never comes: the connection fails this way.
         var failure: URLError.Code?
+        var headers: [String: String] = [:]
 
         /// Done, with nothing to say about it.
         static let done = Answer()
@@ -45,6 +48,11 @@ final class StubServer: @unchecked Sendable {
 
         static func status(_ status: Int) -> Answer {
             Answer(status: status)
+        }
+
+        /// Too busy just now; to be asked again after so many seconds.
+        static func busy(for seconds: Int) -> Answer {
+            Answer(status: 429, headers: ["Retry-After": "\(seconds)"])
         }
 
         /// A body as the server would write it, so the client can read it.
@@ -86,7 +94,8 @@ final class StubServer: @unchecked Sendable {
     /// What a working server answers to the requests these tests make.
     static func usual(_ request: Request) -> Answer {
         switch request.line {
-        case Path.mark:
+        case Path.mark,
+             _ where request.line.hasSuffix("/review"):
             .json(WatchEventResponse(
                 id: 1, primaryTitle: "Series", rewatch: false, titleId: 9,
                 watchedAt: Date(timeIntervalSince1970: 1_800_000_000)))
@@ -131,6 +140,10 @@ final class StubServer: @unchecked Sendable {
         if change { lock.withLock { inFlight -= 1 } }
         return answer
     }
+
+    /// The URL session that reaches the stub servers, for what does not go
+    /// through the generated client.
+    static var session: URLSession { StubProtocol.session }
 
     // MARK: - Finding the server a request is for
 
@@ -275,7 +288,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
             return
         }
         let asked = StubServer.Request(
-            method: request.httpMethod ?? "GET", path: url.path, body: Self.body(of: request))
+            method: request.httpMethod ?? "GET", path: url.path, body: Self.body(of: request), query: url.query)
         // Not `[self]`, nor a plain copy of it: URLProtocol is not Sendable,
         // and the compiler will not send this one to the task whatever the
         // class says. In a Sendable box it goes. URLSession lets a protocol
@@ -292,7 +305,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
             }
             guard let response = HTTPURLResponse(
                 url: url, statusCode: answer.status, httpVersion: "HTTP/1.1",
-                headerFields: ["Content-Type": "application/json"]
+                headerFields: answer.headers.merging(["Content-Type": "application/json"]) { $1 }
             ) else { return }
             me.client?.urlProtocol(me, didReceive: response, cacheStoragePolicy: .notAllowed)
             if !answer.body.isEmpty { me.client?.urlProtocol(me, didLoad: answer.body) }

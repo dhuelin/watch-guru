@@ -11,6 +11,7 @@ struct StatsView: View {
 
     @Environment(Session.self) private var session
     @State private var model: StatsModel?
+    @State private var bringingHistory = false
 
     var body: some View {
         Group {
@@ -23,11 +24,14 @@ struct StatsView: View {
                 case .content(let stats), .refreshing(let stats):
                     content(stats: stats, model: model)
                 case .empty:
-                    ContentUnavailableView(
-                        "Nothing watched yet",
-                        systemImage: "chart.bar",
-                        description: Text("Mark something watched and this fills in.")
-                    )
+                    ContentUnavailableView {
+                        Label("Nothing watched yet", systemImage: "chart.bar")
+                    } description: {
+                        Text("Mark something watched and this fills in.")
+                    } actions: {
+                        FindSomethingButton()
+                        BringHistoryButton { bringingHistory = true }
+                    }
                 }
             } else {
                 StatsSkeleton()
@@ -41,6 +45,13 @@ struct StatsView: View {
                 model = created
                 await created.load()
             }
+        }
+        .sheet(isPresented: $bringingHistory) { BringHistoryView() }
+        // An import or a sync has ended, maybe after its sheet was closed:
+        // the screen may no longer be empty.
+        .onChange(of: session.watchRevision) {
+            guard let model, case .empty = model.state else { return }
+            Task { await model.load() }
         }
         .screenView(.stats)
     }
@@ -65,7 +76,8 @@ struct StatsView: View {
                     // error, and must not look like a screen full of zeroes.
                     Text("Nothing watched in this period.")
                         .font(.body)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
+                    FindSomethingButton()
                     StreakTiles(stats: stats)
                     if let byDay = stats.byDay {
                         ActivityGrid(byDay: byDay)
@@ -132,7 +144,7 @@ private struct HeroCard: View {
             // verbatim, and a translator cannot reorder half a sentence.
             Text("\(stats.distinctTitles) titles · \(stats.totalMovieViewings) films · \(stats.totalEpisodeViewings) episodes")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
 
             // From two hours up: the message has no singular form, and "0
             // hours" is nothing to share.
@@ -201,7 +213,7 @@ private struct StatsShareCard: View {
                 }
                 Text("\(stats.distinctTitles) titles · \(stats.totalMovieViewings) films · \(stats.totalEpisodeViewings) episodes")
                     .font(.system(size: 16))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
 
                 // From two days up, so the sentence never needs a singular.
                 if stats.longestStreakDays >= 2 {
@@ -220,7 +232,7 @@ private struct StatsShareCard: View {
                         Text("Top genres")
                             .font(.system(size: 14, weight: .semibold))
                             .textCase(.uppercase)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                         ForEach(Array(genres.enumerated()), id: \.offset) { index, genre in
                             HStack(spacing: 12) {
                                 Text(verbatim: "\(index + 1)")
@@ -253,7 +265,7 @@ private struct StreakTiles: View {
             // arbitrary, and an arbitrary streak is worse than none.
             Text("A streak counts consecutive days with at least one viewing. Yesterday still counts, so it does not break before the day is out.")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 }
@@ -275,7 +287,7 @@ private struct ActivityGrid: View {
                 Spacer()
                 Text("Last 26 weeks")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
 
             HStack(spacing: 3) {
@@ -305,7 +317,7 @@ private struct ActivityGrid: View {
                 Text("More")
             }
             .font(.caption2)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.textSecondary)
             .accessibilityHidden(true)
         }
     }
@@ -359,7 +371,7 @@ private struct StatTile: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(value).font(.title2.weight(.semibold))
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding()
@@ -384,7 +396,7 @@ private struct MonthlyChart: View {
             if let busiest = MonthlyBreakdown.busiest(months) {
                 Text("Busiest month: \(MonthlyBreakdown.label(busiest)) · \(busiest.minutes / 60) h")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
 
             Chart(months, id: \.self) { bucket in
@@ -399,7 +411,7 @@ private struct MonthlyChart: View {
                 // Hairline grid one shade off the surface; a heavy rule would
                 // outshout the data it is there to support.
                 AxisMarks { _ in
-                    AxisGridLine().foregroundStyle(.quaternary)
+                    AxisGridLine().foregroundStyle(.quaternary) // a11y: glyph
                     AxisValueLabel()
                 }
             }
@@ -429,11 +441,11 @@ private struct Breakdown: View {
                 ForEach(buckets, id: \.label) { bucket in
                     VStack(alignment: .leading, spacing: 4) {
                         HStack {
-                            Text(bucket.label).font(.subheadline).lineLimit(1)
+                            Text(bucket.label).font(.subheadline).roomyLineLimit()
                             Spacer()
                             Text("\(bucket.minutes / 60) h")
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                         }
                         ProgressView(value: Double(bucket.minutes), total: Double(peak))
                             .tint(Color.accentColor)

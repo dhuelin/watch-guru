@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -156,45 +161,105 @@ data class QuizSummaryResponse (
     /**
      * How hard the author says it is.
      *
-     * Values: EASY,MEDIUM,HARD
+     * Values: EASY,MEDIUM,HARD,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = DifficultySerializer::class)
     enum class Difficulty(val value: kotlin.String) {
         @SerialName(value = "EASY") EASY("EASY"),
         @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
-        @SerialName(value = "HARD") HARD("HARD");
+        @SerialName(value = "HARD") HARD("HARD"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object DifficultySerializer : KSerializer<Difficulty> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Difficulty {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Difficulty.entries.firstOrNull { it.value == value }
+                ?: Difficulty.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Difficulty) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
     /**
      * 
      *
-     * Values: MOVIE,TV_SERIES
+     * Values: MOVIE,TV_SERIES,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = TitleTypeSerializer::class)
     enum class TitleType(val value: kotlin.String) {
         @SerialName(value = "MOVIE") MOVIE("MOVIE"),
-        @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES");
+        @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object TitleTypeSerializer : KSerializer<TitleType> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): TitleType {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return TitleType.entries.firstOrNull { it.value == value }
+                ?: TitleType.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: TitleType) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
     /**
      * What most players said, once three have.
      *
-     * Values: EASY,MEDIUM,HARD
+     * Values: EASY,MEDIUM,HARD,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = PlayerDifficultySerializer::class)
     enum class PlayerDifficulty(val value: kotlin.String) {
         @SerialName(value = "EASY") EASY("EASY"),
         @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
-        @SerialName(value = "HARD") HARD("HARD");
+        @SerialName(value = "HARD") HARD("HARD"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object PlayerDifficultySerializer : KSerializer<PlayerDifficulty> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): PlayerDifficulty {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return PlayerDifficulty.entries.firstOrNull { it.value == value }
+                ?: PlayerDifficulty.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: PlayerDifficulty) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
     /**
      * 
      *
-     * Values: EASY,MEDIUM,HARD
+     * Values: EASY,MEDIUM,HARD,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = YourDifficultySerializer::class)
     enum class YourDifficulty(val value: kotlin.String) {
         @SerialName(value = "EASY") EASY("EASY"),
         @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
-        @SerialName(value = "HARD") HARD("HARD");
+        @SerialName(value = "HARD") HARD("HARD"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object YourDifficultySerializer : KSerializer<YourDifficulty> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): YourDifficulty {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return YourDifficulty.entries.firstOrNull { it.value == value }
+                ?: YourDifficulty.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: YourDifficulty) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

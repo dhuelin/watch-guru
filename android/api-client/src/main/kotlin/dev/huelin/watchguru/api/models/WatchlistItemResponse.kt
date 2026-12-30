@@ -29,6 +29,11 @@ import dev.huelin.watchguru.api.models.TitleResponse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -87,15 +92,30 @@ data class WatchlistItemResponse (
     /**
      * 
      *
-     * Values: WATCHLIST,WATCHING,COMPLETED,ON_HOLD,DROPPED
+     * Values: WATCHLIST,WATCHING,COMPLETED,ON_HOLD,DROPPED,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = StatusSerializer::class)
     enum class Status(val value: kotlin.String) {
         @SerialName(value = "WATCHLIST") WATCHLIST("WATCHLIST"),
         @SerialName(value = "WATCHING") WATCHING("WATCHING"),
         @SerialName(value = "COMPLETED") COMPLETED("COMPLETED"),
         @SerialName(value = "ON_HOLD") ON_HOLD("ON_HOLD"),
-        @SerialName(value = "DROPPED") DROPPED("DROPPED");
+        @SerialName(value = "DROPPED") DROPPED("DROPPED"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object StatusSerializer : KSerializer<Status> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Status {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Status.entries.firstOrNull { it.value == value }
+                ?: Status.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Status) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

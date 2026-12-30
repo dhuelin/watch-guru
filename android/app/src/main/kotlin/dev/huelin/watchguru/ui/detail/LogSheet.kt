@@ -1,6 +1,8 @@
 package dev.huelin.watchguru.ui.detail
 
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
+import dev.huelin.watchguru.ui.components.reviewPrompt
+import dev.huelin.watchguru.ui.components.showRatingDialog
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
@@ -25,7 +27,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.StarHalf
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Share
@@ -41,17 +44,17 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,9 +71,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -82,13 +87,9 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import com.google.android.play.core.review.ReviewManagerFactory
-import dev.huelin.watchguru.BuildConfig
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.data.EpisodePlace
-import dev.huelin.watchguru.data.review.ReviewPrompt
-import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.share.ShareCard
 import dev.huelin.watchguru.ui.share.rememberShareCardSharer
 import java.time.format.DateTimeFormatter
@@ -98,8 +99,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
- * The sheet after "Mark ... watched": what was logged, the streak it kept
- * going, a rating, and the next episode one tap away.
+ * The sheet after "Mark ... watched": the season or series it completed
+ * ([MilestoneCard]), what was logged, the streak it kept going, a rating, and the next episode one tap away.
  *
  * The moment after finishing an episode is when people have an opinion and the
  * next one queued, so both are offered here rather than further down the title
@@ -133,28 +134,12 @@ fun LogSheet(
     val context = LocalContext.current
     // Done slides the sheet away as a swipe would, then clears it, and at a
     // happy moment asks for a Play rating once it has gone (#255).
-    // Every logged viewing counts towards "used it for a while", also the
-    // ones closed with Next in the middle of a binge. Saved, so turning the
-    // phone doesn't count the same viewing twice.
-    var recordedEpisode by rememberSaveable { mutableStateOf<Long?>(null) }
-    LaunchedEffect(logged.episodeId) {
-        if (recordedEpisode != logged.episodeId) {
-            recordedEpisode = logged.episodeId
-            ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME).record()
-        }
-    }
     val close: () -> Unit = {
-        val ask = ReviewPrompt.forApp(context, BuildConfig.VERSION_NAME)
+        val ask = reviewPrompt(context)
             .shouldAsk(rating = logged.review.rating, streak = logged.streak?.current)
         scope.launch { sheetState.hide() }.invokeOnCompletion {
             onDismiss()
-            if (ask) {
-                val activity = context.findActivity()
-                val manager = ReviewManagerFactory.create(activity)
-                manager.requestReviewFlow().addOnSuccessListener { info ->
-                    manager.launchReviewFlow(activity, info)
-                }
-            }
+            if (ask) showRatingDialog(context)
         }
     }
 
@@ -170,6 +155,7 @@ fun LogSheet(
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
+            logged.milestone?.let { MilestoneCard(it, logged.titleName, posterUrl) }
             Header(logged, posterUrl)
             logged.streak?.takeIf { it.current >= 2 }?.let { StreakLine(it) }
             // A viewing still waiting for a network has nothing on the server
@@ -250,6 +236,69 @@ private fun Actions(
     }
 }
 
+/**
+ * "You've watched all of season 2", with what comes next and a card of its own
+ * to share (#482). Being caught up on a series that goes on is said the same
+ * way, without the card: that happens every week.
+ */
+@Composable
+private fun MilestoneCard(milestone: Milestone, titleName: String, posterUrl: String?) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(modifier = Modifier.padding(16.dp)) {
+            Icon(
+                if (milestone.kind == Milestone.Kind.CaughtUp) Icons.Filled.CheckCircle else Icons.Filled.EmojiEvents,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp),
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(start = 12.dp),
+            ) {
+                Text(
+                    text = when (val kind = milestone.kind) {
+                        is Milestone.Kind.Season -> stringResource(R.string.log_season_watched, kind.number)
+                        Milestone.Kind.Series -> stringResource(R.string.log_series_watched)
+                        Milestone.Kind.CaughtUp -> stringResource(R.string.episode_all_caught_up)
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+                milestone.next?.let { NextAiringLine(it) }
+                ShareMilestoneButton(milestone.kind, titleName, posterUrl)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareMilestoneButton(kind: Milestone.Kind, titleName: String, posterUrl: String?) {
+    val season = when (kind) {
+        is Milestone.Kind.Season -> stringResource(R.string.season_number, kind.number)
+        Milestone.Kind.Series -> null
+        Milestone.Kind.CaughtUp -> return
+    }
+    val sharer = rememberShareCardSharer()
+    // No rating or mood: those are of the episode.
+    val card = ShareCard.Log(
+        watched = season?.let { stringResource(R.string.log_watched_code, it) } ?: stringResource(R.string.log_watched),
+        headline = titleName,
+        subtitle = null,
+        rating = null,
+        mood = null,
+        poster = ShareCard.Poster(titleName, posterUrl),
+    )
+    val message = stringResource(R.string.share_card_log_message, season?.let { "$titleName · $it" } ?: titleName)
+    TextButton(onClick = { sharer.share(card, message) }, enabled = !sharer.busy) {
+        Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(R.string.stats_share), modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
 @Composable
 private fun Header(logged: TitleDetailViewModel.LoggedEpisode, posterUrl: String?) {
     Row(verticalAlignment = Alignment.Top) {
@@ -270,7 +319,7 @@ private fun ShareLogButton(logged: TitleDetailViewModel.LoggedEpisode, posterUrl
     val card = ShareCard.Log(
         watched = logged.code?.let { stringResource(R.string.log_watched_code, EpisodePlace.short(it, LocalResources.current)) }
             ?: stringResource(R.string.log_watched),
-        // The episode's name as the headline; a film's own title.
+        // The episode's name as the headline; else the title's own.
         headline = logged.name ?: logged.titleName,
         subtitle = logged.titleName.takeIf { logged.name != null },
         rating = logged.review.rating,
@@ -323,7 +372,7 @@ private fun HeaderText(logged: TitleDetailViewModel.LoggedEpisode, modifier: Mod
         if (logged.queued) {
             Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
                 Icon(
-                    Icons.Filled.CloudOff,
+                    Icons.Filled.CloudUpload,
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(16.dp),
@@ -387,7 +436,12 @@ private fun StreakLine(streak: TitleDetailViewModel.LoggedEpisode.Streak) {
  * tapping the current value again takes the rating back.
  */
 @Composable
-private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
+internal fun RatingBlock(
+    rating: Int?,
+    busy: Boolean,
+    title: String = stringResource(R.string.log_rate_episode),
+    onRating: (Int?) -> Unit,
+) {
     val label = stringResource(R.string.cd_your_rating)
     val spoken = rating?.let { stringResource(R.string.log_rating_spoken, it) }
         ?: stringResource(R.string.library_not_rated)
@@ -398,12 +452,14 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
     val shown = dragging ?: rating
     val latestBusy by rememberUpdatedState(busy)
     val latestRating by rememberUpdatedState(rating)
+    val latestOnRating by rememberUpdatedState(onRating)
+    val removeLabel = stringResource(R.string.cd_remove_rating)
 
     fun commit(picked: Int?, toggles: Boolean): Boolean {
         if (latestBusy) return false
         val next = if (toggles && picked == latestRating) null else picked
         if (next == latestRating) return false
-        onRating(next)
+        latestOnRating(next)
         return true
     }
 
@@ -427,7 +483,7 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = stringResource(R.string.log_rate_episode),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
             )
             Spacer(Modifier.weight(1f))
@@ -442,7 +498,11 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
             modifier = Modifier
                 .onSizeChanged { width = it.width.coerceAtLeast(1) }
                 .pointerInput(Unit) {
-                    detectTapGestures { offset -> commit(valueAt(offset.x), toggles = true) }
+                    detectTapGestures { offset ->
+                        if (commit(valueAt(offset.x), toggles = true)) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    }
                 }
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
@@ -462,6 +522,11 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
                     setProgress { target ->
                         val rounded = target.roundToInt().coerceIn(0, 10)
                         commit(rounded.takeIf { it > 0 }, toggles = false)
+                    }
+                    if (rating != null) {
+                        customActions = listOf(
+                            CustomAccessibilityAction(removeLabel) { commit(null, toggles = false) },
+                        )
                     }
                 },
         ) {
@@ -490,7 +555,7 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
 }
 
 /** The moods on offer, each with an emoji and its label. */
-private val MOODS = listOf(
+internal val MOODS = listOf(
     ReviewWatch.Mood.HOOKED to ("🍿" to R.string.mood_hooked),
     ReviewWatch.Mood.MIND_BLOWN to ("🤯" to R.string.mood_mind_blown),
     ReviewWatch.Mood.LAUGHED to ("😂" to R.string.mood_laughed),
@@ -502,7 +567,7 @@ private val MOODS = listOf(
 /** One mood for the episode, as chips that wrap; the chosen one again takes it back. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MoodChips(mood: ReviewWatch.Mood?, onMood: (ReviewWatch.Mood?) -> Unit) {
+internal fun MoodChips(mood: ReviewWatch.Mood?, onMood: (ReviewWatch.Mood?) -> Unit) {
     val haptics = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -529,7 +594,7 @@ private fun MoodChips(mood: ReviewWatch.Mood?, onMood: (ReviewWatch.Mood?) -> Un
 
 /** A short private note, saved when the field is left or the sheet closes. */
 @Composable
-private fun NoteField(note: String, onNote: (String) -> Unit, onLeave: () -> Unit) {
+internal fun NoteField(note: String, onNote: (String) -> Unit, onLeave: () -> Unit) {
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {

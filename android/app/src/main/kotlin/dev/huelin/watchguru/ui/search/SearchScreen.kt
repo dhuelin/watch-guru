@@ -3,16 +3,20 @@ package dev.huelin.watchguru.ui.search
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -23,12 +27,16 @@ import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Add
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.SearchOff
 import androidx.compose.material3.CircularProgressIndicator
@@ -44,9 +52,11 @@ import androidx.compose.material3.SearchBarDefaults
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -61,6 +71,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -78,6 +89,7 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SelectionMark
@@ -86,8 +98,11 @@ import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.WatchedDialog
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
+import dev.huelin.watchguru.ui.components.posterCellWidth
+import dev.huelin.watchguru.ui.components.scoreText
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.style
 
@@ -99,9 +114,11 @@ fun SearchScreen(
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
+    val answered by viewModel.answered.collectAsStateWithLifecycle()
     val trending by viewModel.trending.collectAsStateWithLifecycle()
     val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
-    val animeOnly by viewModel.animeOnly.collectAsStateWithLifecycle()
+    val scope by viewModel.scope.collectAsStateWithLifecycle()
+    val recents by viewModel.recents.collectAsStateWithLifecycle()
     val anime by viewModel.anime.collectAsStateWithLifecycle()
     val added by viewModel.added.collectAsStateWithLifecycle()
     val adding by viewModel.adding.collectAsStateWithLifecycle()
@@ -137,8 +154,20 @@ fun SearchScreen(
         if (selection != null) hideKeyboard()
     }
 
+    // In the box, with nothing typed yet: the last searches in place of the shelf.
+    val offersRecents = searchFocused && query.isEmpty() && recents.isNotEmpty() && selection == null
+    BackHandler(enabled = offersRecents) { hideKeyboard() }
     // Back leaves selection before it leaves the screen.
     BackHandler(enabled = selection != null) { viewModel.clearSelection() }
+
+    val question by viewModel.question.collectAsStateWithLifecycle()
+    question?.let {
+        WatchedDialog(
+            question = it,
+            onConfirm = { viewModel.applyToSelection(QuickStatus.WATCHED) },
+            onDismiss = viewModel::dismissQuestion,
+        )
+    }
 
     // A tap opens, or ticks while selecting; a long press starts selecting.
     fun tapOn(hit: SearchHit) {
@@ -164,15 +193,14 @@ fun SearchScreen(
 
     // One list, two sources. Which one is showing is decided by the box rather
     // than by whichever finished loading last.
-    // With the Anime filter (#263), results keep only anime and the empty
-    // box shows popular anime instead of the week's chart.
+    // Both narrowed to the scope (#461), so a chip tapped before typing does
+    // something visible. Anime (#263) has a shelf of its own.
     val state = when {
-        isSearching && animeOnly -> results.onlyAnime()
-        isSearching -> results
-        animeOnly -> anime
-        else -> trending
+        isSearching -> results.narrowedTo(scope)
+        scope == SearchScope.ANIME -> anime
+        else -> trending.narrowedTo(scope)
     }
-    val shelfTitle = stringResource(if (animeOnly) R.string.search_popular_anime else R.string.trending_this_week)
+    val shelfTitle = stringResource(if (scope == SearchScope.ANIME) R.string.search_popular_anime else R.string.trending_this_week)
 
     // Until a layout is chosen, trending is a shelf of posters -- nobody is
     // scanning it for a name they typed, so the artwork leads -- and results
@@ -187,12 +215,12 @@ fun SearchScreen(
                 SelectionTopBar(
                     count = ticked.size,
                     onClose = viewModel::clearSelection,
-                    onSet = viewModel::applyToSelection,
+                    onSet = viewModel::chose,
                 )
             }
         },
     ) { padding ->
-        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+        Column(modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -210,7 +238,10 @@ fun SearchScreen(
                             SearchBarDefaults.InputField(
                                 query = query,
                                 onQueryChange = viewModel::onQueryChanged,
-                                onSearch = { hideKeyboard() },
+                                onSearch = {
+                                    viewModel.rememberSearch()
+                                    hideKeyboard()
+                                },
                                 expanded = false,
                                 onExpandedChange = {},
                                 modifier = Modifier.onFocusChanged { searchFocused = it.isFocused },
@@ -245,18 +276,49 @@ fun SearchScreen(
                     modifier = Modifier.padding(start = 4.dp),
                 )
             }
-            Row(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
-                FilterChip(
-                    selected = animeOnly,
-                    onClick = { viewModel.setAnimeOnly(!animeOnly) },
-                    label = { Text(stringResource(R.string.filter_anime)) },
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                SearchScope.entries.forEach { option ->
+                    FilterChip(
+                        selected = scope == option,
+                        onClick = {
+                            viewModel.setScope(option)
+                            // The shelf it narrows is under the last searches.
+                            if (offersRecents) hideKeyboard()
+                        },
+                        label = { Text(stringResource(option.label)) },
+                    )
+                }
+            }
+
+            if (offersRecents) {
+                RecentList(
+                    recents = recents,
+                    onPick = { recent ->
+                        viewModel.pickRecent(recent)
+                        hideKeyboard()
+                    },
+                    onClear = viewModel::clearRecents,
                 )
+                return@Column
             }
 
             val content = state.contentOrNull()
+            // Another scope or answer starts at its first title. By the answer,
+            // not the text in the box: until it is there the old results are
+            // shown, and a list stays with the title it has on top.
+            val shelf = if (isSearching) answered else ""
+            val gridState = key(scope, shelf) { rememberLazyGridState() }
+            val listState = key(scope, shelf) { rememberLazyListState() }
             when {
                 content != null && layout == CollectionLayout.GRID -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 96.dp),
+                    columns = GridCells.Adaptive(minSize = posterCellWidth()),
+                    state = gridState,
                     modifier = Modifier.fillMaxSize().nestedScroll(hideKeyboardOnScroll),
                     contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -270,7 +332,7 @@ fun SearchScreen(
                             ShelfTitle(text = shelfTitle)
                         }
                     }
-                    gridItems(content, key = { it.providerId }) { hit ->
+                    gridItems(content, key = ::hitKey) { hit ->
                         TrendingPosterCell(
                             hit = hit,
                             addedAs = added[hit.providerId] ?: hit.library?.let(::libraryStatus),
@@ -288,6 +350,7 @@ fun SearchScreen(
                     // A readable width on a tablet, centred.
                     modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp)
                         .nestedScroll(hideKeyboardOnScroll),
+                    state = listState,
                     contentPadding = RowCardList.contentPadding,
                     verticalArrangement = RowCardList.spacing,
                 ) {
@@ -296,7 +359,7 @@ fun SearchScreen(
                             ShelfTitle(text = shelfTitle)
                         }
                     }
-                    items(content, key = { it.providerId }) { hit ->
+                    items(content, key = ::hitKey) { hit ->
                         SearchResultRow(
                             hit = hit,
                             // The server's entry covers anything added before
@@ -325,7 +388,13 @@ fun SearchScreen(
                 // something" prompt was what the shelf replaced.
                 isSearching -> FullScreenMessage(
                     icon = Icons.Outlined.SearchOff,
-                    message = stringResource(if (animeOnly) R.string.empty_search_anime else R.string.empty_search, query),
+                    message = stringResource(
+                        if (scope == SearchScope.ANIME) R.string.empty_search_anime else R.string.empty_search,
+                        query,
+                    ),
+                    // The other kinds may have it.
+                    actionLabel = stringResource(R.string.action_show_all).takeIf { scope != SearchScope.ALL },
+                    onAction = { viewModel.setScope(SearchScope.ALL) },
                     verticalArrangement = Arrangement.Top,
                 )
 
@@ -334,6 +403,50 @@ fun SearchScreen(
                     message = stringResource(R.string.search_prompt),
                     verticalArrangement = Arrangement.Top,
                 )
+            }
+        }
+    }
+}
+
+/** TMDB counts films and series apart, so a film and a series can share a number. */
+private fun hitKey(hit: SearchHit): String = "${hit.titleType}-${hit.providerId}"
+
+/** The last searches (#461), newest first, and a way to be rid of them. */
+@Composable
+private fun RecentList(recents: List<String>, onPick: (String) -> Unit, onClear: () -> Unit) {
+    LazyColumn(
+        // The keyboard is up while this shows; the list ends above it.
+        modifier = Modifier.imePadding().fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
+        contentPadding = PaddingValues(vertical = 8.dp),
+    ) {
+        item(key = "header") {
+            ShelfTitle(
+                text = stringResource(R.string.search_recent),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            )
+        }
+        // The prefix keeps a search for "clear" apart from the button's key.
+        items(recents, key = { "recent-$it" }) { recent ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button) { onPick(recent) }
+                    .heightIn(min = 48.dp)
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Icon(
+                    Icons.Outlined.History,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(recent, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        item(key = "clear") {
+            TextButton(onClick = onClear, modifier = Modifier.padding(horizontal = 4.dp)) {
+                Text(stringResource(R.string.search_recent_clear))
             }
         }
     }
@@ -400,16 +513,19 @@ private fun SearchResultRow(
                 val type = stringResource(
                     when (hit.titleType) {
                         SearchHit.TitleType.MOVIE -> R.string.title_type_film
-                        SearchHit.TitleType.TV_SERIES -> R.string.title_type_series
+                        // Hits of a kind this build does not know are left out before they get here.
+                        SearchHit.TitleType.TV_SERIES, SearchHit.TitleType.unknown_default_open_api -> R.string.title_type_series
                     },
                 )
+                // Named as TMDB's, as on iOS: a bare number could be anyone's opinion.
+                val score = hit.providerRating?.let { stringResource(R.string.detail_rating_tmdb, scoreText(it)) }
                 Text(
                     text = buildString {
                         append(type)
                         hit.releaseDate?.let { append(" · ${it.year}") }
                         // A null rating is omitted rather than shown as 0.0: most
                         // titles genuinely have no rating yet.
-                        hit.providerRating?.let { append(" · ${it.stripTrailingZeros().toPlainString()}") }
+                        score?.let { append(" · $it") }
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -575,7 +691,7 @@ private fun AddControl(
             else -> FilledTonalIconButton(onClick = onAdd) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.cd_add_title_to_library, title),
+                    contentDescription = stringResource(R.string.cd_add_title_to_watchlist, title),
                 )
             }
         }
@@ -585,15 +701,3 @@ private fun AddControl(
 /** A library entry's status as the badge draws it; null for one this build does not know. */
 private fun libraryStatus(entry: LibraryEntry): WatchlistItemResponse.Status? =
     WatchlistItemResponse.Status.entries.firstOrNull { it.value == entry.status.value }
-
-/**
- * Only the anime among the results (#263). The server already sends only
- * anime for an anime search; this covers the results of the search before
- * the filter was turned on, while it is asked again.
- */
-private fun UiState<List<SearchHit>>.onlyAnime(): UiState<List<SearchHit>> = when (this) {
-    is UiState.Content -> value.filter { it.anime == true }.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
-    // Still loading: no flash of an empty list.
-    is UiState.Refreshing -> stale.filter { it.anime == true }.let { if (it.isEmpty()) UiState.Loading else UiState.Refreshing(it) }
-    else -> this
-}

@@ -12,6 +12,7 @@ import dev.huelin.watchguru.api.models.CreateList
 import dev.huelin.watchguru.api.models.ListDetailResponse
 import dev.huelin.watchguru.api.models.ListItemResponse
 import dev.huelin.watchguru.api.models.ListSummaryResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.ReorderList
 import dev.huelin.watchguru.api.models.SharedListResponse
 import dev.huelin.watchguru.api.models.UpdateList
@@ -24,6 +25,7 @@ interface ListsControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param listId 
      * @param addListItem 
@@ -38,6 +40,7 @@ interface ListsControllerApi {
      * 
      * Responses:
      *  - 201: Created
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param createList 
      * @return [ListDetailResponse]
@@ -51,6 +54,7 @@ interface ListsControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param listId 
      * @return [Unit]
@@ -64,6 +68,7 @@ interface ListsControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param listId 
      * @return [ListDetailResponse]
@@ -77,6 +82,7 @@ interface ListsControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param titleId  (optional)
      * @return [kotlin.collections.List<ListSummaryResponse>]
@@ -90,6 +96,7 @@ interface ListsControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param token 
      * @return [SharedListResponse]
@@ -103,6 +110,7 @@ interface ListsControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param listId 
      * @param titleId 
@@ -117,6 +125,7 @@ interface ListsControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param listId 
      * @param reorderList 
@@ -131,6 +140,7 @@ interface ListsControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param listId 
      * @param updateList 
@@ -145,6 +155,7 @@ interface ListsControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param listId 
      * @param titleId 

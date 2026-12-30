@@ -29,11 +29,13 @@ enum WidgetSharing {
     /// is correct for a test and useless for a widget; the widget treats an
     /// empty feed as "nothing to show" rather than as an error, so the failure
     /// mode is a quiet widget rather than a crashing one.
-    static var offlineDirectory: URL {
-        let base = FileManager.default
+    static var offlineDirectory: URL { sharedDirectory.appending(path: "offline") }
+
+    /// What both processes can read, with the fallback described above.
+    static var sharedDirectory: URL {
+        FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: appGroup)
             ?? URL.cachesDirectory
-        return base.appending(path: "offline")
     }
 
     /// The API, for both the app and the widget's one request.
@@ -84,6 +86,35 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         /// before #281 still reads.
         var poster: String? = nil
         var still: String? = nil
+        /// What comes after this episode once it has been watched, a few at
+        /// most, as the server said it (#440). Optional so an older feed still
+        /// reads, and an older server.
+        var following: [Following]? = nil
+
+        /// An episode further along in the same series.
+        struct Following: Codable, Equatable, Sendable {
+            let episodeId: Int64
+            let code: String
+            let name: String?
+        }
+
+        /// The row once its episode has been watched, or nil when nothing is
+        /// known to follow. Without a still: that was of this episode, and the
+        /// poster stands in for it.
+        var watched: Episode? {
+            guard let next = following?.first else { return nil }
+            return Episode(
+                titleId: titleId,
+                episodeId: next.episodeId,
+                title: title,
+                episodeCode: next.code,
+                episodeName: next.name,
+                watchedEpisodes: min(watchedEpisodes + 1, airedEpisodes),
+                airedEpisodes: airedEpisodes,
+                poster: poster,
+                following: following.map { Array($0.dropFirst()) }
+            )
+        }
 
         /// Watched share of the aired episodes, 0 to 1.
         var progress: Double {
@@ -156,13 +187,15 @@ struct WidgetFeedStore: Sendable {
 
 extension WidgetFeedStore {
 
-    /// Drops one episode from the feed, leaving the rest.
+    /// Moves one series past an episode, leaving the rest.
     ///
     /// Both the app and the widget need this and for the same reason: a mark has
     /// been accepted, and the home screen must stop offering that episode before
     /// anything refetches Up Next. Neither side works out what the *next*
-    /// episode of that series is — only the server knows — so the row goes and
-    /// the following one moves up.
+    /// episode of that series is: the server said so with the list, a few
+    /// episodes ahead (#440). Past those the row goes and the one below moves
+    /// up, until the app has a new list. An episode marked further along, on
+    /// the title screen say, is left out of what the row goes on to.
     ///
     /// `storedAt` is deliberately unchanged: the feed is no fresher than it was,
     /// and claiming otherwise would suppress the "as of" note that tells the
@@ -171,7 +204,11 @@ extension WidgetFeedStore {
         guard let current = read() else { return }
         write(
             WidgetFeed(
-                entries: current.entries.filter { $0.episodeId != episodeId },
+                entries: current.entries.compactMap { row in
+                    var row = row
+                    row.following?.removeAll { $0.episodeId == episodeId }
+                    return row.episodeId == episodeId ? row.watched : row
+                },
                 storedAt: current.storedAt
             )
         )
@@ -194,6 +231,45 @@ extension WidgetFeedStore {
     }
 }
 
+/// How many episodes were marked from the home screen, and since when (#576).
+///
+/// For the app's `ReviewPrompt`, which counts what is recorded in the app
+/// itself. Only the widget counts in it, so the two processes never write over
+/// each other; the app removes it at most (Diagnostics). It says how much this
+/// phone was used, not what was watched, so like the app's own count it
+/// outlives a sign-out. A file rather than shared `UserDefaults`, which would need a
+/// reason of its own in a privacy manifest for each of them.
+struct WidgetMarkCount: Sendable {
+
+    struct Marks: Codable, Equatable, Sendable {
+        var count: Int
+        let first: Date
+    }
+
+    private let url: URL
+
+    init(directory: URL = WidgetSharing.sharedDirectory) {
+        url = directory.appending(path: "widget-marks.json")
+    }
+
+    /// Nil until the first one.
+    func read() -> Marks? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Marks.self, from: data)
+    }
+
+    func record(at date: Date) {
+        var marks = read() ?? Marks(count: 0, first: date)
+        marks.count += 1
+        guard let data = try? JSONEncoder().encode(marks) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    func clear() {
+        try? FileManager.default.removeItem(at: url)
+    }
+}
+
 /// Answers that mean "later", not "no": request timeout, too early, too many
 /// requests. One list for the app's queue and the widget's mark (#412), which
 /// used to disagree about 425.
@@ -207,7 +283,8 @@ enum WidgetMarkOutcome: Equatable {
     case sent
     /// Stored locally; the app will send it.
     case queued
-    /// The server refused it. The episode really is still next.
+    /// Nothing was recorded: the server refused it and the episode really is
+    /// still next, or the row had already moved past it.
     case refused
 
     /// What an HTTP status means for a mark.

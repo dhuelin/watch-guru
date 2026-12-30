@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.security;
 
+import com.dhuelin.dev.watchguru.common.ProblemWriter;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ReadListener;
 import jakarta.servlet.ServletException;
@@ -64,7 +65,7 @@ public class RequestBodyLimitFilter extends OncePerRequestFilter {
 
         long limit = limitFor(request.getRequestURI());
         if (request.getContentLengthLong() > limit) {
-            response.sendError(HttpStatus.CONTENT_TOO_LARGE.value(), "Request body too large");
+            ProblemWriter.write(response, HttpStatus.CONTENT_TOO_LARGE, "That request is too large.");
             return;
         }
         chain.doFilter(new LimitedRequest(request, limit), response);

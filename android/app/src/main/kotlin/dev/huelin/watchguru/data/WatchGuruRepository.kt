@@ -10,6 +10,7 @@ import dev.huelin.watchguru.api.apis.TraktControllerApi
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.ImportRowsResponse
 import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.BulkMarkResponse
@@ -40,6 +41,7 @@ import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.MonthlyWrapResponse
+import dev.huelin.watchguru.api.models.SearchHit
 import dev.huelin.watchguru.api.models.SearchResponse
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
@@ -54,9 +56,13 @@ import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import retrofit2.Response
 import java.io.IOException
+
+/** The most series the server puts on Up Next (#512). */
+const val UP_NEXT_LIMIT = 50
 
 /**
  * The app's single door to the backend.
@@ -106,7 +112,7 @@ class WatchGuruRepository(
      */
     /** @param anime only anime (#263); the server reads a few pages to find them. */
     suspend fun search(query: String, page: Int = 1, anime: Boolean = false): ApiResult<SearchResponse> =
-        call { titles.searchTitles(query = query, page = page, language = null, anime = anime.takeIf { it }) }
+        call { titles.searchTitles(query = query, page = page, language = null, anime = anime.takeIf { it }) }.openable()
 
     /**
      * Turns a search result into a title this backend knows, and returns it.
@@ -165,11 +171,16 @@ class WatchGuruRepository(
      * title is typed asks a new user to already know what they want.
      */
     suspend fun trending(page: Int = 1): ApiResult<SearchResponse> =
-        call { titles.getTrending(page = page) }
+        call { titles.getTrending(page = page) }.openable()
 
     /** Popular anime series (#263): the empty box under Search's Anime filter. */
     suspend fun popularAnime(page: Int = 1): ApiResult<SearchResponse> =
-        call { titles.getPopularAnime(page = page) }
+        call { titles.getPopularAnime(page = page) }.openable()
+
+    /** Without hits of a kind this build does not know (#438): it could neither open nor add them. */
+    private fun ApiResult<SearchResponse>.openable() = map { page ->
+        page.copy(results = page.results.filter { it.titleType != SearchHit.TitleType.unknown_default_open_api })
+    }
 
     suspend fun logFilmWatched(request: LogMovieWatched): ApiResult<WatchEventResponse> =
         call { history.logMovieWatched(request) }
@@ -200,16 +211,22 @@ class WatchGuruRepository(
      * Removes an episode from the watched history entirely.
      *
      * Idempotent server-side, so a retry after a dropped response is safe.
+     *
+     * @param undo whether this takes back a mark made by mistake
      */
-    suspend fun unmarkEpisode(episodeId: Long): ApiResult<Unit> =
-        call { history.unmarkEpisode(episodeId) }
+    suspend fun unmarkEpisode(episodeId: Long, undo: Boolean = false): ApiResult<Unit> =
+        call { history.unmarkEpisode(episodeId, undo) }
 
-    /** Deletes one history entry, leaving other rewatches of it intact. */
-    suspend fun deleteWatchEvent(eventId: Long): ApiResult<Unit> =
-        call { history.deleteWatchEvent(eventId) }
+    /**
+     * Deletes one history entry, leaving other rewatches of it intact.
+     *
+     * @param undo whether this takes back a mark made by mistake
+     */
+    suspend fun deleteWatchEvent(eventId: Long, undo: Boolean = false): ApiResult<Unit> =
+        call { history.deleteWatchEvent(eventId, undo) }
 
     /** The next unwatched episode of every series in progress. */
-    suspend fun upNext(limit: Int = 20): ApiResult<List<UpNextResponse>> =
+    suspend fun upNext(limit: Int = UP_NEXT_LIMIT): ApiResult<List<UpNextResponse>> =
         call { history.getUpNext(limit) }
 
     /** Episodes of the series in the library airing between two days, both inclusive, in calendar order. */
@@ -246,7 +263,7 @@ class WatchGuruRepository(
      * bound into the end of that day in their own zone.
      */
     suspend fun history(
-        page: Int = 0,
+        after: WatchEventResponse? = null,
         size: Int = 50,
         from: LocalDate? = null,
         to: LocalDate? = null,
@@ -255,19 +272,24 @@ class WatchGuruRepository(
         query: String? = null,
     ): ApiResult<List<WatchEventResponse>> = call {
         history.getHistory(
-            page = page,
             size = size,
             from = from,
             to = to,
             type = type,
             serviceId = serviceId,
             query = query?.trim()?.ifBlank { null },
+            beforeId = after?.id,
+            beforeAt = after?.watchedAt,
         )
     }
 
     /** Rating, mood and note on the latest viewing of an episode, replaced together. */
     suspend fun reviewEpisodeWatch(episodeId: Long, review: ReviewWatch): ApiResult<WatchEventResponse> =
         call { history.reviewEpisodeWatch(episodeId, review) }
+
+    /** The same on one entry of the history, whichever viewing it is (#456). */
+    suspend fun reviewWatchEvent(eventId: Long, review: ReviewWatch): ApiResult<WatchEventResponse> =
+        call { history.reviewWatchEvent(eventId, review) }
 
     /**
      * Corrects one entry: when it was watched, or where.
@@ -298,9 +320,11 @@ class WatchGuruRepository(
      * found"; then every service it knows is the answer, as it was before, so
      * a build from `dev` still works against the live server until the backend
      * is deployed.
+     *
+     * @param withHistory also every service the user's own viewings have.
      */
-    suspend fun streamingServices(): ApiResult<List<StreamingServiceResponse>> =
-        when (val mine = call { streaming.listMyStreamingServices() }) {
+    suspend fun streamingServices(withHistory: Boolean = false): ApiResult<List<StreamingServiceResponse>> =
+        when (val mine = call { streaming.listMyStreamingServices(withHistory) }) {
             ApiResult.Failure.NotFound -> everyStreamingService()
             else -> mine
         }
@@ -450,19 +474,61 @@ class WatchGuruRepository(
         stepwise: Boolean = false,
     ): ApiResult<ImportPreviewResponse> {
         val request = when (file) {
-            is ImportFile.Text -> PreviewImport(content = file.text, fileName = fileName, stepwise = stepwise)
+            is ImportFile.Text -> PreviewImport(
+                content = file.text,
+                fileName = fileName,
+                stepwise = stepwise,
+                paged = stepwise,
+            )
             is ImportFile.Zip -> PreviewImport(
                 contentBase64 = java.util.Base64.getEncoder().encodeToString(file.bytes),
                 fileName = fileName,
                 stepwise = stepwise,
+                paged = stepwise,
             )
         }
         return call { imports.previewImport(request) }
     }
 
-    /** Matches the next batch of a file the server is holding from a stepwise preview. */
+    /**
+     * Matches the next batch of a file the server is holding from a stepwise
+     * preview. Waits when the server is busy: giving up would cost the batches
+     * already matched.
+     */
     suspend fun continueImportPreview(continuation: String): ApiResult<ImportPreviewResponse> =
-        call { imports.continueImportPreview(continuation) }
+        call { whenNotBusy { imports.continueImportPreview(continuation) } }
+
+    /**
+     * A finished preview with every row of the file. A long one comes with its
+     * first rows only, and the server hands out the rest a page at a time: in
+     * one answer they would be several megabytes (#520).
+     */
+    suspend fun withAllRows(preview: ImportPreviewResponse): ApiResult<ImportPreviewResponse> {
+        val continuation = preview.continuation ?: return ApiResult.Success(preview)
+        val total = preview.totalRows ?: return ApiResult.Success(preview)
+        val rows = preview.rows.toMutableList()
+        while (rows.size < total) {
+            when (val page = page(continuation, rows.size)) {
+                is ApiResult.Success -> {
+                    // Never the same question for ever.
+                    if (page.value.rows.isEmpty()) return ApiResult.Failure.Unexpected(null, "a page without rows")
+                    rows += page.value.rows
+                }
+                is ApiResult.Failure -> return page
+            }
+        }
+        return ApiResult.Success(preview.copy(rows = rows, continuation = null))
+    }
+
+    /** One page, asked for up to three times: a lost answer must not cost the whole file. */
+    private suspend fun page(continuation: String, from: Int): ApiResult<ImportRowsResponse> {
+        repeat(2) {
+            val page = call { whenNotBusy { imports.getImportPreviewRows(continuation, from) } }
+            if (page !is ApiResult.Failure.Offline) return page
+            delay(1_000)
+        }
+        return call { whenNotBusy { imports.getImportPreviewRows(continuation, from) } }
+    }
 
     /** Writes the rows the user accepted, and nothing else. */
     suspend fun commitImport(request: CommitImport): ApiResult<ImportResultResponse> =

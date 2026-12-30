@@ -13,6 +13,7 @@ struct SettingsView: View {
     /// Tells the profile about a change made here, so it is current on the way back.
     private let changed: (UserResponse) -> Void
     @State private var confirmingDelete = false
+    @State private var confirmingSignOut = false
     @State private var regionFailed = false
     @State private var isSavingRegion = false
     @State private var choosingRegion = false
@@ -21,6 +22,14 @@ struct SettingsView: View {
     init(user: UserResponse, changed: @escaping (UserResponse) -> Void) {
         _user = State(initialValue: user)
         self.changed = changed
+    }
+
+    /// Signing out deletes what has not been sent, so it says how much that is.
+    private var signOutMessage: String {
+        let stays = String(localized: "Your library stays on your account.")
+        guard session.pendingChanges > 0 else { return stays }
+        let lost = String(localized: "\(session.pendingChanges) changes have not synced yet and will be lost.")
+        return "\(stays) \(lost)"
     }
 
     var body: some View {
@@ -41,7 +50,7 @@ struct SettingsView: View {
                                 .font(.footnote.weight(.semibold))
                                 .accessibilityHidden(true)
                         }
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                     } label: {
                         SettingsLabel("Region", systemImage: "globe.europe.africa.fill", tint: .green) // a11y: glyph on a fill
                     }
@@ -109,14 +118,17 @@ struct SettingsView: View {
             } footer: {
                 Text("Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import.")
             }
-            Section {
-                // Its own screen rather than a switch here: there is a
-                // global setting and one per series, and a list of
-                // series does not belong on the profile screen.
-                NavigationLink {
-                    NotificationSettingsView()
-                } label: {
-                    SettingsLabel("Notifications", systemImage: "bell.badge.fill", tint: .pink)
+            // Only once the backend can reach iPhones (#422).
+            if session.notifications.isReachable {
+                Section {
+                    // Its own screen rather than a switch here: there is a
+                    // global setting and one per series, and a list of
+                    // series does not belong on the profile screen.
+                    NavigationLink {
+                        NotificationSettingsView()
+                    } label: {
+                        SettingsLabel("Notifications", systemImage: "bell.badge.fill", tint: .pink)
+                    }
                 }
             }
             Section {
@@ -184,21 +196,50 @@ struct SettingsView: View {
             }
             HelpSection(user: user)
             Section {
-                Button("Sign out") { session.signIn.signOut() }
-                Button("Delete account", role: .destructive) {
-                    confirmingDelete = true
+                Button("Sign out") {
+                    confirmingSignOut = true
+                    // What waits is sent if it can be, and the question then
+                    // has less to say.
+                    if session.pendingChanges > 0 { Task { await session.offline.sync() } }
                 }
+                // The end of the deletion signs out anyway.
+                .disabled(session.signIn.isDeletingAccount)
+                .confirmationDialog(
+                    "Sign out?", isPresented: $confirmingSignOut, titleVisibility: .visible
+                ) {
+                    Button("Sign out", role: .destructive) { session.signIn.signOut() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(signOutMessage)
+                }
+            }
+            Section {
+                Button(role: .destructive) {
+                    confirmingDelete = true
+                } label: {
+                    if session.signIn.isDeletingAccount {
+                        LabeledContent {
+                            ProgressView().accessibilityHidden(true)
+                        } label: {
+                            Text("Deleting your account…")
+                        }
+                    } else {
+                        Text("Delete account")
+                    }
+                }
+                .disabled(session.signIn.isDeletingAccount)
             } footer: {
                 Text("Deleting your account removes your library, progress and history permanently.")
             }
             Section {
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
         .screenBackground()
         .navigationTitle("Settings")
+        .task { await session.notifications.refreshReachable() }
         .navigationBarTitleDisplayMode(.inline)
         // Irreversible and cascading, so it asks first.
         .confirmationDialog(

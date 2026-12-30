@@ -9,7 +9,9 @@ import com.dhuelin.dev.watchguru.catalog.repository.GenreRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.domain.TimeZones;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.dhuelin.dev.watchguru.tracking.service.DatabaseZones;
 import com.dhuelin.dev.watchguru.tracking.service.StatsPeriod;
 import com.dhuelin.dev.watchguru.tracking.service.StatsService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchStats;
@@ -42,6 +44,8 @@ class StatsPeriodIntegrationTest {
 
     @Autowired
     private StatsService stats;
+    @Autowired
+    private DatabaseZones databaseZones;
     @Autowired
     private WatchlistService watchlist;
     @Autowired
@@ -247,5 +251,48 @@ class StatsPeriodIntegrationTest {
 
         assertThat(huge.totalMinutes()).isEqualTo(210);
         assertThat(none.totalMinutes()).isEqualTo(210);
+    }
+
+    @Test
+    @DisplayName("months are cut in the user's zone, like days, and the oldest is a whole one (#477)")
+    void monthsInTheUsersZone() {
+        AppUser west = new AppUser("west-" + System.nanoTime() + "@example.com", "West");
+        west.setTimeZone("America/Los_Angeles");
+        west = users.save(west);
+        LocalDate first = LocalDate.now(west.zone()).withDayOfMonth(1);
+        // Eight in the evening on a month's last day: the next month in UTC.
+        watchlist.logMovieWatched(west.getId(), thisMonth.getId(),
+                first.minusMonths(1).minusDays(1).atTime(20, 0).atZone(west.zone()).toInstant(), null);
+        // The first hour of the oldest month asked for, and the one before it.
+        watchlist.logMovieWatched(west.getId(), lastYear.getId(),
+                first.minusMonths(3).atStartOfDay(west.zone()).toInstant(), null);
+        watchlist.logMovieWatched(west.getId(), lastYear.getId(),
+                first.minusMonths(3).atStartOfDay(west.zone()).minusHours(1).toInstant(), null);
+
+        var byMonth = stats.forUser(west.getId(), 3, StatsPeriod.ALL_TIME).byMonth();
+
+        assertThat(byMonth).extracting(m -> LocalDate.of(m.year(), m.month(), 1))
+                .containsExactly(first.minusMonths(3), first.minusMonths(2));
+        assertThat(byMonth).allSatisfy(m -> assertThat(m.viewings()).isEqualTo(1));
+    }
+
+    @Test
+    @DisplayName("a stored zone nobody knows, or an offset, reads as UTC rather than failing (#477)")
+    void anUnusableZone() {
+        for (String zone : new String[] {"Mars/Olympus", "GMT+02:00", "SystemV/PST8PDT", ""}) {
+            user.setTimeZone(zone);
+            user = users.save(user);
+            assertThat(stats.forUser(user.getId(), 12, StatsPeriod.ALL_TIME).totalMovieViewings()).isEqualTo(2);
+            assertThat(stats.strip(user.getId()).films()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    @DisplayName("every zone an account may have is one the database knows, by its own name or another (#477)")
+    void everyZoneHasANameInTheDatabase() {
+        assertThat(TimeZones.regions()).hasSizeGreaterThan(500).allSatisfy(id -> {
+            String name = databaseZones.nameOf(ZoneId.of(id));
+            assertThat(ZoneId.of(name).getRules()).as(id).isEqualTo(ZoneId.of(id).getRules());
+        });
     }
 }

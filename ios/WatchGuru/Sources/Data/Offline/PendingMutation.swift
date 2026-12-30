@@ -33,7 +33,10 @@ enum PendingMutation: Codable, Equatable, Sendable {
     /// from the reference rather than the title.
     case logFilmWatched(id: Int64, titleId: Int64, watchedAt: Date, clientRef: String)
 
-    case unmarkEpisode(id: Int64, episodeId: Int64)
+    /// - Parameter undo: true when this takes back a mark made by mistake: a
+    ///   sync may then still bring a viewing of the episode (#479). Optional
+    ///   so that anything queued by an older build still decodes.
+    case unmarkEpisode(id: Int64, episodeId: Int64, undo: Bool? = nil)
     /// - Parameter titleId: the series, so Up Next can leave it out while
     ///   this waits (#412). Optional only so that a catch-up queued by an
     ///   older build still decodes.
@@ -53,6 +56,11 @@ enum PendingMutation: Codable, Equatable, Sendable {
     case updateLibraryItem(id: Int64, itemId: Int64, status: String?, rating: Double?, clearRating: Bool?)
     case removeFromLibrary(id: Int64, itemId: Int64)
 
+    /// What the user thought of an episode, from a log sheet that has closed
+    /// (#439): the mood by its raw value. Says everything about the latest
+    /// viewing, so a later one simply replaces it.
+    case reviewEpisode(id: Int64, episodeId: Int64, rating: Int?, mood: String?, note: String?)
+
     /// Monotonic, assigned on enqueue.
     ///
     /// Replay is strictly in this order: marking an episode and then unmarking
@@ -62,12 +70,13 @@ enum PendingMutation: Codable, Equatable, Sendable {
         switch self {
         case .markEpisodeWatched(let id, _, _, _, _),
              .logFilmWatched(let id, _, _, _),
-             .unmarkEpisode(let id, _),
+             .unmarkEpisode(let id, _, _),
              .markWatchedUpTo(let id, _, _),
              .markSeasonWatched(let id, _, _),
              .addToLibrary(let id, _, _, _, _),
              .updateLibraryItem(let id, _, _, _, _),
-             .removeFromLibrary(let id, _):
+             .removeFromLibrary(let id, _),
+             .reviewEpisode(let id, _, _, _, _):
             return id
         }
     }
@@ -128,18 +137,25 @@ enum PendingMutation: Codable, Equatable, Sendable {
     var missedWhenGone: Bool {
         switch self {
         case .markEpisodeWatched, .logFilmWatched, .markWatchedUpTo, .markSeasonWatched, .addToLibrary: true
-        case .unmarkEpisode, .updateLibraryItem, .removeFromLibrary: false
+        // A review whose viewing is gone was taken back with it.
+        case .unmarkEpisode, .updateLibraryItem, .removeFromLibrary, .reviewEpisode: false
         }
     }
 
     /// This change, with whatever an earlier one on the same target said that
     /// this one leaves alone (#412).
     ///
-    /// Only a change to a library entry has such parts (a status, a rating);
-    /// every other change says everything about its target and simply
+    /// Only a change to a library entry has such parts (a status, a rating),
+    /// and the undo of a mark: behind an unmark that waits, it takes back the
+    /// mark and leaves the episode unwatched, as the user had said before.
+    /// Every other change says everything about its target and simply
     /// replaces what waited. A rating made in a tunnel used to be lost when
     /// the status was changed after it.
     func carrying(_ earlier: PendingMutation) -> PendingMutation {
+        if case .unmarkEpisode(let id, let episodeId, true) = self,
+           case .unmarkEpisode(_, _, let undo) = earlier, undo != true {
+            return .unmarkEpisode(id: id, episodeId: episodeId)
+        }
         guard case .updateLibraryItem(let id, let itemId, let status, let rating, let clearRating) = self,
               case .updateLibraryItem(_, _, let earlierStatus, let earlierRating, let earlierClear) = earlier
         else { return self }
@@ -160,7 +176,7 @@ enum PendingMutation: Codable, Equatable, Sendable {
         switch self {
         case .markEpisodeWatched(_, let episodeId, _, _, _): "episode:\(episodeId)"
         case .logFilmWatched(_, _, _, let clientRef): "film-viewing:\(clientRef)"
-        case .unmarkEpisode(_, let episodeId): "episode:\(episodeId)"
+        case .unmarkEpisode(_, let episodeId, _): "episode:\(episodeId)"
         // Not collapsible against single-episode marks: it covers a range, and
         // sharing their target would drop marks it does not include.
         case .markWatchedUpTo(_, let episodeId, _): "up-to:\(episodeId)"
@@ -169,6 +185,7 @@ enum PendingMutation: Codable, Equatable, Sendable {
         case .addToLibrary(_, let providerId, let titleType, _, _): "library:\(titleType):\(providerId)"
         case .updateLibraryItem(_, let itemId, _, _, _): "item:\(itemId)"
         case .removeFromLibrary(_, let itemId): "item:\(itemId)"
+        case .reviewEpisode(_, let episodeId, _, _, _): "review:\(episodeId)"
         }
     }
 }

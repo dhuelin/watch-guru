@@ -42,6 +42,16 @@ class ReviewPromptTest {
     }
 
     @Test
+    fun `a moment that is happy by itself keeps to the same limits`() {
+        use(9)
+        assertFalse(prompt().shouldAsk())
+        prompt().record()
+        assertTrue(prompt().shouldAsk())
+        assertFalse(prompt().shouldAsk())
+        assertFalse(prompt().shouldAsk(10, 30))
+    }
+
+    @Test
     fun `an unhappy moment never asks`() {
         use(10)
         assertFalse(prompt().shouldAsk(6, 3))

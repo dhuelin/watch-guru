@@ -12,12 +12,9 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.security.GeneralSecurityException;
-import java.security.KeyFactory;
 import java.security.interfaces.ECPrivateKey;
-import java.security.spec.PKCS8EncodedKeySpec;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.Date;
 
 /**
@@ -40,8 +37,6 @@ public class AppleClientSecret {
     /** The {@code aud} Apple documents, whatever address it is reached at. */
     private static final String AUDIENCE = "https://appleid.apple.com";
     private static final Duration LIFETIME = Duration.ofMinutes(5);
-    /** The length of a P-256 field element: Apple's keys are on that curve. */
-    private static final int P256_BITS = 256;
 
     private final String teamId;
     private final String keyId;
@@ -94,16 +89,7 @@ public class AppleClientSecret {
             return null;
         }
         try {
-            String base64 = properties.privateKey()
-                    .replaceAll("-----(BEGIN|END) PRIVATE KEY-----", "")
-                    .replace("\\n", "")
-                    .replaceAll("\\s", "");
-            ECPrivateKey key = (ECPrivateKey) KeyFactory.getInstance("EC")
-                    .generatePrivate(new PKCS8EncodedKeySpec(Base64.getDecoder().decode(base64)));
-            if (key.getParams().getCurve().getField().getFieldSize() != P256_BITS) {
-                throw new GeneralSecurityException("not a P-256 key");
-            }
-            return key;
+            return ApplePrivateKey.read(properties.privateKey());
         } catch (GeneralSecurityException | IllegalArgumentException e) {
             // The type only. Neither message is known never to quote its input.
             log.error("Sign in with Apple: watch-guru.apple.private-key is not the contents of a .p8 file ({}). "

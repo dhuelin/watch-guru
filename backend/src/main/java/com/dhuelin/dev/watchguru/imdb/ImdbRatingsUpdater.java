@@ -66,6 +66,10 @@ public class ImdbRatingsUpdater {
         // republishes the whole file daily but most rows do not move, so
         // without it every run would rewrite the entire catalog and bump
         // updated_at on titles nothing has changed about.
+        //
+        // A title being fetched from TMDB keeps its row locked meanwhile. A
+        // nightly run can wait for that; giving up would end the whole run.
+        jdbc.execute("SET LOCAL lock_timeout = '5min'");
         return jdbc.update(sql, args);
     }
 }

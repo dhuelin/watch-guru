@@ -33,7 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ui.profile.NavRow
-import dev.huelin.watchguru.ui.profile.TileColors
+import dev.huelin.watchguru.ui.theme.TileColors
 import dev.huelin.watchguru.ui.trakt.TraktScreen
 import java.util.UUID
 
@@ -45,10 +45,13 @@ import java.util.UUID
  * Full screen over the taste setup rather than a route: the setup is an
  * overlay above the navigation graph, so a route would open underneath it.
  * Every row opens a screen that already exists (the file import, Trakt).
+ *
+ * @param onSeeLibrary shows the Library after an import; the dialog closes
+ *   first. Null where that is not the next step, as in the taste setup.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun BringHistoryDialog(onDismiss: () -> Unit) {
+fun BringHistoryDialog(onDismiss: () -> Unit, onSeeLibrary: (() -> Unit)? = null) {
     var page by rememberSaveable { mutableStateOf(Page.LIST) }
     // Each file row opens a fresh import, as on iOS: without a key every row
     // would share one view model, and Letterboxd would open on the TV Time
@@ -56,7 +59,9 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
     // models outlive the dialog (they belong to the taste screen), and a
     // counter would start again at the same key when the dialog is reopened.
     var importKey by rememberSaveable { mutableStateOf("") }
-    fun openImport() {
+    var source by rememberSaveable { mutableStateOf(ImportSource.OTHER) }
+    fun openImport(from: ImportSource) {
+        source = from
         importKey = UUID.randomUUID().toString()
         page = Page.IMPORT
     }
@@ -71,6 +76,13 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
                     BackHandler { page = Page.LIST }
                     ImportScreen(
                         onBack = { page = Page.LIST },
+                        onSeeLibrary = onSeeLibrary?.let { see ->
+                            {
+                                onDismiss()
+                                see()
+                            }
+                        },
+                        source = source,
                         viewModel = hiltViewModel(key = "bring-history-import-$importKey"),
                     )
                 }
@@ -95,14 +107,14 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
                             icon = Icons.Outlined.Tv,
                             title = stringResource(R.string.bring_history_tvtime),
                             supporting = stringResource(R.string.bring_history_tvtime_detail),
-                            onClick = { openImport() },
+                            onClick = { openImport(ImportSource.TV_TIME) },
                             tint = TileColors.amber,
                         )
                         NavRow(
                             icon = Icons.Outlined.Movie,
                             title = stringResource(R.string.bring_history_letterboxd),
                             supporting = stringResource(R.string.bring_history_letterboxd_detail),
-                            onClick = { openImport() },
+                            onClick = { openImport(ImportSource.LETTERBOXD) },
                             tint = TileColors.green,
                         )
                         NavRow(
@@ -116,7 +128,7 @@ fun BringHistoryDialog(onDismiss: () -> Unit) {
                             icon = Icons.Outlined.Description,
                             title = stringResource(R.string.bring_history_other),
                             supporting = stringResource(R.string.bring_history_other_detail),
-                            onClick = { openImport() },
+                            onClick = { openImport(ImportSource.OTHER) },
                             tint = TileColors.grey,
                         )
                         Text(

@@ -4,7 +4,7 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 29 December 2026**
+**Last updated: 30 December 2026**
 
 <!--
 Published at https://watchguru.moonwiselabs.com/privacy (website/, #99;
@@ -66,7 +66,9 @@ you a six-digit code; the code is kept only as a hash and is deleted once
 used, or within a day. How many codes were sent to an address, and how many
 wrong passwords were tried for it, is kept for up to two days with a hash of
 that address, and of that address together with the network address that
-asked, so that guessing can be stopped. After a password was reset with a
+asked. How many wrong passwords came from one network address is kept for as
+long, with a hash of that network address. This is so that guessing can be
+stopped. After a password was reset with a
 mailed code, the address gets a mail saying so.
 
 **Your settings.** Your country (two letters, used to work out which streaming
@@ -79,8 +81,8 @@ to show you.
 
 **Your taste, if you use the taste setup.** When you swipe through titles to
 set up your library, the service stores your answer for each title (seen it,
-want it, not for me, or don't know), when you gave it, the title's genres, and
-how often you have said "not for me" to it, along with whether you prefer
+want it, not interested, or don't know), when you gave it, the title's genres, and
+how often you have said "not interested" to it, along with whether you prefer
 films, series or both and the genres you picked. It uses these only to choose
 which titles to show you next and to keep a title you turned down away for a
 while (never for good, and never from search). Nobody else sees them.
@@ -88,20 +90,25 @@ while (never for good, and never from search). Nobody else sees them.
 **A notification token, if you turn notifications on.** An identifier issued by
 Apple or Google so that a new-episode notice can reach your device. It identifies the
 installation, not you, and it is deleted when you turn notifications off or
-sign out.
+sign out. Up to Android 12, Android has notifications on for every app from the
+start, so there it is issued when you sign in, until you turn them off.
 
 **Connections you set up yourself.** If you connect a media server (Plex,
 Jellyfin, Emby) the service stores the webhook address it calls, which is
 secret and should be treated as one. If you connect Trakt, the service stores
-an access token for your Trakt account, encrypted with AES-GCM under a key held
-in the server's configuration and not in its database. If you sign in with Plex, the
+an access token for your Trakt account and Trakt's id for that account, both
+encrypted with AES-GCM under a key held in the server's configuration and not
+in its database. The id tells the service whether you connect the same account
+again. If you sign in with Plex, the
 service stores the access token Plex issues the same way, and uses it only to
 list the Plex servers you own and read your own viewing history on them.
 
 **What you type into search.** It is sent to the service and passed on to TMDB
 to find matching titles, without your identity. It is not stored: the service
 keeps it in memory for at most a minute, keyed by the words alone, so that
-repeated keystrokes do not repeat the request.
+repeated keystrokes do not repeat the request. The app keeps your last eight
+searches on your device only, to offer them again; you can clear them, and
+signing out deletes them.
 
 **Friends, only if you join it.** A profile you create yourself: a @handle, a
 name (which does not have to be your real one, and is never taken from your
@@ -130,6 +137,12 @@ account.
 
 **Ordinary server logs.** Requests to the API are logged with their time, path
 and outcome, for diagnosing faults and detecting abuse.
+
+**Our website.** When somebody follows a link to get the app, the website
+counts it: where the link stood (a shared card, a profile page, a title, a
+list, an invitation), the kind of phone and the country. It sets no cookie, and
+stores no IP address and nothing that could recognise a visitor. Cloudflare, which runs the
+website, keeps these counts for three months.
 
 ## Advertising
 
@@ -306,8 +319,13 @@ receives what its ads software collects on your device, never anything from
 your Watch Guru account.
 
 **Google (Firebase)**, for the usage statistics and crash reports described above, as a
-processor working on our behalf. It never receives anything from your Watch
-Guru account.
+processor working on our behalf. For these it never receives anything from your
+Watch Guru account.
+
+**Apple and Google, to deliver notifications**, only while you have them turned
+on: Apple for an iPhone or iPad, Google (Firebase Cloud Messaging) for an
+Android phone. Each receives your notification token and what the notification
+says: the series and episode, and the address of its picture.
 
 **Resend**, which delivers the sign-up and password-reset mails, as a
 processor working on our behalf. It receives your email address and the

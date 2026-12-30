@@ -1,9 +1,12 @@
 <?xml version="1.0" encoding="utf-8"?>
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools">
     <!-- The dark half of Theme.WatchGuru. Same attributes, dark parent. -->
     <style name="Theme.WatchGuru" parent="android:Theme.Material.NoActionBar">
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
         <item name="android:windowBackground">?android:attr/colorBackground</item>
+        <!-- Android 12's launch screen in the icon's own colour (#462): the
+             default is near white, a flash before the always dark welcome. -->
+        <item name="android:windowSplashScreenBackground" tools:targetApi="31">@color/ic_launcher_background</item>
     </style>
 </resources>

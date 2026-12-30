@@ -20,6 +20,15 @@ struct DeviceProofTests {
         #expect(proof.challenge.range(of: "^[A-Za-z0-9_-]{43}$", options: .regularExpression) != nil)
     }
 
+    @Test func itsTextFormKeepsTheVerifierToItself() {
+        let proof = DeviceProof.make()
+        var dumped = ""
+        dump(proof, to: &dumped)
+        for text in ["\(proof)", String(reflecting: proof), dumped] {
+            #expect(!text.contains(proof.verifier))
+        }
+    }
+
     @Test func everyProofIsItsOwn() {
         let verifiers = Set((0..<50).map { _ in DeviceProof.make().verifier })
 

@@ -51,13 +51,21 @@ struct SignInView: View {
                             .accessibilityAddTraits(.isHeader)
                         Text("Track films and series, see where to stream them, and share what you watch with friends.")
                             .font(.body)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
+                    // Whole, whatever the height: the page scrolls.
+                    .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.center)
                     .padding(.top, 24)
 
                     highlights
                         .padding(.top, 24)
+
+                    if dynamicTypeSize.isAccessibilitySize {
+                        smallPrint
+                            .fixedSize(horizontal: false, vertical: true)
+                            .padding(.top, 24)
+                    }
                 }
                 .padding(.horizontal, 28)
                 .padding(.vertical, 24)
@@ -205,17 +213,33 @@ struct SignInView: View {
                     .padding(.top, 10)
             }
 
-            Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
-                .font(.caption2)
-                .foregroundStyle(.secondary)
-                .multilineTextAlignment(.center)
-                .padding(.top, 12)
+            if !dynamicTypeSize.isAccessibilitySize { smallPrint }
         }
         .padding(.horizontal, 28)
         .padding(.top, 12)
         .padding(.bottom, 8)
         .frame(maxWidth: 520)
         .frame(maxWidth: .infinity)
+    }
+
+    /// Under the buttons. At the largest text sizes at the end of what
+    /// scrolls instead: the sign-in block would not fit a small phone with it.
+    private var smallPrint: some View {
+        VStack(spacing: 0) {
+            // Before there is an account, not only in Settings (#470).
+            Link(destination: HelpSection.privacyPolicy) {
+                Text("Privacy policy")
+                    .font(.footnote)
+                    .underline()
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+
+            Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
+                .font(.caption2)
+                .multilineTextAlignment(.center)
+        }
+        .foregroundStyle(Color.textSecondary)
     }
 
     /// Covers the button that was used while the session is being made.

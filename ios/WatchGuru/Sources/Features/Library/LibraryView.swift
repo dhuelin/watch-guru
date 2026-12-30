@@ -17,6 +17,8 @@ struct LibraryView: View {
     /// The title a list row opened. A button rather than a link, so the card
     /// can show it is pressed (see `PressableCardStyle`).
     @State private var opened: Int64?
+    /// A list somebody shared, open from its link (#295).
+    @State private var sharedList: SharedListLink?
     /// Multi-select (#159): whether a tap ticks rather than opens, and what
     /// is ticked, by library item id.
     @State private var selecting = false
@@ -25,6 +27,8 @@ struct LibraryView: View {
     @State private var confirmingBulkRemoval = false
     /// Bumped when a quick status lands, for the haptic.
     @State private var statusChanges = 0
+    /// The question before a series is set to Watched (#415).
+    @State private var watchedRequest: WatchedRequest?
     /// Pairs each card with the detail screen it zooms into (#221).
     @Namespace private var zoom
     /// Whether the open title came from its long-press preview, the one way
@@ -39,6 +43,7 @@ struct LibraryView: View {
     @State private var addingToList: AddToListTarget?
     /// The one-time tip about touching and holding a title (#336).
     @State private var holdTipAvailable = false
+    @State private var bringingHistory = false
 
     var body: some View {
         Group {
@@ -56,7 +61,7 @@ struct LibraryView: View {
                 seenWatchRevision = session.watchRevision
                 model = created
                 await created.load()
-            } else if let model, case .loading = model.state {
+            } else if let model, model.wantsAnswer {
                 // A first load cut short by leaving the tab is tried again
                 // (#298).
                 await model.load()
@@ -74,6 +79,9 @@ struct LibraryView: View {
             if hasTitles { await GestureTips.countVisit(.library) }
         }
         .gestureTip(LibraryHoldTip(), name: .library, isShown: $holdTipAvailable)
+        // Here rather than on the empty shelf that offers it, which the first
+        // imported titles replace.
+        .sheet(isPresented: $bringingHistory) { BringHistoryView() }
         .screenView(.library)
     }
 
@@ -194,7 +202,7 @@ struct LibraryView: View {
             if selecting {
                 SelectionActionBar(
                     count: selection.count,
-                    set: { status in apply(status, to: selection, model: model) },
+                    set: { status in apply(status.updateStatus, to: selection, model: model) },
                     remove: { confirmingBulkRemoval = true }
                 )
             }
@@ -231,6 +239,7 @@ struct LibraryView: View {
         } message: {
             Text("Their status and your ratings go with them. Your viewing history is kept.")
         }
+        .asksBeforeWatched($watchedRequest)
         .sheet(item: $addingToList) { target in
             AddToListView(target: target)
         }
@@ -244,11 +253,14 @@ struct LibraryView: View {
                 .zoomTransition(from: titleId, in: zoom, enabled: openedFromPreview)
         }
         // A list somebody shared (#295), from watchguru://lists/shared/{token}.
-        .navigationDestination(item: Binding(
-            get: { DeepLinks.shared.pendingSharedList },
-            set: { DeepLinks.shared.pendingSharedList = $0 }
-        )) { link in
-            SharedListView(token: link.token)
+        // Taken at once, so the same link tapped again later is a new one.
+        .onChange(of: DeepLinks.shared.pendingSharedList, initial: true) { _, link in
+            guard let link else { return }
+            DeepLinks.shared.pendingSharedList = nil
+            sharedList = link
+        }
+        .navigationDestination(item: $sharedList) { link in
+            SharedListView(token: link.token).id(link)
         }
         // A swipe is easy to make by accident, and a removal takes the rating
         // and status with it, so it asks first.
@@ -297,11 +309,14 @@ struct LibraryView: View {
                 }
                 .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
             } else {
-                ContentUnavailableView(
-                    "Nothing tracked yet",
-                    systemImage: "books.vertical",
-                    description: Text("Search for a film or series to get started.")
-                )
+                ContentUnavailableView {
+                    Label("Nothing tracked yet", systemImage: "books.vertical")
+                } description: {
+                    Text("Search for a film or series to get started.")
+                } actions: {
+                    FindSomethingButton()
+                    BringHistoryButton { bringingHistory = true }
+                }
                 .containerRelativeFrame(.vertical) { height, _ in height * 0.7 }
             }
         }
@@ -310,23 +325,7 @@ struct LibraryView: View {
     /// Grey posters in the shelf's own grid while it loads, so the screen
     /// does not change shape when the real one arrives.
     private var skeletonShelf: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
-            ForEach(0..<9, id: \.self) { _ in
-                VStack(alignment: .leading, spacing: 6) {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.secondary.opacity(0.15))
-                        .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(Color.secondary.opacity(0.15))
-                        .frame(height: 12)
-                        .padding(.trailing, 16)
-                }
-            }
-        }
-        .padding([.horizontal, .bottom])
-        .padding(.top, 4)
-        .accessibilityElement()
-        .accessibilityLabel(Text("Loading"))
+        SkeletonPosterGrid(columns: columns, spacing: sizeClass == .regular ? PosterGrid.spacing : 16)
     }
 
     /// The library as a shelf of posters at every width: three across on a
@@ -433,13 +432,15 @@ struct LibraryView: View {
 
     // MARK: - Quick status and selection (#159)
 
-    /// A long press on a title: its preview, the two quick statuses, Select,
-    /// and removal.
+    /// A long press on a title: its preview, its status, a list, Select, and
+    /// removal.
     private func itemMenu(
         _ item: WatchlistItemResponse, model: LibraryModel, cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius
     ) -> some ViewModifier {
         TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
-            let statuses = quickStatusMenuItems(current: QuickStatus(raw: item.status.rawValue)) { status in
+            let statuses = libraryStatusMenuItems(
+                current: item.status, isSeries: item.title.titleType == .tvSeries
+            ) { status in
                 holdUsed()
                 apply(status, to: [item.id], model: model)
             }
@@ -488,8 +489,11 @@ struct LibraryView: View {
         QuickStatusAccessibility(
             isSelecting: selecting,
             isSelected: selection.contains(item.id),
+            isSeries: item.title.titleType == .tvSeries,
             current: QuickStatus(raw: item.status.rawValue),
-            set: { apply($0, to: [item.id], model: model) },
+            set: { apply($0.updateStatus, to: [item.id], model: model) },
+            others: [.watching, .onHold, .dropped].filter { $0.rawValue != item.status.rawValue },
+            setOther: { apply($0, to: [item.id], model: model) },
             remove: offersRemoval ? { pendingRemoval = item } : nil,
             select: {
                 selection = [item.id]
@@ -511,9 +515,20 @@ struct LibraryView: View {
         selection = []
     }
 
-    /// Sets a quick status on one title or a selection, then leaves
-    /// selection mode, so the rows show their new status at once.
-    private func apply(_ status: QuickStatus, to ids: Set<Int64>, model: LibraryModel) {
+    /// Sets a status on one title or a selection, asking first where a
+    /// series would lose its place (#415). A selection stays until answered.
+    private func apply(_ status: UpdateWatchlistItem.Status, to ids: Set<Int64>, model: LibraryModel) {
+        let items = (model.state.value ?? []).filter { ids.contains($0.id) }
+        guard status == .completed, let question = WatchedQuestion.about(items) else {
+            set(status, on: ids, model: model)
+            return
+        }
+        watchedRequest = WatchedRequest(question: question) { set(status, on: ids, model: model) }
+    }
+
+    /// Leaves selection mode with it, so the rows show their new status at
+    /// once.
+    private func set(_ status: UpdateWatchlistItem.Status, on ids: Set<Int64>, model: LibraryModel) {
         // Only what is still on screen: a filter change may have taken a
         // ticked title out of view, and acting on what cannot be seen
         // surprises.
@@ -594,7 +609,7 @@ struct LibraryView: View {
     /// English leaves alone, and "nichts auf Pause" is not "nichts abgebrochen".
     private func emptyTitle(for status: WatchlistControllerAPI.Status_listWatchlist) -> String {
         switch status {
-        case .watchlist: String(localized: "Nothing on your watchlist")
+        case .watchlist: String(localized: "Nothing on your Watchlist")
         case .watching: String(localized: "Nothing you're watching")
         case .completed: String(localized: "Nothing watched")
         case .onHold: String(localized: "Nothing on hold")
@@ -630,9 +645,14 @@ private struct LibraryPosterCell: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                // Not while a new episode waits (#401): then the strip and
-                // the episode under the poster say where it stands.
-                if item.status == .completed, item.openProgress == nil {
+                // Not while a new episode waits (#401): then the tag, the
+                // strip and the episode under the poster say where it stands.
+                if item.hasNewEpisode {
+                    TagLabel(text: String(localized: "New"), colour: .black, background: .white)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
+                        .padding(6)
+                } else if item.status == .completed {
                     Image(systemName: "checkmark.circle.fill")
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(.white, .green) // a11y: glyph on artwork
@@ -665,7 +685,8 @@ private struct LibraryPosterCell: View {
 /// 2. for a series under way, a bar of how far in with "watched/aired" at its
 ///    end; otherwise what it is and when ("Film · 2019");
 /// 3. where it stands, with a short fact on the right: episodes left, the
-///    running time of a film, or the completed check.
+///    running time of a film, the completed check, or "New" for a Watched
+///    series with a new episode.
 ///
 /// A line with nothing to say still holds its place, so a long name or a film
 /// never makes a row taller than the next.
@@ -743,7 +764,7 @@ private struct LibraryRow: View {
         } else {
             Text(item.title.kindAndYear)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(1)
         }
     }
@@ -756,16 +777,19 @@ private struct LibraryRow: View {
                 .foregroundStyle(.white, Color.positive)
                 .font(.subheadline)
                 .accessibilityHidden(true)
+        } else if item.hasNewEpisode {
+            // "1 left" beside "Watched" would contradict it (#491).
+            TagLabel(text: String(localized: "New")).fixedSize()
         } else if let progress = openProgress, progress.airedEpisodes > progress.watchedEpisodes {
             Text("\(progress.airedEpisodes - progress.watchedEpisodes) left")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
         } else if item.title.titleType == .movie, let minutes = item.title.runtimeMinutes, minutes > 0 {
             // Minutes, as the title screen and Android show it.
             Text("\(minutes) min")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
         }
     }
@@ -793,11 +817,13 @@ private struct LibraryStatusLabel: View {
 private extension TitleResponse {
     /// "Film · 2019" or "TV series · 2019", for a row with no progress to show.
     var kindAndYear: String {
-        var parts = [
-            titleType == .movie ? String(localized: "Film") : String(localized: "TV series")
-        ]
+        var parts: [String] = switch titleType {
+        case .movie: [String(localized: "Film")]
+        case .tvSeries: [String(localized: "TV series")]
+        case .unknownDefaultOpenApi: []
+        }
         if let date = releaseDate {
-            parts.append(date.formatted(.dateTime.year()))
+            parts.append(String(date.releaseYear))
         }
         return parts.joined(separator: " · ")
     }
@@ -829,13 +855,13 @@ private struct LibraryStatusCaption: View {
                 if let next = progress.nextPosition {
                     Text(next.short)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .monospacedDigit()
                         .accessibilityLabel(next.spoken)
                 } else {
                     Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) watched")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .monospacedDigit()
                 }
             }
@@ -864,6 +890,9 @@ extension WatchlistItemResponse {
         if status == .completed, !progress.hasNext { return nil }
         return progress
     }
+
+    /// Whether something aired since the series was Watched.
+    var hasNewEpisode: Bool { status == .completed && openProgress != nil }
 }
 
 extension SeriesProgress {

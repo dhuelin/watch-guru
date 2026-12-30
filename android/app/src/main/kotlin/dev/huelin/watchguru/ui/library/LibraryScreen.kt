@@ -22,17 +22,28 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -42,19 +53,29 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -66,26 +87,36 @@ import dev.huelin.watchguru.api.models.SeriesProgress
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.CollectionLayout
+import dev.huelin.watchguru.data.LibrarySort
 import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.ui.components.BarSearchField
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.GestureTipCard
-import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
+import dev.huelin.watchguru.ui.components.QuickStatus
+import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SelectionMark
 import dev.huelin.watchguru.ui.components.SelectionTopBar
 import dev.huelin.watchguru.ui.components.SkeletonList
+import dev.huelin.watchguru.ui.components.TagLabel
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.WatchedDialog
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
+import dev.huelin.watchguru.ui.components.leavingTopBar
+import dev.huelin.watchguru.ui.components.posterCellWidth
 import dev.huelin.watchguru.ui.components.rememberGestureTip
+import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.TitleId
+import dev.huelin.watchguru.ui.theme.PositiveLight
+import dev.huelin.watchguru.ui.theme.positive
 import dev.huelin.watchguru.ui.theme.style
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -93,6 +124,7 @@ import dev.huelin.watchguru.ui.theme.style
 fun LibraryScreen(
     onOpenTitle: (TitleId) -> Unit,
     onOpenLists: () -> Unit,
+    onOpenSearch: () -> Unit,
     viewModel: LibraryViewModel = hiltViewModel(),
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
@@ -100,8 +132,24 @@ fun LibraryScreen(
     val animeOnly by viewModel.animeOnly.collectAsStateWithLifecycle()
     // Posters unless rows were chosen: the shelf is the library's own look.
     val layout = viewModel.layout.collectAsStateWithLifecycle().value ?: CollectionLayout.GRID
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    // The search button was tapped, and the box has not taken the keyboard yet.
+    var openingSearch by remember { mutableStateOf(false) }
     // Ticked items while selecting (#159), else null.
     val selection by viewModel.selection.collectAsStateWithLifecycle()
+
+    ReloadOnReturn(viewModel::returned)
+
+    // Here rather than in the empty screen that offers it, which the first
+    // imported titles replace. They reload the shelf by themselves.
+    var bringingHistory by rememberSaveable { mutableStateOf(false) }
+    if (bringingHistory) {
+        val close = { bringingHistory = false }
+        BringHistoryDialog(onDismiss = close, onSeeLibrary = close)
+    }
 
     // A refused removal or status change (#367), as on Search.
     val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
@@ -114,7 +162,18 @@ fun LibraryScreen(
         }
     }
 
-    // Back leaves selection before it leaves the screen.
+    val question by viewModel.question.collectAsStateWithLifecycle()
+    question?.let {
+        WatchedDialog(
+            question = it,
+            onConfirm = { viewModel.applyToSelection(QuickStatus.WATCHED) },
+            onDismiss = viewModel::dismissQuestion,
+        )
+    }
+
+    // Back closes the search box before it leaves the screen.
+    BackHandler(enabled = query != null) { viewModel.search(null) }
+    // Back leaves selection before that.
     BackHandler(enabled = selection != null) { viewModel.clearSelection() }
 
     // A tap opens, or ticks while selecting; a long press starts selecting.
@@ -124,14 +183,19 @@ fun LibraryScreen(
     // Shown once someone has a library to hold a title in (#336).
     val tip = rememberGestureTip(
         UsageEvent.Tip.LIBRARY,
-        ready = !items.contentOrNull().isNullOrEmpty() && selection == null,
+        ready = !items.contentOrNull().isNullOrEmpty() && selection == null && query == null,
     )
     fun longPressOn(item: WatchlistItemResponse) {
         tip.used()
         if (selection != null) viewModel.toggleSelection(item.id) else viewModel.startSelection(item.id)
     }
 
+    val bar = leavingTopBar(
+        showing = listOf(layout, sort, filter, animeOnly, items.contentOrNull().isNullOrEmpty()),
+        pinned = selection != null || query != null,
+    )
     Scaffold(
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             val ticked = selection
@@ -139,17 +203,52 @@ fun LibraryScreen(
                 SelectionTopBar(
                     count = ticked.size,
                     onClose = viewModel::clearSelection,
-                    onSet = viewModel::applyToSelection,
+                    onSet = viewModel::chose,
                 )
             } else {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.tab_library)) },
-                    actions = {
-                        // The user's own lists (#256).
-                        IconButton(onClick = onOpenLists) {
-                            Icon(Icons.AutoMirrored.Outlined.ListAlt, contentDescription = stringResource(R.string.lists_title))
+                    // None with the search box in it: the bar can be dragged away
+                    // by itself, and the box would go with it.
+                    scrollBehavior = bar.takeIf { query == null },
+                    // The colour of the chips' row under it, which stays.
+                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
+                    title = {
+                        val text = query
+                        if (text == null) {
+                            Text(stringResource(R.string.tab_library))
+                        } else {
+                            BarSearchField(
+                                text = text,
+                                placeholder = stringResource(R.string.favourites_search),
+                                takeFocus = openingSearch,
+                                onFocusTaken = { openingSearch = false },
+                                onChange = viewModel::search,
+                            )
                         }
-                        LayoutToggle(layout = layout, onChange = viewModel::setLayout)
+                    },
+                    navigationIcon = {
+                        if (query != null) {
+                            IconButton(onClick = { viewModel.search(null) }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.action_back),
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        // The box takes the bar's width; the rest comes back
+                        // with the title.
+                        if (query != null) return@TopAppBar
+                        if (items !is UiState.Empty || filter != null) {
+                            IconButton(onClick = {
+                                openingSearch = true
+                                viewModel.search("")
+                            }) {
+                                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.favourites_search))
+                            }
+                        }
+                        ViewOptions(layout, viewModel::setLayout, sort, viewModel::setSort)
                     },
                 )
             }
@@ -163,6 +262,19 @@ fun LibraryScreen(
                     .padding(horizontal = 12.dp, vertical = 4.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
+                // The user's own lists (#256), by name: as an icon in the bar
+                // they looked like one more way to lay out the titles (#455).
+                AssistChip(
+                    onClick = onOpenLists,
+                    label = { Text(stringResource(R.string.lists_title)) },
+                    leadingIcon = {
+                        Icon(
+                            Icons.AutoMirrored.Outlined.ListAlt,
+                            contentDescription = null,
+                            modifier = Modifier.size(AssistChipDefaults.IconSize),
+                        )
+                    },
+                )
                 FilterChip(
                     selected = filter == null,
                     onClick = { viewModel.setFilter(null) },
@@ -184,8 +296,8 @@ fun LibraryScreen(
                 )
             }
 
-            // Only over titles to hold: not over a filter with none.
-            if (!items.contentOrNull().isNullOrEmpty()) {
+            // Only over titles to hold: not over a filter with none, nor a search.
+            if (!items.contentOrNull().isNullOrEmpty() && query == null) {
                 GestureTipCard(
                     state = tip,
                     title = stringResource(R.string.tip_library_title),
@@ -199,14 +311,35 @@ fun LibraryScreen(
                 onRefresh = viewModel::refresh,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val content = items.contentOrNull()
-                    ?.let { all -> if (animeOnly) all.filter { it.title.anime == true } else all }
-                    ?.takeUnless { animeOnly && it.isEmpty() }
+                val all = items.contentOrNull()
+                val searched = query.orEmpty().trim()
+                val shown = remember(all, sort, searched, animeOnly) {
+                    all?.arranged(sort, searched, animeOnly)
+                }
+                val content = shown?.takeUnless { it.isEmpty() }
+                // Another order or search starts at its first title: the list
+                // would otherwise stay with the title it had on top. Compared
+                // with the last one, so that coming back from a title keeps
+                // the place.
+                val arrangement = "${sort.name} $filter $animeOnly $searched"
+                var arrangedAs by rememberSaveable { mutableStateOf(arrangement) }
+                SideEffect {
+                    if (arrangedAs != arrangement) {
+                        arrangedAs = arrangement
+                        // Asked for before the list is measured, so it never
+                        // shows the wrong place; the hidden layout moves too.
+                        listState.requestScrollToItem(0)
+                        gridState.requestScrollToItem(0)
+                    }
+                }
+                // Clear of the keyboard, which covers the lower half.
+                val messageAt = if (query != null) Arrangement.Top else Arrangement.Center
                 when {
                     content != null && layout == CollectionLayout.LIST -> LazyColumn(
                         // A readable width on a tablet, centred, rather than rows
                         // with a bar running across the whole screen.
                         modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
+                        state = listState,
                         contentPadding = RowCardList.contentPadding,
                         verticalArrangement = RowCardList.spacing,
                     ) {
@@ -223,7 +356,8 @@ fun LibraryScreen(
                     // A shelf of posters: about three across on a phone, as many
                     // as fit on a tablet. Posters are what people recognise a title by.
                     content != null -> LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 96.dp),
+                        columns = GridCells.Adaptive(minSize = posterCellWidth()),
+                        state = gridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -245,11 +379,21 @@ fun LibraryScreen(
                         ErrorView(
                             failure = (items as UiState.Error).failure,
                             onRetry = viewModel::refresh,
+                            verticalArrangement = messageAt,
                         )
                     }
 
                     else -> PullScrollable {
-                        if (animeOnly) {
+                        val status = filter
+                        if (!all.isNullOrEmpty() && searched.isNotEmpty()) {
+                            FullScreenMessage(
+                                icon = Icons.Outlined.Search,
+                                message = stringResource(R.string.empty_search, searched),
+                                actionLabel = stringResource(R.string.action_clear_search),
+                                onAction = { viewModel.search("") },
+                                verticalArrangement = messageAt,
+                            )
+                        } else if (animeOnly) {
                             // The library has titles, just no anime among them.
                             FullScreenMessage(
                                 icon = Icons.Outlined.FilterAlt,
@@ -257,10 +401,23 @@ fun LibraryScreen(
                                 actionLabel = stringResource(R.string.action_show_all),
                                 onAction = { viewModel.setAnimeOnly(false) },
                             )
+                        } else if (status != null) {
+                            // Nor is it the library that is empty here, only
+                            // this status.
+                            FullScreenMessage(
+                                icon = Icons.Outlined.FilterAlt,
+                                message = stringResource(emptyLabelFor(status)),
+                                actionLabel = stringResource(R.string.action_show_all),
+                                onAction = { viewModel.setFilter(null) },
+                            )
                         } else {
                             FullScreenMessage(
                                 icon = Icons.Outlined.VideoLibrary,
                                 message = stringResource(R.string.empty_library),
+                                actionLabel = stringResource(R.string.action_find_something),
+                                onAction = onOpenSearch,
+                                secondActionLabel = stringResource(R.string.bring_history_title),
+                                onSecondAction = { bringingHistory = true },
                             )
                         }
                     }
@@ -268,6 +425,72 @@ fun LibraryScreen(
             }
         }
     }
+}
+
+/** Layout and order in one menu, as on iOS, so the bar keeps its few buttons. */
+@Composable
+private fun ViewOptions(
+    layout: CollectionLayout,
+    onLayout: (CollectionLayout) -> Unit,
+    sort: LibrarySort,
+    onSort: (LibrarySort) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    val order = stringResource(sort.label())
+    Box {
+        // The order is heard on the button, as on iOS.
+        IconButton(onClick = { open = true }, modifier = Modifier.semantics { stateDescription = order }) {
+            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.library_view_options))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MenuHeading(stringResource(R.string.library_show_as))
+            Choice(stringResource(R.string.library_layout_grid), layout == CollectionLayout.GRID) {
+                open = false
+                onLayout(CollectionLayout.GRID)
+            }
+            Choice(stringResource(R.string.library_layout_list), layout == CollectionLayout.LIST) {
+                open = false
+                onLayout(CollectionLayout.LIST)
+            }
+            HorizontalDivider()
+            MenuHeading(stringResource(R.string.library_sort_by))
+            LibrarySort.entries.forEach { option ->
+                Choice(stringResource(option.label()), sort == option) {
+                    open = false
+                    onSort(option)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuHeading(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() },
+    )
+}
+
+/** One of several, with a check on the one that holds. */
+@Composable
+private fun Choice(text: String, chosen: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        trailingIcon = { if (chosen) Icon(Icons.Filled.Check, contentDescription = null) },
+        onClick = onClick,
+        modifier = Modifier.semantics { selected = chosen },
+    )
+}
+
+@StringRes
+private fun LibrarySort.label(): Int = when (this) {
+    LibrarySort.RECENTLY_ADDED -> R.string.library_sort_added
+    LibrarySort.TITLE -> R.string.library_sort_title
+    LibrarySort.RATING -> R.string.library_your_rating
+    LibrarySort.RELEASE_DATE -> R.string.library_sort_released
 }
 
 /**
@@ -299,21 +522,22 @@ private fun LibraryPosterCell(
     ) {
         Box {
             Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.fillMaxWidth())
-            if (selected != null) {
-                SelectionMark(
-                    selected = selected,
-                    onArtwork = true,
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-                )
-            }
             val progress = item.openProgress()
-            // Not while a new episode waits (#401): then the strip and the
-            // episode under the poster say where it stands.
-            if (completed && progress == null) {
+            // Not while a new episode waits (#401): then the tag, the strip and
+            // the episode under the poster say where it stands.
+            if (item.hasNewEpisode()) {
+                TagLabel(
+                    stringResource(R.string.badge_new),
+                    Modifier.align(Alignment.TopEnd).padding(6.dp),
+                    color = Color.Black,
+                    background = Color.White,
+                )
+            } else if (completed) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = null,
-                    tint = Color(0xFF2FB36B),
+                    // On white in both themes.
+                    tint = PositiveLight,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
@@ -327,6 +551,14 @@ private fun LibraryPosterCell(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)),
+                )
+            }
+            // Last, over a wide tag in a narrow cell.
+            if (selected != null) {
+                SelectionMark(
+                    selected = selected,
+                    onArtwork = true,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
                 )
             }
         }
@@ -353,7 +585,7 @@ private fun LibraryPosterCell(
                 text = stringResource(style.label),
                 style = MaterialTheme.typography.labelSmall,
                 color = style.color,
-                maxLines = 1,
+                maxLines = if (LocalDensity.current.fontScale >= 1.3f) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 4.dp),
             )
@@ -386,7 +618,8 @@ private fun LibraryPosterCell(
  * 2. for a series under way, a bar of how far in with "watched/aired" at its
  *    end; otherwise what it is and when ("Film · 2019");
  * 3. where it stands, with a short fact on the right: episodes left, a film's
- *    running time, or the completed check.
+ *    running time, the completed check, or "New" for a Watched series with a
+ *    new episode.
  *
  * A line with nothing to say still holds its place, so a long name or a film
  * never makes a row taller than the next.
@@ -466,9 +699,11 @@ private fun LibraryRow(
                         )
                     }
                 } else {
-                    val type = stringResource(
-                        if (item.title.titleType == TitleResponse.TitleType.MOVIE) R.string.title_type_film else R.string.title_type_series,
-                    )
+                    val type = when (item.title.titleType) {
+                        TitleResponse.TitleType.MOVIE -> stringResource(R.string.title_type_film)
+                        TitleResponse.TitleType.TV_SERIES -> stringResource(R.string.title_type_series)
+                        TitleResponse.TitleType.unknown_default_open_api -> null
+                    }
                     Text(
                         text = listOfNotNull(type, item.title.releaseDate?.year?.toString()).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
@@ -500,11 +735,15 @@ private fun LibraryRow(
                         completed -> Icon(
                             imageVector = Icons.Filled.CheckCircle,
                             contentDescription = null,
-                            tint = Color(0xFF2FB36B),
+                            tint = MaterialTheme.colorScheme.positive,
                             modifier = Modifier.size(16.dp),
                         )
+                        // "1 left" beside "Watched" would contradict it (#491).
+                        item.hasNewEpisode() -> TagLabel(stringResource(R.string.badge_new))
                         progress != null && progress.airedEpisodes > progress.watchedEpisodes -> Text(
-                            text = stringResource(R.string.library_episodes_left, progress.airedEpisodes - progress.watchedEpisodes),
+                            text = (progress.airedEpisodes - progress.watchedEpisodes).let { left ->
+                                pluralStringResource(R.plurals.episodes_left, left, left)
+                            },
                             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -531,6 +770,15 @@ private fun labelFor(status: WatchlistControllerApi.StatusListWatchlist): Int = 
     WatchlistControllerApi.StatusListWatchlist.DROPPED -> R.string.status_dropped
 }
 
+/** What to say when the library holds nothing with [status]. */
+private fun emptyLabelFor(status: WatchlistControllerApi.StatusListWatchlist): Int = when (status) {
+    WatchlistControllerApi.StatusListWatchlist.WATCHLIST -> R.string.empty_library_watchlist
+    WatchlistControllerApi.StatusListWatchlist.WATCHING -> R.string.empty_library_watching
+    WatchlistControllerApi.StatusListWatchlist.COMPLETED -> R.string.empty_library_watched
+    WatchlistControllerApi.StatusListWatchlist.ON_HOLD -> R.string.empty_library_on_hold
+    WatchlistControllerApi.StatusListWatchlist.DROPPED -> R.string.empty_library_dropped
+}
+
 /**
  * The episode progress a row draws: that of a series with something aired,
  * unless it is Watched and nothing has aired since. A Watched series with a
@@ -541,6 +789,10 @@ internal fun WatchlistItemResponse.openProgress(): SeriesProgress? {
     if (status == WatchlistItemResponse.Status.COMPLETED && !aired.hasNext()) return null
     return aired
 }
+
+/** Whether something aired since the series was Watched. */
+internal fun WatchlistItemResponse.hasNewEpisode(): Boolean =
+    status == WatchlistItemResponse.Status.COMPLETED && openProgress() != null
 
 /** Whether the server named an episode to watch next. */
 internal fun SeriesProgress.hasNext(): Boolean = nextSeasonNumber != null && nextEpisodeNumber != null

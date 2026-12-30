@@ -56,13 +56,19 @@ internal val LightScheme = lightColorScheme(
     secondaryContainer = Color(0xFFE6DEF8),
     onSecondaryContainer = Color(0xFF1D192B),
     tertiary = Color(0xFF2E6C4F),
+    tertiaryContainer = Color(0xFFB1F1CA),
+    onTertiaryContainer = Color(0xFF002112),
     error = Color(0xFFBA1A1A),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
     background = Color(0xFFF7F2FA),
     onBackground = Color(0xFF1C1B1F),
     surface = Color(0xFFF7F2FA),
     onSurface = Color(0xFF1C1B1F),
     surfaceVariant = Color(0xFFE3E2E7),
     onSurfaceVariant = Color(0xFF484455),
+    outline = Color(0xFF787385),
+    outlineVariant = Color(0xFFC9C4D3),
     surfaceContainerLowest = Color.White,
     surfaceContainerLow = Color(0xFFFDF8FF),
     surfaceContainer = Color(0xFFF3EDF7),
@@ -79,13 +85,19 @@ internal val DarkScheme = darkColorScheme(
     secondaryContainer = Color(0xFF4A4458),
     onSecondaryContainer = Color(0xFFE6DEF8),
     tertiary = Color(0xFF93D5AE),
+    tertiaryContainer = Color(0xFF115238),
+    onTertiaryContainer = Color(0xFFB1F1CA),
     error = Color(0xFFFFB4AB),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
     background = Color(0xFF110F15),
     onBackground = Color(0xFFE2E2E4),
     surface = Color(0xFF110F15),
     onSurface = Color(0xFFE2E2E4),
     surfaceVariant = Color(0xFF484455),
     onSurfaceVariant = Color(0xFFC7C5CF),
+    outline = Color(0xFF928D9F),
+    outlineVariant = Color(0xFF484455),
     surfaceContainerLowest = Color(0xFF0C0A10),
     surfaceContainerLow = Color(0xFF1D1B22),
     surfaceContainer = Color(0xFF211F26),
@@ -117,6 +129,26 @@ internal val PositiveLight = Color(0xFF17703F)
 internal val PositiveDark = Color(0xFF4CD787)
 internal val CautionLight = Color(0xFF9A4400)
 internal val CautionDark = Color(0xFFFFB066)
+
+/** A liked heart, the same in both themes. For a glyph, not for text. */
+internal val LikeRed = Color(0xFFE63E5F)
+
+/**
+ * The icon tiles' colours: mid-tones that hold white icons at 3:1 or better in
+ * both light and dark, fixed rather than themed so a row keeps its colour.
+ */
+internal object TileColors {
+    val violet = Color(0xFF7A35E8)
+    val blue = Color(0xFF2F6FD0)
+    val green = Color(0xFF1F8A55)
+    val orange = Color(0xFFC25A12)
+    val amber = Color(0xFF9A6A00)
+    val indigo = Color(0xFF5546C8)
+    val red = Color(0xFFC62E44)
+    val teal = Color(0xFF117A80)
+    val pink = Color(0xFFB8336A)
+    val grey = Color(0xFF5F5A66)
+}
 
 @Composable
 fun WatchGuruTheme(

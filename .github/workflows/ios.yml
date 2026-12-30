@@ -17,6 +17,8 @@ on:
       - 'ios/**'
       - 'tools/check-version.py'
       - 'tools/check-ios-strings.py'
+      - 'tools/check-french.py'
+      - 'tools/check-copy-parity.py'
       - 'tools/check-accessibility.py'
       - 'tools/check-generated-call-sites.py'
       - 'VERSION'
@@ -36,17 +38,22 @@ jobs:
   build:
     uses: dhuelin/app-ci/.github/workflows/ios-ci.yml@v1
     with:
-      # Xcode 27 on macOS 27, as on the Mac the app is developed on: the
-      # iOS 26+ SDK is what Liquid Glass (#233) needs. Deployment target
-      # stays iOS 17.
-      runs-on: xcode-27
+      # Xcode 26 on macOS 26 for now: on GitHub's xcode-27 image of 16 Dec 2026
+      # a started simulator takes the whole machine, and runs hang
+      # (dhuelin/app-ci#11, actions/runner-images#15553). The iOS 26 SDK is
+      # what Liquid Glass (#233) needs, and nothing here needs iOS 27 yet.
+      # TestFlight and store builds stay on Xcode 27; they start no simulator.
+      runs-on: macos-26
       project: WatchGuru.xcodeproj
       scheme: WatchGuru
       # Seconds, before the ten-minute build: version agreement, untranslated
-      # or uncatalogued strings, contrast and RTL, and call order of the
-      # generated models (a compile error nobody sees without Swift).
+      # or uncatalogued strings, French voice and spacing, contrast and RTL,
+      # and call order of the generated models (a compile error nobody sees
+      # without Swift).
       checks: |
         python3 tools/check-version.py
         python3 tools/check-ios-strings.py
+        python3 tools/check-french.py
+        python3 tools/check-copy-parity.py
         python3 tools/check-accessibility.py
         python3 tools/check-generated-call-sites.py

@@ -9,12 +9,13 @@ import Foundation
 
 public struct ComingUpResponse: Sendable, Codable, Hashable {
 
-    public enum Kind: String, Sendable, Codable, CaseIterable {
+    public enum Kind: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case episode = "EPISODE"
         case seriesPremiere = "SERIES_PREMIERE"
         case seasonPremiere = "SEASON_PREMIERE"
         case midSeasonFinale = "MID_SEASON_FINALE"
         case seasonFinale = "SEASON_FINALE"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var airDate: Date
     public var code: String
@@ -82,3 +83,10 @@ public struct ComingUpResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension ComingUpResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if kind == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

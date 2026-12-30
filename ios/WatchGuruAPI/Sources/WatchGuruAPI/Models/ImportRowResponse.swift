@@ -9,10 +9,11 @@ import Foundation
 
 public struct ImportRowResponse: Sendable, Codable, Hashable {
 
-    public enum Status: String, Sendable, Codable, CaseIterable {
+    public enum Status: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case matched = "MATCHED"
         case ambiguous = "AMBIGUOUS"
         case unmatched = "UNMATCHED"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var candidates: [ImportCandidateResponse]
     public var episodeCode: String?
@@ -92,3 +93,10 @@ public struct ImportRowResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension ImportRowResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if status == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

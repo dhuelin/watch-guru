@@ -24,6 +24,12 @@ ever stored, so it is stored the way one should be:
   URL scheme; without the verifier, a code caught there cannot be exchanged.
   No client secret is needed (Trakt issues new applications none); one is
   sent with the token calls only if `WATCH_GURU_TRAKT_CLIENT_SECRET` is set.
+- **Kept with which Trakt account it is for**, sealed in the same place, as
+  Trakt's own id for the account. It is only compared when you connect again:
+  the same account is read on from where it was; another one, or one Trakt did
+  not name (as with a connection from before this was kept), has its history
+  read from the start and its watchlist left alone until you turn that on
+  again (#501).
 - **Revoked at Trakt when you disconnect**, before it is deleted here — the
   other order would leave a live token at Trakt that nobody can revoke.
 - **Authenticated as well as encrypted**, so a row somebody edited in the
@@ -84,6 +90,9 @@ How the history is read, for whoever changes it (#410):
   in that column) reads the older part of its history once more, because
   those links read at most their newest 2,000 viewings; what they had is
   recognised and not written twice.
+- **Titles by the provider's own id.** Trakt sends the TMDB id with a film and
+  with a series, so one new to the catalogue is fetched outright. An id TMDB
+  no longer has gives way to the IMDb id, or to name and year.
 - **Out of lookups** a round stops at the first title it could not look up,
   and the next round reads from there. One budget a round, not one a viewing.
 - **The catalogue provider down** is not "this title does not exist". The
@@ -112,6 +121,9 @@ How the history is read, for whoever changes it (#410):
 - **Matched by IMDb id where there is one.** Trakt carries the film's own id
   and, for an episode, the *show's*, which is exactly what this catalogue holds.
   That makes a match exact rather than a guess from a name and a year.
+- **What you set aside stays there.** Viewings from before you dropped a title
+  or put it on hold are added to its history and leave it there; a later one
+  takes it up again.
 - **Every viewing, including rewatches.** A viewing is identified by Trakt's own
   history id, which is unique for ever, so re-reading an overlapping window
   writes nothing twice while a genuine second viewing still counts. Two plays

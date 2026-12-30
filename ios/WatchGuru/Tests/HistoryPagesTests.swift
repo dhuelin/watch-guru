@@ -10,10 +10,14 @@ import WatchGuruAPI
 @MainActor
 struct HistoryPagesTests {
 
-    /// What was asked for, in order: page and size.
+    /// What was asked for, in order: the row to go on from (0: none) and how
+    /// many.
     @MainActor
     private final class Asked {
-        var pages: [[Int]] = []
+        var pages: [[Int64]] = []
+        func note(_ after: WatchEventResponse?, _ size: Int) {
+            pages.append([after?.id ?? 0, Int64(size)])
+        }
     }
 
     /// Something a test turns on between two requests.
@@ -48,11 +52,13 @@ struct HistoryPagesTests {
         }
     }
 
-    /// A history of these viewings, newest first, handed out by position.
+    /// A history of these viewings, newest first, handed out from the row after the
+    /// last one seen.
     private func history(_ ids: [Int64], asked: Asked = Asked()) -> HistoryPages.Fetch {
-        { page, size in
-            asked.pages.append([page, size])
-            return .success(ids.dropFirst(page * size).prefix(size).map { Self.event($0) })
+        { after, size in
+            asked.note(after, size)
+            let from = after.flatMap { ids.firstIndex(of: $0.id) }.map { $0 + 1 } ?? 0
+            return .success(ids.dropFirst(from).prefix(size).map { Self.event($0) })
         }
     }
 
@@ -84,7 +90,7 @@ struct HistoryPagesTests {
         #expect(third)
         #expect(ids(pages) == [1, 2, 3, 4, 5])
         #expect(pages.end == .complete)
-        #expect(asked.pages == [[0, 2], [1, 2], [2, 2]])
+        #expect(asked.pages == [[0, 2], [2, 2], [4, 2]])
     }
 
     @Test func nothingIsAskedOnceEverythingIsHere() async {
@@ -115,11 +121,11 @@ struct HistoryPagesTests {
     }
 
     @Test func aRowOnTwoPagesIsKeptOnce() async {
-        // A viewing synced between two requests moves every row down by
-        // one, so the second page starts with the row the first ended on.
+        // Row 2 has a new date since: the server starts again a moment
+        // before the old one.
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, _ in
-            let ids: [Int64] = page == 0 ? [1, 2] : [2, 3]
+        _ = await pages.first { after, _ in
+            let ids: [Int64] = after == nil ? [1, 2] : [2, 3]
             return .success(ids.map { Self.event($0) })
         }
 
@@ -133,9 +139,9 @@ struct HistoryPagesTests {
         let source = history([1, 2, 3, 4, 5], asked: asked)
         let offline = Switch()
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
+        _ = await pages.first { after, size in
             if offline.on { return .failure(.offline) }
-            return await source(page, size)
+            return await source(after, size)
         }
 
         offline.on = true
@@ -155,7 +161,7 @@ struct HistoryPagesTests {
         #expect(retried)
         #expect(ids(pages) == [1, 2, 3, 4])
         #expect(pages.end == .more)
-        #expect(asked.pages == [[0, 2], [1, 2]])
+        #expect(asked.pages == [[0, 2], [2, 2]])
     }
 
     @Test func aNewFirstPageStartsOverAndLaterPagesFollowIt() async {
@@ -171,7 +177,7 @@ struct HistoryPagesTests {
         _ = await pages.more()
 
         #expect(ids(pages) == [11, 12, 13])
-        #expect(asked.pages == [[0, 2], [1, 2]])
+        #expect(asked.pages == [[0, 2], [12, 2]])
         #expect(pages.end == .complete)
     }
 
@@ -190,14 +196,14 @@ struct HistoryPagesTests {
 
         // Six pages of two were loaded: two wide pages of eight cover them.
         #expect(reloaded == .done)
-        #expect(asked.pages == [[0, 8], [1, 8]])
+        #expect(asked.pages == [[0, 8], [8, 8]])
         #expect(ids(pages) == Array(all.prefix(16)))
         #expect(pages.end == .more)
 
         // And the next page is the one after those sixteen rows.
         asked.pages = []
         _ = await pages.more()
-        #expect(asked.pages == [[8, 2]])
+        #expect(asked.pages == [[16, 2]])
         #expect(ids(pages) == Array(all.prefix(18)))
     }
 
@@ -205,12 +211,12 @@ struct HistoryPagesTests {
         let asked = Asked()
         let before = history([1, 2, 3, 4, 5], asked: asked)
         // One of the five is deleted before the reload.
-        let after = history([1, 2, 4, 5], asked: asked)
+        let left = history([1, 2, 4, 5], asked: asked)
         let deleted = Switch()
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
-            if deleted.on { return await after(page, size) }
-            return await before(page, size)
+        _ = await pages.first { after, size in
+            if deleted.on { return await left(after, size) }
+            return await before(after, size)
         }
         _ = await pages.more()
         _ = await pages.more()
@@ -242,11 +248,10 @@ struct HistoryPagesTests {
         let before = history((1...30).map { Int64($0) })
         let moved = Switch()
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
-            if !moved.on { return await before(page, size) }
-            // A viewing arrived between the two wide pages: the second
-            // starts with row 8 again.
-            let ids: [Int64] = page == 0 ? Array(1...8) : Array(8...15)
+        _ = await pages.first { after, size in
+            if !moved.on { return await before(after, size) }
+            // The second wide page starts with row 8 again.
+            let ids: [Int64] = after == nil ? Array(1...8) : Array(8...15)
             return .success(ids.map { Self.event($0) })
         }
         for _ in 0..<5 { _ = await pages.more() }
@@ -261,9 +266,10 @@ struct HistoryPagesTests {
         // One row a page, and a history that never ends.
         let asked = Asked()
         let pages = HistoryPages(pageSize: 1)
-        _ = await pages.first { page, size in
-            asked.pages.append([page, size])
-            return .success((1...size).map { Self.event(Int64(page * size + $0)) })
+        _ = await pages.first { after, size in
+            asked.note(after, size)
+            let from = after?.id ?? 0
+            return .success((1...Int64(size)).map { Self.event(from + $0) })
         }
         for _ in 0..<120 { _ = await pages.more() }
         #expect(pages.rows.count == 121)
@@ -287,9 +293,9 @@ struct HistoryPagesTests {
         let source = history([1, 2, 3, 4, 5], asked: asked)
         let offline = Switch()
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
+        _ = await pages.first { after, size in
             if offline.on { return .failure(.offline) }
-            return await source(page, size)
+            return await source(after, size)
         }
         _ = await pages.more()
 
@@ -303,17 +309,77 @@ struct HistoryPagesTests {
         asked.pages = []
         let added = await pages.more()
         #expect(added)
-        #expect(asked.pages == [[2, 2]])
+        #expect(asked.pages == [[4, 2]])
         #expect(ids(pages) == [1, 2, 3, 4, 5])
+    }
+
+    @Test func aRefreshThatFailsKeepsTheListAndItsDepthAndOneThatWorksStartsOver() async {
+        let source = history([1, 2, 3, 4, 5])
+        let offline = Switch()
+        let pages = HistoryPages(pageSize: 2)
+        let fetch: HistoryPages.Fetch = { after, size in
+            if offline.on { return .failure(.offline) }
+            return await source(after, size)
+        }
+        _ = await pages.first(fetch)
+        _ = await pages.more()
+
+        offline.on = true
+        let failed = await pages.refresh(fetch)
+        #expect(failed == .failed(.offline))
+        #expect(pages.isLoaded)
+        #expect(ids(pages) == [1, 2, 3, 4])
+        #expect(pages.end == .more)
+
+        offline.on = false
+        let refreshed = await pages.refresh(fetch)
+        #expect(refreshed == .done)
+        #expect(ids(pages) == [1, 2])
+    }
+
+    @Test func aRefreshAfterTheFirstPageOfOtherFiltersFailedHasNoListToKeep() async {
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first(history([1, 2, 3]))
+        _ = await pages.first { _, _ in .failure(.offline) }
+
+        _ = await pages.refresh { _, _ in .failure(.offline) }
+
+        #expect(!pages.isLoaded)
+        #expect(ids(pages).isEmpty)
+    }
+
+    @Test func theAnswerToACorrectionGoesIntoItsOwnRow() async {
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first(history([1, 2, 3]))
+        var corrected = pages.rows[1]
+        corrected.note = "Better the second time"
+
+        pages.correct(corrected)
+
+        #expect(ids(pages) == [1, 2])
+        #expect(pages.rows[1] == corrected)
+    }
+
+    @Test func aCorrectedDateMovesItsRowAndTheNextPageGoesOnAsBefore() async {
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first(history([1, 2, 3, 4]))
+        var moved = pages.rows[1]
+        moved.watchedAt = pages.rows[0].watchedAt.addingTimeInterval(3600)
+
+        pages.correct(moved)
+        #expect(ids(pages) == [2, 1])
+
+        _ = await pages.more()
+        #expect(ids(pages) == [2, 1, 3, 4])
     }
 
     @Test func aReloadOfASinglePageThatFailsKeepsThatPage() async {
         let source = history([1, 2, 3])
         let offline = Switch()
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
+        _ = await pages.first { after, size in
             if offline.on { return .failure(.offline) }
-            return await source(page, size)
+            return await source(after, size)
         }
 
         offline.on = true
@@ -334,7 +400,7 @@ struct HistoryPagesTests {
         let added = await pages.more()
 
         #expect(added)
-        #expect(asked.pages == [[1, 2]])
+        #expect(asked.pages == [[2, 2]])
         #expect(ids(pages) == [1, 2, 3, 4])
     }
 
@@ -367,8 +433,8 @@ struct HistoryPagesTests {
         let pages = HistoryPages(pageSize: 2)
         _ = await pages.first(history([1, 2, 3]))
         // A filter was changed, and its first page failed.
-        _ = await pages.first { page, size in
-            if online.on { return await series(page, size) }
+        _ = await pages.first { after, size in
+            if online.on { return await series(after, size) }
             return .failure(.offline)
         }
 
@@ -385,9 +451,10 @@ struct HistoryPagesTests {
     @Test func aPageThatArrivesAfterANewFirstPageIsDropped() async {
         let slow = Gate()
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, _ in
-            if page > 0 { await slow.pass() }
-            return .success([Int64(page * 2 + 1), Int64(page * 2 + 2)].map { Self.event($0) })
+        _ = await pages.first { after, _ in
+            if after != nil { await slow.pass() }
+            let from = after?.id ?? 0
+            return .success([from + 1, from + 2].map { Self.event($0) })
         }
         let more = Task { await pages.more() }
         await slow.untilReached()
@@ -406,9 +473,9 @@ struct HistoryPagesTests {
         let films = history([1, 2, 3])
         let pages = HistoryPages(pageSize: 2)
         let old = Task {
-            await pages.first { page, size in
+            await pages.first { after, size in
                 await slow.pass()
-                return await films(page, size)
+                return await films(after, size)
             }
         }
         await slow.untilReached()
@@ -450,9 +517,9 @@ struct HistoryPagesTests {
         let hold = Switch()
         let source = history((1...30).map { Int64($0) })
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
-            if hold.on, page == 1 { await slow.pass() }
-            return await source(page, size)
+        _ = await pages.first { after, size in
+            if hold.on, after != nil { await slow.pass() }
+            return await source(after, size)
         }
         for _ in 0..<5 { _ = await pages.more() }
         hold.on = true
@@ -472,8 +539,8 @@ struct HistoryPagesTests {
         let hold = Switch()
         let source = history([1, 2, 3, 4, 5])
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
-            guard hold.on else { return await source(page, size) }
+        _ = await pages.first { after, size in
+            guard hold.on else { return await source(after, size) }
             await slow.pass()
             return .failure(.offline)
         }
@@ -501,11 +568,11 @@ struct HistoryPagesTests {
         // A filter was changed. Its first page is on its way when the reload
         // after a delete begins, and that reload fails.
         let first = Task {
-            await pages.first { page, size in
+            await pages.first { after, size in
                 if later.on { return .failure(.offline) }
                 later.on = true
                 await slow.pass()
-                return await films(page, size)
+                return await films(after, size)
             }
         }
         await slow.untilReached()
@@ -525,10 +592,10 @@ struct HistoryPagesTests {
         let offline = Switch()
         let source = history([1, 2, 3, 4, 5])
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
+        _ = await pages.first { after, size in
             if offline.on { return .failure(.offline) }
-            if page > 0 { await slow.pass() }
-            return await source(page, size)
+            if after != nil { await slow.pass() }
+            return await source(after, size)
         }
         let more = Task { await pages.more() }
         await slow.untilReached()
@@ -555,9 +622,9 @@ struct HistoryPagesTests {
         _ = await pages.first(history([1, 2, 3, 4, 5]))
         let second = history([11, 12, 13], asked: asked)
         let replacing = Task {
-            await pages.first { page, size in
+            await pages.first { after, size in
                 await slow.pass()
-                return await second(page, size)
+                return await second(after, size)
             }
         }
         await slow.untilReached()
@@ -577,10 +644,10 @@ struct HistoryPagesTests {
         let source = history([1, 2, 3, 4, 5], asked: asked)
         let hold = Switch()
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
+        _ = await pages.first { after, size in
             // Only the reload's own request waits.
-            if hold.on, page == 0 { await slow.pass() }
-            return await source(page, size)
+            if hold.on, after == nil { await slow.pass() }
+            return await source(after, size)
         }
         hold.on = true
         let reload = Task { await pages.again() }
@@ -604,9 +671,9 @@ struct HistoryPagesTests {
         _ = await pages.first(history([1, 2, 3, 4, 5]))
         // A filter was changed, and its first page failed: the error page is up.
         offline.on = true
-        _ = await pages.first { page, size in
+        _ = await pages.first { after, size in
             if offline.on { return .failure(.offline) }
-            return await films(page, size)
+            return await films(after, size)
         }
 
         offline.on = false
@@ -619,36 +686,14 @@ struct HistoryPagesTests {
         #expect(ids(pages).isEmpty)
     }
 
-    @Test func eachPageAskedForCountsOnceTheRetryToo() async {
-        let source = history([1, 2, 3, 4, 5])
-        let offline = Switch()
-        let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
-            if offline.on { return .failure(.offline) }
-            return await source(page, size)
-        }
-        #expect(pages.asks == 0)
-
-        offline.on = true
-        _ = await pages.more()
-        #expect(pages.asks == 1)
-        // Refused after a page failed: no spinner, so no new one.
-        _ = await pages.more()
-        #expect(pages.asks == 1)
-
-        offline.on = false
-        _ = await pages.more(retry: true)
-        #expect(pages.asks == 2)
-    }
-
     // MARK: A list that moves while it is read
 
     @Test func fullPagesOfRowsAlreadyHereEndAtTheButtonNotInALoop() async {
-        // Whatever page is asked, the same two rows come back.
+        // Whatever is asked, the same two rows come back.
         let asked = Asked()
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
-            asked.pages.append([page, size])
+        _ = await pages.first { after, size in
+            asked.note(after, size)
             let ids: [Int64] = [1, 2]
             return .success(ids.map { Self.event($0) })
         }
@@ -663,10 +708,11 @@ struct HistoryPagesTests {
     }
 
     @Test func aFullPageOfRowsAlreadyHereAsksForTheOneAfterItAtOnce() async {
-        // Two viewings arrived on top while the first page was on screen.
+        // Row 2 was deleted, and shared its moment with the others: the
+        // server starts at the first of that moment.
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, _ in
-            let ids: [Int64] = page < 2 ? [1, 2] : [3]
+        _ = await pages.first { after, _ in
+            let ids: [Int64] = after == nil ? [1, 2] : after?.id == 2 ? [2, 1] : [3]
             return .success(ids.map { Self.event($0) })
         }
 
@@ -678,23 +724,25 @@ struct HistoryPagesTests {
     }
 
     @Test func theButtonAfterRepeatedPagesCarriesOnWhereTheyStopped() async {
-        // Ten viewings arrived on top: pages 1 to 5 hold rows that are here.
         let asked = Asked()
+        let stuck = Switch()
+        stuck.on = true
         let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { page, size in
-            asked.pages.append([page, size])
-            let ids: [Int64] = page < 6 ? [1, 2] : [3, 4]
+        _ = await pages.first { after, size in
+            asked.note(after, size)
+            let ids: [Int64] = stuck.on ? [1, 2] : [3, 4]
             return .success(ids.map { Self.event($0) })
         }
         let scrolled = await pages.more()
         #expect(!scrolled)
         #expect(pages.end == .failed)
 
+        stuck.on = false
         asked.pages = []
         let retried = await pages.more(retry: true)
 
         #expect(retried)
-        #expect(asked.pages == [[6, 2]])
+        #expect(asked.pages == [[2, 2]])
         #expect(ids(pages) == [1, 2, 3, 4])
     }
 

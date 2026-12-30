@@ -21,6 +21,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.coroutines.yield
 
 /** The steps of the taste setup, in order. */
 enum class TasteStep { WELCOME, PICKS, DECK, SUMMARY }
@@ -48,10 +50,19 @@ class TasteViewModel @Inject constructor(
     private val analytics: Analytics,
 ) : ViewModel() {
 
-    data class Swiped(val card: TasteCard, val verdict: TasteVerdict)
+    /** @param stillWatching a series marked as watched that is in progress, so that Up Next keeps it */
+    data class Swiped(val card: TasteCard, val verdict: TasteVerdict, val stillWatching: Boolean = false) {
+        /** A series somebody has seen: the summary asks whether they still watch it. */
+        val watchedSeries: Boolean
+            get() = verdict == TasteVerdict.SEEN && card.titleType != TasteCard.TitleType.MOVIE
+    }
 
     private val _open = MutableStateFlow(false)
     val open: StateFlow<Boolean> = _open.asStateFlow()
+
+    /** Whether it is known if this account gets the setup; also after a failure. */
+    private val _checked = MutableStateFlow(false)
+    val checked: StateFlow<Boolean> = _checked.asStateFlow()
 
     private val _step = MutableStateFlow(TasteStep.WELCOME)
     val step: StateFlow<TasteStep> = _step.asStateFlow()
@@ -115,11 +126,16 @@ class TasteViewModel @Inject constructor(
 
     /** After sign-in: a new account (never finished or skipped) gets the setup. */
     fun checkOnboarding() {
+        // Asked anew for whoever signs in next in this process.
+        _checked.value = false
         viewModelScope.launch {
             val result = repository.profile()
             if (result is ApiResult.Success && result.value.onboardedAt == null && !_open.value) {
                 start(fromProfile = false)
             }
+            // After it was opened: what waits for an answer without a setup
+            // must not see one.
+            _checked.value = true
         }
     }
 
@@ -137,12 +153,13 @@ class TasteViewModel @Inject constructor(
         seenKeys.clear()
         _step.value = if (fromProfile) TasteStep.PICKS else TasteStep.WELCOME
         _open.value = true
-        analytics.log(UsageEvent.TASTE_SETUP_STARTED)
+        analytics.logOnceConsented(UsageEvent.TASTE_SETUP_STARTED)
         viewModelScope.launch {
             val result = repository.profile()
             if (result is ApiResult.Success) {
                 _profile.value = result.value
-                _kinds.value = TastePreferences.Kinds.entries.firstOrNull { it.value == result.value.kinds.value }
+                _kinds.value = TastePreferences.Kinds.entries
+                    .firstOrNull { it.value == result.value.kinds.value && it != TastePreferences.Kinds.unknown_default_open_api }
                     ?: TastePreferences.Kinds.BOTH
                 _genres.value = result.value.genres
                     .mapNotNull { g -> TastePreferences.Genres.entries.firstOrNull { it.value == g.value } }
@@ -232,8 +249,21 @@ class TasteViewModel @Inject constructor(
     fun markStillWatching() {
         val last = _history.value.lastOrNull() ?: return
         if (!_canMarkStillWatching.value || last.verdict != TasteVerdict.SEEN) return
-        _canMarkStillWatching.value = false
-        send(last.card, TasteVerdict.SEEN, stillWatching = true)
+        setStillWatching(key(last.card), true)
+    }
+
+    /**
+     * The same from the summary, for any series of this sitting, and back
+     * (#416): the offer under the card goes with the next swipe.
+     */
+    fun setStillWatching(cardKey: String, on: Boolean) {
+        val swiped = _history.value.firstOrNull { key(it.card) == cardKey && it.watchedSeries } ?: return
+        if (swiped.stillWatching == on) return
+        _history.value = _history.value.map { if (it === swiped) it.copy(stillWatching = on) else it }
+        if (_history.value.lastOrNull()?.let { key(it.card) } == cardKey) _canMarkStillWatching.value = !on
+        send(swiped.card, TasteVerdict.SEEN, stillWatching = on)
+        // From the summary, with Up Next already read behind it.
+        if (_step.value == TasteStep.SUMMARY) enqueue { profileEvents.profileChanged() }
     }
 
     private fun send(card: TasteCard, verdict: TasteVerdict, stillWatching: Boolean?) {
@@ -316,6 +346,9 @@ class TasteViewModel @Inject constructor(
         _step.value = TasteStep.SUMMARY
         viewModelScope.launch {
             queue?.join()
+            // Up Next reads itself again behind the summary, so that it is
+            // there when the setup closes (#416).
+            profileEvents.profileChanged()
             repository.finish()
             val result = repository.profile()
             if (result is ApiResult.Success) _profile.value = result.value
@@ -323,14 +356,31 @@ class TasteViewModel @Inject constructor(
     }
 
     fun close(skipped: Boolean) {
+        profileEvents.filling(true)
         viewModelScope.launch {
-            queue?.join()
+            val arrived = try {
+                // Screens that list the library reload: the deck just changed
+                // it. Not before its last answers have arrived, or an empty
+                // Up Next would stay empty; but not for long either, since
+                // without a connection every answer takes its three tries.
+                val arrived = withTimeoutOrNull(FILLING_MS) { queue?.join() } != null || queue == null
+                profileEvents.profileChanged()
+                // Lets them start, so that they go straight from waiting to
+                // loading.
+                yield()
+                arrived
+            } finally {
+                profileEvents.filling(false)
+            }
+            if (!arrived) {
+                queue?.join()
+                profileEvents.profileChanged()
+            }
             repository.finish()
         }
-        analytics.log(if (skipped) UsageEvent.TASTE_SETUP_SKIPPED else UsageEvent.TASTE_SETUP_FINISHED)
+        // The consent form comes after a new account's setup (#418).
+        analytics.logOnceConsented(if (skipped) UsageEvent.TASTE_SETUP_SKIPPED else UsageEvent.TASTE_SETUP_FINISHED)
         _open.value = false
-        // Screens that list the library reload: the deck just changed it.
-        profileEvents.profileChanged()
     }
 
     private fun enqueue(work: suspend () -> Unit) {
@@ -342,4 +392,9 @@ class TasteViewModel @Inject constructor(
     }
 
     fun key(card: TasteCard) = "${card.titleType.value}:${card.providerId}"
+
+    private companion object {
+        /** How long Home waits for the last answers before it shows what there is. */
+        const val FILLING_MS = 5_000L
+    }
 }

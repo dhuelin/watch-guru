@@ -24,9 +24,9 @@ of four radio buttons matches its columns.
 | Source | Where to get it | What comes across |
 |---|---|---|
 | **Watch Guru** | Documented below | Everything, including episodes by number |
-| **IMDb** | Your Ratings, Watchlist or a list → Export | Ratings: IMDb id, title, year, your rating, and the date you *rated* it. `WATCHLIST.csv` (told apart by its name): Watchlist entries. Any other list goes to a list named after the file, without marking anything watched (#256); check-ins (`CHECKINS.csv`) are read as watched |
-| **Letterboxd** | Settings → Import & Export → Export. Pick the ZIP as it is, or one CSV from it | ZIP: diary viewings, watched films without a diary entry (dated when logged), ratings joined in by name and year, watchlist to your Watchlist. `watchlist.csv` alone goes to your Watchlist (told apart from `watched.csv` by its name). Lists (the ZIP's `lists/` folder, or one list's own export) go to lists of the same names, in their order, without marking anything watched (#256) |
-| **Netflix** | Account → Profile → Viewing activity → Download all | Titles and dates; episodes by name |
+| **IMDb** | Your Ratings, Watchlist or a list → Export (in the ••• menu) | Ratings: IMDb id, title, year, your rating, and the date you *rated* it. `WATCHLIST.csv` (told apart by its name): Watchlist entries. Any other list goes to a list named after the file, without marking anything watched (#256); check-ins (`CHECKINS.csv`) are read as watched |
+| **Letterboxd** | Settings → "Export your data" (under Data or Import & Export). Pick the ZIP as it is, or one CSV from it | ZIP: diary viewings, watched films without a diary entry (dated when logged), ratings joined in by name and year, watchlist to your Watchlist. `watchlist.csv` alone goes to your Watchlist (told apart from `watched.csv` by its name). Lists (the ZIP's `lists/` folder, or one list's own export) go to lists of the same names, in their order, without marking anything watched (#256) |
+| **Netflix** | Account → Profiles → your profile → Viewing activity → Download all, at the bottom | Titles and dates; episodes by name |
 | **TV Time** | The data export TV Time itself gave out, a ZIP of CSV files: pick the ZIP as it is (or `tracking-prod-records-v2.csv` or `tracking-prod-records.csv` out of it; a ZIP that asks for a password has to be unpacked first, see below). Or the `tvtime-movies-….json` and `tvtime-series-….json` files that [TV Time Out](https://refract.tv) wrote from a TV Time account; import each of those on its own | Watched movies and episodes with dates; unwatched movies and unstarted series go to your Watchlist |
 | **TodoMovies** | The backup file `TodoMovies_<version>_DB.todomovieslist` (#396) | Watched movies, your score, unwatched movies to your Watchlist, your lists to lists of the same names |
 
@@ -51,8 +51,11 @@ file does not mean quite what it appears to.
   carry an IMDb id in TV Time Out's file and no id at all in TV Time's own
   export, where they are matched by name and year. Specials are left out:
   TheTVDB and TMDB number them differently. Rewatches are imported once.
-  Favourites and TV Time's show status (stopped, up to date) are not brought
-  across. Dates are UTC, so a late-evening viewing can land on the next day.
+  Favourites, ratings, comments, lists and TV Time's show status (stopped, up
+  to date) are not brought across. A season ticked in one tap has the time of
+  that tap on every episode; from ten episodes of one series on a day the
+  preview says so. Dates are UTC, so a late-evening viewing can land on the
+  next day.
 - **TodoMovies does not record when you watched a movie.** The date you added
   it to TodoMovies (in UTC) is the closest date the file has, and that is what
   gets imported. Movies are often added in bulk, so the preview says how many
@@ -162,7 +165,7 @@ Breaking Bad,2008,series,tt0903747,5,14,2024-05-01,9.5
 | `type` | `movie` or `series` |
 | `imdb_id` | `tt…`. Worth more than title and year together, because it is exact |
 | `season`, `episode` | Both, to record one episode |
-| `watched_at` | `YYYY-MM-DD`. Missing means today, where you are. A date that cannot be read is reported rather than treated as missing — a typo must not become a viewing that never happened |
+| `watched_at` | `YYYY-MM-DD`. Missing means today, where you are. A date that cannot be read is reported rather than treated as missing — a typo must not become a viewing that never happened. So is a date before 1895 or one still to come, here and in the CSV files of IMDb, Letterboxd and Netflix |
 | `rating` | 0–10, decimals allowed. Applied to the library entry, but never over a rating you gave in this app — that one was typed deliberately |
 
 **Settings → Export my data** writes `history.csv` in this format (plus
@@ -289,6 +292,12 @@ So the order matters.
 The whole rule, and what it gives up, is in
 [One viewing, recorded once](MEDIA-SERVERS.md#one-viewing-recorded-once).
 
+What you unwatched stays unwatched: a viewing you removed, or an episode you
+unticked, is not brought back by a row from before that, nor by one without a
+date; the import counts such a row as already there. Once you set the series or
+film to Watched again, a row with a date counts and gives it its day. A title you dropped
+or put on hold gets its viewings and stays where you put it.
+
 ## What is not here yet
 
 **Trakt.** It is the highest-value source, and it needs OAuth credentials and
@@ -313,16 +322,35 @@ lookup budget (`watch-guru.imports.provider-lookups-per-import`) or the time
 limit (`lookup-time-per-request`, 15 s) runs out, the answer carries
 `pendingRows`, `totalRows` and a `continuation` instead of rows. The app then
 calls `POST /api/v1/me/imports/preview/{continuation}` until nothing is
-pending, showing "Matching titles… X of Y", and gets the full preview with the
-last batch. The file is uploaded once: the server keeps it in memory, one per
-user, for 30 minutes after the last request, and never writes it anywhere. A
-restart loses it, and the app gets a 404 and asks for the file again.
+pending, showing "Matching titles… X of Y", and gets the preview with the last
+batch. A batch stops at the first row that waits for a lookup and leaves
+the rest to the next one; only when nothing before that row could be settled
+does it go through the others, for what needs no lookup, until the batch's
+time is up or for five seconds, whichever is later. The file is uploaded once:
+the server keeps it in memory, one per user, for 30 minutes after the last
+request, and never writes it anywhere. A restart loses it, and the app gets a
+404 and asks for the file again.
 
 Reading a file and matching a batch are the heavy part, so two of them run at
 a time, for all accounts together. A new file that finds both taken is
 answered 429 with `Retry-After: 15`. A next batch waits up to ten seconds for
 its turn, and whoever waits comes before a new file; past that it gets the
-same 429, and the app says that matching stopped and asks for the file again.
+same 429. An account may start 5 files and ask for 20 next batches a minute;
+one more is answered 429 too, with the seconds until the next minute. For a
+next batch the apps wait that long, if it is no more than a minute, and ask
+again, up to eight times in all, and keep showing how far the matching is. Only
+then, or when the server answers something else, do they say that matching
+stopped and ask for the file again.
+
+A finished preview of a long history is several megabytes. The app sends
+`paged: true` beside `stepwise`, and the last batch then carries the first
+2,000 rows only, with everything else a preview has. While the app has fewer
+than `totalRows` it asks `GET /api/v1/me/imports/preview/{continuation}/rows`
+with `from` set to how many it has. Rows are matched already, so a page takes
+no turn, and an app that got no answer asks for it again, twice at most. After
+the last page the file stays five minutes for that. If it is gone before (a
+restart, or its place needed), the app says that matching stopped and asks for
+the file again. A client that does not send `paged` gets all rows at once.
 
 The commit is sent in slices of 250 rows. Every row is written on its own and
 a repeat writes nothing, so an import interrupted half-way is finished by
@@ -337,7 +365,7 @@ is read from them has an end too (`ImportLimits`, #518):
 | What | At most |
 |---|---|
 | Rows of the files of one import together | 300,000 |
-| Rows the import comes to | 150,000 |
+| Rows the import comes to, a line that is there twice counted once | 150,000 |
 | Cells of one file | 5 million, 2 million of them filled |
 | A JSON file | 2 million names, values and brackets |
 | What the rows of one import carry in titles, episode names and ids | 30 million characters |
@@ -347,6 +375,9 @@ is read from them has an end too (`ImportLimits`, #518):
 | An entry's `uuid` in a TV Time Out file | 64 characters; an entry under a longer one is a line of what could not be read |
 | Lines of what could not be read | 50, each of 600 characters, and a last one that says how many more there are |
 | Notes above the rows | 20, each of 600 characters |
+
+Past either number of rows the message names 150,000: files with more lines
+than are read have more than that too, and the import has one limit to tell.
 
 The longest history anybody has described is a TV Time export of about 12 MB
 with roughly 50,000 lines of 28 columns: six times its lines are read (an

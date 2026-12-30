@@ -55,4 +55,41 @@ struct DeepLinksTests {
         #expect(DeepLinks.sharedListToken(in: URL(string: "https://WatchGuru.moonwiselabs.com/l/AbC-def_123456789012/")!)
             == "AbC-def_123456789012")
     }
+
+    @Test func titlePageOpensTheAppByTMDBsNumber() {
+        func title(_ link: String) -> ProviderTitle? { DeepLinks.sharedTitle(in: URL(string: link)!) }
+        let series = DeepLinks.titleURL(isSeries: true, providerId: 95396)!
+        #expect(series.absoluteString == "https://watchguru.moonwiselabs.com/t/tv/95396")
+        #expect(DeepLinks.isOurs(series))
+        #expect(DeepLinks.sharedTitle(in: series) == ProviderTitle(providerId: 95396, titleType: .tvSeries))
+        #expect(title("https://WatchGuru.moonwiselabs.com/t/movie/949/")
+            == ProviderTitle(providerId: 949, titleType: .movie))
+        // Never read as one of our own ids.
+        #expect(id("https://watchguru.moonwiselabs.com/t/tv/95396") == nil)
+        for bad in ["t/person/1", "t/tv/0", "t/tv/abc", "t/tv", "t/tv/1/2", "l/tv/1"] {
+            #expect(title("https://watchguru.moonwiselabs.com/" + bad) == nil)
+        }
+        #expect(title("https://example.com/t/tv/95396") == nil)
+    }
+
+    @MainActor
+    @Test func openingATitlePageQueuesTheTitle() {
+        let links = DeepLinks.shared
+        defer { links.pendingSharedTitle = nil }
+        #expect(links.open(URL(string: "https://watchguru.moonwiselabs.com/t/tv/95396")!))
+        #expect(links.pendingSharedTitle == ProviderTitle(providerId: 95396, titleType: .tvSeries))
+        #expect(!links.open(URL(string: "https://watchguru.moonwiselabs.com/t/person/1")!))
+    }
+
+    @Test func profileLinkCarriesTheHandle() {
+        func handle(_ link: String) -> String? { DeepLinks.profileHandle(in: URL(string: link)!) }
+        #expect(handle("watchguru://profiles/film_fan") == "film_fan")
+        #expect(handle("watchguru://profiles/film_fan/") == "film_fan")
+        #expect(handle("watchguru://profiles/ab") == nil)
+        #expect(handle("watchguru://profiles/film%20fan") == nil)
+        #expect(handle("watchguru://profiles/film_fan/more") == nil)
+        #expect(handle("watchguru://titles/42") == nil)
+        #expect(handle("https://watchguru.moonwiselabs.com/u/film_fan") == nil)
+        #expect(id("watchguru://profiles/12345") == nil)
+    }
 }

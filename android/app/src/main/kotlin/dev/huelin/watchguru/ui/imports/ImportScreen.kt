@@ -2,6 +2,7 @@ package dev.huelin.watchguru.ui.imports
 
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -9,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +26,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -41,9 +44,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
@@ -53,6 +58,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.ImportPreviewResponse
 import dev.huelin.watchguru.api.models.ImportResultResponse
+import dev.huelin.watchguru.ui.notifications.notificationAskCard
 import dev.huelin.watchguru.api.models.ImportRowResponse
 import dev.huelin.watchguru.data.EpisodePlace
 import java.time.format.DateTimeFormatter
@@ -68,6 +74,18 @@ private val WatchedOnFormat: DateTimeFormatter =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 /**
+ * Where a file comes from, for the steps that lead to it. Only words: the
+ * format is worked out from the file, whatever was tapped on the way here.
+ */
+enum class ImportSource {
+    TV_TIME,
+    LETTERBOXD,
+
+    /** IMDb, Netflix, TodoMovies or Watch Guru's own file. */
+    OTHER,
+}
+
+/**
  * Bringing an existing history in from a file.
  *
  * The screen is built around one refusal: it will not write anything the user
@@ -81,6 +99,8 @@ private val WatchedOnFormat: DateTimeFormatter =
 @Composable
 fun ImportScreen(
     onBack: () -> Unit,
+    onSeeLibrary: (() -> Unit)?,
+    source: ImportSource? = null,
     viewModel: ImportViewModel = hiltViewModel(),
 ) {
     val stage by viewModel.stage.collectAsStateWithLifecycle()
@@ -131,6 +151,7 @@ fun ImportScreen(
     ) { padding ->
         when (val current = stage) {
             is ImportStage.Choosing -> ChooseFile(
+                source = source,
                 onChoose = { picker.launch(ImportMimeTypes) },
                 modifier = Modifier.padding(padding),
             )
@@ -141,10 +162,12 @@ fun ImportScreen(
             )
 
             // A TV Time export is hundreds of titles, matched a batch at a
-            // time; a count that moves says it has not stalled.
+            // time, and a moving count says it has not stalled. It stands
+            // still while the server is busy (whenNotBusy).
             is ImportStage.Matching -> Busy(
                 message = stringResource(R.string.import_matching, current.done, current.total),
                 modifier = Modifier.padding(padding),
+                progress = fraction(current.done, current.total),
             )
 
             is ImportStage.Committing -> Busy(
@@ -154,6 +177,7 @@ fun ImportScreen(
                     stringResource(R.string.import_committing)
                 },
                 modifier = Modifier.padding(padding),
+                progress = fraction(current.done, current.total).takeIf { current.total > COMMIT_PROGRESS_FROM },
             )
 
             is ImportStage.Previewing -> Preview(
@@ -167,13 +191,19 @@ fun ImportScreen(
 
             is ImportStage.Finished -> Finished(
                 result = current.result,
+                snackbar = snackbarHostState,
                 onAnother = viewModel::startOver,
                 onDone = onBack,
+                onSeeLibrary = onSeeLibrary,
                 modifier = Modifier.padding(padding),
             )
         }
     }
 }
+
+/** How far along, for the bar; null when there is nothing to measure. */
+private fun fraction(done: Int, total: Int): Float? =
+    if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
 
 /** Below this many rows the commit is one request and needs no count. */
 private const val COMMIT_PROGRESS_FROM = 250
@@ -199,10 +229,11 @@ private val ImportMimeTypes = arrayOf(
 )
 
 @Composable
-private fun ChooseFile(onChoose: () -> Unit, modifier: Modifier = Modifier) {
+private fun ChooseFile(source: ImportSource?, onChoose: () -> Unit, modifier: Modifier = Modifier) {
     Column(
         modifier = modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(horizontal = 16.dp, vertical = 24.dp),
     ) {
         Text(
@@ -212,28 +243,110 @@ private fun ChooseFile(onChoose: () -> Unit, modifier: Modifier = Modifier) {
         Button(onClick = onChoose, modifier = Modifier.padding(top = 24.dp)) {
             Text(stringResource(R.string.action_choose_file))
         }
+        when (source) {
+            ImportSource.TV_TIME -> Steps(
+                R.string.import_step_tvtime_1,
+                R.string.import_step_tvtime_2,
+                R.string.import_step_tvtime_3,
+            )
+            ImportSource.LETTERBOXD -> {
+                Steps(
+                    R.string.import_step_letterboxd_1,
+                    R.string.import_step_letterboxd_2,
+                    R.string.import_step_letterboxd_3,
+                )
+                val uriHandler = LocalUriHandler.current
+                TextButton(onClick = { uriHandler.openUri(LETTERBOXD_SETTINGS) }) {
+                    Text(stringResource(R.string.import_open_site, LETTERBOXD_SITE))
+                }
+            }
+            ImportSource.OTHER, null -> Origins(all = source == null)
+        }
+    }
+}
+
+/** The numbered way to one service's file. */
+@Composable
+private fun Steps(@StringRes vararg steps: Int) {
+    SourcesTitle(R.string.import_steps_title)
+    steps.forEachIndexed { index, step ->
+        Row(
+            modifier = Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) {},
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = "${index + 1}.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(text = stringResource(step), style = MaterialTheme.typography.bodyMedium)
+        }
+    }
+}
+
+/** Every service whose files are read, or those without a row of their own on the way here. */
+@Composable
+private fun Origins(all: Boolean) {
+    SourcesTitle(R.string.import_sources_title)
+    if (all) {
+        Origin(stringResource(R.string.bring_history_tvtime), R.string.import_from_tvtime)
+        Origin(stringResource(R.string.bring_history_letterboxd), R.string.import_from_letterboxd)
+    }
+    Origin(IMDB, R.string.import_from_imdb)
+    Origin(NETFLIX, R.string.import_from_netflix)
+    Origin(TODO_MOVIES, R.string.import_from_todomovies)
+    Origin(stringResource(R.string.app_name), R.string.import_from_watch_guru)
+    Text(
+        text = stringResource(R.string.import_format_note),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 16.dp),
+    )
+}
+
+@Composable
+private fun Origin(name: String, @StringRes text: Int) {
+    Column(Modifier.padding(top = 12.dp).semantics(mergeDescendants = true) {}) {
+        Text(text = name, style = MaterialTheme.typography.bodyLarge)
         Text(
-            text = stringResource(R.string.import_sources_title),
-            style = MaterialTheme.typography.titleSmall,
-            modifier = Modifier.padding(top = 32.dp),
-        )
-        Text(
-            text = stringResource(R.string.import_sources_body),
+            text = stringResource(text),
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(top = 8.dp),
         )
     }
 }
 
 @Composable
-private fun Busy(message: String, modifier: Modifier = Modifier) {
+private fun SourcesTitle(@StringRes title: Int) {
+    Text(
+        text = stringResource(title),
+        style = MaterialTheme.typography.titleSmall,
+        modifier = Modifier.padding(top = 32.dp).semantics { heading() },
+    )
+}
+
+// The services' own names, the same in every language.
+private const val IMDB = "IMDb"
+private const val NETFLIX = "Netflix"
+private const val TODO_MOVIES = "TodoMovies"
+private const val LETTERBOXD_SITE = "letterboxd.com"
+private const val LETTERBOXD_SETTINGS = "https://letterboxd.com/settings/"
+
+@Composable
+private fun Busy(message: String, modifier: Modifier = Modifier, progress: Float? = null) {
     Column(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        CircularProgressIndicator()
+        if (progress != null) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(0.7f),
+            )
+        } else {
+            CircularProgressIndicator()
+        }
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
@@ -264,7 +377,9 @@ private fun Preview(
     val groups = remember(preview) { preview.rows.groupBy { it.status } }
     val matched = groups[ImportRowResponse.Status.MATCHED].orEmpty()
     val ambiguous = groups[ImportRowResponse.Status.AMBIGUOUS].orEmpty()
-    val unmatched = groups[ImportRowResponse.Status.UNMATCHED].orEmpty()
+    // With the rows of a status this build does not know (#438), so that none goes missing.
+    val unmatched = groups[ImportRowResponse.Status.UNMATCHED].orEmpty() +
+        groups[ImportRowResponse.Status.unknown_default_open_api].orEmpty()
     // Every selected row, including a choice made under "Needs a choice".
     val summary = remember(preview, chosen) { importSummary(preview.rows, chosen) }
     // Nobody wants to read ten thousand rows to agree with them: what matched
@@ -584,8 +699,10 @@ private fun AmbiguousRow(
 @Composable
 private fun Finished(
     result: ImportResultResponse,
+    snackbar: SnackbarHostState,
     onAnother: () -> Unit,
     onDone: () -> Unit,
+    onSeeLibrary: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -616,8 +733,19 @@ private fun Finished(
         if (result.problems.isNotEmpty()) {
             Notes(stringResource(R.string.import_problems_title), result.problems)
         }
-        Button(onClick = onDone, modifier = Modifier.padding(top = 32.dp)) {
-            Text(stringResource(R.string.action_done))
+        notificationAskCard(ready = result.imported > 0, snackbar = snackbar)?.invoke(Modifier.padding(top = 24.dp))
+        // Not when nothing in the file was, or is now, in the library.
+        if (onSeeLibrary != null && result.imported + result.skipped > 0) {
+            Button(onClick = onSeeLibrary, modifier = Modifier.padding(top = 32.dp)) {
+                Text(stringResource(R.string.action_see_library))
+            }
+            TextButton(onClick = onDone) {
+                Text(stringResource(R.string.action_done))
+            }
+        } else {
+            Button(onClick = onDone, modifier = Modifier.padding(top = 32.dp)) {
+                Text(stringResource(R.string.action_done))
+            }
         }
         TextButton(onClick = onAnother) {
             Text(stringResource(R.string.action_import_another))
@@ -655,7 +783,7 @@ private fun rowDetail(row: ImportRowResponse): String? {
     }
     if (rating != null) {
         parts.add(
-            stringResource(R.string.import_row_rating, rating.stripTrailingZeros().toPlainString()),
+            stringResource(R.string.import_row_rating, java.text.NumberFormat.getNumberInstance().format(rating)),
         )
     }
     if (row.note != null) parts.add(row.note!!)
@@ -672,6 +800,6 @@ private fun sourceName(source: ImportPreviewResponse.Source): String = stringRes
         ImportPreviewResponse.Source.NETFLIX -> R.string.import_source_netflix
         ImportPreviewResponse.Source.TV_TIME -> R.string.import_source_tv_time
         ImportPreviewResponse.Source.TODO_MOVIES -> R.string.import_source_todo_movies
-        ImportPreviewResponse.Source.UNKNOWN -> R.string.import_source_unknown
+        ImportPreviewResponse.Source.UNKNOWN, ImportPreviewResponse.Source.unknown_default_open_api -> R.string.import_source_unknown
     },
 )

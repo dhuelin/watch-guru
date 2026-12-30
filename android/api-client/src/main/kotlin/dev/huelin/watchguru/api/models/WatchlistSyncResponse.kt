@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -73,14 +78,29 @@ data class WatchlistSyncResponse (
     /**
      * 
      *
-     * Values: REMOVALS_HELD_BACK,PROVIDER_LIST_FULL,SOME_UNMATCHED,FAILED
+     * Values: REMOVALS_HELD_BACK,PROVIDER_LIST_FULL,SOME_UNMATCHED,FAILED,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = NoticeSerializer::class)
     enum class Notice(val value: kotlin.String) {
         @SerialName(value = "REMOVALS_HELD_BACK") REMOVALS_HELD_BACK("REMOVALS_HELD_BACK"),
         @SerialName(value = "PROVIDER_LIST_FULL") PROVIDER_LIST_FULL("PROVIDER_LIST_FULL"),
         @SerialName(value = "SOME_UNMATCHED") SOME_UNMATCHED("SOME_UNMATCHED"),
-        @SerialName(value = "FAILED") FAILED("FAILED");
+        @SerialName(value = "FAILED") FAILED("FAILED"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object NoticeSerializer : KSerializer<Notice> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Notice {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Notice.entries.firstOrNull { it.value == value }
+                ?: Notice.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Notice) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

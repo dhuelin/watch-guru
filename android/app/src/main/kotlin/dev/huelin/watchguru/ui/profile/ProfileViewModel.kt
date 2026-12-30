@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.models.FavouriteTitleResponse
+import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.UpdateProfile
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchStats
@@ -16,7 +17,9 @@ import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.AppearanceStore
 import dev.huelin.watchguru.data.FavouritesRepository
 import dev.huelin.watchguru.data.ProfileEvents
+import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.reachesAndroid
 import dev.huelin.watchguru.data.valueOrNull
 import dev.huelin.watchguru.ui.components.UiState
 import kotlinx.coroutines.Job
@@ -34,6 +37,7 @@ class ProfileViewModel @Inject constructor(
     private val profileEvents: ProfileEvents,
     private val appearanceStore: AppearanceStore,
     private val favouritesRepository: FavouritesRepository,
+    private val social: SocialRepository,
 ) : ViewModel() {
 
     val appearance: StateFlow<Appearance> = appearanceStore.appearance
@@ -69,6 +73,10 @@ class ProfileViewModel @Inject constructor(
     private val _connections = MutableStateFlow<Map<String, Boolean>>(emptyMap())
     val connections: StateFlow<Map<String, Boolean>> = _connections.asStateFlow()
 
+    /** Whether the server can send notifications to Android; false until it says so (#422). */
+    private val _notificationsReachable = MutableStateFlow(false)
+    val notificationsReachable: StateFlow<Boolean> = _notificationsReachable.asStateFlow()
+
     /** The figures under the header; null until read, or when they could not be. */
     private val _stats = MutableStateFlow<WatchStats?>(null)
     val stats: StateFlow<WatchStats?> = _stats.asStateFlow()
@@ -80,6 +88,10 @@ class ProfileViewModel @Inject constructor(
     /** The favourite four, in the chosen order; null until read. */
     private val _favourites = MutableStateFlow<List<FavouriteTitleResponse>?>(null)
     val favourites: StateFlow<List<FavouriteTitleResponse>?> = _favourites.asStateFlow()
+
+    /** The Friends profile, whose web page can be shared (#455); null until read, and without one. */
+    private val _friendsProfile = MutableStateFlow<OwnSocialProfileResponse?>(null)
+    val friendsProfile: StateFlow<OwnSocialProfileResponse?> = _friendsProfile.asStateFlow()
 
     /**
      * The favourites editor, while it is open. Kept here rather than in the
@@ -115,11 +127,13 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             coroutineScope {
                 val stats = async { repository.stats(1, WatchHistoryControllerApi.PeriodGetStats.ALL_TIME).valueOrNull() }
-                val diary = async { repository.history(page = 0, size = 5).valueOrNull() }
+                val diary = async { repository.history(size = 5).valueOrNull() }
                 val favourites = async { favouritesRepository.favourites().valueOrNull() }
+                val friends = async { social.recentStatus().valueOrNull() }
                 stats.await()?.let { _stats.value = it }
                 diary.await()?.let { _diary.value = it }
                 favourites.await()?.let { _favourites.value = it }
+                friends.await()?.let { status -> _friendsProfile.value = status.profile.takeIf { status.enabled } }
             }
         }
     }
@@ -132,6 +146,9 @@ class ProfileViewModel @Inject constructor(
      * round trips would make the last row's state arrive noticeably late.
      */
     fun loadConnections() {
+        viewModelScope.launch {
+            repository.notificationSettings().valueOrNull()?.let { _notificationsReachable.value = it.reachesAndroid }
+        }
         viewModelScope.launch {
             _connections.value = coroutineScope {
                 val servers = MEDIA_SERVERS.map { slug ->

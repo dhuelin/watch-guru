@@ -2,6 +2,7 @@ package dev.huelin.watchguru.data
 
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.BulkMarkResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.MarkSeasonWatched
@@ -12,6 +13,8 @@ import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.OfflineRepository.Written
+import dev.huelin.watchguru.data.offline.DataOwner
+import dev.huelin.watchguru.data.offline.FileStore
 import dev.huelin.watchguru.data.offline.InMemoryFileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.PendingMutation
@@ -35,6 +38,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
@@ -44,6 +48,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.util.Base64
 
 /**
  * Changes made without a signal, seen from the screens' side (#412).
@@ -76,13 +81,20 @@ class OfflineRepositoryTest {
         /** The same for the Up Next list: asked for, and slow to arrive. */
         var listHeld: CompletableDeferred<Unit>? = null
 
+        /** The server is up and cannot make the list. */
+        var listFails = false
+
         /** The status for a call, by what it is. */
         var answer: (call: String) -> Int = { 200 }
 
         /** Every change that reached the server, as it would say it. */
         val calls = mutableListOf<String>()
+        val undone = mutableListOf<Long>()
         val marks = mutableListOf<LogEpisodeWatched>()
         var upNext = emptyList<UpNextResponse>()
+
+        /** How many series each reading of Up Next asked for. */
+        val upNextLimits = mutableListOf<Int?>()
         var library = emptyList<WatchlistItemResponse>()
 
         /** How many changes were with the server at one moment, at most. */
@@ -130,8 +142,11 @@ class OfflineRepositoryTest {
                 )
             }
 
-        override suspend fun unmarkEpisode(episodeId: Long): Response<Unit> =
-            server.respond("unmark $episodeId") { }
+        override suspend fun unmarkEpisode(episodeId: Long, undo: Boolean?): Response<Unit> =
+            server.respond("unmark $episodeId") { if (undo == true) server.undone += episodeId }
+
+        override suspend fun deleteWatchEvent(eventId: Long, undo: Boolean?): Response<Unit> =
+            server.respond("delete $eventId") { if (undo == true) server.undone += eventId }
 
         override suspend fun markWatchedUpTo(markWatchedUpTo: MarkWatchedUpTo): Response<BulkMarkResponse> =
             server.respond("up to ${markWatchedUpTo.episodeId}") { bulk() }
@@ -144,9 +159,13 @@ class OfflineRepositoryTest {
         override suspend fun getUpNext(limit: Int?): Response<List<UpNextResponse>> {
             // A read: not one of the changes whose order is under test.
             if (!server.online) throw IOException("no route to host")
+            server.upNextLimits += limit
             // What the server knew when it was asked, however late it arrives.
             val answer = server.upNext
             server.listHeld?.await()
+            if (server.listFails) {
+                return Response.error(503, "".toResponseBody("application/json".toMediaType()))
+            }
             return Response.success(answer)
         }
     }
@@ -221,6 +240,15 @@ class OfflineRepositoryTest {
         repository.markEpisodeWatched(episodeId, titleId = 9, source = UsageEvent.EpisodeSource.UP_NEXT)
 
     // MARK: - In the order they were made
+
+    @Test
+    fun `a title of a kind this build does not know is neither sent nor queued`() = test {
+        val request = AddToWatchlist(providerId = 7, titleType = AddToWatchlist.TitleType.unknown_default_open_api)
+        server.online = false
+
+        assertTrue(newRepository().addToLibrary(request, UsageEvent.AddSource.FRIEND) is Written.Failed)
+        assertTrue(queue.pending().isEmpty())
+    }
 
     @Test
     fun `what waits is sent before a new change`() = test {
@@ -489,6 +517,77 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `an episode taken back and marked again in a tunnel is watched once`() = test {
+        mark(5)
+        server.online = false
+        repository.unmarkEpisode(5)
+        now = now.plusSeconds(20)
+        mark(5)
+        assertEquals(2, repository.pending.value)
+
+        // The mark alone would leave the server with two viewings (#567).
+        server.online = true
+        repository.sync()
+        assertEquals(listOf("mark 5", "unmark 5", "mark 5"), server.calls)
+        assertEquals(2, server.marks.map { it.clientRef }.distinct().size)
+        assertEquals(0, repository.pending.value)
+    }
+
+    @Test
+    fun `an episode taken back with others and marked again is a viewing of its own`() = test {
+        mark(5)
+        repository.takeBack(listOf(6, 5), undo = true)
+        now = now.plusSeconds(20)
+        mark(5)
+
+        assertEquals(2, server.marks.map { it.clientRef }.distinct().size)
+    }
+
+    @Test
+    fun `an undo says that it is one, sent at once and from the queue, and an unwatching does not`() = test {
+        repository.takeBack(listOf(1), undo = true)
+        repository.takeBack(listOf(2), undo = false)
+        repository.unmarkEpisode(3)
+        server.online = false
+        repository.takeBack(listOf(4), undo = true)
+        repository.takeBack(listOf(5), undo = false)
+        server.online = true
+        repository.sync()
+
+        assertEquals(listOf("unmark 1", "unmark 2", "unmark 3", "unmark 4", "unmark 5"), server.calls)
+        assertEquals(listOf(1L, 4L), server.undone)
+    }
+
+    @Test
+    fun `what is taken back together waits together once the connection goes`() = test {
+        server.held = CompletableDeferred()
+        val together = async {
+            repository.takeBack(listOf(3, 2, 1), undo = true, status = 7L to UpdateWatchlistItem.Status.ON_HOLD)
+        }
+        runCurrent()
+        // The first gets through, the second does not.
+        val first = server.held
+        server.held = CompletableDeferred()
+        first?.complete(Unit)
+        runCurrent()
+        server.dropsNext = true
+        server.held?.complete(Unit)
+        advanceUntilIdle()
+
+        assertEquals(OfflineRepository.Together(4, Written.Queued), together.await())
+        assertEquals(listOf("unmark 3"), server.calls)
+        // Not the first again, and nothing sent past the one that was cut off.
+        assertEquals(
+            listOf(
+                PendingMutation.UnmarkEpisode(1, 2, undo = true),
+                PendingMutation.UnmarkEpisode(2, 1, undo = true),
+                PendingMutation.UpdateLibraryItem(3, 7, "ON_HOLD"),
+            ),
+            queue.pending(),
+        )
+    }
+
+    @Test
     fun `an episode marked afresh has a reference and a time of its own`() = test {
         mark(5)
         now = now.plus(Duration.ofDays(30))
@@ -549,6 +648,32 @@ class OfflineRepositoryTest {
         repository.markSeasonWatched(titleId = 1, seasonNumber = 1)
 
         assertEquals(listOf(21L), upNextIds())
+    }
+
+    @Test
+    fun `Up Next leaves out a series that was put on hold or dropped, waiting or not`() = test {
+        val cards = listOf(
+            next(titleId = 1, episodeId = 11).copy(libraryItemId = 101),
+            next(titleId = 2, episodeId = 21).copy(libraryItemId = 102),
+            next(titleId = 3, episodeId = 31),
+        )
+        server.upNext = cards
+        upNextIds()
+
+        server.online = false
+        repository.updateLibraryItem(101, UpdateWatchlistItem(status = UpdateWatchlistItem.Status.ON_HOLD))
+        repository.updateLibraryItem(102, UpdateWatchlistItem(status = UpdateWatchlistItem.Status.DROPPED))
+        assertEquals(listOf(31L), upNextIds())
+
+        // Taken back while it waits: the later change is the one that counts.
+        repository.updateLibraryItem(102, UpdateWatchlistItem(status = UpdateWatchlistItem.Status.WATCHING))
+        assertEquals(listOf(21L, 31L), upNextIds())
+
+        // Sent, and offline again: the kept list knows.
+        server.online = true
+        repository.sync()
+        server.online = false
+        assertEquals(listOf(21L, 31L), upNextIds())
     }
 
     @Test
@@ -676,6 +801,40 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `a list that loads shows a connection, and what waits goes out`() = test {
+        for (read in listOf<suspend (OfflineRepository) -> Unit>({ it.upNextNow() }, { it.library() })) {
+            val repository = newRepository()
+            server.calls.clear()
+            queue.enqueue { PendingMutation.UnmarkEpisode(it, 1) }
+
+            // No proof of anything.
+            server.online = false
+            read(repository)
+            advanceUntilIdle()
+            assertEquals(1, queue.pending().size)
+
+            server.online = true
+            read(repository)
+            advanceUntilIdle()
+            assertEquals(listOf("unmark 1"), server.calls)
+            assertEquals(emptyList<PendingMutation>(), queue.pending())
+        }
+    }
+
+    @Test
+    fun `a list that loads is no reason to try again what the server fails on`() = test {
+        val repository = newRepository()
+        server.answer = { if (it == "unmark 1") 500 else 200 }
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, 1) }
+        repository.sync()
+        val tried = server.calls.toList()
+
+        repository.upNextNow()
+        advanceUntilIdle()
+        assertEquals(tried, server.calls)
+    }
+
+    @Test
     fun `changes that join the queue together are sent by one run`() = test {
         server.online = false
         repository.unmarkEpisode(1)
@@ -743,6 +902,122 @@ class OfflineRepositoryTest {
         assertEquals(0, newRepository().lost.value)
     }
 
+    // MARK: - Whose changes they are
+
+    /** A session as the server issues it: a token whose `sub` is the account. */
+    private fun session(account: String): Tokens {
+        val claims = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"iss":"watch-guru","sub":"$account"}""".toByteArray())
+        return Tokens("e30.$claims.c2ln", "refresh $account", Instant.MAX)
+    }
+
+    private val owner = DataOwner(files)
+
+    private fun signIn(tokens: TokenStore, clear: suspend () -> Unit = repository::clearLocalData): SessionStart {
+        val auth = SessionRepository(unused(), Dispatchers.Unconfined)
+        val end = SessionEnd(tokens, FakePush(scope.backgroundScope).devices, auth, clear, scope.backgroundScope)
+        return SessionStart(tokens, end, owner, clear, Dispatchers.Unconfined)
+    }
+
+    /** One mark waits and the library is kept, then the session ends by itself. */
+    private suspend fun expiredWithAMarkWaiting(tokens: TokenStore) {
+        server.upNext = listOf(next(titleId = 1, episodeId = 11))
+        upNextIds()
+        server.online = false
+        mark(5)
+        tokens.clear()
+    }
+
+    @Test
+    fun `the same person back after a lost session has their marks sent`() = test {
+        val tokens = InMemoryTokenStore()
+        signIn(tokens).begin(session("anna"))
+        expiredWithAMarkWaiting(tokens)
+
+        signIn(tokens).begin(session("anna"))
+        assertEquals(listOf(11L), upNextIds())
+        server.online = true
+        repository.sync()
+
+        assertEquals(listOf("mark 5"), server.calls)
+        assertEquals(session("anna"), tokens.tokens())
+    }
+
+    @Test
+    fun `somebody else signing in after a lost session sends nothing and starts empty`() = test {
+        val tokens = InMemoryTokenStore()
+        signIn(tokens).begin(session("anna"))
+        expiredWithAMarkWaiting(tokens)
+
+        signIn(tokens) {
+            // Before there is a session to send anything with.
+            assertNull(tokens.tokens())
+            repository.clearLocalData()
+        }.begin(session("ben"))
+
+        assertTrue(repository.upNext() is ApiResult.Failure.Offline)
+        server.online = true
+        repository.sync()
+        assertEquals(emptyList<String>(), server.calls)
+
+        // From here on it is theirs.
+        expiredWithAMarkWaiting(tokens)
+        signIn(tokens).begin(session("ben"))
+        assertEquals(1, queue.pending().size)
+    }
+
+    @Test
+    fun `a session from before the account was written down keeps its marks`() = test {
+        val tokens = InMemoryTokenStore(session("anna"))
+        signIn(tokens).resume()
+        expiredWithAMarkWaiting(tokens)
+
+        signIn(tokens).begin(session("anna"))
+
+        assertEquals(1, queue.pending().size)
+    }
+
+    @Test
+    fun `marks of nobody known go to nobody`() = test {
+        val tokens = InMemoryTokenStore()
+        expiredWithAMarkWaiting(tokens)
+
+        // Neither for an account the token names, nor for one it does not.
+        signIn(tokens).begin(session("anna"))
+        assertTrue(queue.pending().isEmpty())
+        mark(6)
+        signIn(tokens).begin(Tokens("unreadable", "refresh", Instant.MAX))
+        assertTrue(queue.pending().isEmpty())
+    }
+
+    @Test
+    fun `a name that cannot be deleted does not stay on somebody else's marks`() = test {
+        val stuck = InMemoryFileStore()
+        val owner = DataOwner(object : FileStore by stuck {
+            override fun delete(name: String) = Unit
+        })
+        owner.handOver("anna") {}
+        owner.handOver("ben") {}
+
+        var cleared = false
+        owner.handOver("anna") { cleared = true }
+        assertTrue(cleared)
+    }
+
+    @Test
+    fun `clearing that was cut off is done again at the next sign-in`() = test {
+        val tokens = InMemoryTokenStore()
+        signIn(tokens).begin(session("anna"))
+        expiredWithAMarkWaiting(tokens)
+
+        runCatching { signIn(tokens) { throw IOException("closed") }.begin(session("ben")) }
+        assertNull(tokens.tokens())
+        // Even for the first person: what is left may be half of it.
+        signIn(tokens).begin(session("anna"))
+
+        assertTrue(queue.pending().isEmpty())
+    }
+
     @Test
     fun `signing out leaves no count behind`() = test {
         server.online = false
@@ -784,6 +1059,24 @@ class OfflineRepositoryTest {
 
         assertTrue(second.await() is Written.Failed)
         assertEquals(listOf("unmark 1"), server.calls)
+        assertTrue(queue.pending().isEmpty())
+    }
+
+    @Test
+    fun `what is taken back together stops at sign-out`() = test {
+        server.held = CompletableDeferred()
+        val together = async { repository.takeBack(listOf(3, 2, 1), undo = false) }
+        runCurrent()
+
+        repository.clearLocalData()
+        server.held?.complete(Unit)
+        advanceUntilIdle()
+
+        // The rest would go out under whoever signs in next.
+        val (done, written) = together.await()
+        assertEquals(1, done)
+        assertTrue(written is Written.Failed)
+        assertEquals(listOf("unmark 3"), server.calls)
         assertTrue(queue.pending().isEmpty())
     }
 
@@ -931,6 +1224,51 @@ class OfflineRepositoryTest {
         server.listHeld?.complete(Unit)
 
         assertEquals(listOf(2L), list.await().map { it.id })
+    }
+
+    // MARK: - The home screen widget (#417)
+
+    @Test
+    fun `the last list is there through any failure, less what a waiting mark has dealt with`() = test {
+        assertEquals(null, repository.keptUpNext())
+        server.upNext = listOf(next(1, 11), next(2, 21))
+        repository.upNext()
+
+        server.listFails = true
+        assertTrue(repository.upNextNow() is ApiResult.Failure)
+        // The app says so and offers Retry; the widget has nobody to press it.
+        assertTrue(repository.upNext() is ApiResult.Failure)
+        // Both ask for all there is (#512): they keep it in the same place.
+        assertEquals(setOf<Int?>(50), server.upNextLimits.toSet())
+        assertEquals(listOf(11L, 21L), repository.keptUpNext()?.map { it.nextEpisodeId })
+
+        server.online = false
+        mark(11)
+        assertEquals(listOf(21L), repository.keptUpNext()?.map { it.nextEpisodeId })
+    }
+
+    @Test
+    fun `an undo takes back that one viewing, and the next mark is a new one`() = test {
+        var eventId: Long? = null
+        repository.markEpisodeWatched(5, 1, UsageEvent.EpisodeSource.WIDGET) { eventId = it }
+        assertTrue(repository.undoMark(eventId!!, 5) is ApiResult.Success)
+        mark(5)
+        assertEquals(listOf("mark 5", "delete 1", "mark 5"), server.calls)
+        // An undo, so a sync may still bring the real viewing (#479).
+        assertEquals(listOf(1L), server.undone)
+        assertEquals(2, server.marks.map { it.clientRef }.distinct().size)
+    }
+
+    @Test
+    fun `an undo that failed leaves the mark what it was`() = test {
+        repository.markEpisodeWatched(5, 1, UsageEvent.EpisodeSource.WIDGET)
+        server.online = false
+        assertTrue(repository.undoMark(1, 5) is ApiResult.Failure.Offline)
+        assertEquals(0, repository.pending.value)
+        server.online = true
+        // Still the same viewing, should the row be tapped again.
+        mark(5)
+        assertEquals(1, server.marks.map { it.clientRef }.distinct().size)
     }
 
     private suspend fun upNextIds(): List<Long> =

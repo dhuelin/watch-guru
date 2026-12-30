@@ -13,8 +13,8 @@ struct RecommendationsView: View {
 
     @Environment(Session.self) private var session
     @State private var state: ViewState<[RecommendationResponse]> = .loading
-    @State private var nextPage = 0
-    @State private var exhausted = false
+    /// 50 is the server's page size for this list.
+    @State private var pages = PageCount(size: 50)
     @State private var openTitle: Int64?
     @State private var openUser: String?
     @State private var reporting: RecommendationResponse?
@@ -31,7 +31,7 @@ struct RecommendationsView: View {
         Group {
             switch state {
             case .loading:
-                ProgressView()
+                SkeletonList(people: true, style: .insetGrouped)
             case .failed(let failure):
                 SocialFailureView(failure: failure) { Task { await load() } }
             case .empty:
@@ -63,7 +63,7 @@ struct RecommendationsView: View {
                         }
                         .contextMenu {
                             if case .canAdd = libraryState(of: item) {
-                                Button("Add to watchlist", systemImage: "bookmark") {
+                                Button("Add to Watchlist", systemImage: "bookmark") {
                                     Task { await addToWatchlist(item) }
                                 }
                             }
@@ -72,10 +72,9 @@ struct RecommendationsView: View {
                                 reporting = item
                             }
                         }
-                        .onAppear {
-                            if index >= items.count - 5 { Task { await loadMore() } }
-                        }
+                        .asksForMore(pages.canAsk && index >= items.count - 5) { await loadMore() }
                     }
+                    ListEndRow(end: pages.end) { await loadMore(retry: true) }
                 }
                 .pullToRefresh { await load() }
             }
@@ -106,10 +105,10 @@ struct RecommendationsView: View {
     }
 
     private func load() async {
+        let mine = pages.beginReload()
         do {
             let page = try await session.client.recommendations(page: 0)
-            nextPage = 1
-            exhausted = page.count < 50
+            guard pages.endReload(mine, rows: page.count) else { return }
             state = page.isEmpty ? .empty : .content(page)
             if let newest = page.first {
                 try? await session.client.recommendationsSeen(throughId: newest.id)
@@ -117,21 +116,19 @@ struct RecommendationsView: View {
                 seen()
             }
         } catch {
+            guard pages.endReload(mine, rows: nil) else { return }
             if state.value == nil { state = .failed(error) }
         }
     }
 
-    private func loadMore() async {
-        guard let shown = state.value, !exhausted else { return }
-        exhausted = true
-        guard let page = try? await session.client.recommendations(page: nextPage) else {
-            exhausted = false
-            return
-        }
-        nextPage += 1
-        exhausted = page.count < 50
-        guard let current = state.value else { return }
-        state = .content(current + page.filter { new in !shown.contains { $0.id == new.id } })
+    private func loadMore(retry: Bool = false) async {
+        guard state.value != nil, let mine = pages.beginPage(retry: retry) else { return }
+        let page = try? await session.client.recommendations(page: pages.next)
+        guard pages.endPage(mine, rows: page?.count), let page else { return }
+        // The rows as they are now: one dismissed meanwhile stays away.
+        let current = state.value ?? []
+        let rows = current + page.filter { new in !current.contains { $0.id == new.id } }
+        state = rows.isEmpty ? .empty : .content(rows)
     }
 
     private func libraryState(of item: RecommendationResponse) -> RecommendationRow.Library {
@@ -223,7 +220,7 @@ private struct RecommendationRow: View {
                                 Text(verbatim: "“\(note)”").font(.callout).lineLimit(4)
                             }
                             Text(verbatim: item.createdAt.formatted(.relative(presentation: .named)))
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(Color.textSecondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
@@ -257,18 +254,18 @@ private struct RecommendationRow: View {
             EmptyView()
         case .canAdd:
             Button(action: add) {
-                Label("Add to watchlist", systemImage: "bookmark")
+                Label("Add to Watchlist", systemImage: "bookmark")
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(Text("Add \(item.title) to your watchlist"))
+            .accessibilityLabel(Text("Add \(item.title) to your Watchlist"))
         case .adding:
             ProgressView().frame(minHeight: 44)
         case .inLibrary:
             Label("In your library", systemImage: "checkmark")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 

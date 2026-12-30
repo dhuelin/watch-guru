@@ -2,6 +2,7 @@ package dev.huelin.watchguru.data
 
 import dev.huelin.watchguru.api.apis.TasteControllerApi
 import dev.huelin.watchguru.api.models.TasteCard
+import dev.huelin.watchguru.api.models.TasteGenreShare
 import dev.huelin.watchguru.api.models.TastePreferences
 import dev.huelin.watchguru.api.models.TasteProfileResponse
 import dev.huelin.watchguru.api.models.TasteSwipe
@@ -23,20 +24,26 @@ class TasteRepository(
     private val usage: UsageReporter = UsageReporter.NONE,
 ) {
 
-    suspend fun profile(): ApiResult<TasteProfileResponse> = call { api.getTasteProfile() }.also { result ->
+    /** Without the genres this build has no name for (#438); saving the picks could not send them either. */
+    suspend fun profile(): ApiResult<TasteProfileResponse> = call { api.getTasteProfile() }.map { profile ->
+        profile.copy(
+            genres = profile.genres.filter { it != TasteProfileResponse.Genres.unknown_default_open_api },
+            topGenres = profile.topGenres.filter { it.genre != TasteGenreShare.Genre.unknown_default_open_api },
+        )
+    }.also { result ->
         if (result is ApiResult.Success) {
             usage.setProperty(UsageEvent.UserProperty.ONBOARDED, if (result.value.onboardedAt == null) "no" else "yes")
         }
     }
 
-    suspend fun deck(count: Int = 10): ApiResult<List<TasteCard>> = when (val result = call { api.getTasteDeck(count) }) {
-        is ApiResult.Success -> ApiResult.Success(result.value.cards)
-        is ApiResult.Failure -> result
+    /** Without titles of a kind this build cannot open or swipe (#438). */
+    suspend fun deck(count: Int = 10): ApiResult<List<TasteCard>> = call { api.getTasteDeck(count) }.map { deck ->
+        deck.cards.filter { it.titleType != TasteCard.TitleType.unknown_default_open_api }
     }
 
     suspend fun swipe(swipe: TasteSwipe): ApiResult<TasteSwipeResponse> = call { api.recordTasteSwipe(swipe) }.also {
         // "Still watching?" sends the same swipe again with a flag: one swipe.
-        if (it is ApiResult.Success && swipe.stillWatching != true) usage.log(UsageEvent.tasteSwipe(swipe.verdict.value))
+        if (it is ApiResult.Success && swipe.stillWatching == null) usage.log(UsageEvent.tasteSwipe(swipe.verdict.value))
     }
 
     suspend fun undo(titleType: TasteCard.TitleType, providerId: Long): ApiResult<Unit> =

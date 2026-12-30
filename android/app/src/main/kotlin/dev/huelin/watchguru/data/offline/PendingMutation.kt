@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.data.offline
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 /**
@@ -17,6 +18,11 @@ import kotlinx.serialization.Serializable
  * server files the viewing under, so the replay of a send that did arrive
  * returns that same viewing rather than inventing a second one.
  *
+ * The `@SerialName` of each is what a queue on somebody's phone calls it: the
+ * class's full name on the day it was first written, before there was one. It
+ * stays as it is when a class moves or is renamed; a queue with a name the app
+ * does not know cannot be read and is thrown away.
+ *
  * @param id monotonic, assigned on enqueue. Replay is strictly in this order:
  *   marking an episode and then unmarking it must not arrive the other way
  *   round, or the user's library ends up in a state they never asked for.
@@ -33,7 +39,8 @@ sealed interface PendingMutation {
      * This change, with whatever an earlier one on the same target said that
      * this one leaves alone.
      *
-     * Only a change to a library entry has such parts (a status, a rating);
+     * Only a change to a library entry has such parts (a status, a rating),
+     * and the undo of a mark ([UnmarkEpisode]);
      * every other change says everything about its target and simply
      * replaces what waited.
      */
@@ -87,6 +94,7 @@ sealed interface PendingMutation {
      *   older build still deserializes; those replay as they used to.
      */
     @Serializable
+    @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.MarkEpisodeWatched")
     data class MarkEpisodeWatched(
         override val id: Long,
         val episodeId: Long,
@@ -107,6 +115,7 @@ sealed interface PendingMutation {
      * target is the reference rather than the title for exactly that reason.
      */
     @Serializable
+    @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.LogFilmWatched")
     data class LogFilmWatched(
         override val id: Long,
         val titleId: Long,
@@ -117,12 +126,46 @@ sealed interface PendingMutation {
         override val missedWhenGone: Boolean get() = true
     }
 
+    /**
+     * @param undo true when this takes back a mark made by mistake: a sync may
+     *   then still bring a viewing of the episode (#479). Defaulted so that
+     *   anything queued by an older build still decodes.
+     */
     @Serializable
+    @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.UnmarkEpisode")
     data class UnmarkEpisode(
         override val id: Long,
         val episodeId: Long,
+        val undo: Boolean = false,
     ) : PendingMutation {
         override val target: String get() = "episode:$episodeId"
+
+        override fun carrying(earlier: PendingMutation): PendingMutation =
+            // Behind an unmark that waits, an undo takes back the mark and
+            // leaves the episode unwatched, as the user had said before.
+            if (undo && earlier is UnmarkEpisode && !earlier.undo) copy(undo = false) else this
+    }
+
+    /**
+     * What the user thought of an episode, from a log sheet that has closed
+     * (#439). Says everything about the latest viewing, so a later one simply
+     * replaces it.
+     *
+     * Not missed when gone: "not found" means the viewing it was about has
+     * been taken back.
+     *
+     * @param mood the enum name
+     */
+    @Serializable
+    @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.ReviewEpisode")
+    data class ReviewEpisode(
+        override val id: Long,
+        val episodeId: Long,
+        val rating: Int? = null,
+        val mood: String? = null,
+        val note: String? = null,
+    ) : PendingMutation {
+        override val target: String get() = "review:$episodeId"
     }
 
     /**
@@ -131,6 +174,7 @@ sealed interface PendingMutation {
      *   still deserializes.
      */
     @Serializable
+    @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.MarkWatchedUpTo")
     data class MarkWatchedUpTo(
         override val id: Long,
         val episodeId: Long,
@@ -144,6 +188,7 @@ sealed interface PendingMutation {
     }
 
     @Serializable
+    @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.MarkSeasonWatched")
     data class MarkSeasonWatched(
         override val id: Long,
         val titleId: Long,
@@ -167,6 +212,7 @@ sealed interface PendingMutation {
      * @param status the enum name, or null to let the server choose its default
      */
     @Serializable
+    @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.AddToLibrary")
     data class AddToLibrary(
         override val id: Long,
         val providerId: Long,
@@ -187,6 +233,7 @@ sealed interface PendingMutation {
      *   so that anything queued by an older build still decodes.
      */
     @Serializable
+    @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.UpdateLibraryItem")
     data class UpdateLibraryItem(
         override val id: Long,
         val itemId: Long,
@@ -195,6 +242,9 @@ sealed interface PendingMutation {
         val clearRating: Boolean? = null,
     ) : PendingMutation {
         override val target: String get() = "item:$itemId"
+
+        /** On hold or dropped: Up Next leaves such a series out (#461). */
+        val takesOffUpNext: Boolean get() = status == "ON_HOLD" || status == "DROPPED"
 
         override fun carrying(earlier: PendingMutation): PendingMutation {
             if (earlier !is UpdateLibraryItem) return this
@@ -210,6 +260,7 @@ sealed interface PendingMutation {
     }
 
     @Serializable
+    @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.RemoveFromLibrary")
     data class RemoveFromLibrary(
         override val id: Long,
         val itemId: Long,

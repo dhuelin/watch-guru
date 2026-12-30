@@ -9,24 +9,28 @@ import Foundation
 
 public struct QuizSummaryResponse: Sendable, Codable, Hashable {
 
-    public enum Difficulty: String, Sendable, Codable, CaseIterable {
+    public enum Difficulty: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case easy = "EASY"
         case medium = "MEDIUM"
         case hard = "HARD"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
-    public enum PlayerDifficulty: String, Sendable, Codable, CaseIterable {
+    public enum PlayerDifficulty: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case easy = "EASY"
         case medium = "MEDIUM"
         case hard = "HARD"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
-    public enum TitleType: String, Sendable, Codable, CaseIterable {
+    public enum TitleType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
-    public enum YourDifficulty: String, Sendable, Codable, CaseIterable {
+    public enum YourDifficulty: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case easy = "EASY"
         case medium = "MEDIUM"
         case hard = "HARD"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var authorHandle: String?
     public var authorName: String?
@@ -159,3 +163,13 @@ public struct QuizSummaryResponse: Sendable, Codable, Hashable {
 
 
 extension QuizSummaryResponse: Identifiable {}
+
+extension QuizSummaryResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if difficulty == .unknownDefaultOpenApi { return true }
+        if playerDifficulty == .unknownDefaultOpenApi { return true }
+        if titleType == .unknownDefaultOpenApi { return true }
+        if yourDifficulty == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

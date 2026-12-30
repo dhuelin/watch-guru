@@ -81,7 +81,7 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg weitere"
+                      "value" : "%arg weitere Person"
                     }
                   },
                   "other" : {
@@ -155,7 +155,7 @@
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg autres"
+                      "value" : "%arg d'autres"
                     }
                   }
                 }
@@ -177,19 +177,19 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg"
+                      "value" : "%arg pessoa"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg"
+                      "value" : "%arg pessoas"
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg"
+                      "value" : "%arg de pessoas"
                     }
                   }
                 }
@@ -1123,6 +1123,41 @@
         }
       }
     },
+    "%@. Added to your library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Added to your library."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Zur Bibliothek hinzugefügt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Serie añadida a tu biblioteca."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Série ajoutée à votre bibliothèque."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Série adicionada à sua biblioteca."
+          }
+        }
+      }
+    },
     "%@. Undo is available." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1255,13 +1290,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld schon importiert. Wird übersprungen."
+                  "value" : "%lld bereits importiert. Wird übersprungen."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld schon importiert. Diese werden übersprungen."
+                  "value" : "%lld bereits importiert. Diese werden übersprungen."
                 }
               }
             }
@@ -1560,6 +1595,119 @@
                 "stringUnit" : {
                   "state" : "translated",
                   "value" : "%lld alterações esperando sincronização"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "%lld changes have not synced yet and will be lost." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld change has not synced yet and will be lost."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld changes have not synced yet and will be lost."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Änderung ist noch nicht synchronisiert und geht verloren."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Änderungen sind noch nicht synchronisiert und gehen verloren."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cambio aún no se ha sincronizado y se perderá."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de cambios aún no se han sincronizado y se perderán."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld cambios aún no se han sincronizado y se perderán."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld modification n’est pas encore synchronisée et sera perdue."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de modifications ne sont pas encore synchronisées et seront perdues."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld modifications ne sont pas encore synchronisées et seront perdues."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alteração ainda não foi sincronizada e será perdida."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld de alterações ainda não foram sincronizadas e serão perdidas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld alterações ainda não foram sincronizadas e serão perdidas."
                 }
               }
             }
@@ -2219,37 +2367,115 @@
       }
     },
     "%lld left" : {
-      "comment" : "Library row: episodes still to watch.",
+      "comment" : "Library row and Up Next: episodes still to watch.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld left"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld left"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld left"
+                }
+              }
+            }
           }
         },
         "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld offen"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld offen"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld offen"
+                }
+              }
+            }
           }
         },
         "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Quedan %lld"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Queda %lld"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Quedan %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Quedan %lld"
+                }
+              }
+            }
           }
         },
         "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Encore %lld"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Encore %lld"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Encore %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Encore %lld"
+                }
+              }
+            }
           }
         },
         "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Faltam %lld"
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Falta %lld"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Faltam %lld"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Faltam %lld"
+                }
+              }
+            }
           }
         }
       }
@@ -2320,6 +2546,120 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Novas: %lld"
+          }
+        }
+      }
+    },
+    "%lld new likes" : {
+      "extractionState" : "manual",
+      "comment" : "The badge on Friends' Likes row, in short: \"3 new\". Its own key, because likes and recommendations have different genders.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld neue"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld neue"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nuevo"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nuevos"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nuevos"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nouveau"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nouveaux"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nouveaux"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nova"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld novas"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld novas"
+                }
+              }
+            }
           }
         }
       }
@@ -2819,13 +3159,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Teilnahme"
+                  "value" : "%lld Spieler"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Teilnahmen"
+                  "value" : "%lld Spieler"
                 }
               }
             }
@@ -3984,41 +4324,6 @@
         }
       }
     },
-    "%lld/10" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/10"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/10"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/10"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/10"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/10"
-          }
-        }
-      }
-    },
     "3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines." : {
       "comment" : "Quizzes (#90, step 4)",
       "extractionState" : "manual",
@@ -4264,6 +4569,41 @@
         }
       }
     },
+    "A code you already received still works." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A code you already received still works."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ein Code, den du schon bekommen hast, gilt weiterhin."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un código que ya hayas recibido sigue sirviendo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un code déjà reçu fonctionne toujours."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um código que você já recebeu ainda funciona."
+          }
+        }
+      }
+    },
     "A head start for your first cards. Optional." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -4294,7 +4634,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma vantagem para seus primeiros cards. Opcional."
+            "value" : "Uma vantagem para seus primeiros cartões. Opcional."
           }
         }
       }
@@ -4416,7 +4756,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine neue URL setzt die alte außer Kraft — der Ausweg, falls deine irgendwo öffentlich gelandet ist."
+            "value" : "Eine neue URL setzt die alte außer Kraft – der Ausweg, falls deine irgendwo öffentlich gelandet ist."
           }
         },
         "es" : {
@@ -4522,7 +4862,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Strähne reißt also nicht, bevor der Tag vorbei ist."
+            "value" : "Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Reihe reißt also nicht, bevor der Tag vorbei ist."
           }
         },
         "es" : {
@@ -4864,37 +5204,37 @@
         }
       }
     },
-    "Across shows" : {
+    "Across series" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Across shows"
+            "value" : "Across series"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aus Serien"
+            "value" : "Serien"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En todas las series"
+            "value" : "Series"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toutes séries confondues"
+            "value" : "Séries"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Em todas as séries"
+            "value" : "Séries"
           }
         }
       }
@@ -4959,7 +5299,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confidentialité des pubs"
+            "value" : "Confidentialité des publicités"
           }
         },
         "pt-BR" : {
@@ -5005,49 +5345,13 @@
         }
       }
     },
-    "Add %@ to your library" : {
-      "comment" : "Search",
+    "Add %@ to your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add %@ to your library"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ zur Bibliothek hinzufügen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir %@ a tu biblioteca"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter %@ à votre bibliothèque"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adicionar %@ à sua biblioteca"
-          }
-        }
-      }
-    },
-    "Add %@ to your watchlist" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add %@ to your watchlist"
+            "value" : "Add %@ to your Watchlist"
           }
         },
         "de" : {
@@ -5059,7 +5363,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir %@ a pendientes"
+            "value" : "Añadir %@ a Pendientes"
           }
         },
         "fr" : {
@@ -5252,37 +5556,37 @@
         }
       }
     },
-    "Add to library" : {
+    "Add to Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add to library"
+            "value" : "Add to Watchlist"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zur Bibliothek hinzufügen"
+            "value" : "Auf die Merkliste"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir a la biblioteca"
+            "value" : "Añadir a Pendientes"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter à la bibliothèque"
+            "value" : "Ajouter aux « À voir »"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adicionar à biblioteca"
+            "value" : "Adicionar a Quero ver"
           }
         }
       }
@@ -5319,41 +5623,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adicionar a uma lista"
-          }
-        }
-      }
-    },
-    "Add to watchlist" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add to watchlist"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf die Merkliste"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir a pendientes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter aux « À voir »"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adicionar a Quero ver"
           }
         }
       }
@@ -5802,13 +6071,13 @@
         }
       }
     },
-    "Added to your watchlist" : {
+    "Added to your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Added to your watchlist"
+            "value" : "Added to your Watchlist"
           }
         },
         "de" : {
@@ -5820,7 +6089,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadido a pendientes"
+            "value" : "Añadido a Pendientes"
           }
         },
         "fr" : {
@@ -5873,13 +6142,13 @@
         }
       }
     },
-    "Adds %@ to your watchlist" : {
+    "Adds %@ to your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adds %@ to your watchlist"
+            "value" : "Adds %@ to your Watchlist"
           }
         },
         "de" : {
@@ -5891,7 +6160,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añade %@ a pendientes"
+            "value" : "Añade %@ a Pendientes"
           }
         },
         "fr" : {
@@ -6185,6 +6454,843 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Desde sempre"
+          }
+        }
+      }
+    },
+    "Discard code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard code"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code verwerfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar código"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonner le code"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar código"
+          }
+        }
+      }
+    },
+    "Discard this code?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard this code?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code verwerfen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Descartar este código?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonner ce code ?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar este código?"
+          }
+        }
+      }
+    },
+    "Drop" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drop"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Serie abbrechen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonar"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonner"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonar"
+          }
+        }
+      }
+    },
+    "Dropped %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dropped %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ abgebrochen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ marcada como abandonada"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : abandonné"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ marcada como abandonada"
+          }
+        }
+      }
+    },
+    "Keep code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep code"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar código"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder le code"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter código"
+          }
+        }
+      }
+    },
+    "Put %@ on hold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put %@ on hold"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ pausiert"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ en pausa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ : en pause"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ em pausa"
+          }
+        }
+      }
+    },
+    "Put on hold" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put on hold"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Poner en pausa"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettre en pause"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pausar"
+          }
+        }
+      }
+    },
+    "Send a new code in %lld s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send a new code in %lld s"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuen Code senden in %lld s"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un código nuevo en %lld s"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer un nouveau code dans %lld s"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar um novo código em %lld s"
+          }
+        }
+      }
+    },
+    "The code we sent works only as long as this stays open. After closing it, you need to ask for a new one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code we sent works only as long as this stays open. After closing it, you need to ask for a new one."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Code, den wir geschickt haben, gilt nur, solange das hier offen bleibt. Danach brauchst du einen neuen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El código que enviamos solo sirve mientras esto siga abierto. Si lo cierras, tendrás que pedir uno nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code envoyé ne fonctionne que tant que cette page reste ouverte. Si vous la fermez, vous devrez en demander un nouveau."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O código que enviamos só funciona enquanto esta tela estiver aberta. Se você a fechar, precisará pedir um novo."
+          }
+        }
+      }
+    },
+    "Too many codes were sent to this address. Try again in about %lld hours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many codes were sent to this address. Try again in about %lld hour."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many codes were sent to this address. Try again in about %lld hours."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Stunde noch einmal."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Stunden noch einmal."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en aproximadamente %lld hora."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unas %lld horas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unas %lld horas."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld heure."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld heures."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld heures."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld hora."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld horas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld horas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Too many codes were sent to this address. Try again in about %lld minutes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many codes were sent to this address. Try again in about %lld minute."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many codes were sent to this address. Try again in about %lld minutes."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Minute noch einmal."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Minuten noch einmal."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en aproximadamente %lld minuto."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unos %lld minutos."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unos %lld minutos."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld minute."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld minutes."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld minutes."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld minuto."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld minutos."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld minutos."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Too many tries. Try again in about %lld hours, or reset your password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many tries. Try again in about %lld hour, or reset your password."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many tries. Try again in about %lld hours, or reset your password."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Stunde noch einmal oder setze dein Passwort zurück."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Stunden noch einmal oder setze dein Passwort zurück."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en aproximadamente %lld hora o restablece tu contraseña."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en unas %lld horas o restablece tu contraseña."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en unas %lld horas o restablece tu contraseña."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld heure ou réinitialisez votre mot de passe."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld heures ou réinitialisez votre mot de passe."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld heures ou réinitialisez votre mot de passe."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld hora ou redefina sua senha."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld horas ou redefina sua senha."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld horas ou redefina sua senha."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Too many tries. Try again in about %lld minutes, or reset your password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many tries. Try again in about %lld minute, or reset your password."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many tries. Try again in about %lld minutes, or reset your password."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Minute noch einmal oder setze dein Passwort zurück."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Minuten noch einmal oder setze dein Passwort zurück."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en aproximadamente %lld minuto o restablece tu contraseña."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en unos %lld minutos o restablece tu contraseña."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en unos %lld minutos o restablece tu contraseña."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld minute ou réinitialisez votre mot de passe."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld minutes ou réinitialisez votre mot de passe."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld minutes ou réinitialisez votre mot de passe."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld minuto ou redefina sua senha."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld minutos ou redefina sua senha."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld minutos ou redefina sua senha."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Use the code from the newest email." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the code from the newest email."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimm den Code aus der neuesten E-Mail."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa el código del correo más reciente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez le code de l'e-mail le plus récent."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use o código do e-mail mais recente."
+          }
+        }
+      }
+    },
+    "Watch Guru can notify you when a new episode of a series you're watching airs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru can notify you when a new episode of a series you're watching airs."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru kann dich benachrichtigen, wenn eine neue Folge einer Serie erscheint, die du schaust."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru puede avisarte cuando se emita un nuevo episodio de una serie que estás viendo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru peut vous prévenir quand un nouvel épisode d'une série que vous regardez est diffusé."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Watch Guru pode avisar quando for ao ar um novo episódio de uma série que você está assistindo."
           }
         }
       }
@@ -6699,7 +7805,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jederzeit"
+            "value" : "Gesamter Zeitraum"
           }
         },
         "es" : {
@@ -7206,7 +8312,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voltar para entrar"
+            "value" : "Voltar ao login"
           }
         }
       }
@@ -7973,7 +9079,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modifiez ce que vous avez accepté pour les pubs."
+            "value" : "Modifiez ce que vous avez accepté pour les publicités."
           }
         },
         "pt-BR" : {
@@ -8265,13 +9371,13 @@
         }
       }
     },
-    "Choose Add to list on a title's page, or press and hold a title in your library." : {
+    "Choose Add to list on a title's page, or touch and hold a title in your library." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose Add to list on a title's page, or press and hold a title in your library."
+            "value" : "Choose Add to list on a title's page, or touch and hold a title in your library."
           }
         },
         "de" : {
@@ -8283,19 +9389,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige Añadir a una lista en la página de un título, o mantén pulsado un título en tu biblioteca."
+            "value" : "Elige «Añadir a una lista» en la página de un título, o mantén pulsado un título en tu biblioteca."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez Ajouter à une liste sur la page d'un titre, ou maintenez le doigt sur un titre de votre bibliothèque."
+            "value" : "Choisissez « Ajouter à une liste » sur la page d'un titre, ou maintenez le doigt sur un titre de votre bibliothèque."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha Adicionar a uma lista na página de um título, ou toque e segure um título na sua biblioteca."
+            "value" : "Escolha “Adicionar a uma lista” na página de um título, ou toque e segure um título na sua biblioteca."
           }
         }
       }
@@ -8453,7 +9559,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daten zurücksetzen"
+            "value" : "Zeitraum zurücksetzen"
           }
         },
         "es" : {
@@ -9449,7 +10555,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de modifier « Synchroniser À voir ». Réessayez."
+            "value" : "Impossible de modifier « Synchroniser “À voir” ». Réessayez."
           }
         },
         "pt-BR" : {
@@ -10117,7 +11223,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Faire planter Watch Guru maintenant ?"
+            "value" : "Faire planter Watch Guru maintenant ?"
           }
         },
         "pt-BR" : {
@@ -10828,6 +11934,42 @@
         }
       }
     },
+    "Deleting your account…" : {
+      "comment" : "Takes the place of \"Delete account\" while the server deletes it.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleting your account…"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dein Konto wird gelöscht…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eliminando tu cuenta…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suppression de votre compte…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Apagando sua conta…"
+          }
+        }
+      }
+    },
     "Description (optional)" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -10971,38 +12113,37 @@
         }
       }
     },
-    "Diary" : {
-      "comment" : "Profile summary",
+    "History" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diary"
+            "value" : "History"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagebuch"
+            "value" : "Verlauf"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diario"
+            "value" : "Historial"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Journal"
+            "value" : "Historique"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diário"
+            "value" : "Histórico"
           }
         }
       }
@@ -11271,7 +12412,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Quieres denunciarlo también? Las denuncias van a nuestros moderadores, que las revisan en 24 horas."
+            "value" : "¿Quieres denunciarlo también? Las denuncias van a nuestros moderadores, que las revisan en un plazo de 24 horas."
           }
         },
         "fr" : {
@@ -11341,19 +12482,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No sé"
+            "value" : "No la conozco"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Je ne sais pas"
+            "value" : "Je ne connais pas"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não sei"
+            "value" : "Não conheço"
           }
         }
       }
@@ -11459,7 +12600,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arraste o card ou use os botões"
+            "value" : "Arraste o cartão ou use os botões"
           }
         }
       }
@@ -12224,7 +13365,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exporter mes données : un fichier ZIP avec votre historique, votre bibliothèque, vos listes et vos notes, que Watch Guru et d'autres apps peuvent importer."
+            "value" : "Exporter mes données : un fichier ZIP avec votre historique, votre bibliothèque, vos listes et vos notes, que Watch Guru et d'autres apps peuvent importer."
           }
         },
         "pt-BR" : {
@@ -12317,7 +13458,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meine Top 4"
+            "value" : "Deine Top 4"
           }
         },
         "es" : {
@@ -12773,7 +13914,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Follow-Anfragen"
+            "value" : "Follower-Anfragen"
           }
         },
         "es" : {
@@ -12866,6 +14007,42 @@
         }
       }
     },
+    "Following (state)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Following"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gefolgt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiendo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi(e)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguindo"
+          }
+        }
+      },
+      "comment" : "The state on the follow button and beside a person, not the heading of a list of people."
+    },
     "Follows you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12901,6 +14078,41 @@
         }
       }
     },
+    "For a series, that is every episode aired so far." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "For a series, that is every episode aired so far."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei einer Serie sind das alle bisher ausgestrahlten Folgen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En una serie, son todos los episodios emitidos hasta ahora."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pour une série, ce sont tous les épisodes diffusés jusqu'ici."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em uma série, são todos os episódios exibidos até agora."
+          }
+        }
+      }
+    },
     "For your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12919,7 +14131,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para pendientes"
+            "value" : "Para Pendientes"
           }
         },
         "fr" : {
@@ -13064,7 +14276,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gratuit avec pubs"
+            "value" : "Gratuit avec publicité"
           }
         },
         "pt-BR" : {
@@ -13514,19 +14726,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ir a A continuación"
+            "value" : "Ir a «A continuación»"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aller à À suivre"
+            "value" : "Voir « À suivre »"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ir para A seguir"
+            "value" : "Ir para “A seguir”"
           }
         }
       }
@@ -13549,7 +14761,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Va a pendientes"
+            "value" : "Va a Pendientes"
           }
         },
         "fr" : {
@@ -13953,41 +15165,6 @@
         }
       }
     },
-    "History" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "History"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verlauf"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Historial"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Historique"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Histórico"
-          }
-        }
-      }
-    },
     "History & war" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14076,19 +15253,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enganchado"
+            "value" : "Adictivo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accro"
+            "value" : "Captivant"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Viciado"
+            "value" : "Viciante"
           }
         }
       }
@@ -14303,41 +15480,6 @@
         }
       }
     },
-    "IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), TodoMovies (the .todomovieslist backup file), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), TodoMovies (the .todomovieslist backup file), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IMDb (Bewertungen, Watchlist oder eine Liste → Export), Letterboxd (Einstellungen → Import & Export, die ZIP-Datei so, wie sie ist), Netflix (Sehaktivität → Alle herunterladen), TV Time (die Dateien tvtime-movies und tvtime-series aus TV Time Out), TodoMovies (die Backup-Datei .todomovieslist) und Watch Gurus eigenes CSV. Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IMDb (Valoraciones, Watchlist o una lista → Exportar), Letterboxd (Settings → Import & Export, el ZIP tal cual), Netflix (Actividad de visionado → Descargar todo), TV Time (los archivos tvtime-movies y tvtime-series de TV Time Out), TodoMovies (el archivo de copia de seguridad .todomovieslist) y el CSV propio de Watch Guru. El formato se detecta a partir del archivo, así que no hay nada que elegir."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IMDb (Ratings, Watchlist ou une liste → Export), Letterboxd (Settings → Import & Export, le ZIP tel quel), Netflix (Activité de visionnage → Tout télécharger), TV Time (les fichiers tvtime-movies et tvtime-series de TV Time Out), TodoMovies (le fichier de sauvegarde .todomovieslist) et le CSV de Watch Guru. Le format est déduit du fichier, il n'y a donc rien à choisir."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "IMDb (Ratings, Watchlist ou uma lista → Export), Letterboxd (Settings → Import & Export, o ZIP como está), Netflix (Atividade de exibição → Baixar tudo), TV Time (os arquivos tvtime-movies e tvtime-series do TV Time Out), TodoMovies (o arquivo de backup .todomovieslist) e o CSV do próprio Watch Guru. O formato é identificado pelo arquivo, então não há nada para escolher."
-          }
-        }
-      }
-    },
     "IMDb, Netflix or a CSV file" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -14438,7 +15580,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se %@ tiver uma conta, enviamos um código de 6 dígitos para ele."
+            "value" : "Se houver uma conta com %@, enviamos um código de 6 dígitos para esse e-mail."
           }
         }
       }
@@ -16009,7 +17151,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Längste Strähne"
+            "value" : "Rekord"
           }
         },
         "es" : {
@@ -16060,13 +17202,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Längste Strähne: %lld Tag"
+                  "value" : "Rekord: %lld Tag in Folge"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Längste Strähne: %lld Tage"
+                  "value" : "Rekord: %lld Tage in Folge"
                 }
               }
             }
@@ -16102,19 +17244,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Record : %lld jour d'affilée"
+                  "value" : "Record : %lld jour d'affilée"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Record : %lld jours d'affilée"
+                  "value" : "Record : %lld jours d'affilée"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Record : %lld de jours d'affilée"
+                  "value" : "Record : %lld de jours d'affilée"
                 }
               }
             }
@@ -16357,6 +17499,628 @@
         }
       }
     },
+    "Mark %lld episodes of %@ watched?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Mark %arg episode of %2$@ watched?"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Mark %arg episodes of %2$@ watched?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Folge von %2$@ als gesehen markieren?"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Folgen von %2$@ als gesehen markieren?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "¿Marcar %arg episodio de %2$@ como visto?"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "¿Marcar %arg de episodios de %2$@ como vistos?"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "¿Marcar %arg episodios de %2$@ como vistos?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marquer %arg épisode de %2$@ comme vu ?"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marquer %arg d'épisodes de %2$@ comme vus ?"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marquer %arg épisodes de %2$@ comme vus ?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marcar %arg episódio de %2$@ como assistido?"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marcar %arg de episódios de %2$@ como assistidos?"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marcar %arg episódios de %2$@ como assistidos?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Mark %lld episodes of season %lld unwatched?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Mark %arg episode of season %2$lld unwatched?"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Mark %arg episodes of season %2$lld unwatched?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Folge von Staffel %2$lld als ungesehen markieren?"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "%arg Folgen von Staffel %2$lld als ungesehen markieren?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "¿Marcar %arg episodio de la temporada %2$lld como no visto?"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "¿Marcar %arg de episodios de la temporada %2$lld como no vistos?"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "¿Marcar %arg episodios de la temporada %2$lld como no vistos?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marquer %arg épisode de la saison %2$lld comme non vu ?"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marquer %arg d'épisodes de la saison %2$lld comme non vus ?"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marquer %arg épisodes de la saison %2$lld comme non vus ?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$#@count@"
+          },
+          "substitutions" : {
+            "count" : {
+              "argNum" : 1,
+              "formatSpecifier" : "lld",
+              "variations" : {
+                "plural" : {
+                  "one" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marcar %arg episódio da temporada %2$lld como não assistido?"
+                    }
+                  },
+                  "many" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marcar %arg de episódios da temporada %2$lld como não assistidos?"
+                    }
+                  },
+                  "other" : {
+                    "stringUnit" : {
+                      "state" : "translated",
+                      "value" : "Marcar %arg episódios da temporada %2$lld como não assistidos?"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Mark %lld specials unwatched?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mark %lld special unwatched?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mark %lld specials unwatched?"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Special als ungesehen markieren?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Specials als ungesehen markieren?"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Marcar %lld especial como no visto?"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Marcar %lld de especiales como no vistos?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Marcar %lld especiales como no vistos?"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marquer %lld épisode spécial comme non vu ?"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marquer %lld d'épisodes spéciaux comme non vus ?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marquer %lld épisodes spéciaux comme non vus ?"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marcar %lld especial como não assistido?"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marcar %lld de especiais como não assistidos?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marcar %lld especiais como não assistidos?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Mark %lld titles watched?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mark %lld title watched?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Mark %lld titles watched?"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Titel als gesehen markieren?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld Titel als gesehen markieren?"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Marcar %lld título como visto?"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Marcar %lld de títulos como vistos?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "¿Marcar %lld títulos como vistos?"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marquer %lld titre comme vu ?"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marquer %lld de titres comme vus ?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marquer %lld titres comme vus ?"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marcar %lld título como assistido?"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marcar %lld de títulos como assistidos?"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Marcar %lld títulos como assistidos?"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Mark all episodes of %@ watched?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark all episodes of %@ watched?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Folgen von %@ als gesehen markieren?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Marcar todos los episodios de %@ como vistos?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquer tous les épisodes de %@ comme vus ?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar todos os episódios de %@ como assistidos?"
+          }
+        }
+      }
+    },
+    "Mark all episodes watched" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark all episodes watched"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alle Folgen als gesehen markieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar todos los episodios como vistos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquer tous les épisodes comme vus"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar todos os episódios como assistidos"
+          }
+        }
+      }
+    },
     "Mark all up to here" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -16423,6 +18187,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Marque episódios mais rápido"
+          }
+        }
+      }
+    },
+    "Mark season unwatched" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mark season unwatched"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Staffel als ungesehen markieren"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar temporada como no vista"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marquer la saison comme non vue"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marcar temporada como não assistida"
           }
         }
       }
@@ -17108,7 +18907,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meh"
+            "value" : "Regular"
           }
         },
         "fr" : {
@@ -17178,13 +18977,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alucinado"
+            "value" : "Alucinante"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bluffé"
+            "value" : "Bluffant"
           }
         },
         "pt-BR" : {
@@ -17528,89 +19327,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Emocionado"
+            "value" : "Emotivo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ému"
+            "value" : "Émouvant"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Emocionado"
-          }
-        }
-      }
-    },
-    "Movie" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Movie"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Film"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Película"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Film"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filme"
-          }
-        }
-      }
-    },
-    "Movies" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Movies"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filme"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Películas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Films"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filmes"
+            "value" : "Emocionante"
           }
         }
       }
@@ -18017,19 +19746,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Eres nuevo? Crea una cuenta"
+            "value" : "¿Primera vez aquí? Crea una cuenta"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nouveau ? Créer un compte"
+            "value" : "Première visite ? Créer un compte"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Novo por aqui? Crie uma conta"
+            "value" : "Primeira vez aqui? Crie uma conta"
           }
         }
       }
@@ -18099,6 +19828,42 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Nova senha"
+          }
+        }
+      }
+    },
+    "New" : {
+      "comment" : "Tag on an Up Next series whose next episode aired within a week, and in Library on a Watched series with a new episode.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "New"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neu"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nuevo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nouveau"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Novo"
           }
         }
       }
@@ -18818,7 +20583,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Quizze mit dieser Schwierigkeit."
+            "value" : "Keine Quiz mit dieser Schwierigkeit."
           }
         },
         "es" : {
@@ -19281,7 +21046,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ninguno de tus seguidores coincide con “%@”."
+            "value" : "Ninguno de tus seguidores coincide con «%@»."
           }
         },
         "fr" : {
@@ -19510,25 +21275,25 @@
         }
       }
     },
-    "Not for me" : {
+    "Not interested" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not for me"
+            "value" : "Not interested"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts für mich"
+            "value" : "Kein Interesse"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No es para mí"
+            "value" : "No me interesa"
           }
         },
         "fr" : {
@@ -19540,7 +21305,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não é pra mim"
+            "value" : "Não tenho interesse"
           }
         }
       }
@@ -19650,37 +21415,37 @@
         }
       }
     },
-    "Not interested" : {
+    "Know when new episodes are out" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not interested"
+            "value" : "Know when new episodes are out"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Kein Interesse"
+            "value" : "Neue Folgen nicht verpassen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No me interesa"
+            "value" : "Entérate de los nuevos episodios"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas intéressé"
+            "value" : "Ne manquez aucun nouvel épisode"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não tenho interesse"
+            "value" : "Saiba quando saem novos episódios"
           }
         }
       }
@@ -20211,13 +21976,13 @@
         }
       }
     },
-    "Nothing on your watchlist" : {
+    "Nothing on your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing on your watchlist"
+            "value" : "Nothing on your Watchlist"
           }
         },
         "de" : {
@@ -20229,7 +21994,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada en pendientes"
+            "value" : "Nada en Pendientes"
           }
         },
         "fr" : {
@@ -20996,7 +22761,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline — Änderungen werden synchronisiert, sobald du wieder verbunden bist."
+            "value" : "Offline – Änderungen werden synchronisiert, sobald du wieder verbunden bist."
           }
         },
         "es" : {
@@ -21124,13 +22889,13 @@
         }
       }
     },
-    "On your watchlist" : {
+    "On your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On your watchlist"
+            "value" : "On your Watchlist"
           }
         },
         "de" : {
@@ -21142,7 +22907,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En pendientes"
+            "value" : "En Pendientes"
           }
         },
         "fr" : {
@@ -22223,7 +23988,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Einstellungen"
+            "value" : "Allgemein"
           }
         },
         "es" : {
@@ -22352,7 +24117,7 @@
       }
     },
     "Privacy policy" : {
-      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323)",
+      "comment" : "Settings: Help & feedback (#328) / Diagnostics (#323) / a link on the sign-in screen",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
@@ -25425,107 +27190,107 @@
         }
       }
     },
-    "Saved for %@. It will be sent when you are back online." : {
+    "Saved for %@. It will be sent as soon as possible." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved for %@. It will be sent when you are back online."
+            "value" : "Saved for %@. It will be sent as soon as possible."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für %@ gespeichert. Wird gesendet, sobald du wieder online bist."
+            "value" : "Für %@ gespeichert. Wird so bald wie möglich gesendet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardado para el %@. Se enviará cuando vuelvas a estar en línea."
+            "value" : "Guardado para el %@. Se enviará lo antes posible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistré pour le %@. Il sera envoyé quand vous serez de nouveau en ligne."
+            "value" : "Enregistré pour le %@. Il sera envoyé dès que possible."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvo para %@. Será enviado quando você voltar a ficar online."
+            "value" : "Salvo para %@. Será enviado assim que possível."
           }
         }
       }
     },
-    "Saved for today. It will be sent when you are back online." : {
+    "Saved for today. It will be sent as soon as possible." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved for today. It will be sent when you are back online."
+            "value" : "Saved for today. It will be sent as soon as possible."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Für heute gespeichert. Wird gesendet, sobald du wieder online bist."
+            "value" : "Für heute gespeichert. Wird so bald wie möglich gesendet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardado para hoy. Se enviará cuando vuelvas a estar en línea."
+            "value" : "Guardado para hoy. Se enviará lo antes posible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistré pour aujourd'hui. Il sera envoyé quand vous serez de nouveau en ligne."
+            "value" : "Enregistré pour aujourd'hui. Il sera envoyé dès que possible."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvo para hoje. Será enviado quando você voltar a ficar online."
+            "value" : "Salvo para hoje. Será enviado assim que possível."
           }
         }
       }
     },
-    "Saved. It will be sent when you are back online." : {
+    "Saved. It will be sent as soon as possible." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Saved. It will be sent when you are back online."
+            "value" : "Saved. It will be sent as soon as possible."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gespeichert. Wird gesendet, sobald du wieder online bist."
+            "value" : "Gespeichert. Wird so bald wie möglich gesendet."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Guardado. Se enviará cuando vuelvas a estar en línea."
+            "value" : "Guardado. Se enviará lo antes posible."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enregistré. Il sera envoyé quand vous serez de nouveau en ligne."
+            "value" : "Enregistré. Il sera envoyé dès que possible."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Salvo. Será enviado quando você voltar a ficar online."
+            "value" : "Salvo. Será enviado assim que possível."
           }
         }
       }
@@ -26197,6 +27962,41 @@
         }
       }
     },
+    "See your library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "See your library"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bibliothek ansehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver tu biblioteca"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Voir votre bibliothèque"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ver sua biblioteca"
+          }
+        }
+      }
+    },
     "See your taste" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -26232,37 +28032,37 @@
         }
       }
     },
-    "See your whole diary" : {
+    "See your whole history" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See your whole diary"
+            "value" : "See your whole history"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ganzes Tagebuch ansehen"
+            "value" : "Ganzen Verlauf ansehen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ver todo tu diario"
+            "value" : "Ver todo tu historial"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voir tout votre journal"
+            "value" : "Voir tout votre historique"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ver todo o seu diário"
+            "value" : "Ver todo o seu histórico"
           }
         }
       }
@@ -26582,13 +28382,13 @@
         }
       }
     },
-    "Series or movies" : {
+    "Series or films" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Series or movies"
+            "value" : "Series or films"
           }
         },
         "de" : {
@@ -26829,37 +28629,37 @@
         }
       }
     },
-    "Settings › Import & Export on letterboxd.com, the ZIP as it is" : {
+    "“Export your data” in the settings on letterboxd.com, the ZIP as it is" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Settings › Import & Export on letterboxd.com, the ZIP as it is"
+            "value" : "“Export your data” in the settings on letterboxd.com, the ZIP as it is"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf letterboxd.com unter Settings › Import & Export, die ZIP-Datei unverändert"
+            "value" : "„Export your data“ in den Einstellungen auf letterboxd.com, die ZIP-Datei unverändert"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En letterboxd.com, Settings › Import & Export, el ZIP tal cual"
+            "value" : "«Export your data» en los ajustes de letterboxd.com, el ZIP tal cual"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur letterboxd.com, Settings › Import & Export, le ZIP tel quel"
+            "value" : "« Export your data » dans les réglages de letterboxd.com, le ZIP tel quel"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No letterboxd.com, Settings › Import & Export, o ZIP como está"
+            "value" : "“Export your data” nos ajustes do letterboxd.com, o ZIP como está"
           }
         }
       }
@@ -26947,7 +28747,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meine Top 4 teilen"
+            "value" : "Deine Top 4 teilen"
           }
         },
         "es" : {
@@ -27072,6 +28872,114 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Compartilhar perfil"
+          }
+        }
+      }
+    },
+    "Invite friends" : {
+      "comment" : "Button in Friends: opens the share sheet with a text and a link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite friends"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freunde einladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitar a amigos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter des amis"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convidar amigos"
+          }
+        }
+      }
+    },
+    "I keep track of what I watch with Watch Guru: %@" : {
+      "comment" : "What an invited friend reads, from somebody without a Friends profile. The value is a link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I keep track of what I watch with Watch Guru: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich halte mit Watch Guru fest, was ich schaue: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Watch Guru llevo la cuenta de lo que veo: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je note ce que je regarde avec Watch Guru : %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eu acompanho o que assisto com o Watch Guru: %@"
+          }
+        }
+      }
+    },
+    "I keep track of what I watch with Watch Guru. Follow me there, I'm @%@: %@" : {
+      "comment" : "What an invited friend reads. The first value is the handle, the second a link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I keep track of what I watch with Watch Guru. Follow me there, I'm @%1$@: %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich halte mit Watch Guru fest, was ich schaue. Folge mir dort, ich bin @%1$@: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Watch Guru llevo la cuenta de lo que veo. Sígueme allí, soy @%1$@: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je note ce que je regarde avec Watch Guru. Suivez-moi, je suis @%1$@ : %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eu acompanho o que assisto com o Watch Guru. Me siga por lá, sou @%1$@: %2$@"
           }
         }
       }
@@ -27247,41 +29155,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ajuste quando quiser em Perfil, em Ajustar seu gosto. Títulos que você dispensou podem voltar depois, e a Busca sempre mostra tudo."
-          }
-        }
-      }
-    },
-    "Show" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Show"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Anzeigen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Afficher"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Mostrar"
           }
         }
       }
@@ -28057,6 +29930,41 @@
         }
       }
     },
+    "Sign out?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign out?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abmelden?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Cerrar sesión?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se déconnecter ?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sair da conta?"
+          }
+        }
+      }
+    },
     "Signed in as %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -28373,37 +30281,37 @@
         }
       }
     },
-    "Slide across the stars, or tap. Half a star is an odd number." : {
+    "Slide across the stars, or tap. Tap your rating again to remove it." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slide across the stars, or tap. Half a star is an odd number."
+            "value" : "Slide across the stars, or tap. Tap your rating again to remove it."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl."
+            "value" : "Wische über die Sterne oder tippe. Tippe noch mal auf deine Bewertung, um sie zu entfernen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza por las estrellas o toca. Media estrella da un número impar."
+            "value" : "Desliza por las estrellas o toca. Toca otra vez tu valoración para quitarla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glissez sur les étoiles ou touchez. Une demi-étoile donne un nombre impair."
+            "value" : "Glissez sur les étoiles ou touchez. Touchez de nouveau votre note pour la retirer."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deslize pelas estrelas ou toque. Meia estrela dá um número ímpar."
+            "value" : "Deslize pelas estrelas ou toque. Toque de novo na sua nota para removê-la."
           }
         }
       }
@@ -29092,19 +31000,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Todavía la ves? Mantenla en A continuación"
+            "value" : "¿Todavía la ves? Mantenla en «A continuación»"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous le regardez encore ? Gardez-le dans À suivre"
+            "value" : "Vous le regardez encore ? Gardez-le dans « À suivre »"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ainda assistindo? Mantenha em A seguir"
+            "value" : "Ainda assistindo? Mantenha em “A seguir”"
           }
         }
       }
@@ -29390,13 +31298,13 @@
         }
       }
     },
-    "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next." : {
+    "Swipe through a few series and films. Watch Guru fills your library and gets better at suggesting what to watch next." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next."
+            "value" : "Swipe through a few series and films. Watch Guru fills your library and gets better at suggesting what to watch next."
           }
         },
         "de" : {
@@ -29741,6 +31649,41 @@
         }
       }
     },
+    "Turn on notifications" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on notifications"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigungen einschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar notificaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer les notifications"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar notificações"
+          }
+        }
+      }
+    },
     "TV Time" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30010,7 +31953,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tendu"
+            "value" : "Haletant"
           }
         },
         "pt-BR" : {
@@ -30104,7 +32047,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Danke für die Meldung. Sie hilft, Quizze richtig zu halten."
+            "value" : "Danke für die Meldung. Sie hilft, Quiz richtig zu halten."
           }
         },
         "es" : {
@@ -30145,7 +32088,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gracias. Lo revisaremos en 24 horas."
+            "value" : "Gracias. Lo revisaremos en un plazo de 24 horas."
           }
         },
         "fr" : {
@@ -30191,7 +32134,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Esse código está errado ou expirou."
+            "value" : "Esse código está incorreto ou expirou."
           }
         }
       }
@@ -31537,6 +33480,41 @@
         }
       }
     },
+    "The viewings go from your history, with your ratings and notes. This cannot be undone." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The viewings go from your history, with your ratings and notes. This cannot be undone."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Damit verschwinden auch die Einträge im Verlauf, mit deinen Bewertungen und Notizen. Das lässt sich nicht rückgängig machen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "También se borra del historial lo que viste, con tus valoraciones y notas. No se puede deshacer."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Les visionnages sont aussi retirés de votre historique, avec vos notes. Cette action est irréversible."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O que você assistiu também sai do histórico, com suas notas. Não é possível desfazer."
+          }
+        }
+      }
+    },
     "This can take a few minutes. Anything missing is added and what you have already watched stays as it is." : {
       "extractionState" : "manual",
       "localizations" : {
@@ -31667,7 +33645,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les 50 dernières requêtes de cet appareil au serveur : méthode, chemin, réponse et durée. Conservées jusqu'à la fermeture de l'app."
+            "value" : "Les 50 dernières requêtes de cet appareil au serveur : méthode, chemin, réponse et durée. Conservées jusqu'à la fermeture de l'app."
           }
         },
         "pt-BR" : {
@@ -32592,37 +34570,37 @@
         }
       }
     },
-    "Told when a new episode of something you are watching airs." : {
+    "Get notified when a new episode of a series you're watching airs." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Told when a new episode of something you are watching airs."
+            "value" : "Get notified when a new episode of a series you're watching airs."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du erfährst es, wenn eine neue Folge von etwas läuft, das du schaust."
+            "value" : "Lass dich benachrichtigen, wenn eine neue Folge einer Serie erscheint, die du schaust."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aviso cuando se emite un nuevo episodio de algo que estás viendo."
+            "value" : "Recibe un aviso cuando se emita un nuevo episodio de una serie que estás viendo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prévenu quand un nouvel épisode de ce que vous regardez est diffusé."
+            "value" : "Soyez prévenu quand un nouvel épisode d'une série que vous regardez est diffusé."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aviso quando vai ao ar um novo episódio de algo que você está assistindo."
+            "value" : "Receba um aviso quando for ao ar um novo episódio de uma série que você está assistindo."
           }
         }
       }
@@ -33595,37 +35573,37 @@
         }
       }
     },
-    "Turn a series off on its own screen. Switching one back on here removes it from this list." : {
+    "These series will not notify you. Mute a series on its own page; switch it back on here to unmute it." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn a series off on its own screen. Switching one back on here removes it from this list."
+            "value" : "These series will not notify you. Mute a series on its own page; switch it back on here to unmute it."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Serie schaltest du auf ihrem eigenen Bildschirm ab. Schaltest du sie hier wieder ein, verschwindet sie aus dieser Liste."
+            "value" : "Diese Serien benachrichtigen dich nicht. Stummschalten kannst du eine Serie auf ihrer eigenen Seite; schalte sie hier wieder ein, um das aufzuheben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desactiva una serie en su propia pantalla. Si vuelves a activarla aquí, desaparece de esta lista."
+            "value" : "Estas series no te avisarán. Silencia una serie en su propia página; vuelve a activarla aquí para dejar de silenciarla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désactivez une série sur sa propre page. La réactiver ici la retire de cette liste."
+            "value" : "Ces séries ne vous préviendront pas. Mettez une série en sourdine sur sa propre page ; réactivez-la ici pour retirer la sourdine."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desative uma série na própria tela dela. Ativá-la de novo aqui a remove desta lista."
+            "value" : "Estas séries não vão avisar você. Silencie uma série na própria página dela; reative aqui para tirar o silêncio."
           }
         }
       }
@@ -34018,6 +35996,76 @@
         }
       }
     },
+    "Up Next shows up to %lld series. Any others are in Library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Up Next shows up to %lld series. Any others are in Library."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Als Nächstes“ zeigt bis zu %lld Serien. Weitere findest du in der Bibliothek."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«A continuación» muestra hasta %lld series. Si tienes más, están en Biblioteca."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« À suivre » affiche jusqu’à %lld séries. S’il y en a d’autres, elles sont dans votre bibliothèque."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“A seguir” mostra até %lld séries. Se houver mais, elas estão na Biblioteca."
+          }
+        }
+      }
+    },
+    "Open Library" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open Library"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bibliothek öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Biblioteca"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir la bibliothèque"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir Biblioteca"
+          }
+        }
+      }
+    },
     "Up Next: season %lld, episode %lld" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34042,7 +36090,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À suivre : saison %1$lld, épisode %2$lld"
+            "value" : "À suivre : saison %1$lld, épisode %2$lld"
           }
         },
         "pt-BR" : {
@@ -34512,41 +36560,6 @@
         }
       }
     },
-    "Viewing history" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Viewing history"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verlauf ansehen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Historial de visionado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Historique de visionnage"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Histórico de exibição"
-          }
-        }
-      }
-    },
     "WATCHED" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -34700,7 +36713,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watch Guru Diagnose"
+            "value" : "Watch-Guru-Diagnose"
           }
         },
         "es" : {
@@ -34855,13 +36868,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld-mal gesehen"
+                  "value" : "%lld Mal gesehen"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld-mal gesehen"
+                  "value" : "%lld Mal gesehen"
                 }
               }
             }
@@ -35094,25 +37107,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gesehen wo"
+            "value" : "Gesehen bei"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visto dónde"
+            "value" : "Dónde lo viste"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vu où"
+            "value" : "Vu sur"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Assistido onde"
+            "value" : "Onde assistiu"
           }
         }
       }
@@ -35491,13 +37504,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qu'en avez-vous retenu ? Vous seul le voyez."
+            "value" : "Qu'en avez-vous retenu ? Visible uniquement par vous."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O que ficou com você? Só você vê isto."
+            "value" : "O que te marcou? Só você vê isto."
           }
         }
       }
@@ -36417,7 +38430,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Você classificou todos os cards que tínhamos. Mais chegam conforme novos títulos são lançados."
+            "value" : "Você classificou todos os cartões que tínhamos. Mais chegam conforme novos títulos são lançados."
           }
         }
       }
@@ -36546,7 +38559,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo pagas"
+            "value" : "Con tu suscripción"
           }
         },
         "fr" : {
@@ -37388,7 +39401,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine längste Strähne bisher."
+            "value" : "Dein Rekord bisher."
           }
         },
         "es" : {
@@ -37598,7 +39611,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Bewertung hilft anderen, die besten Quizze zu finden. Wie schwer war es für dich?"
+            "value" : "Deine Bewertung hilft anderen, die besten Quiz zu finden. Wie schwer war es für dich?"
           }
         },
         "es" : {
@@ -37633,7 +39646,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Bewertung von zehn"
+            "value" : "Deine Bewertung, von eins bis zehn"
           }
         },
         "es" : {
@@ -38059,7 +40072,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”"
+            "value" : "«%@»"
           }
         },
         "fr" : {
@@ -38072,6 +40085,1131 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "“%@”"
+          }
+        }
+      }
+    },
+    "Including %lld episodes you have not marked yet." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Including %lld episode you have not marked yet."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Including %lld episodes you have not marked yet."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Das schließt %lld Folge ein, die du noch nicht markiert hast."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Das schließt %lld Folgen ein, die du noch nicht markiert hast."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Incluido %lld episodio que aún no has marcado."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Incluidos %lld de episodios que aún no has marcado."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Incluidos %lld episodios que aún no has marcado."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Y compris %lld épisode que vous n'avez pas encore marqué."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Y compris %lld d'épisodes que vous n'avez pas encore marqués."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Y compris %lld épisodes que vous n'avez pas encore marqués."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Incluindo %lld episódio que você ainda não marcou."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Incluindo %lld de episódios que você ainda não marcou."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Incluindo %lld episódios que você ainda não marcou."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Find something to watch" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Find something to watch"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Etwas zum Schauen finden"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar algo para ver"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Trouver quelque chose à regarder"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Encontrar algo para assistir"
+          }
+        }
+      }
+    },
+    "Start something from your Watchlist" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Start something from your Watchlist"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Starte etwas von deiner Merkliste"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empieza algo de tus Pendientes"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Commencez un titre de vos « À voir »"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comece algo de Quero ver"
+          }
+        }
+      }
+    },
+    "Still watching any of these?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still watching any of these?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Schaust du davon noch etwas?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Todavía ves alguna de estas?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous regardez encore l'une de ces séries ?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ainda está assistindo a alguma destas?"
+          }
+        }
+      }
+    },
+    "Tap the ones you're in the middle of and they go to Up Next. Open one there to mark how far you are." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tap the ones you're in the middle of and they go to Up Next. Open one there to mark how far you are."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tippe auf die Serien, bei denen du mittendrin bist, dann kommen sie zu „Als Nächstes“. Öffne sie dort und markiere, wie weit du bist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toca las que tienes a medias y pasarán a «A continuación». Ábrelas allí para marcar por dónde vas."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Touchez celles que vous avez en cours et elles passent dans « À suivre ». Ouvrez-les là-bas pour indiquer où vous en êtes."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Toque nas que você ainda está assistindo e elas vão para “A seguir”. Abra uma lá para marcar até onde você viu."
+          }
+        }
+      }
+    },
+    "Deleted %@ from your history" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deleted %@ from your history"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ aus deinem Verlauf gelöscht"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ eliminado de tu historial"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ supprimé de votre historique"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ apagado do seu histórico"
+          }
+        }
+      }
+    },
+    "Your library stays on your account." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Your library stays on your account."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deine Bibliothek bleibt in deinem Konto."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Tu biblioteca se queda en tu cuenta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Votre bibliothèque reste sur votre compte."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sua biblioteca continua na sua conta."
+          }
+        }
+      }
+    },
+    "Other ways to watch" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Weitere Möglichkeiten"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other ways to watch"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otras opciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Autres options"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outras opções"
+          }
+        }
+      }
+    },
+    "Update Watch Guru to see this" : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Aktualisiere Watch Guru, um das zu sehen"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Update Watch Guru to see this"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Actualiza Watch Guru para ver esto"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mettez à jour Watch Guru pour voir ceci"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Atualize o Watch Guru para ver isto"
+          }
+        }
+      }
+    },
+    "This version of Watch Guru doesn't know your current choice. Pick one here, or update the app." : {
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Version von Watch Guru kennt deine aktuelle Auswahl nicht. Wähle hier eine aus oder aktualisiere die App."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This version of Watch Guru doesn't know your current choice. Pick one here, or update the app."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versión de Watch Guru no conoce tu opción actual. Elige una aquí o actualiza la app."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version de Watch Guru ne connaît pas votre choix actuel. Choisissez-en un ici ou mettez l'app à jour."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versão do Watch Guru não conhece sua opção atual. Escolha uma aqui ou atualize o app."
+          }
+        }
+      }
+    },
+    "How to get the file" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "How to get the file"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "So kommst du an die Datei"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cómo obtener el archivo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Comment obtenir le fichier"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Como obter o arquivo"
+          }
+        }
+      }
+    },
+    "Sign in on letterboxd.com in a browser and open Settings." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sign in on letterboxd.com in a browser and open Settings."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Melde dich im Browser auf letterboxd.com an und öffne dort Settings."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inicia sesión en letterboxd.com desde un navegador y abre Settings."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Connectez-vous à letterboxd.com dans un navigateur et ouvrez Settings."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entre em letterboxd.com por um navegador e abra Settings."
+          }
+        }
+      }
+    },
+    "Choose “Export your data” and save the ZIP." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose “Export your data” and save the ZIP."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle „Export your data“ und speichere die ZIP-Datei."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige «Export your data» y guarda el ZIP."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez « Export your data » et enregistrez le ZIP."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha “Export your data” e salve o ZIP."
+          }
+        }
+      }
+    },
+    "Come back here and choose the ZIP as it is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Come back here and choose the ZIP as it is."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Komm hierher zurück und wähle die ZIP-Datei unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vuelve aquí y elige el ZIP tal cual."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Revenez ici et choisissez le ZIP tel quel."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Volte aqui e escolha o ZIP como está."
+          }
+        }
+      }
+    },
+    "TV Time has closed. Look for the file you saved before: the ZIP from TV Time, or the two files from TV Time Out." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV Time has closed. Look for the file you saved before: the ZIP from TV Time, or the two files from TV Time Out."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV Time gibt es nicht mehr. Such die Datei, die du vorher gespeichert hast: die ZIP-Datei von TV Time oder die zwei Dateien aus TV Time Out."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV Time ha cerrado. Busca el archivo que guardaste antes: el ZIP de TV Time o los dos archivos de TV Time Out."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "TV Time a fermé. Cherchez le fichier enregistré avant : le ZIP de TV Time, ou les deux fichiers de TV Time Out."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O TV Time encerrou. Procure o arquivo que você salvou antes: o ZIP do TV Time ou os dois arquivos do TV Time Out."
+          }
+        }
+      }
+    },
+    "Choose the ZIP as it is; films and series are both in it. If it asks for a password, unpack it first and choose a file from it." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose the ZIP as it is; films and series are both in it. If it asks for a password, unpack it first and choose a file from it."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Wähle die ZIP-Datei unverändert. Filme und Serien sind beide darin. Wenn sie ein Passwort verlangt, entpacke sie zuerst und wähle eine Datei daraus."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Elige el ZIP tal cual; contiene las películas y las series. Si pide una contraseña, descomprímelo antes y elige un archivo de dentro."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choisissez le ZIP tel quel ; il contient les films et les séries. S'il demande un mot de passe, décompressez-le d'abord et choisissez un fichier qu'il contient."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Escolha o ZIP como está; ele tem os filmes e as séries. Se ele pedir uma senha, descompacte antes e escolha um arquivo de dentro."
+          }
+        }
+      }
+    },
+    "With TV Time Out, import tvtime-movies first, then tvtime-series." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "With TV Time Out, import tvtime-movies first, then tvtime-series."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei TV Time Out importierst du zuerst tvtime-movies, dann tvtime-series."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con TV Time Out, importa primero tvtime-movies y después tvtime-series."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Avec TV Time Out, importez d'abord tvtime-movies, puis tvtime-series."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Com o TV Time Out, importe primeiro tvtime-movies e depois tvtime-series."
+          }
+        }
+      }
+    },
+    "Settings on letterboxd.com, “Export your data”. The ZIP as it is." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Settings on letterboxd.com, “Export your data”. The ZIP as it is."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf letterboxd.com unter Settings „Export your data“. Die ZIP-Datei unverändert."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En letterboxd.com, Settings, «Export your data». El ZIP tal cual."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur letterboxd.com, Settings, « Export your data ». Le ZIP tel quel."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em letterboxd.com, Settings, “Export your data”. O ZIP como está."
+          }
+        }
+      }
+    },
+    "The ZIP that TV Time gave out, or tvtime-movies and tvtime-series from TV Time Out." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The ZIP that TV Time gave out, or tvtime-movies and tvtime-series from TV Time Out."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die ZIP-Datei, die TV Time ausgegeben hat, oder tvtime-movies und tvtime-series aus TV Time Out."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El ZIP que entregaba TV Time, o tvtime-movies y tvtime-series de TV Time Out."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le ZIP que TV Time fournissait, ou tvtime-movies et tvtime-series de TV Time Out."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O ZIP que o TV Time fornecia, ou tvtime-movies e tvtime-series do TV Time Out."
+          }
+        }
+      }
+    },
+    "Open your ratings, the Watchlist or a list on imdb.com and choose “Export”." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open your ratings, the Watchlist or a list on imdb.com and choose “Export”."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Öffne auf imdb.com deine Bewertungen, die Watchlist oder eine Liste und wähle „Export“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abre en imdb.com tus valoraciones, la Watchlist o una lista y elige «Exportar»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrez vos notes, la Watchlist ou une liste sur imdb.com et choisissez « Export »."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abra em imdb.com suas avaliações, a Watchlist ou uma lista e escolha “Export”."
+          }
+        }
+      }
+    },
+    "Account › Profiles on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Account › Profiles on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Auf netflix.com unter Konto › Profile dein Profil, „Titelverlauf“, dann ganz unten „Alle herunterladen“."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "En netflix.com, Cuenta › Perfiles, tu perfil, «Actividad de visionado» y, al final, «Descargar todo»."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sur netflix.com, Compte › Profils, votre profil, « Historique », puis « Tout télécharger » en bas."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Em netflix.com, Conta › Perfis, seu perfil, “O que foi assistido” e, no fim, “Baixar todos”."
+          }
+        }
+      }
+    },
+    "The backup file, which ends in .todomovieslist." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The backup file, which ends in .todomovieslist."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Backup-Datei mit der Endung .todomovieslist."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El archivo de copia de seguridad, que termina en .todomovieslist."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le fichier de sauvegarde, qui se termine par .todomovieslist."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O arquivo de backup, que termina em .todomovieslist."
+          }
+        }
+      }
+    },
+    "A CSV file in Watch Guru's own format." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A CSV file in Watch Guru's own format."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine CSV-Datei in Watch Gurus eigenem Format."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un archivo CSV en el formato propio de Watch Guru."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Un fichier CSV au format de Watch Guru."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Um arquivo CSV no formato do próprio Watch Guru."
+          }
+        }
+      }
+    },
+    "The format is worked out from the file, so there is nothing to pick." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The format is worked out from the file, so there is nothing to pick."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El formato se detecta a partir del archivo, así que no hay nada que elegir."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le format est déduit du fichier, il n'y a donc rien à choisir."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O formato é identificado pelo arquivo, então não há nada para escolher."
+          }
+        }
+      }
+    },
+    "Open %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Open %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ öffnen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ouvrir %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abrir %@"
+          }
+        }
+      }
+    },
+    "You've watched all of season %lld" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You've watched all of season %lld"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast Staffel %lld ganz gesehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has visto toda la temporada %lld"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez vu toute la saison %lld"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você assistiu à temporada %lld inteira"
+          }
+        }
+      }
+    },
+    "You've watched the whole series" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You've watched the whole series"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Du hast die ganze Serie gesehen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Has visto toda la serie"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Vous avez vu toute la série"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Você assistiu à série inteira"
+          }
+        }
+      }
+    },
+    "Marked %@ watched. You're all caught up on %@." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Marked %1$@ watched. You're all caught up on %2$@."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ als gesehen markiert. Bei %2$@ bist du auf dem neuesten Stand."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ marcado como visto. Estás al día con %2$@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ marqué comme vu. Vous êtes à jour dans %2$@."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ marcado como assistido. Você está em dia com %2$@."
+          }
+        }
+      }
+    },
+    "Share this viewing" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Share this viewing"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Sichtung teilen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartir este visionado"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Partager ce visionnage"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Compartilhar o que assisti"
+          }
+        }
+      }
+    },
+    "Remove rating" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remove rating"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bewertung entfernen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Quitar valoración"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Retirer la note"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Remover nota"
           }
         }
       }

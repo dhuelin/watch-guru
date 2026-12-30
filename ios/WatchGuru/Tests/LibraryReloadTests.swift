@@ -1,4 +1,5 @@
 import Testing
+import WatchGuruAPI
 @testable import WatchGuru
 
 /// A library refresh that fails or is cut short keeps the rows as they are
@@ -23,6 +24,40 @@ struct LibraryReloadTests {
         guard case .empty = LibraryModel.settled(ViewState<[Int]>.empty) else {
             Issue.record("expected empty"); return
         }
+    }
+}
+
+/// A long press in the Library reaches all five statuses (#458).
+@MainActor
+struct LibraryStatusMenuTests {
+
+    @Test func theSubmenuHoldsAllFiveWithTheCurrentOneTicked() throws {
+        var chosen: [UpdateWatchlistItem.Status] = []
+        let items = libraryStatusMenuItems(current: .watching, isSeries: true) { chosen.append($0) }
+
+        #expect(items.map(\.title) == ["Mark all episodes watched", "Status"])
+        let submenu = try #require(items.last)
+        #expect(submenu.detail == "Watching")
+        #expect(submenu.choices.map(\.title) == ["Watchlist", "Watching", "Watched", "On hold", "Dropped"])
+        #expect(submenu.choices.filter(\.isChosen).map(\.title) == ["Watching"])
+
+        // The ticked one again changes nothing.
+        submenu.choices.forEach { $0.action() }
+        #expect(chosen == [.watchlist, .completed, .onHold, .dropped])
+        items.first?.action()
+        #expect(chosen.last == .completed)
+    }
+
+    @Test func aWatchedTitleIsNotOfferedAsWatchedAgain() {
+        let items = libraryStatusMenuItems(current: .completed, isSeries: false) { _ in }
+        #expect(items.map(\.title) == ["Status"])
+    }
+
+    /// One the server learned about after this build (#438): none is ticked.
+    @Test func anUnknownStatusTicksNothing() {
+        let items = libraryStatusMenuItems(current: .unknownDefaultOpenApi, isSeries: false) { _ in }
+        #expect(items.last?.choices.count == 5)
+        #expect(items.last?.choices.contains(where: \.isChosen) == false)
     }
 }
 

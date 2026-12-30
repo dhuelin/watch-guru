@@ -61,8 +61,12 @@ final class StatsModel {
         }
         do {
             // Hoisted rather than inlined into the case; see TitleDetailModel.
-            let stats = try await client.stats(period: period.api)
-            state = .content(stats)
+            let asked = period
+            let stats = try await client.stats(period: asked.api)
+            // Nothing ever, rather than nothing in this period: the screen
+            // says how to start instead of showing zeroes.
+            let nothing = stats.totalEpisodeViewings + stats.totalMovieViewings == 0
+            state = asked == .allTime && nothing ? .empty : .content(stats)
         } catch {
             state = .failed(error)
         }

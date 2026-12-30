@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import dev.huelin.watchguru.api.models.ConnectMediaServer
 import dev.huelin.watchguru.api.models.MediaServerConnectionResponse
 import dev.huelin.watchguru.api.models.MediaServerStatusResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 
 interface MediaServerControllerApi {
     /**
@@ -18,6 +19,7 @@ interface MediaServerControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param service 
      * @param connectMediaServer  (optional)
@@ -32,6 +34,7 @@ interface MediaServerControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param service 
      * @return [Unit]
@@ -45,6 +48,7 @@ interface MediaServerControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param service 
      * @return [MediaServerStatusResponse]

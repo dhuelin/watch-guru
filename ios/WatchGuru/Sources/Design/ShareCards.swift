@@ -4,11 +4,27 @@ import UniformTypeIdentifiers
 
 /// Which card was shared, for the `share_card` event (#257). Never which
 /// title or whose profile.
-enum ShareCardKind: String {
+enum ShareCardKind: String, CaseIterable {
     case stats
     case favourites
     case log
     case monthlyWrap = "monthly_wrap"
+
+    /// Where to get the app, as drawn on every card and short enough to type:
+    /// the website sends each phone to its store (website/src/get.js).
+    static let appAddress = "watchguru.moonwiselabs.com/get" // not copy
+
+    /// The same as a link after the card's text (#301), with the source the
+    /// website counts it under (#428).
+    var appLink: String {
+        let source = switch self {
+        case .stats: "card_stats" // not copy
+        case .favourites: "card_favourites" // not copy
+        case .log: "card_log" // not copy
+        case .monthlyWrap: "card_wrap" // not copy
+        }
+        return "https://\(Self.appAddress)?src=\(source)"
+    }
 }
 
 /// A story-sized image to share (#257): 360 x 640 points, rendered at 3x to
@@ -26,10 +42,19 @@ struct ShareCardCanvas<Content: View>: View {
         VStack(alignment: .leading, spacing: 0) {
             content()
                 .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            Image("WatchGuruLogo")
-                .resizable()
-                .scaledToFit()
-                .frame(height: 40)
+            // The address beside the logo: stories and saved images take the
+            // picture without its text (#429).
+            HStack(spacing: 12) {
+                Image("WatchGuruLogo")
+                    .resizable()
+                    .scaledToFit()
+                    .frame(height: 40)
+                Text(verbatim: ShareCardKind.appAddress)
+                    .font(.system(size: 14))
+                    .foregroundStyle(Color.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+            }
         }
         .padding(28)
         .frame(width: Self.size.width, height: Self.size.height)
@@ -65,7 +90,7 @@ struct ShareCardPoster: View {
                 } else {
                     Text(verbatim: PosterView.initials(of: title))
                         .font(.system(size: 26, weight: .bold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -130,14 +155,10 @@ struct ShareCardLink<Label: View>: View {
     let make: @Sendable () async -> Data?
     @ViewBuilder let label: () -> Label
 
-    /// The landing page with the store buttons (website/), so one link works
-    /// for whoever sees the card, on any phone.
-    static var appLink: String { "https://watchguru.moonwiselabs.com" }
-
     var body: some View {
         ShareLink(
             item: ShareCardFile(kind: kind, make: make),
-            message: Text(verbatim: "\(message) \(Self.appLink)"),
+            message: Text(verbatim: "\(message) \(kind.appLink)"),
             preview: SharePreview(Text(verbatim: message), image: Image("WatchGuruLogo")),
             label: label
         )
@@ -154,7 +175,7 @@ struct ShareCardStars: View {
             ForEach(1...5, id: \.self) { star in
                 let value = rating - (star - 1) * 2
                 Image(systemName: value >= 2 ? "star.fill" : value == 1 ? "star.leadinghalf.filled" : "star")
-                    .foregroundStyle(value > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(value > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary)) // a11y: glyph
             }
         }
         .font(.system(size: 28))

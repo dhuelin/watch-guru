@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -34,6 +39,7 @@ import kotlinx.serialization.Contextual
  * @param content 
  * @param contentBase64 
  * @param fileName 
+ * @param paged 
  * @param stepwise 
  */
 @Serializable
@@ -48,6 +54,9 @@ data class PreviewImport (
 
     @SerialName(value = "fileName")
     val fileName: kotlin.String? = null,
+
+    @SerialName(value = "paged")
+    val paged: kotlin.Boolean? = null,
 
     @SerialName(value = "stepwise")
     val stepwise: kotlin.Boolean? = null

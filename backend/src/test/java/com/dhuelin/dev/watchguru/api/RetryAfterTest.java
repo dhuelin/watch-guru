@@ -2,12 +2,14 @@ package com.dhuelin.dev.watchguru.api;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import com.dhuelin.dev.watchguru.common.ProblemCode;
 import com.dhuelin.dev.watchguru.security.password.PasswordAuthException;
 import java.time.Duration;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /** How long a refused email sign-in step tells the caller to wait. */
 class RetryAfterTest {
@@ -16,7 +18,7 @@ class RetryAfterTest {
 
     private String retryAfter(Duration wait) {
         return handler.onPasswordAuth(new PasswordAuthException(
-                HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts", "Too many tries.", wait))
+                HttpStatus.TOO_MANY_REQUESTS, ProblemCode.TOO_MANY_ATTEMPTS, "Too many tries.", wait))
                 .getHeaders().getFirst(HttpHeaders.RETRY_AFTER);
     }
 
@@ -30,10 +32,17 @@ class RetryAfterTest {
     }
 
     @Test
+    @DisplayName("a row changed at the same moment is a conflict to try again, not a server error (#500)")
+    void versionConflict() {
+        assertThat(handler.onVersionConflict(new ObjectOptimisticLockingFailureException("item", 1L)).getStatus())
+                .isEqualTo(409);
+    }
+
+    @Test
     @DisplayName("a refusal without a wait names none")
     void noneWithoutAWait() {
         assertThat(handler.onPasswordAuth(new PasswordAuthException(
-                HttpStatus.BAD_REQUEST, "invalid_code", "That code is not right."))
+                HttpStatus.BAD_REQUEST, ProblemCode.INVALID_CODE, "That code is not right."))
                 .getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNull();
     }
 }

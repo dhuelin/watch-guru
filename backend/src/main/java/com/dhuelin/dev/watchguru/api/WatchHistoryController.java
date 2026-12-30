@@ -1,6 +1,7 @@
 package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
+import com.dhuelin.dev.watchguru.common.WatchedDates;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
@@ -32,6 +33,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
@@ -41,6 +44,7 @@ import java.util.List;
 @RequestMapping("/api/v1/me")
 public class WatchHistoryController {
 
+    /** The apps read a list again in pages of this size: a smaller one would read as its end. */
     private static final int MAX_PAGE_SIZE = 200;
 
     private final WatchlistService watchlist;
@@ -51,6 +55,7 @@ public class WatchHistoryController {
     private final CurrentUserService currentUser;
     private final ApiMapper mapper;
     private final PlexActivitySync plexActivity;
+    private final Clock clock;
 
     public WatchHistoryController(WatchlistService watchlist,
                                   StatsService stats,
@@ -59,7 +64,9 @@ public class WatchHistoryController {
                                   WatchHistoryService history,
                                   CurrentUserService currentUser,
                                   ApiMapper mapper,
-                                  PlexActivitySync plexActivity) {
+                                  PlexActivitySync plexActivity,
+                                  Clock clock) {
+        this.clock = clock;
         this.plexActivity = plexActivity;
         this.watchlist = watchlist;
         this.stats = stats;
@@ -84,7 +91,7 @@ public class WatchHistoryController {
     public Responses.WatchEventResponse logMovie(@Valid @RequestBody Requests.LogMovieWatched request) {
         return mapper.toWatchEvent(watchlist.logMovieWatched(
                 currentUser.require().getId(),
-                request.titleId(), request.watchedAt(), request.streamingServiceId(), request.clientRef()));
+                request.titleId(), when(request.watchedAt()), request.streamingServiceId(), request.clientRef()));
     }
 
     @PostMapping("/watch-events/episode")
@@ -93,7 +100,7 @@ public class WatchHistoryController {
     public Responses.WatchEventResponse logEpisode(@Valid @RequestBody Requests.LogEpisodeWatched request) {
         return mapper.toWatchEvent(watchlist.logEpisodeWatched(
                 currentUser.require().getId(),
-                request.episodeId(), request.watchedAt(), request.streamingServiceId(), request.clientRef()));
+                request.episodeId(), when(request.watchedAt()), request.streamingServiceId(), request.clientRef()));
     }
 
     /**
@@ -108,7 +115,7 @@ public class WatchHistoryController {
     @Operation(operationId = "markWatchedUpTo")
     public Responses.BulkMarkResponse markUpTo(@Valid @RequestBody Requests.MarkWatchedUpTo request) {
         return mapper.toBulkMark(watchlist.markWatchedUpTo(
-                currentUser.require().getId(), request.episodeId(), request.watchedAt()));
+                currentUser.require().getId(), request.episodeId(), when(request.watchedAt())));
     }
 
     /**
@@ -121,7 +128,19 @@ public class WatchHistoryController {
     @Operation(operationId = "markSeasonWatched")
     public Responses.BulkMarkResponse markSeason(@Valid @RequestBody Requests.MarkSeasonWatched request) {
         return mapper.toBulkMark(watchlist.markSeasonWatched(
-                currentUser.require().getId(), request.titleId(), request.seasonNumber(), request.watchedAt()));
+                currentUser.require().getId(), request.titleId(), request.seasonNumber(), when(request.watchedAt())));
+    }
+
+    /**
+     * When a viewing that is being logged took place; null for now.
+     *
+     * <p>A date still to come is a phone whose clock is wrong: the apps offer
+     * none, and send the phone's own time with a mark. It counts as now rather
+     * than being refused, because the apps drop a change the server refuses,
+     * and the viewing itself is real (#611).
+     */
+    private Instant when(Instant watchedAt) {
+        return watchedAt == null || WatchedDates.stillToCome(watchedAt, clock) ? null : watchedAt;
     }
 
     /**
@@ -173,12 +192,17 @@ public class WatchHistoryController {
      * <p>Idempotent: unmarking something already unwatched returns 204 rather
      * than an error, so a client retrying after a dropped response does not see
      * a failure for work already done.
+     *
+     * @param undo true to take back a mark made a moment ago by mistake. A
+     *             sync may then still bring a viewing of the episode, which it
+     *             may not once somebody has said they did not watch it (#479)
      */
     @DeleteMapping("/watch-events/episodes/{episodeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "unmarkEpisode")
-    public void unmarkEpisode(@PathVariable Long episodeId) {
-        watchlist.unmarkEpisode(currentUser.require().getId(), episodeId);
+    public void unmarkEpisode(@PathVariable Long episodeId,
+                              @RequestParam(defaultValue = "false") boolean undo) {
+        watchlist.unmarkEpisode(currentUser.require().getId(), episodeId, undo);
     }
 
     /**
@@ -187,12 +211,15 @@ public class WatchHistoryController {
      * <p>Not the same as unmarking: removing one of three rewatches leaves the
      * episode watched with a lower count. Only losing the last event for an
      * episode makes it unwatched.
+     *
+     * @param undo as for {@link #unmarkEpisode}
      */
     @DeleteMapping("/watch-events/{eventId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "deleteWatchEvent")
-    public void deleteWatchEvent(@PathVariable Long eventId) {
-        watchlist.deleteWatchEvent(currentUser.require().getId(), eventId);
+    public void deleteWatchEvent(@PathVariable Long eventId,
+                                 @RequestParam(defaultValue = "false") boolean undo) {
+        watchlist.deleteWatchEvent(currentUser.require().getId(), eventId, undo);
     }
 
     /**
@@ -207,6 +234,11 @@ public class WatchHistoryController {
      * the kind of bug nobody reports, because it looks like having watched
      * nothing.
      *
+     * <p>The next page is asked for by the last row the app has,
+     * {@code beforeId} and {@code beforeAt} together, with {@code page} left
+     * at 0. {@code page} alone is for the app versions from before that; it
+     * repeats or skips rows when the list moves while it is read (#514).
+     *
      * @param type      {@code MOVIE} or {@code TV_SERIES}; omitted for both
      * @param serviceId one streaming service; omitted for all
      * @param query     a substring of the title or the episode name
@@ -220,8 +252,13 @@ public class WatchHistoryController {
             @RequestParam(required = false) LocalDate to,
             @RequestParam(required = false) TitleType type,
             @RequestParam(required = false) Long serviceId,
-            @RequestParam(required = false) String query) {
+            @RequestParam(required = false) String query,
+            @RequestParam(required = false) Long beforeId,
+            @RequestParam(required = false) Instant beforeAt) {
 
+        if ((beforeId == null) != (beforeAt == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "beforeId and beforeAt go together");
+        }
         AppUser user = currentUser.require();
         ZoneId zone = user.zone();
         WatchHistoryService.Filter filter = new WatchHistoryService.Filter(
@@ -232,6 +269,7 @@ public class WatchHistoryController {
                 query);
 
         List<WatchEvent> events = history.list(user.getId(), filter,
+                        beforeId == null ? null : new WatchHistoryService.Cursor(beforeAt, beforeId),
                         PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE)))
                 .getContent();
         mapper.prefetchEvents(events);
@@ -247,12 +285,19 @@ public class WatchHistoryController {
      * same: relogging loses the event's identity, and with it whatever an
      * import or a media server recorded against it -- which is what stops the
      * same viewing arriving twice.
+     *
+     * <p>400 for a date still to come: here the date is the whole request, so
+     * nothing is lost by saying no.
      */
     @PatchMapping("/watch-events/{eventId}")
     @Operation(operationId = "updateWatchEvent")
     public Responses.WatchEventResponse updateWatchEvent(
             @PathVariable Long eventId,
             @Valid @RequestBody Requests.UpdateWatchEvent request) {
+
+        if (request.watchedAt() != null && WatchedDates.stillToCome(request.watchedAt(), clock)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "That date is still to come");
+        }
 
         return mapper.toWatchEvent(history.update(currentUser.require().getId(), eventId,
                 request.watchedAt(), request.streamingServiceId()));
@@ -268,6 +313,18 @@ public class WatchHistoryController {
     public Responses.WatchEventResponse reviewEpisode(@PathVariable Long episodeId,
                                                      @Valid @RequestBody Requests.ReviewWatch request) {
         return mapper.toWatchEvent(history.reviewLatestEpisodeWatch(currentUser.require().getId(), episodeId,
+                request.rating(), request.mood(), request.note()));
+    }
+
+    /**
+     * What the person thought of one entry of their history, read back and
+     * put right there (#456). Replaces rating, mood and note together.
+     */
+    @PutMapping("/watch-events/{eventId}/review")
+    @Operation(operationId = "reviewWatchEvent")
+    public Responses.WatchEventResponse reviewWatchEvent(@PathVariable Long eventId,
+                                                        @Valid @RequestBody Requests.ReviewWatch request) {
+        return mapper.toWatchEvent(history.reviewWatchEvent(currentUser.require().getId(), eventId,
                 request.rating(), request.mood(), request.note()));
     }
 

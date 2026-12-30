@@ -12,11 +12,12 @@ open class WatchHistoryControllerAPI {
     /**
 
      - parameter eventId: (path)  
+     - parameter undo: (query)  (optional, default to false)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: Void
      */
-    open class func deleteWatchEvent(eventId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {
-        return try await deleteWatchEventWithRequestBuilder(eventId: eventId, apiConfiguration: apiConfiguration).execute().body
+    open class func deleteWatchEvent(eventId: Int64, undo: Bool? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {
+        return try await deleteWatchEventWithRequestBuilder(eventId: eventId, undo: undo, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -25,10 +26,11 @@ open class WatchHistoryControllerAPI {
        - type: http
        - name: bearerAuth
      - parameter eventId: (path)  
+     - parameter undo: (query)  (optional, default to false)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<Void> 
      */
-    open class func deleteWatchEventWithRequestBuilder(eventId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<Void> {
+    open class func deleteWatchEventWithRequestBuilder(eventId: Int64, undo: Bool? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<Void> {
         var localVariablePath = "/api/v1/me/watch-events/{eventId}"
         let eventIdPreEscape = "\(APIHelper.mapValueToPathItem(eventId))"
         let eventIdPostEscape = eventIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -36,7 +38,10 @@ open class WatchHistoryControllerAPI {
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: any Sendable]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "undo": (wrappedValue: undo?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [
             :
@@ -109,11 +114,13 @@ open class WatchHistoryControllerAPI {
      - parameter type: (query)  (optional)
      - parameter serviceId: (query)  (optional)
      - parameter query: (query)  (optional)
+     - parameter beforeId: (query)  (optional)
+     - parameter beforeAt: (query)  (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [WatchEventResponse]
      */
-    open class func getHistory(page: Int? = nil, size: Int? = nil, from: Date? = nil, to: Date? = nil, type: ModelType_getHistory? = nil, serviceId: Int64? = nil, query: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [WatchEventResponse] {
-        return try await getHistoryWithRequestBuilder(page: page, size: size, from: from, to: to, type: type, serviceId: serviceId, query: query, apiConfiguration: apiConfiguration).execute().body
+    open class func getHistory(page: Int? = nil, size: Int? = nil, from: Date? = nil, to: Date? = nil, type: ModelType_getHistory? = nil, serviceId: Int64? = nil, query: String? = nil, beforeId: Int64? = nil, beforeAt: Date? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [WatchEventResponse] {
+        return try await getHistoryWithRequestBuilder(page: page, size: size, from: from, to: to, type: type, serviceId: serviceId, query: query, beforeId: beforeId, beforeAt: beforeAt, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -128,10 +135,12 @@ open class WatchHistoryControllerAPI {
      - parameter type: (query)  (optional)
      - parameter serviceId: (query)  (optional)
      - parameter query: (query)  (optional)
+     - parameter beforeId: (query)  (optional)
+     - parameter beforeAt: (query)  (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<[WatchEventResponse]> 
      */
-    open class func getHistoryWithRequestBuilder(page: Int? = nil, size: Int? = nil, from: Date? = nil, to: Date? = nil, type: ModelType_getHistory? = nil, serviceId: Int64? = nil, query: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[WatchEventResponse]> {
+    open class func getHistoryWithRequestBuilder(page: Int? = nil, size: Int? = nil, from: Date? = nil, to: Date? = nil, type: ModelType_getHistory? = nil, serviceId: Int64? = nil, query: String? = nil, beforeId: Int64? = nil, beforeAt: Date? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[WatchEventResponse]> {
         let localVariablePath = "/api/v1/me/history"
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: any Sendable]? = nil
@@ -145,6 +154,8 @@ open class WatchHistoryControllerAPI {
             "type": (wrappedValue: type?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "serviceId": (wrappedValue: serviceId?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "query": (wrappedValue: query?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "beforeId": (wrappedValue: beforeId?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "beforeAt": (wrappedValue: beforeAt?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
         ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [
@@ -477,12 +488,55 @@ open class WatchHistoryControllerAPI {
 
     /**
 
+     - parameter eventId: (path)  
+     - parameter reviewWatch: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: WatchEventResponse
+     */
+    open class func reviewWatchEvent(eventId: Int64, reviewWatch: ReviewWatch, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> WatchEventResponse {
+        return try await reviewWatchEventWithRequestBuilder(eventId: eventId, reviewWatch: reviewWatch, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - PUT /api/v1/me/watch-events/{eventId}/review
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter eventId: (path)  
+     - parameter reviewWatch: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<WatchEventResponse> 
+     */
+    open class func reviewWatchEventWithRequestBuilder(eventId: Int64, reviewWatch: ReviewWatch, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<WatchEventResponse> {
+        var localVariablePath = "/api/v1/me/watch-events/{eventId}/review"
+        let eventIdPreEscape = "\(APIHelper.mapValueToPathItem(eventId))"
+        let eventIdPostEscape = eventIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{eventId}", with: eventIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: reviewWatch, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<WatchEventResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "PUT", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
      - parameter episodeId: (path)  
+     - parameter undo: (query)  (optional, default to false)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: Void
      */
-    open class func unmarkEpisode(episodeId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {
-        return try await unmarkEpisodeWithRequestBuilder(episodeId: episodeId, apiConfiguration: apiConfiguration).execute().body
+    open class func unmarkEpisode(episodeId: Int64, undo: Bool? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) {
+        return try await unmarkEpisodeWithRequestBuilder(episodeId: episodeId, undo: undo, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -491,10 +545,11 @@ open class WatchHistoryControllerAPI {
        - type: http
        - name: bearerAuth
      - parameter episodeId: (path)  
+     - parameter undo: (query)  (optional, default to false)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<Void> 
      */
-    open class func unmarkEpisodeWithRequestBuilder(episodeId: Int64, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<Void> {
+    open class func unmarkEpisodeWithRequestBuilder(episodeId: Int64, undo: Bool? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<Void> {
         var localVariablePath = "/api/v1/me/watch-events/episodes/{episodeId}"
         let episodeIdPreEscape = "\(APIHelper.mapValueToPathItem(episodeId))"
         let episodeIdPostEscape = episodeIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
@@ -502,7 +557,10 @@ open class WatchHistoryControllerAPI {
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: any Sendable]? = nil
 
-        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "undo": (wrappedValue: undo?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [
             :

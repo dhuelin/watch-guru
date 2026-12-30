@@ -13,10 +13,11 @@ enum BackgroundTime {
 
     /// Asks iOS for time.
     ///
+    /// - Parameter work: its name in Xcode's log.
     /// - Returns: what to call when the work is done, from anywhere.
-    static func begin() -> @Sendable () -> Void {
+    static func begin(for work: String) -> @Sendable () -> Void {
         let granted = Granted()
-        granted.id = UIApplication.shared.beginBackgroundTask(withName: "offline-change") { // not copy
+        granted.id = UIApplication.shared.beginBackgroundTask(withName: work) {
             // Out of time. iOS ends an app that does not say it has stopped.
             granted.end()
         }

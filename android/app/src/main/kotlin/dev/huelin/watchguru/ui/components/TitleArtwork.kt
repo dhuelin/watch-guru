@@ -27,7 +27,7 @@ import dev.huelin.watchguru.R
 const val POSTER_ASPECT_RATIO = 2f / 3f
 const val BACKDROP_ASPECT_RATIO = 16f / 9f
 
-/** How tall a title screen's backdrop is, whatever the width. */
+/** How tall a title screen's backdrop is, whatever the width; the status bar comes on top. */
 val BACKDROP_HEIGHT = 240.dp
 
 /**

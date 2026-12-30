@@ -25,6 +25,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -34,7 +35,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -56,9 +60,11 @@ import dev.huelin.watchguru.api.models.DayBucket
 import dev.huelin.watchguru.api.models.WatchStats
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.StatsSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.share.ShareCard
 import dev.huelin.watchguru.ui.share.rememberShareCardSharer
 import java.time.LocalDate
@@ -77,10 +83,19 @@ import java.util.Locale
 @Composable
 fun StatsScreen(
     onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenLibrary: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.stats.collectAsStateWithLifecycle()
     val period by viewModel.period.collectAsStateWithLifecycle()
+    var bringingHistory by rememberSaveable { mutableStateOf(false) }
+    if (bringingHistory) {
+        BringHistoryDialog(
+            onDismiss = { bringingHistory = false },
+            onSeeLibrary = onOpenLibrary,
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -106,16 +121,24 @@ fun StatsScreen(
             else -> {
                 val stats = current.contentOrNull()
                 if (stats == null) {
-                    FullScreenMessage(
-                        icon = Icons.Outlined.BarChart,
-                        message = stringResource(R.string.empty_stats),
-                        modifier = Modifier.padding(padding),
-                    )
+                    Box(Modifier.padding(padding)) {
+                        PullScrollable {
+                            FullScreenMessage(
+                                icon = Icons.Outlined.BarChart,
+                                message = stringResource(R.string.empty_stats),
+                                actionLabel = stringResource(R.string.action_find_something),
+                                onAction = onOpenSearch,
+                                secondActionLabel = stringResource(R.string.bring_history_title),
+                                onSecondAction = { bringingHistory = true },
+                            )
+                        }
+                    }
                 } else {
                     StatsContent(
                         stats = stats,
                         period = period,
                         onPeriod = viewModel::setPeriod,
+                        onOpenSearch = onOpenSearch,
                         modifier = Modifier.padding(padding),
                     )
                 }
@@ -129,6 +152,7 @@ private fun StatsContent(
     stats: WatchStats,
     period: StatsPeriod,
     onPeriod: (StatsPeriod) -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -148,6 +172,9 @@ private fun StatsContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 24.dp),
             )
+            OutlinedButton(onClick = onOpenSearch, modifier = Modifier.padding(top = 12.dp)) {
+                Text(stringResource(R.string.action_find_something))
+            }
             Streaks(stats, modifier = Modifier.padding(top = 24.dp))
             stats.byDay?.let { ActivityGrid(it, modifier = Modifier.padding(top = 32.dp)) }
             return@Column

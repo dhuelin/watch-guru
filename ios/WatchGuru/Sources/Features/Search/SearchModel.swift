@@ -212,6 +212,11 @@ final class SearchModel {
         statuses[hit.providerTitle] ?? QuickStatus(raw: hit.library?.status.rawValue)
     }
 
+    /// Any status a hit is known to have, including those with no quick one.
+    func knownStatus(of hit: SearchHit) -> String? {
+        statuses[hit.providerTitle]?.rawValue ?? hit.library?.status.rawValue
+    }
+
     /// Whether a hit is in the library, as far as this screen knows.
     func isInLibrary(_ hit: SearchHit) -> Bool {
         hit.library != nil || added.contains(hit.providerTitle) || statuses[hit.providerTitle] != nil

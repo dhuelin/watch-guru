@@ -9,9 +9,10 @@ import Foundation
 
 public struct SearchHit: Sendable, Codable, Hashable {
 
-    public enum TitleType: String, Sendable, Codable, CaseIterable {
+    public enum TitleType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var anime: Bool?
     public var library: LibraryEntry?
@@ -71,3 +72,10 @@ public struct SearchHit: Sendable, Codable, Hashable {
     }
 }
 
+
+extension SearchHit: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if titleType == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

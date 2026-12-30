@@ -84,11 +84,23 @@ public class WatchlistService {
      */
     @Transactional
     public WatchlistItem add(Long userId, TitleType titleType, long providerId, WatchStatus status) {
+        return addOrFind(userId, titleType, providerId, status).item();
+    }
+
+    /** An entry, and whether this call made it or it was there already. */
+    public record Added(WatchlistItem item, boolean created) {
+    }
+
+    /** {@link #add}, for a caller that may take the entry back out and must not take somebody else's. */
+    @Transactional
+    public Added addOrFind(Long userId, TitleType titleType, long providerId, WatchStatus status) {
         AppUser user = requireUser(userId);
         Title title = catalog.importTitle(titleType, providerId);
+        items.lockPlace(userId, title.getId());
 
         return items.findByUserIdAndTitleId(userId, title.getId())
-                .orElseGet(() -> items.save(new WatchlistItem(user, title, status)));
+                .map(there -> new Added(there, false))
+                .orElseGet(() -> new Added(items.save(new WatchlistItem(user, title, status)), true));
     }
 
     /**
@@ -105,6 +117,7 @@ public class WatchlistService {
     public boolean addFromSync(Long userId, TitleType titleType, long tmdbId, String originRef) {
         AppUser user = requireUser(userId);
         Title title = catalog.importTitle(titleType, tmdbId);
+        items.lockPlace(userId, title.getId());
         if (items.findByUserIdAndTitleId(userId, title.getId()).isPresent()) {
             return false;
         }
@@ -126,6 +139,8 @@ public class WatchlistService {
     public boolean removeFromSync(Long userId, TitleType titleType, long tmdbId) {
         return titles.findByTmdbIdAndTitleType(tmdbId, titleType)
                 .flatMap(title -> items.findByUserIdAndTitleId(userId, title.getId()))
+                // As it is once a change of the person's at this moment is in.
+                .filter(this::inTurn)
                 .filter(item -> item.getStatus() == WatchStatus.WATCHLIST)
                 .map(item -> {
                     items.delete(item);
@@ -142,7 +157,7 @@ public class WatchlistService {
 
     @Transactional
     public WatchlistItem updateStatus(Long userId, Long itemId, WatchStatus status) {
-        WatchlistItem item = requireItem(userId, itemId);
+        WatchlistItem item = requireItemInTurn(userId, itemId);
         item.transitionTo(status);
         return items.save(item);
     }
@@ -150,21 +165,23 @@ public class WatchlistService {
     /** @param rating 0 to 10, or null to remove the rating */
     @Transactional
     public WatchlistItem rate(Long userId, Long itemId, BigDecimal rating) {
-        WatchlistItem item = requireItem(userId, itemId);
+        WatchlistItem item = requireItemInTurn(userId, itemId);
         item.setUserRating(rating);
         return items.save(item);
     }
 
     @Transactional
     public WatchlistItem setNotes(Long userId, Long itemId, String notes) {
-        WatchlistItem item = requireItem(userId, itemId);
+        WatchlistItem item = requireItemInTurn(userId, itemId);
         item.setNotes(notes);
         return items.save(item);
     }
 
     @Transactional
     public void remove(Long userId, Long itemId) {
-        items.delete(requireItem(userId, itemId));
+        WatchlistItem item = requireItem(userId, itemId);
+        // One that goes at this very moment is answered like one that is gone.
+        items.delete(items.lockAndRefresh(item) ? item : requireItem(userId, itemId));
     }
 
     /**
@@ -211,11 +228,22 @@ public class WatchlistService {
         Title title = titles.findById(titleId)
                 .orElseThrow(() -> NotFoundException.of("Title", titleId));
 
-        boolean seenBefore = watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(userId, titleId);
+        if (title.getTitleType() == TitleType.TV_SERIES) {
+            // A viewing of a series is one of an episode (#445).
+            // A 4xx: the apps' queues drop what the server will never take.
+            throw new org.springframework.web.server.ResponseStatusException(
+                    org.springframework.http.HttpStatus.BAD_REQUEST,
+                    "title " + titleId + " is a series; log its episodes");
+        }
 
-        WatchEvent event = new WatchEvent(user, title, watchedAt == null ? Instant.now() : watchedAt);
+        items.lockPlace(userId, titleId);
+        Instant when = watchedAt == null ? Instant.now() : watchedAt;
+        WatchEvent oldest = watchEvents
+                .findFirstByUserIdAndTitleIdAndEpisodeIsNullOrderByWatchedAtAscIdAsc(userId, titleId).orElse(null);
+
+        WatchEvent event = new WatchEvent(user, title, when);
         event.setMinutesWatched(title.getRuntimeMinutes());
-        event.setRewatch(seenBefore);
+        event.setRewatch(oldest != null && !nowFirst(when, oldest));
         event.setStreamingService(resolveService(serviceId));
         event.setOrigin(origin);
         event.setOriginRef(originRef);
@@ -227,9 +255,12 @@ public class WatchlistService {
             // Somebody who logs a film by hand means to keep track of it: it
             // belongs under Watched, not only in History (#407). A sync or an
             // import makes its own entry before it gets here.
-            item = entryFor(userId, title, WatchStatus.COMPLETED);
+            item = new WatchlistItem(user, title, WatchStatus.COMPLETED);
         }
         if (item == null) {
+            return event;
+        }
+        if (setAside(item) && !outweighsSettingAside(origin, event.getWatchedAt(), item)) {
             return event;
         }
         if (item.getId() == null || origin == WatchOrigin.MANUAL || item.getStatus() != WatchStatus.COMPLETED) {
@@ -271,6 +302,20 @@ public class WatchlistService {
     }
 
     /**
+     * Whether a viewing at this time comes before the oldest one there is,
+     * which then becomes the rewatch: a history that arrives newest first
+     * (Trakt, a file) writes the first viewing last (#509).
+     */
+    private boolean nowFirst(Instant when, WatchEvent oldest) {
+        if (!when.isBefore(oldest.getWatchedAt())) {
+            return false;
+        }
+        oldest.setRewatch(true);
+        watchEvents.save(oldest);
+        return true;
+    }
+
+    /**
      * The manual event already filed under this reference, or null.
      *
      * <p>Scoped to {@link WatchOrigin#MANUAL} so a client cannot collide with,
@@ -291,6 +336,7 @@ public class WatchlistService {
                 .orElseThrow(() -> NotFoundException.of("Episode", episodeId));
         Instant when = watchedAt == null ? Instant.now() : watchedAt;
 
+        items.lockPlace(userId, episode.getTitle().getId());
         EpisodeWatch existing = episodeWatches.findByUserIdAndEpisodeId(userId, episodeId).orElse(null);
         // An undated tick (a series set to Watched, #168) is replaced by the
         // first dated viewing rather than counted beside it: it is the same
@@ -310,13 +356,15 @@ public class WatchlistService {
         }
 
         WatchEvent event = WatchEvent.forEpisode(user, episode, when);
-        event.setRewatch(rewatch);
+        WatchEvent oldest = rewatch ? watchEvents
+                .findFirstByUserIdAndEpisodeIdOrderByWatchedAtAscIdAsc(userId, episodeId).orElse(null) : null;
+        event.setRewatch(rewatch && (oldest == null || !nowFirst(when, oldest)));
         event.setStreamingService(resolveService(serviceId));
         event.setOrigin(origin);
         event.setOriginRef(originRef);
         watchEvents.save(event);
 
-        advanceSeriesStatus(userId, episode.getTitle(), origin, episode);
+        advanceSeriesStatus(userId, episode.getTitle(), origin, episode, when);
         return event;
     }
 
@@ -330,7 +378,8 @@ public class WatchlistService {
      * else a sync, a webhook or an import brings -- a rewatch, a full sync
      * replaying old history, a special, an episode of a series set to Watched
      * without ticking its episodes -- never takes a title out of Watched
-     * (#187).
+     * (#187). Nor does it bring back what the person put on hold or dropped,
+     * see {@link #outweighsSettingAside}.
      *
      * <p>A series that is not in the library yet is added by the first
      * episode somebody marks by hand (#407). Marking an episode is the most
@@ -343,21 +392,26 @@ public class WatchlistService {
      * viewing, so they neither hold a series back from Watched nor complete
      * it early, the same as for progress and Up Next.
      *
-     * @param episode the episode just logged, or null for a bulk mark
+     * @param episode   the episode just logged, or null for a bulk mark
+     * @param watchedAt when it was watched
      */
-    private void advanceSeriesStatus(Long userId, Title title, WatchOrigin origin, Episode episode) {
+    private void advanceSeriesStatus(Long userId, Title title, WatchOrigin origin, Episode episode,
+                                     Instant watchedAt) {
         WatchlistItem item = items.findByUserIdAndTitleId(userId, title.getId()).filter(this::inTurn).orElse(null);
         if (item == null) {
             if (origin != WatchOrigin.MANUAL) {
                 return;
             }
-            item = entryFor(userId, title, WatchStatus.WATCHING);
+            item = new WatchlistItem(requireUser(userId), title, WatchStatus.WATCHING);
         }
         // Asked of the entry as it is now, under its lock: a series set to
         // Watched a moment ago must not be reopened by a sync that read it
         // before.
         if (origin != WatchOrigin.MANUAL && item.getStatus() == WatchStatus.COMPLETED
                 && !airedAfterFinishing(episode, item)) {
+            return;
+        }
+        if (setAside(item) && !outweighsSettingAside(origin, watchedAt, item)) {
             return;
         }
         WatchStatus next = finishedMainRun(userId, title.getId()) ? WatchStatus.COMPLETED : WatchStatus.WATCHING;
@@ -374,6 +428,32 @@ public class WatchlistService {
         }
     }
 
+    private static boolean setAside(WatchlistItem item) {
+        return item.getStatus() == WatchStatus.ON_HOLD || item.getStatus() == WatchStatus.DROPPED;
+    }
+
+    /**
+     * Whether a viewing is a reason to take a title off hold, or to start one
+     * again that was dropped (#479).
+     *
+     * <p>What the person does by hand always is. A viewing a linked service
+     * reports is one when it happened after that: they are watching it again.
+     * One from before is history the person knew about, such as a first sync
+     * filling in the episodes watched before the series was dropped. A file is
+     * history, all of it.
+     *
+     * <p>When the title was set aside is not kept; the entry's last change
+     * stands in for it. A rating or a note added later moves that on, which at worst
+     * leaves a title where the person put it.
+     */
+    private static boolean outweighsSettingAside(WatchOrigin origin, Instant watchedAt, WatchlistItem item) {
+        return switch (origin) {
+            case MANUAL -> true;
+            case FILE_IMPORT -> false;
+            default -> watchedAt.isAfter(item.getUpdatedAt());
+        };
+    }
+
     /**
      * Takes the entry's row lock and reads the entry again under it, so that
      * whatever decides on the entry next does so one at a time (#495).
@@ -388,17 +468,17 @@ public class WatchlistService {
      * Committed, where a statement sees what was committed while the one
      * before it waited.
      *
+     * <p>Marks, unmarks, syncs and imports already wait for each other in
+     * {@link WatchlistItemRepository#lockPlace}; this lock is against what
+     * changes an entry without it, such as setting its status.
+     *
      * <p>Per entry and not per person, so a long sync holds up marks of the
      * title it is writing only. The order of locks: the entry's lock is the
-     * last one a transaction takes. A first mark that waited in
-     * {@link #entryFor} holds the person's lock while it waits for the
-     * entry's; nothing takes the two the other way round, so never call
-     * {@code entryFor} after this.
+     * last one a transaction takes, after {@code lockPlace} and never before.
      *
      * <p>A new entry needs none: nobody else can see it before this
-     * transaction commits. Other first marks by hand wait in
-     * {@code entryFor}; an add, a sync or an import that makes the entry at
-     * the same moment does not, and one of the two fails on the unique key.
+     * transaction commits, and whoever would make one waits in
+     * {@code lockPlace}.
      *
      * @return false if the entry was removed while this waited. It is then
      *         as if it had never been in the library.
@@ -408,20 +488,16 @@ public class WatchlistService {
     }
 
     /**
-     * The library entry for a title, new and unsaved if there is none.
-     *
-     * <p>Under the person's row lock, and read again inside it: two first
-     * marks by hand of one title arriving together (two devices) would
-     * otherwise both find nothing and both insert, and the loser would fail
-     * on the unique key and take its viewing with it. An entry found on that
-     * second read is taken {@linkplain #inTurn in turn} like any other.
+     * The person's own entry, for a change to it that a mark or a sync may
+     * meet: read before that one committed, the change failed on the entry's
+     * version and was lost (#500).
      */
-    private WatchlistItem entryFor(Long userId, Title title, WatchStatus status) {
-        AppUser user = users.findByIdForUpdate(userId)
-                .orElseThrow(() -> NotFoundException.of("User", userId));
-        return items.findByUserIdAndTitleId(userId, title.getId())
-                .filter(this::inTurn)
-                .orElseGet(() -> new WatchlistItem(user, title, status));
+    private WatchlistItem requireItemInTurn(Long userId, Long itemId) {
+        WatchlistItem item = requireItem(userId, itemId);
+        if (!inTurn(item)) {
+            throw NotFoundException.of("Watchlist item", itemId);
+        }
+        return item;
     }
 
     /** Aired and watched episodes of a series' main run; zeroes when nothing has aired. */
@@ -519,6 +595,7 @@ public class WatchlistService {
         Title title = titles.findById(titleId)
                 .filter(t -> t.getTitleType() == TitleType.TV_SERIES)
                 .orElseThrow(() -> NotFoundException.of("Series", titleId));
+        items.lockPlace(userId, titleId);
         Set<Long> alreadyWatched = episodeWatches.findWatchedEpisodeIdSet(userId, titleId);
         int newlyMarked = 0;
         int skipped = 0;
@@ -535,7 +612,7 @@ public class WatchlistService {
         BulkMarkResult result = new BulkMarkResult(titleId, newlyMarked, skipped,
                 (int) run.watchedEpisodes(), (int) run.airedEpisodes());
         // The person said Watched, so that is what it ends as, specials or not.
-        items.findByUserIdAndTitleId(userId, titleId).ifPresent(item -> {
+        items.findByUserIdAndTitleId(userId, titleId).filter(this::inTurn).ifPresent(item -> {
             if (item.getStatus() != WatchStatus.COMPLETED) {
                 item.transitionTo(WatchStatus.COMPLETED);
                 items.save(item);
@@ -550,7 +627,15 @@ public class WatchlistService {
      */
     @Transactional
     public WatchlistItem markWatched(Long userId, Long itemId) {
-        WatchlistItem item = updateStatus(userId, itemId, WatchStatus.COMPLETED);
+        WatchlistItem item = requireItem(userId, itemId);
+        // In turn with a sync of the same series (#499), and then on the
+        // entry as it is: it was read before the wait.
+        items.lockPlace(userId, item.getTitle().getId());
+        if (!inTurn(item)) {
+            throw NotFoundException.of("Watchlist item", itemId);
+        }
+        item.transitionTo(WatchStatus.COMPLETED);
+        items.save(item);
         if (item.getTitle().getTitleType() == TitleType.TV_SERIES) {
             markSeriesWatched(userId, item.getTitle().getId());
         }
@@ -559,6 +644,7 @@ public class WatchlistService {
 
     private BulkMarkResult markAll(AppUser user, Title title, List<Episode> upTo, Instant when) {
         Long userId = user.getId();
+        items.lockPlace(userId, title.getId());
         // One query for what is already watched, rather than a lookup per
         // episode: this runs over a whole series.
         Set<Long> alreadyWatched = episodeWatches.findWatchedEpisodeIdSet(userId, title.getId());
@@ -584,7 +670,7 @@ public class WatchlistService {
         // nothing aired) says nothing about the series: it neither adds it
         // to the library nor starts it.
         if (!upTo.isEmpty()) {
-            advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, null);
+            advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, null, when);
         }
 
         SeriesProgressCounts run = mainRun(userId, title.getId());
@@ -620,10 +706,25 @@ public class WatchlistService {
      */
     @Transactional
     public boolean unmarkEpisode(Long userId, Long episodeId) {
+        return unmarkEpisode(userId, episodeId, false);
+    }
+
+    /**
+     * As above.
+     *
+     * @param undo whether this takes back a mark made by mistake. That says
+     *             nothing about whether the person has seen the episode, so what
+     *             a sync or a file knows of it still counts: "mark all up to
+     *             here" and Undo used to keep a whole series' history out for
+     *             good (#479). What was unwatched before stays unwatched.
+     */
+    @Transactional
+    public boolean unmarkEpisode(Long userId, Long episodeId, boolean undo) {
         requireUser(userId);
         Episode episode = episodes.findById(episodeId)
                 .orElseThrow(() -> NotFoundException.of("Episode", episodeId));
 
+        items.lockPlace(userId, episode.getTitle().getId());
         EpisodeWatch watch = episodeWatches.findByUserIdAndEpisodeId(userId, episodeId).orElse(null);
         List<WatchEvent> events = watchEvents.findByUserIdAndEpisodeId(userId, episodeId);
 
@@ -638,8 +739,10 @@ public class WatchlistService {
             episodeWatches.delete(watch);
         }
         watchEvents.deleteAll(events);
-        // So no sync, not even a Full sync of the Plex history, ticks it again (#187).
-        unwatched.mark(userId, episode.getTitle().getId(), episodeId, Instant.now());
+        if (!undo) {
+            // So no sync, not even a Full sync of the Plex history, ticks it again (#187).
+            unwatched.mark(userId, episode.getTitle().getId(), episodeId, Instant.now());
+        }
 
         recomputeStatus(userId, episode.getTitle());
         return true;
@@ -655,6 +758,17 @@ public class WatchlistService {
      */
     @Transactional
     public void deleteWatchEvent(Long userId, Long eventId) {
+        deleteWatchEvent(userId, eventId, false);
+    }
+
+    /**
+     * As above.
+     *
+     * @param undo whether this takes back a mark made by mistake, see
+     *             {@link #unmarkEpisode(Long, Long, boolean)}
+     */
+    @Transactional
+    public void deleteWatchEvent(Long userId, Long eventId, boolean undo) {
         WatchEvent event = watchEvents.findById(eventId)
                 .orElseThrow(() -> NotFoundException.of("Watch event", eventId));
 
@@ -666,10 +780,13 @@ public class WatchlistService {
 
         Episode episode = event.getEpisode();
         Title title = event.getTitle();
+        items.lockPlace(userId, title.getId());
         watchEvents.delete(event);
-        // So no sync brings this viewing back (#187). Marks the whole episode
-        // or film: older viewings of it a sync has not brought yet stay out too.
-        unwatched.mark(userId, title.getId(), episode == null ? null : episode.getId(), Instant.now());
+        if (!undo) {
+            // So no sync brings this viewing back (#187). Marks the whole episode
+            // or film: older viewings of it a sync has not brought yet stay out too.
+            unwatched.mark(userId, title.getId(), episode == null ? null : episode.getId(), Instant.now());
+        }
 
         List<WatchEvent> remaining = episode != null
                 ? watchEvents.findByUserIdAndEpisodeId(userId, episode.getId())

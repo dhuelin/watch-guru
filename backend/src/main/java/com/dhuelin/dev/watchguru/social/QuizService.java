@@ -2,6 +2,7 @@ package com.dhuelin.dev.watchguru.social;
 
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -19,7 +20,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
-import java.util.Optional;
 import java.util.Set;
 
 /**
@@ -76,14 +76,16 @@ public class QuizService {
     private final SocialStore people;
     private final QuizStore store;
     private final TitleRepository titles;
+    private final ContentLanguage language;
     private final Clock clock;
 
     public QuizService(SocialService social, SocialStore people, QuizStore store, TitleRepository titles,
-                       Clock clock) {
+                       ContentLanguage language, Clock clock) {
         this.social = social;
         this.people = people;
         this.store = store;
         this.titles = titles;
+        this.language = language;
         this.clock = clock;
     }
 
@@ -118,7 +120,7 @@ public class QuizService {
     public record Result(int score, int total, List<Integer> correct, boolean first, int firstScore) {
     }
 
-    /** Quizzes the caller may take, about one title when {@code titleId} is given. */
+    /** Quizzes the caller may take, those in their language first; about one title when {@code titleId} is given. */
     @Transactional(readOnly = true)
     public List<Card> list(AppUser user, Long titleId, QuizStore.Difficulty difficulty, QuizStore.Sort sort,
                            int page) {
@@ -126,17 +128,22 @@ public class QuizService {
         int offset = Math.max(0, Math.min(page, 1_000)) * PAGE_SIZE;
         List<QuizStore.Summary> found;
         if (titleId == null) {
-            found = store.visible(user.getId(), reachesOthers(user), null, null, difficulty, sort, PAGE_SIZE,
-                    offset);
+            found = store.visible(user.getId(), reachesOthers(user), null, null, difficulty, sort,
+                    languageShown(), PAGE_SIZE, offset);
         } else {
             Title title = titles.findById(titleId).orElseThrow(QuizService::titleNotFound);
             found = store.visible(user.getId(), reachesOthers(user), title.getTitleType(), title.getTmdbId(),
-                    difficulty, sort == null ? QuizStore.Sort.TOP : sort, PAGE_SIZE, offset);
+                    difficulty, sort == null ? QuizStore.Sort.TOP : sort, languageShown(), PAGE_SIZE, offset);
         }
         Map<Long, Title> byId = new HashMap<>();
         titles.findAllById(found.stream().map(QuizStore.Summary::titleId).filter(Objects::nonNull).toList())
                 .forEach(t -> byId.put(t.getId(), t));
         return found.stream().map(s -> card(user, s, s.titleId() == null ? null : byId.get(s.titleId()))).toList();
+    }
+
+    /** The language of the app that asks: what its user reads, and most likely writes, quizzes in. */
+    private String languageShown() {
+        return language.ofCurrentRequest().orElse(language.canonical());
     }
 
     @Transactional(readOnly = true)
@@ -195,9 +202,8 @@ public class QuizService {
             throw new SocialException(HttpStatus.TOO_MANY_REQUESTS, SocialException.TOO_MANY_QUIZZES,
                     "Too many quizzes today. Please try again tomorrow.");
         }
-        String language = Optional.ofNullable(user.getLanguage()).map(l -> l.split("-")[0]).orElse("en");
         long id = store.create(author, title.getTitleType(), title.getTmdbId(), title.getPrimaryTitle(),
-                language.toLowerCase(Locale.ROOT), difficulty == null ? QuizStore.Difficulty.MEDIUM : difficulty,
+                languageShown(), difficulty == null ? QuizStore.Difficulty.MEDIUM : difficulty,
                 season, questions, now);
         return get(user, id);
     }

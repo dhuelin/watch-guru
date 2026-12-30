@@ -9,7 +9,7 @@ import Foundation
 
 public struct TasteProfileResponse: Sendable, Codable, Hashable {
 
-    public enum Genres: String, Sendable, Codable, CaseIterable {
+    public enum Genres: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case action = "ACTION"
         case animation = "ANIMATION"
         case comedy = "COMEDY"
@@ -25,11 +25,13 @@ public struct TasteProfileResponse: Sendable, Codable, Hashable {
         case romance = "ROMANCE"
         case scifi = "SCIFI"
         case thriller = "THRILLER"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
-    public enum Kinds: String, Sendable, Codable, CaseIterable {
+    public enum Kinds: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case series = "SERIES"
         case movies = "MOVIES"
         case both = "BOTH"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var genres: [Genres]
     public var kinds: Kinds
@@ -77,3 +79,13 @@ public struct TasteProfileResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension TasteProfileResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        
+        if genres.contains(.unknownDefaultOpenApi) { return true }
+        
+        if kinds == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

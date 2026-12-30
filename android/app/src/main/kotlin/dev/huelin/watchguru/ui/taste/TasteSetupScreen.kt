@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -32,7 +33,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -88,6 +92,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -95,8 +100,12 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -114,10 +123,14 @@ import coil.compose.AsyncImage
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.TasteCard
 import dev.huelin.watchguru.api.models.TastePreferences
+import dev.huelin.watchguru.ui.components.scoreText
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.SelectionMark
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.Routes
+import dev.huelin.watchguru.ui.navigation.closeScreen
 import dev.huelin.watchguru.ui.theme.caution
 import dev.huelin.watchguru.ui.theme.positive
 import kotlin.math.abs
@@ -129,8 +142,11 @@ import kotlinx.coroutines.launch
 // The stamps sit on poster artwork, the same in either theme. Everything on
 // the screen's own background uses the theme's positive and caution, which
 // pass AA as text.
-private val StampSeenColor = Color(0xFF2E9E62)
-private val StampNopeColor = Color(0xFFE0712C)
+private val StampSeenColor = Color(0xFF2E9E62) // a11y: artwork
+private val StampNopeColor = Color(0xFFE0712C) // a11y: artwork
+
+/** The summary's margin at the sides; its row of posters runs over it. */
+private val SummaryMargin = 24.dp
 
 /**
  * The full-screen taste setup (#120): welcome, quick picks, the swipe deck
@@ -160,13 +176,13 @@ fun TasteSetupOverlay(viewModel: TasteViewModel) {
                 val cardKey = entry.arguments?.getString("card").orEmpty()
                 Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
-                        TitleDetailScreen(onBack = { nav.popBackStack() })
+                        TitleDetailScreen(onBack = { nav.closeScreen(entry) })
                     }
                     DetailsDecisionBar(onDecide = { verdict ->
                         // The card these details were opened for, and only if
                         // it is still on top.
                         viewModel.swipe(verdict, cardKey)
-                        nav.popBackStack()
+                        nav.closeScreen(entry)
                     })
                 }
             }
@@ -254,7 +270,7 @@ private fun WelcomeStep(viewModel: TasteViewModel) {
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GestureHint(Icons.Outlined.Check, MaterialTheme.colorScheme.positive, stringResource(R.string.taste_seen_it), Modifier.weight(1f))
             GestureHint(Icons.Outlined.ArrowUpward, MaterialTheme.colorScheme.primary, stringResource(R.string.taste_want_it), Modifier.weight(1f))
-            GestureHint(Icons.Outlined.Close, MaterialTheme.colorScheme.caution, stringResource(R.string.taste_not_for_me), Modifier.weight(1f))
+            GestureHint(Icons.Outlined.Close, MaterialTheme.colorScheme.caution, stringResource(R.string.taste_not_interested), Modifier.weight(1f))
         }
         }
         Button(
@@ -308,12 +324,12 @@ private fun GestureHint(icon: androidx.compose.ui.graphics.vector.ImageVector, t
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 6.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(icon, contentDescription = null, tint = tint)
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 
@@ -581,6 +597,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
                 val nopeLabel = stringResource(R.string.taste_not_interested)
                 val skipLabel = stringResource(R.string.taste_dont_know_it)
                 val detailsLabel = stringResource(R.string.taste_show_details)
+                val spoken = spokenCard(top)
                 TasteCardView(
                     card = top,
                     dragX = dragX,
@@ -647,12 +664,13 @@ private fun DeckStep(viewModel: TasteViewModel) {
                         // Merged, so TalkBack focuses the card itself and
                         // offers the four choices as its actions.
                         .semantics(mergeDescendants = true) {
+                            contentDescription = spoken
+                            onClick(label = detailsLabel) { viewModel.openDetails(top); true }
                             customActions = listOf(
                                 CustomAccessibilityAction(seenLabel) { decide(TasteVerdict.SEEN); true },
                                 CustomAccessibilityAction(wantLabel) { decide(TasteVerdict.WANT); true },
                                 CustomAccessibilityAction(nopeLabel) { decide(TasteVerdict.NOT_INTERESTED); true },
                                 CustomAccessibilityAction(skipLabel) { decide(TasteVerdict.SKIP); true },
-                                CustomAccessibilityAction(detailsLabel) { viewModel.openDetails(top); true },
                             )
                         },
                 )
@@ -748,19 +766,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
                 )
             }
             if (unsaved > 0) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    modifier = Modifier.padding(top = 4.dp),
-                ) {
-                    Icon(Icons.Outlined.WifiOff, contentDescription = null, tint = MaterialTheme.colorScheme.caution, modifier = Modifier.size(16.dp))
-                    Text(
-                        stringResource(R.string.taste_unsaved),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.caution,
-                        textAlign = TextAlign.Center,
-                    )
-                }
+                UnsavedLine(Modifier.padding(top = 4.dp))
             }
         }
     }
@@ -818,7 +824,7 @@ private fun TasteCardView(
             .fillMaxWidth()
             .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true)
             .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xFF2A2433)),
+            .background(Color(0xFF2A2433)), // a11y: artwork
     ) {
         if (card.posterUrl != null) {
             AsyncImage(
@@ -837,7 +843,7 @@ private fun TasteCardView(
         Stamp(stringResource(R.string.taste_stamp_nope), StampNopeColor, 14f, -dragX / threshold, Alignment.TopEnd)
         Stamp(
             stringResource(R.string.taste_stamp_want),
-            Color(0xFFCCB7FF),
+            Color(0xFFCCB7FF), // a11y: artwork
             0f,
             if (abs(dragX) < threshold / 2) -dragY / threshold else 0f,
             Alignment.Center,
@@ -873,10 +879,10 @@ private fun TasteCardView(
                     reason,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1D0A3D),
+                    color = Color(0xFF1D0A3D), // a11y: artwork
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFCCB7FF))
+                        .background(Color(0xFFCCB7FF)) // a11y: artwork
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
@@ -884,7 +890,10 @@ private fun TasteCardView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClickLabel = stringResource(R.string.taste_show_details), onClick = onDetails),
+                    // The card says and does this itself for TalkBack: a
+                    // button inside it kept the title out of what is read.
+                    .clearAndSetSemantics {}
+                    .clickable(onClick = onDetails),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -910,7 +919,7 @@ private fun TasteCardView(
                 }
                 val meta = buildList {
                     addAll(card.genres)
-                    card.providerRating?.takeIf { it.signum() > 0 }?.let { add("★ " + it.setScale(1, java.math.RoundingMode.HALF_UP).toPlainString()) }
+                    card.providerRating?.takeIf { it.signum() > 0 }?.let { add("★ " + scoreText(it)) }
                 }.joinToString(" · ")
                 if (meta.isNotEmpty()) {
                     Text(meta, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
@@ -928,12 +937,29 @@ private fun TasteCardView(
                     stringResource(R.string.taste_tap_for_details),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFCCB7FF),
+                    color = Color(0xFFCCB7FF), // a11y: artwork
                 )
             }
         }
     }
     }
+}
+
+/** The whole card for TalkBack, the title first. */
+@Composable
+private fun spokenCard(card: TasteCard): String {
+    val kind = stringResource(
+        if (card.titleType == TasteCard.TitleType.MOVIE) R.string.taste_kind_movie else R.string.taste_kind_one_series,
+    )
+    return listOfNotNull(
+        card.title,
+        kind,
+        card.releaseDate?.year?.toString(),
+        reasonText(card),
+        card.genres.joinToString(", ").ifEmpty { null },
+        card.providerRating?.takeIf { it.signum() > 0 }?.let { "★ " + scoreText(it) },
+        card.overview?.takeIf { it.isNotBlank() },
+    ).joinToString(", ")
 }
 
 @Composable
@@ -942,7 +968,7 @@ private fun reasonText(card: TasteCard): String? = when (card.reason) {
         ?: stringResource(R.string.taste_reason_picked)
     TasteCard.Reason.YOUR_GENRES -> stringResource(R.string.taste_reason_genres)
     TasteCard.Reason.SOMETHING_NEW -> stringResource(R.string.taste_reason_new)
-    TasteCard.Reason.POPULAR -> null
+    TasteCard.Reason.POPULAR, TasteCard.Reason.unknown_default_open_api -> null
 }
 
 @Composable
@@ -965,21 +991,24 @@ private fun BoxScope.Stamp(text: String, color: Color, angle: Float, strength: F
 
 @Composable
 private fun DetailsDecisionBar(onDecide: (TasteVerdict) -> Unit) {
+    val padding = PaddingValues(horizontal = 12.dp)
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-        Row(
+        // As wide as its words, and the next line for what does not fit:
+        // large text, longer languages.
+        FlowRow(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
-            OutlinedButton(onClick = { onDecide(TasteVerdict.NOT_INTERESTED) }, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.taste_not_for_me), maxLines = 1)
+            OutlinedButton(onClick = { onDecide(TasteVerdict.NOT_INTERESTED) }, contentPadding = padding) {
+                Text(stringResource(R.string.taste_not_interested), maxLines = 1)
             }
-            Button(onClick = { onDecide(TasteVerdict.WANT) }, modifier = Modifier.weight(1f)) {
+            Button(onClick = { onDecide(TasteVerdict.WANT) }, contentPadding = padding) {
                 Text(stringResource(R.string.taste_want_it), maxLines = 1)
             }
-            OutlinedButton(onClick = { onDecide(TasteVerdict.SEEN) }, modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = { onDecide(TasteVerdict.SEEN) }, contentPadding = padding) {
                 Text(stringResource(R.string.taste_seen_it), maxLines = 1)
             }
         }
@@ -990,8 +1019,9 @@ private fun DetailsDecisionBar(onDecide: (TasteVerdict) -> Unit) {
 
 @Composable
 private fun SummaryStep(viewModel: TasteViewModel) {
+    val unsaved by viewModel.unsaved.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = SummaryMargin, vertical = 8.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Icon(
                 Icons.Outlined.Check,
@@ -1019,6 +1049,9 @@ private fun SummaryStep(viewModel: TasteViewModel) {
                     modifier = Modifier.padding(top = 8.dp),
                 )
             }
+            StillWatching(viewModel)
+            // A tick above may be one of them.
+            if (unsaved > 0) UnsavedLine(Modifier.padding(top = 12.dp))
             profile?.let { p ->
                 Text(
                     stringResource(R.string.taste_so_far).uppercase(),
@@ -1026,10 +1059,21 @@ private fun SummaryStep(viewModel: TasteViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 24.dp),
                 )
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CountTile(p.seen, stringResource(R.string.taste_count_seen), MaterialTheme.colorScheme.positive, Modifier.weight(1f))
-                    CountTile(p.want, stringResource(R.string.taste_count_want), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    CountTile(p.notInterested, stringResource(R.string.taste_not_for_me), MaterialTheme.colorScheme.caution, Modifier.weight(1f))
+                val counts = @Composable { tile: Modifier ->
+                    CountTile(p.seen, stringResource(R.string.taste_count_seen), MaterialTheme.colorScheme.positive, tile)
+                    CountTile(p.want, stringResource(R.string.taste_count_want), MaterialTheme.colorScheme.primary, tile)
+                    CountTile(p.notInterested, stringResource(R.string.taste_not_interested), MaterialTheme.colorScheme.caution, tile)
+                }
+                // Under each other with large text, where a third of the
+                // width broke words in the middle.
+                if (LocalDensity.current.fontScale >= 1.3f) {
+                    Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        counts(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        counts(Modifier.weight(1f))
+                    }
                 }
                 if (top.isNotEmpty()) {
                     Text(
@@ -1095,6 +1139,101 @@ private fun SummaryStep(viewModel: TasteViewModel) {
             modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
         ) {
             Text(stringResource(R.string.taste_keep_swiping))
+        }
+    }
+}
+
+/** Some answers did not reach the server, also after trying again. */
+@Composable
+private fun UnsavedLine(modifier: Modifier = Modifier) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier,
+    ) {
+        Icon(
+            Icons.Outlined.WifiOff,
+            contentDescription = null,
+            tint = MaterialTheme.colorScheme.caution,
+            modifier = Modifier.size(16.dp),
+        )
+        Text(
+            stringResource(R.string.taste_unsaved),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.caution,
+            textAlign = TextAlign.Center,
+        )
+    }
+}
+
+/**
+ * The series marked as watched, to pick the ones still being watched (#416):
+ * those go to Up Next, which would otherwise be empty after the setup.
+ */
+@Composable
+private fun StillWatching(viewModel: TasteViewModel) {
+    val large = LocalDensity.current.fontScale.coerceIn(1f, 1.5f)
+    val history by viewModel.history.collectAsStateWithLifecycle()
+    val series = history.filter { it.watchedSeries }
+    if (series.isEmpty()) return
+    Text(
+        stringResource(R.string.taste_still_title),
+        style = MaterialTheme.typography.titleMedium,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.padding(top = 26.dp).semantics { heading() },
+    )
+    Text(
+        stringResource(R.string.taste_still_body),
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(top = 4.dp),
+    )
+    LazyRow(
+        // Over the screen's margin to its edge, starting in line with the text.
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val margin = SummaryMargin.roundToPx()
+                val wide = constraints.maxWidth + 2 * margin
+                val row = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+                layout(constraints.maxWidth, row.height) { row.place(-margin, 0) }
+            }
+            .padding(top = 12.dp),
+        contentPadding = PaddingValues(horizontal = SummaryMargin),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        items(series, key = { viewModel.key(it.card) }) { swiped ->
+            Column(
+                Modifier
+                    // Grows with the text under it, as the cast's photos do.
+                    .width(96.dp * large)
+                    .clip(MaterialTheme.shapes.small)
+                    // One checkbox for TalkBack, read with the series' name.
+                    .toggleable(
+                        value = swiped.stillWatching,
+                        role = Role.Checkbox,
+                        onValueChange = { viewModel.setStillWatching(viewModel.key(swiped.card), it) },
+                    ),
+            ) {
+                Box {
+                    Poster(
+                        url = swiped.card.posterUrl,
+                        title = swiped.card.title,
+                        modifier = Modifier.fillMaxWidth().clearAndSetSemantics {},
+                    )
+                    SelectionMark(
+                        selected = swiped.stillWatching,
+                        onArtwork = true,
+                        modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+                    )
+                }
+                Text(
+                    swiped.card.title,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = if (large > 1.3f) 4 else 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 6.dp),
+                )
+            }
         }
     }
 }

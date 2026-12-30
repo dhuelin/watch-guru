@@ -149,10 +149,16 @@ Why it is built this way:
   against it. So a code read over somebody's shoulder is of no use on
   another device, and nobody can use up the tries of a code somebody else
   asked for. An app that asked more than once may bring any of its codes
-  that are still good. Both apps keep the verifier in memory only, for as
-  long as the email sheet is open (`DeviceProof` in each app): a code is
-  entered where it was asked for, and closing the sheet and starting again
-  asks for a new one.
+  that are still good. Both apps keep the verifier for as long as the email
+  sheet is open (`DeviceProof` in each app): a code is entered where it was
+  asked for, and closing the sheet and starting again asks for a new one. So
+  both apps ask before they close the code step. iOS keeps it in memory
+  only. Android may end the app while the mail is read, so there the
+  verifier, the address, the step, the time and how many codes were asked for
+  and wrong also go into the activity's saved state (`PendingEmailCode`),
+  until the sheet closes or the code's tries are spent; after 15 minutes they
+  are no longer used. The password and the code never do: a sign-up that goes
+  on this way asks for its password once more.
 - **A sign-up code belongs to its sign-up**, too: it is checked together
   with the password the sign-up was started with.
 - **How many codes an address is sent**: 5 an hour and 10 a day, whoever
@@ -169,22 +175,26 @@ Why it is built this way:
   either. 100 wrong passwords for one address in a day, from anywhere, with
   no sign-in that worked in between, pause password sign-in for the address
   until the day is over or the password is reset (the limit NIST SP 800-63B
-  asks for). While paused, the right password is refused as well, with
-  `Retry-After` (rounded up). The
-  request budgets apply on top, per client: one a minute on `/api/v1/auth/`,
+  asks for). One client that fails 60 times in an hour, whatever the
+  addresses, is paused for all of them until the hour is over; neither
+  signing in nor a reset clears that count, and tries for several addresses
+  at the same moment can pass it by a few. While paused, the right password
+  is refused as well, with `Retry-After` (rounded up). The request budgets apply on top, per client: one a minute on `/api/v1/auth/`,
   a smaller one a minute, an hour and a day for the two routes that send a
   mail, and a separate one for renewing or ending a session
   (`RateLimitFilter`).
 - **The counts are kept in the database** (`sign_in_counter`), so a deploy
-  does not hand out a new allowance. A row is a hash of what is counted for
-  whom (the address, or the address and the client's network address), a
-  number and when its window began; rows are cleared by the first nightly
-  cleanup after they are a day old. The log has a line when a limit is
-  reached: INFO for one client's share, WARN for an address's, each with
-  the start of the counter's key and never the address.
+  does not hand out a new allowance. A row is a keyed hash (HMAC, with a key made
+  from the session secret) of what is counted for whom (the address, the
+  client's network address, or both), a number, and when its window began
+  and ends; an hourly cleanup clears rows whose window is over. A new
+  session secret starts every count again. The log has a line when a limit is
+  reached: INFO for one client's share, WARN for an address's, with
+  the start of the counter's key and never the address; the line for one
+  client over all addresses names no key.
 - **One address, one thing at a time.** Sign-up, verify, sign-in, reset and
   reset/confirm for one address take turns (a Postgres advisory lock on the
-  address, taken before anything else), so the counts are exact. Sign-in
+  address, taken before anything else), so what is counted for an address is exact. Sign-in
   and sign-up hash outside that turn, holding no database connection
   meanwhile, and a sign-in reads the password again inside it: a password
   that was replaced while the sign-in was on its way no longer signs anybody
@@ -200,7 +210,8 @@ Why it is built this way:
   is the same 202 at the same speed for every address and whether or not the
   mail provider is up. Only a code that was mailed can be redeemed: where no
   mail goes out, a stand-in is stored, and a code whose mail the provider
-  refuses becomes one. Sign-up hashes the password on every path that the
+  refuses becomes one. A mail the provider has no room for just then, or
+  does not answer, is tried twice more, with one idempotency key. Sign-up hashes the password on every path that the
   limits let through, for the same reason.
 - **Mail** goes through [Resend](https://resend.com) behind the small
   `Mailer` interface, so changing provider is one class. Texts in the five app
@@ -303,7 +314,13 @@ the person changed their Apple password: Apple answers that revocation with a
   the token that was presented: the user may have signed out, or in again, while
   the refresh was on its way.
 - On sign-out, clear the token **and** the local cache. A shared device must not
-  leak the previous user's watch history.
+  leak the previous user's watch history. Android writes the sign-out down
+  before it waits for anything, and finishes at the next start one that the app
+  was closed in the middle of (`SessionEnd`).
+- A session that ends by itself keeps the local data: changes made without a
+  signal are sent once the same person is back. Whose it is, the `sub` of the
+  access token, is written beside it (`DataOwner`), and a sign-in to another
+  account clears it before the new session is saved.
 - Offer account deletion (`DELETE /api/v1/me`) — both app stores require it for
   any app that supports account creation, and it is a real cascading delete.
 

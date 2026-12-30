@@ -48,10 +48,9 @@ struct TitleDetailView: View {
     /// current state from the list and a mark made in it shows at once.
     @State private var openEpisode: EpisodeRoute?
 
-    /// The title's TMDB page, for Share.
+    /// The title's own page on the web (#466), for Share.
     static func shareURL(for title: TitleResponse) -> URL? {
-        let kind = title.titleType == .tvSeries ? "tv" : "movie"
-        return URL(string: "https://www.themoviedb.org/\(kind)/\(title.providerId)")
+        DeepLinks.titleURL(isSeries: title.titleType == .tvSeries, providerId: title.providerId)
     }
 
     var body: some View {
@@ -94,8 +93,8 @@ struct TitleDetailView: View {
                     }
                 }
             }
-            // Share, as the TV app offers on every title (#234). TMDB's page,
-            // the one public page every title has. Last, as the HIG places Share.
+            // Share, as the TV app offers on every title (#234). Last,
+            // as the HIG places Share.
             if case .content(let title) = model?.state, let url = Self.shareURL(for: title) {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Share", systemImage: "square.and.arrow.up") {
@@ -179,11 +178,27 @@ struct TitleDetailView: View {
         }
         .navigationDestination(item: $quizRoute) { QuizDestination(route: $quizRoute, value: $0) }
         .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
+        .onDisappear { model?.inFront = false }
         // Again on coming back from a quiz, so the score just taken shows.
         .onAppear {
+            model?.inFront = true
             Task { quizzes = try? await session.client.quizzes(titleId: titleId, page: 0) }
             // Again too, so someone followed meanwhile shows up.
             Task { if let found = try? await session.client.titleWatchers(titleId: titleId) { watchers = found } }
+        }
+        // A film rated high (#430). A moment later, so that somebody still
+        // choosing between the stars is not interrupted; leaving the screen or
+        // another rating calls it off.
+        .task(id: model?.filmRatedHigh) {
+            guard let model, let moment = model.filmRatedHigh else { return }
+            try? await Task.sleep(for: .seconds(2))
+            model.filmRatedHighSeen(moment)
+            // Asked of the application: the scene phase here is the one from
+            // before the wait. Nor over a sheet opened meanwhile.
+            guard !Task.isCancelled, UIApplication.shared.applicationState == .active,
+                  addingToList == nil, sharing == nil, recommending == nil, openEpisode == nil,
+                  ReviewPrompt().shouldAsk() else { return }
+            requestReview()
         }
         // Back from the Settings app, the bell shows what iOS now allows.
         .onChange(of: scenePhase) { _, phase in
@@ -360,7 +375,7 @@ struct TitleDetailView: View {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("About").font(.title3.bold())
                             .accessibilityAddTraits(.isHeader)
-                        Text(overview).font(.body).foregroundStyle(.secondary)
+                        Text(overview).font(.body).foregroundStyle(Color.textSecondary)
                     }
                 }
 
@@ -403,6 +418,9 @@ struct TitleDetailView: View {
                         markSeason: { season in
                             Task { await model.markSeason(season) }
                         },
+                        unmarkSeason: { season in
+                            Task { await model.unmarkSeason(season) }
+                        },
                         openEpisode: { episode in
                             openEpisode = EpisodeRoute(snapshot: episode)
                         },
@@ -413,7 +431,7 @@ struct TitleDetailView: View {
                 // Required by TMDB's terms of use wherever their data is shown.
                 Text("This product uses the TMDB API but is not endorsed or certified by TMDB.")
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             .listRowSeparator(.hidden)
             .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
@@ -448,6 +466,7 @@ struct TitleDetailView: View {
         LibraryEntryView(
             title: title,
             adding: model.adding,
+            episodesLeft: model.episodesLeft,
             add: { Task { await model.addToLibrary(title) } },
             setStatus: { itemId, status in
                 Task { await model.setStatus(itemId: itemId, status: status) }
@@ -501,7 +520,7 @@ private struct TitleHeader: View {
                 if let facts = facts {
                     Text(facts)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.center)
                 }
 
@@ -540,7 +559,7 @@ private struct TitleHeader: View {
     private var facts: String? {
         var parts: [String] = []
         if let date = title.releaseDate {
-            parts.append(date.formatted(.dateTime.year()))
+            parts.append(String(date.releaseYear))
         }
         if let runtime = title.runtimeMinutes {
             parts.append(String(localized: "\(runtime) min"))
@@ -595,7 +614,7 @@ private struct EpisodeProgressView: View {
                     // Caught up is a real state and deserves saying, not a gap.
                     Label("You're all caught up.", systemImage: "checkmark.circle.fill")
                         .font(.headline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
@@ -631,7 +650,7 @@ private struct EpisodeProgressView: View {
                     )
                 Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) episodes")
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()
                     .accessibilityHidden(true)
             }
@@ -639,7 +658,7 @@ private struct EpisodeProgressView: View {
             if progress.nextEpisodeCode != nil, let name = progress.nextEpisodeName {
                 Text("Next: \(name)")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }

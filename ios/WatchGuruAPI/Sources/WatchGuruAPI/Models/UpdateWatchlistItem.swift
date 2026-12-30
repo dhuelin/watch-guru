@@ -9,12 +9,13 @@ import Foundation
 
 public struct UpdateWatchlistItem: Sendable, Codable, Hashable {
 
-    public enum Status: String, Sendable, Codable, CaseIterable {
+    public enum Status: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case watchlist = "WATCHLIST"
         case watching = "WATCHING"
         case completed = "COMPLETED"
         case onHold = "ON_HOLD"
         case dropped = "DROPPED"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public static let notesRule = StringRule(minLength: 0, maxLength: 4000, pattern: nil)
     public static let ratingRule = NumericRule<Double>(minimum: 0.0, exclusiveMinimum: false, maximum: 10.0, exclusiveMaximum: false, multipleOf: nil)
@@ -48,3 +49,10 @@ public struct UpdateWatchlistItem: Sendable, Codable, Hashable {
     }
 }
 
+
+extension UpdateWatchlistItem: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if status == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

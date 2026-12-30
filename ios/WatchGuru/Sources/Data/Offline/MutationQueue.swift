@@ -24,15 +24,21 @@ final class MutationQueue: @unchecked Sendable {
         self.store = store
     }
 
+    /// Everything here reads, changes and writes a file. The app has several
+    /// callers of its own, and the widget is one in another process.
+    private func locked<T>(_ body: () -> T) -> T {
+        lock.withLock { store.exclusively(body) }
+    }
+
     /// Appends a mutation and returns it with its assigned id.
     ///
     /// Collapsing happens here rather than at replay time so the queue never
-    /// grows unboundedly offline: toggling one episode forty times leaves one
-    /// entry, not forty. Safe only because these operations are absolute rather
+    /// grows unboundedly offline: toggling one episode forty times leaves two
+    /// entries, not forty. Safe only because these operations are absolute rather
     /// than relative — "unmark episode 5" does not depend on what preceded it.
     @discardableResult
     func enqueue(_ build: (Int64) -> PendingMutation) -> PendingMutation {
-        lock.withLock { add(build, to: load()) }
+        locked { add(build, to: load()) }
     }
 
     /// Queues a change only if others already wait, behind them.
@@ -47,7 +53,7 @@ final class MutationQueue: @unchecked Sendable {
     ///   change may be sent.
     @discardableResult
     func enqueueBehindWaiting(_ build: (Int64) -> PendingMutation) -> PendingMutation? {
-        lock.withLock {
+        locked {
             let current = load()
             return current.isEmpty ? nil : add(build, to: current)
         }
@@ -56,7 +62,15 @@ final class MutationQueue: @unchecked Sendable {
     /// Only ever called under the lock.
     private func add(_ build: (Int64) -> PendingMutation, to current: [PendingMutation]) -> PendingMutation {
         let built = build((current.map(\.id).max() ?? 0) + 1)
-        let earlier = current.filter { $0.target == built.target }
+        let earlier = current.filter { waiting in
+            if waiting.target == built.target { return true }
+            // An unmark also takes back what was said about the viewing.
+            if case .unmarkEpisode(_, let unmarked, _) = built,
+               case .reviewEpisode(_, let reviewed, _, _, _) = waiting {
+                return unmarked == reviewed
+            }
+            return false
+        }
         // A mark of an episode whose mark already waits is that same viewing
         // (#412): a card that still offered it, a second tap on the widget.
         // The one that waits stays as it is, with its reference and its
@@ -67,26 +81,32 @@ final class MutationQueue: @unchecked Sendable {
         if built.episodeMark != nil, let same = earlier.last(where: { $0.episodeMark != nil }) {
             return same
         }
-        // A later change replaces an earlier one on the same target. The one
-        // exception (#412): a change to a library entry says only what it
+        // A later change replaces an earlier one on the same target. Two
+        // exceptions. An unmark that waits stays, and the mark goes behind it
+        // (#567): the server may still hold a viewing from before, and a mark
+        // on its own would be filed as a second one. An unmark takes back
+        // everything, so it does replace whatever waits for its episode.
+        let superseded = built.episodeMark == nil ? earlier : []
+        // The other (#412): a change to a library entry says only what it
         // changes, so a rating that waits is carried into the status change
         // that replaces it instead of being lost with it. Newest first, so
         // that what was said last is what is kept.
-        let mutation = earlier.sorted { $0.id > $1.id }.reduce(built) { later, before in later.carrying(before) }
-        save(current.filter { $0.target != built.target } + [mutation])
+        let mutation = superseded.sorted { $0.id > $1.id }.reduce(built) { later, before in later.carrying(before) }
+        let gone = Set(superseded.map(\.id))
+        save(current.filter { !gone.contains($0.id) } + [mutation])
         return mutation
     }
 
     func pending() -> [PendingMutation] {
-        lock.withLock { load().sorted { $0.id < $1.id } }
+        locked { load().sorted { $0.id < $1.id } }
     }
 
     func remove(id: Int64) {
-        lock.withLock { save(load().filter { $0.id != id }) }
+        locked { save(load().filter { $0.id != id }) }
     }
 
     func clear() {
-        lock.withLock {
+        locked {
             store.delete(Self.fileName)
             store.delete(Self.attemptsFileName)
             store.delete(Self.lostFileName)
@@ -102,13 +122,13 @@ final class MutationQueue: @unchecked Sendable {
     /// cut short by the app being closed, and a notice that only the next
     /// launch can show must still be there at the next launch.
     func lost() -> Int {
-        lock.withLock { readLost() }
+        locked { readLost() }
     }
 
     /// Adds to ``lost()`` and returns the new count.
     @discardableResult
     func addLost(_ more: Int) -> Int {
-        lock.withLock {
+        locked {
             let count = readLost() + max(0, more)
             if count > 0 {
                 store.write(Self.lostFileName, Data(String(count).utf8))
@@ -121,7 +141,7 @@ final class MutationQueue: @unchecked Sendable {
 
     /// The user has been told.
     func lostShown() {
-        lock.withLock { store.delete(Self.lostFileName) }
+        locked { store.delete(Self.lostFileName) }
     }
 
     private func readLost() -> Int {
@@ -147,7 +167,7 @@ final class MutationQueue: @unchecked Sendable {
     /// Notes that the server failed on this change once more, and says how
     /// often and since when.
     func failed(id: Int64, at now: Date) -> Attempts {
-        lock.withLock {
+        locked {
             let all = attempts()
             let before = all.first { $0.id == id }
             let noted = Attempts(
@@ -162,7 +182,7 @@ final class MutationQueue: @unchecked Sendable {
 
     /// How often the server has failed on this change so far.
     func attempts(of id: Int64) -> Attempts? {
-        lock.withLock { attempts().first { $0.id == id } }
+        locked { attempts().first { $0.id == id } }
     }
 
     private func attempts() -> [Attempts] {

@@ -10,7 +10,7 @@ enum HistoryType: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The segmented control's title for this filter.
+    /// The chip's title for this filter.
     ///
     /// Looked up rather than returned as a literal. `Text` localises a literal
     /// it is handed directly, but not a `String` that arrives in a variable —
@@ -47,7 +47,7 @@ struct DateRange: Equatable {
 
     /// What the filter chip says. An end alone is a bound too: "everything up
     /// to March" is a question people ask.
-    /// Looked up, not returned as a literal. This goes to `Label` in a
+    /// Looked up, not returned as a literal. This goes to `Text` in a
     /// variable, and only a literal handed straight to a view is localised —
     /// so as plain literals these three stayed English in every language while
     /// Android localised all three. Same mistake as `HistoryType.label` and
@@ -110,15 +110,24 @@ final class HistoryModel {
     var range = DateRange.anyTime
 
     /// What the foot of the list shows: nothing, a spinner or a retry.
-    var end: HistoryEnd { pages.end }
-
-    /// Counts the pages asked for: the identity of the spinner at the foot.
-    var asks: Int { pages.asks }
+    var end: ListEnd { pages.end }
 
     /// Counts the times the rows were set. A row near the end that is still
     /// on screen then asks for the next page again: nothing would come into
     /// view to ask.
     private(set) var settled = 0
+
+    /// Where a delete offers its undo, and a refused one says so.
+    @ObservationIgnored var undo: UndoCenter?
+    /// Run after a delete went through: the episode may be unwatched again.
+    @ObservationIgnored var onDeleted: (() -> Void)?
+
+    /// The latest correction of each part of each entry.
+    @ObservationIgnored private var corrections: [CorrectedPart: UUID] = [:]
+
+    private enum CorrectedPart: Hashable {
+        case date(Int64), service(Int64), review(Int64)
+    }
 
     private let client: WatchGuruClient
     private let pages = HistoryPages()
@@ -130,10 +139,55 @@ final class HistoryModel {
         self.client = client
     }
 
+    /// What the rows were last asked for with, nil when that failed: the same
+    /// words are then worth asking for again.
+    @ObservationIgnored private var askedFor: Filters?
+
+    private struct Filters: Equatable {
+        var words: String
+        var type: HistoryType
+        var serviceId: Int64?
+        var range: DateRange
+    }
+
+    /// What is searched for, as the client sends it: a space typed after a
+    /// word is no other search.
+    private var words: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    /// Asks again when the words in the search box are not the ones the rows
+    /// were asked for with.
+    func search() async {
+        guard words != askedFor?.words else { return }
+        await load()
+    }
+
     /// The first page, as the filters stand now: opening, a pull, a filter.
+    /// A pull that fails keeps the list.
     func load() async {
+        let filters = Filters(words: words, type: type, serviceId: serviceId, range: range)
+        let sameFilters = filters == askedFor
+        askedFor = filters
+        isNarrowed = !words.isEmpty || type != .all || serviceId != nil || !range.isAnyTime
+        if isNarrowed { hasBeenNarrowed = true }
         refreshing()
-        show(await pages.first(asked()))
+        show(sameFilters ? await pages.refresh(asked()) : await pages.first(asked()))
+    }
+
+    /// The rows were asked for with a filter on: then an empty list says
+    /// nothing about the history. Not the filters as they stand, which run
+    /// ahead of the list while a search is typed.
+    private(set) var isNarrowed = false
+    /// A filter has been used here. From then on the filters stay on screen
+    /// whatever they leave (#416).
+    private(set) var hasBeenNarrowed = false
+
+    /// Every filter off, from the message that nothing matches.
+    func showAll() async {
+        query = ""
+        type = .all
+        serviceId = nil
+        range = .anyTime
+        await load()
     }
 
     /// The same rows again, as far down as they are loaded, after one of
@@ -169,10 +223,13 @@ final class HistoryModel {
     private func show(_ loaded: HistoryPages.Loaded) {
         switch loaded {
         case .done: publish()
-        // A reload that failed left its list, which stays. A first page
-        // that failed left none, whatever the rows before it.
+        // A refresh or a reload that failed left its list, which stays. The
+        // first page of other filters left none.
         case .failed(let failure):
-            if pages.isLoaded { publish() } else { state = .failed(failure) }
+            if pages.isLoaded { publish() } else {
+                askedFor = nil
+                state = .failed(failure)
+            }
         // A newer load owns the screen.
         case .replaced: break
         }
@@ -196,11 +253,11 @@ final class HistoryModel {
         let kind = type.api
         let serviceId = serviceId
         let query = query
-        return { page, size in
+        return { after, size in
             // Typed, as a plain `do` inside a closure catches `any Error`.
             do throws(APIFailure) {
                 return .success(try await client.history(
-                    page: page, size: size,
+                    after: after, size: size,
                     from: range.from, to: range.to,
                     type: kind, serviceId: serviceId, query: query))
             } catch {
@@ -209,64 +266,134 @@ final class HistoryModel {
         }
     }
 
-    /// The services, for the filter row and the editor's picker.
+    /// The services, for the filter row and the editor's picker: with every
+    /// one that is in the history itself, wherever it is sold (#550).
     func loadServices() async {
-        guard services.isEmpty else { return }
         do {
             // A to Z: both pickers search, and a name is what is looked for.
-            services = MyServices.alphabetical(try await client.streamingServices())
+            services = MyServices.alphabetical(try await client.streamingServices(withHistory: true))
         } catch {
-            // A missing picker is a smaller problem than an error over the
-            // history itself, which loaded fine.
-            services = []
+            // The list from before stays: a missing picker is a smaller
+            // problem than an error over the history itself.
         }
     }
 
     /// Corrects one entry.
     ///
-    /// Reloads rather than patching the row in place: moving a date can move
-    /// the entry into a different day and change which viewing counts as the
-    /// rewatch. Both are the server's arithmetic, and guessing at them here
-    /// would show something that disagrees with the next refresh.
-    func edit(_ event: WatchEventResponse, watchedAt: Date?, serviceId: Int64?) async {
-        do {
-            _ = try await client.updateWatchEvent(
-                eventId: event.id, watchedAt: watchedAt, serviceId: serviceId)
-            await reload()
-        } catch {
-            // The list is unchanged, so there is nothing to roll back; the next
-            // load will still show the old value, which is the truth.
+    /// The server's answer goes into the row at once, and the list is read
+    /// again after it: moving a date can change which viewing counts as the
+    /// rewatch. That is the server's arithmetic, and guessing at it here would
+    /// show something that disagrees with the next refresh.
+    ///
+    /// Only what changed is handed in; `review` replaces rating, mood and note
+    /// together. A refusal says so and can be tried again: a note that was
+    /// typed must not go without a word (#456). Trying again repeats both
+    /// writes, which does no harm.
+    func edit(
+        _ event: WatchEventResponse, watchedAt: Date? = nil, serviceId: Int64? = nil, review: ReviewWatch? = nil
+    ) async {
+        let asked = UUID()
+        if watchedAt != nil { corrections[.date(event.id)] = asked }
+        if serviceId != nil { corrections[.service(event.id)] = asked }
+        if review != nil { corrections[.review(event.id)] = asked }
+        var failure: APIFailure?
+        if watchedAt != nil || serviceId != nil {
+            do {
+                pages.correct(try await client.updateWatchEvent(
+                    eventId: event.id, watchedAt: watchedAt, serviceId: serviceId))
+                republish()
+            } catch {
+                failure = error
+            }
         }
+        if failure == nil, let review {
+            do {
+                pages.correct(try await client.reviewWatchEvent(eventId: event.id, review))
+                republish()
+            } catch {
+                failure = error
+            }
+        }
+        // Signed out meanwhile: nothing to tell whoever comes next.
+        if let failure, failure != .unauthorised {
+            undo?.refused(nil) { [self] in
+                // What was corrected again since is left out.
+                let date = corrections[.date(event.id)] == asked ? watchedAt : nil
+                let service = corrections[.service(event.id)] == asked ? serviceId : nil
+                let said = corrections[.review(event.id)] == asked ? review : nil
+                guard date != nil || service != nil || said != nil else { return }
+                await edit(event, watchedAt: date, serviceId: service, review: said)
+            }
+        }
+        // Also after a refusal: the date may have gone through before it.
+        await reload()
     }
 
-    /// Deletes one entry, optimistically.
+    /// Deletes one entry, with a chance to take it back (#457).
     ///
-    /// The row goes immediately and comes back if the call fails. Deleting the
-    /// last entry for an episode also makes that episode unwatched again —
-    /// handled server-side, so the reload is what surfaces it rather than
-    /// anything guessed here.
-    func delete(_ event: WatchEventResponse) async {
+    /// The row goes at once. The server is told when the banner has gone: a
+    /// viewing carries a rating, a mood and a note, and nothing could bring
+    /// those back once it is deleted there.
+    func delete(_ event: WatchEventResponse) {
         guard state.value != nil else { return }
         // Hidden rather than taken out of the loaded rows: a page that
-        // arrives meanwhile must not bring the row back, and a delete that
-        // fails must find it where it was.
+        // arrives meanwhile must not bring the row back, and a delete that is
+        // undone or fails must find it where it was.
         pages.hide(event.id)
         publish()
+        guard let undo else { return }
+        undo.hold(
+            String(localized: "Deleted \(event.primaryTitle) from your history"),
+            then: {
+                // Also when the app is being left, which is one of the ways
+                // the banner goes.
+                let done = BackgroundTime.begin(for: "history-delete") // not copy
+                Task {
+                    await self.send(event)
+                    done()
+                }
+            },
+            undo: { self.putBack(event) })
+    }
 
+    /// Tells the server. Deleting the last entry for an episode also makes
+    /// that episode unwatched again — handled server-side, so the reload is
+    /// what surfaces it rather than anything guessed here.
+    private func send(_ event: WatchEventResponse) async {
         do {
             try await client.deleteWatchEvent(eventId: event.id)
             UsageAnalytics.log(event.episodeId == nil ? .filmUnwatched : .episodeUnwatched)
-            // Re-read: removing an event can change derived state this list
-            // does not show, and a stale list would disagree with the library.
-            // The row stays hidden; it is gone on the server.
-            await reload()
         } catch {
-            pages.unhide(event.id)
-            switch state {
-            case .content, .refreshing, .empty: publish()
-            // Not over an error page, and a first load shows the row itself.
-            case .loading, .failed: break
+            // Gone already is what was asked for.
+            if error != .notFound {
+                putBack(event)
+                // Signed out meanwhile: nothing to tell whoever comes next.
+                guard error != .unauthorised else { return }
+                undo?.refused(nil) { [self] in
+                    pages.hide(event.id)
+                    republish()
+                    await send(event)
+                }
+                return
             }
+        }
+        onDeleted?()
+        // Re-read: removing an event can change derived state this list does
+        // not show, and a stale list would disagree with the library. The row
+        // stays hidden; it is gone on the server.
+        await reload()
+    }
+
+    private func putBack(_ event: WatchEventResponse) {
+        pages.unhide(event.id)
+        republish()
+    }
+
+    private func republish() {
+        switch state {
+        case .content, .refreshing, .empty: publish()
+        // Not over an error page, and a first load shows the row itself.
+        case .loading, .failed: break
         }
     }
 }

@@ -45,6 +45,7 @@ Class | Method | HTTP request | Description
 *FavouritesControllerAPI* | [**setFavourites**](docs/FavouritesControllerAPI.md#setfavourites) | **PUT** /api/v1/me/favourites | 
 *ImportControllerAPI* | [**commitImport**](docs/ImportControllerAPI.md#commitimport) | **POST** /api/v1/me/imports | 
 *ImportControllerAPI* | [**continueImportPreview**](docs/ImportControllerAPI.md#continueimportpreview) | **POST** /api/v1/me/imports/preview/{continuation} | 
+*ImportControllerAPI* | [**getImportPreviewRows**](docs/ImportControllerAPI.md#getimportpreviewrows) | **GET** /api/v1/me/imports/preview/{continuation}/rows | 
 *ImportControllerAPI* | [**previewImport**](docs/ImportControllerAPI.md#previewimport) | **POST** /api/v1/me/imports/preview | 
 *ListsControllerAPI* | [**addListItem**](docs/ListsControllerAPI.md#addlistitem) | **POST** /api/v1/me/lists/{listId}/items | 
 *ListsControllerAPI* | [**createList**](docs/ListsControllerAPI.md#createlist) | **POST** /api/v1/me/lists | 
@@ -75,6 +76,7 @@ Class | Method | HTTP request | Description
 *PlexAccountControllerAPI* | [**setPlexWatchlistSync**](docs/PlexAccountControllerAPI.md#setplexwatchlistsync) | **PUT** /api/v1/me/streaming-accounts/plex-account/watchlist-sync | 
 *PlexAccountControllerAPI* | [**syncPlexAccount**](docs/PlexAccountControllerAPI.md#syncplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/sync | 
 *PublicProfileControllerAPI* | [**getPublicProfile**](docs/PublicProfileControllerAPI.md#getpublicprofile) | **GET** /api/v1/public/profiles/{handle} | A public web profile; 404 unless its owner turned it on
+*PublicTitleControllerAPI* | [**getPublicTitle**](docs/PublicTitleControllerAPI.md#getpublictitle) | **GET** /api/v1/public/titles/{kind}/{providerId} | A title as its public web page shows it
 *QuizControllerAPI* | [**answerQuiz**](docs/QuizControllerAPI.md#answerquiz) | **POST** /api/v1/social/quizzes/{id}/attempts | 
 *QuizControllerAPI* | [**createQuiz**](docs/QuizControllerAPI.md#createquiz) | **POST** /api/v1/social/quizzes | 
 *QuizControllerAPI* | [**deleteQuiz**](docs/QuizControllerAPI.md#deletequiz) | **DELETE** /api/v1/social/quizzes/{id} | 
@@ -148,6 +150,7 @@ Class | Method | HTTP request | Description
 *WatchHistoryControllerAPI* | [**markSeasonWatched**](docs/WatchHistoryControllerAPI.md#markseasonwatched) | **POST** /api/v1/me/watch-events/episodes/season | 
 *WatchHistoryControllerAPI* | [**markWatchedUpTo**](docs/WatchHistoryControllerAPI.md#markwatchedupto) | **POST** /api/v1/me/watch-events/episodes/up-to | 
 *WatchHistoryControllerAPI* | [**reviewEpisodeWatch**](docs/WatchHistoryControllerAPI.md#reviewepisodewatch) | **PUT** /api/v1/me/watch-events/episodes/{episodeId}/review | 
+*WatchHistoryControllerAPI* | [**reviewWatchEvent**](docs/WatchHistoryControllerAPI.md#reviewwatchevent) | **PUT** /api/v1/me/watch-events/{eventId}/review | 
 *WatchHistoryControllerAPI* | [**unmarkEpisode**](docs/WatchHistoryControllerAPI.md#unmarkepisode) | **DELETE** /api/v1/me/watch-events/episodes/{episodeId} | 
 *WatchHistoryControllerAPI* | [**updateWatchEvent**](docs/WatchHistoryControllerAPI.md#updatewatchevent) | **PATCH** /api/v1/me/watch-events/{eventId} | 
 *WatchlistControllerAPI* | [**addToWatchlist**](docs/WatchlistControllerAPI.md#addtowatchlist) | **POST** /api/v1/me/watchlist | 
@@ -190,6 +193,7 @@ Class | Method | HTTP request | Description
  - [ImportPreviewResponse](docs/ImportPreviewResponse.md)
  - [ImportResultResponse](docs/ImportResultResponse.md)
  - [ImportRowResponse](docs/ImportRowResponse.md)
+ - [ImportRowsResponse](docs/ImportRowsResponse.md)
  - [ImportSelection](docs/ImportSelection.md)
  - [LibraryEntry](docs/LibraryEntry.md)
  - [LikeActivityResponse](docs/LikeActivityResponse.md)
@@ -215,8 +219,10 @@ Class | Method | HTTP request | Description
  - [PlexAccountStatusResponse](docs/PlexAccountStatusResponse.md)
  - [PlexAuthorizationResponse](docs/PlexAuthorizationResponse.md)
  - [PreviewImport](docs/PreviewImport.md)
+ - [ProblemResponse](docs/ProblemResponse.md)
  - [PublicProfileResponse](docs/PublicProfileResponse.md)
  - [PublicStatsResponse](docs/PublicStatsResponse.md)
+ - [PublicTitleResponse](docs/PublicTitleResponse.md)
  - [PublicViewingResponse](docs/PublicViewingResponse.md)
  - [QuizFlagCount](docs/QuizFlagCount.md)
  - [QuizQuestion](docs/QuizQuestion.md)
@@ -263,6 +269,7 @@ Class | Method | HTTP request | Description
  - [TitleWatchersResponse](docs/TitleWatchersResponse.md)
  - [TraktAuthorizationResponse](docs/TraktAuthorizationResponse.md)
  - [TraktStatusResponse](docs/TraktStatusResponse.md)
+ - [UpNextFollowing](docs/UpNextFollowing.md)
  - [UpNextResponse](docs/UpNextResponse.md)
  - [UpdateList](docs/UpdateList.md)
  - [UpdateListItem](docs/UpdateListItem.md)

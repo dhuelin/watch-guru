@@ -238,10 +238,11 @@ extension Diagnostics {
     /// that part happens on the next launch (``GestureTips/configure()``).
     static func resetTipsAndPrompts() {
         let defaults = UserDefaults.standard
-        let prefixes = ["reviewPrompt.", "gestureTip", "updateDismissedVersion", "home.wrapDismissed"] // not copy
+        let prefixes = ["reviewPrompt.", "gestureTip", "notificationAsk.", "updateDismissedVersion", "home.wrapDismissed"] // not copy
         for key in defaults.dictionaryRepresentation().keys where prefixes.contains(where: key.hasPrefix) {
             defaults.removeObject(forKey: key)
         }
+        WidgetMarkCount().clear()
         defaults.set(true, forKey: resetTipsKey)
     }
 

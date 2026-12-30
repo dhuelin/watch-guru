@@ -34,6 +34,11 @@ So scripts stand in for the compiler neither platform provides:
   sources has a catalogue entry, for both iOS bundles. Catches copy added to a
   screen and never added to the catalogue, which is how a string stops being
   translatable with nothing to say so.
+- **`tools/check-copy-parity.py`** — the two apps use the same words: same
+  English, same translations, and no message worded twice (#459). Run by both
+  apps' workflows.
+- **`tools/check-french.py`** — French says *vous* and uses its no-break
+  spaces, on both platforms.
 - **The shared Translations check** (`.github/workflows/translations.yml`,
   dhuelin/app-ci's `check-translations.py`, driven by `l10n.json`) — every base
   key has a non-empty translation, no translation exists for a key that does
@@ -101,6 +106,11 @@ wording, **"TV series"**, which reads at least as well in context, matches the
 API's own `TV_SERIES`, and cannot collide. The alternative — a second strings
 table, which is Apple's mechanism for exactly this — would have been two more
 files for two words.
+
+The same again with **"Following"**: the heading of a list of people
+(*Abonnements*) and the state on the follow button (*Suivi(e)*). The state has
+the key `"Following (state)"` on iOS, whose English value is "Following", and
+`social_following_state` on Android.
 
 Finding that was the direct result of translating. It is the usual way these
 come to light: English collapses a distinction, and the first other language
@@ -248,7 +258,19 @@ new string uses them, never a synonym.
   returns whichever Portuguese translation TMDB finds first.
 - **French punctuation.** A narrow no-break space goes before `?`, `!` and
   `;`, a no-break space before `:` and inside « », so a line never starts with
-  the mark.
+  the mark. `tools/check-french.py` fails on a plain space there, and on *tu*.
+- **Names inside a sentence.** A tab, list or button named in running text is
+  quoted the way the language does it: « À suivre », «A continuación»,
+  “A seguir”. Spanish writes the list as a name: *Pendientes*. The names of
+  the Watchlist and the Library in Spanish and Portuguese go without quotes
+  (*Adicionar a Quero ver*).
+- **Spanish is Spain's** (*Ajustes*, *vosotros* never comes up); Latin American
+  phones get the same copy.
+- **Settings in Portuguese** is *Ajustes* on both platforms, although Android
+  itself says *Configurações*: one word per state. Android's own settings are
+  named the way the phone names them.
+- **Moods describe the title, not the viewer** (*Captivant*, *Adictivo*,
+  *Viciante*), so they need no gender.
 - **Watchlist in French** is *À voir*, quoted as « À voir » inside a sentence
   ("Ajouter aux « À voir »"). *En cours* is the Watching status, so a sync run
   in progress is *En cours d'exécution*.
@@ -278,8 +300,6 @@ new string uses them, never a synonym.
    more forms than `one` and `other` needs a rule in `Words` first.
 7. Run the shared check (see "The checkers"); the Translations workflow runs
    it on the pull request.
-8. Run `xcodegen generate` in `ios/` and commit the regenerated project, so
-   `knownRegions` lists the new language.
 
 Plural classes are the one thing that is not mechanical. German uses the same
 `one`/`other` pair as English; French, Italian, Spanish and Portuguese add

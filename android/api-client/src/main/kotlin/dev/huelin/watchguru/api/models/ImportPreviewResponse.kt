@@ -28,6 +28,11 @@ import dev.huelin.watchguru.api.models.ImportRowResponse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -74,9 +79,9 @@ data class ImportPreviewResponse (
     /**
      * 
      *
-     * Values: WATCH_GURU,IMDB,LETTERBOXD,NETFLIX,TV_TIME,TODO_MOVIES,UNKNOWN
+     * Values: WATCH_GURU,IMDB,LETTERBOXD,NETFLIX,TV_TIME,TODO_MOVIES,UNKNOWN,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = SourceSerializer::class)
     enum class Source(val value: kotlin.String) {
         @SerialName(value = "WATCH_GURU") WATCH_GURU("WATCH_GURU"),
         @SerialName(value = "IMDB") IMDB("IMDB"),
@@ -84,7 +89,22 @@ data class ImportPreviewResponse (
         @SerialName(value = "NETFLIX") NETFLIX("NETFLIX"),
         @SerialName(value = "TV_TIME") TV_TIME("TV_TIME"),
         @SerialName(value = "TODO_MOVIES") TODO_MOVIES("TODO_MOVIES"),
-        @SerialName(value = "UNKNOWN") UNKNOWN("UNKNOWN");
+        @SerialName(value = "UNKNOWN") UNKNOWN("UNKNOWN"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object SourceSerializer : KSerializer<Source> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Source {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Source.entries.firstOrNull { it.value == value }
+                ?: Source.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Source) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

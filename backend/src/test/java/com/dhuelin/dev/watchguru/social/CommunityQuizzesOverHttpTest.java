@@ -142,7 +142,7 @@ class CommunityQuizzesOverHttpTest {
         json(author, post("/api/v1/social/quizzes"),
                 "{\"titleId\":" + film + ",\"questions\":" + THREE + ",\"upToSeason\":2}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID.wire()));
         json(author, post("/api/v1/social/quizzes"),
                 "{\"titleId\":" + series + ",\"questions\":" + THREE + ",\"upToSeason\":0}")
                 .andExpect(status().isBadRequest());
@@ -191,9 +191,9 @@ class CommunityQuizzesOverHttpTest {
         long bad = quiz(film, "");
 
         rate(players.get(0), good, "{\"stars\":5}").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_TAKEN));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_TAKEN.wire()));
         rate(author, good, "{\"stars\":5}").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_OWN));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_OWN.wire()));
 
         for (int i = 0; i < 3; i++) {
             take(players.get(i), good, "[0,0,1,0]");
@@ -228,6 +228,48 @@ class CommunityQuizzesOverHttpTest {
     }
 
     @Test
+    @DisplayName("a quiz is in the language of its author's app, and a list starts with the player's own (#551)")
+    void ownLanguageFirst() throws Exception {
+        long film = title("MOVIE");
+        long german = quizIn("de-CH", film);
+        long english = quizIn("en", film);
+        long french = quizIn("fr", film);
+        assertThat(jdbc.queryForObject("SELECT language FROM quiz WHERE id = ?", String.class, german))
+                .isEqualTo("de");
+        // Loved by its one player, and still not what a German reads first.
+        json(players.get(0), post("/api/v1/social/quizzes/" + french + "/attempts"), "{\"answers\":[0,0,0]}")
+                .andExpect(status().isOk());
+        rate(players.get(0), french, "{\"stars\":5}").andExpect(status().isOk());
+
+        assertThat(listedIn("de", film, "TOP")).containsExactly(german, english, french);
+        assertThat(listedIn("de", film, "NEW")).containsExactly(german, english, french);
+        assertThat(listedIn("fr", film, "NEW")).containsExactly(french, english, german);
+        // No quiz in Spanish: English, then the best rated of the others.
+        assertThat(listedIn("es", film, "TOP")).containsExactly(english, french, german);
+        assertThat(listedIn("en", film, "POPULAR")).containsExactly(english, french, german);
+        // An app that does not say gets English.
+        assertThat(listedIn(null, film, "TOP")).containsExactly(english, french, german);
+    }
+
+    private long quizIn(String language, long titleId) throws Exception {
+        String body = json(author, post("/api/v1/social/quizzes").header(HttpHeaders.ACCEPT_LANGUAGE, language),
+                "{\"titleId\":" + titleId + ",\"questions\":" + THREE + "}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.quiz.id")).longValue();
+    }
+
+    private List<Long> listedIn(String language, long titleId, String sort) throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/v1/social/quizzes")
+                .param("titleId", Long.toString(titleId)).param("sort", sort);
+        if (language != null) {
+            request.header(HttpHeaders.ACCEPT_LANGUAGE, language);
+        }
+        String body = as(players.get(3), request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.<List<Number>>read(body, "$[*].id").stream().map(Number::longValue).toList();
+    }
+
+    @Test
     @DisplayName("three players' flags hide a question; the author sees why, and an edit brings it back")
     void questionFlags() throws Exception {
         long film = title("MOVIE");
@@ -236,7 +278,7 @@ class CommunityQuizzesOverHttpTest {
 
         flag(players.get(0), id, "{\"questionId\":" + second + ",\"reason\":\"WRONG_ANSWER\"}")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_TAKEN));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_TAKEN.wire()));
         for (int i = 0; i < 3; i++) {
             take(players.get(i), id, "[0,0,1,0]");
         }
@@ -297,7 +339,7 @@ class CommunityQuizzesOverHttpTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM user_report WHERE reported_handle = ? AND subject = 'QUIZ'",
                 Integer.class, authorHandle)).isEqualTo(1);
         flag(author, id, "{\"reason\":\"SPAM\"}").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_OWN));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_OWN.wire()));
 
         for (int i = 1; i < 4; i++) {
             take(players.get(i), id, "[0,0,1,0]");

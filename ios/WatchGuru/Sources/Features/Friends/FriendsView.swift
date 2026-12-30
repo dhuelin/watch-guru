@@ -19,6 +19,8 @@ struct FriendsView: View {
     @State private var editing = false
     /// The profile's web address, while the share sheet is up.
     @State private var sharing: ShareItem?
+    /// The invitation, while its share sheet is up.
+    @State private var inviting: ShareItem?
     @State private var confirmingLeave = false
     @State private var failure: String?
     /// A list opened from a control that cannot itself be a link: two counts
@@ -27,8 +29,9 @@ struct FriendsView: View {
     /// What the people the caller follows have watched, and where the next page starts.
     @State private var feed: ViewState<[FeedItemResponse]> = .loading
     @State private var feedNext: String?
-    @State private var feedLoadingMore = false
-    @State private var feedMoreFailed = false
+    @State private var feedEnd = ListEnd.complete
+    /// The first page is on its way again: the next one is asked for after it.
+    @State private var feedReloading = false
     /// Bumped by every fresh load, so a page that arrives after one is dropped
     /// rather than appended to a list it no longer follows.
     @State private var feedGeneration = 0
@@ -37,7 +40,7 @@ struct FriendsView: View {
     @State private var openRecommendations = false
     /// The newest recommendation not yet looked at, shown as a card in the feed.
     @State private var newestRecommendation: RecommendationResponse?
-    /// "Add to watchlist" taps on feed cards, by title.
+    /// "Add to Watchlist" taps on feed cards, by title.
     @State private var wanted: [Int64: FeedCard.WantState] = [:]
     /// Likes as tapped, by feed entry, ahead of the feed itself.
     @State private var likes: [Int64: FeedCard.Likes] = [:]
@@ -68,17 +71,23 @@ struct FriendsView: View {
         }
         .navigationTitle("Friends")
         .shareSheet($sharing, counting: .profile)
+        .shareSheet($inviting, counting: .invite)
         .toolbar { toolbar }
         // Every time the tab comes back into view: the screens it opens are
         // where counts and requests change.
         .task { await load() }
         // Somebody just blocked leaves the feed and the results.
         .onChange(of: session.socialRevision) { Task { await load() } }
+        // A profile somebody's web page linked to (#428).
+        .onChange(of: DeepLinks.shared.pendingProfile, initial: true) { openLinkedProfile() }
+        .onChange(of: state.value?.profile?.handle) { openLinkedProfile() }
         .navigationDestination(item: $openList) { destination in
             PeopleListView(kind: destination.kind, handle: destination.handle)
         }
         .navigationDestination(item: $openTitle) { TitleDetailView(titleId: $0) }
-        .navigationDestination(item: $openUser) { UserProfileView(handle: $0) }
+        // By handle: a link (#428) can swap one open profile for another, and a
+        // reused screen would act on the new person under the old one's data.
+        .navigationDestination(item: $openUser) { UserProfileView(handle: $0).id($0) }
         .navigationDestination(isPresented: $openRecommendations) {
             RecommendationsView { Task { await load() } }
         }
@@ -110,6 +119,9 @@ struct FriendsView: View {
                         Button("Share profile", systemImage: "square.and.arrow.up") {
                             sharing = ShareItem(url: url)
                         }
+                    }
+                    Button("Invite friends", systemImage: "person.badge.plus") {
+                        inviting = Invite.item(from: status.profile)
                     }
                     Button("Blocked accounts") { openList = PeopleListDestination(kind: .blocked) }
                     if let url = URL(string: status.guidelinesUrl) {
@@ -143,6 +155,7 @@ struct FriendsView: View {
             if !banned {
                 Button("Create your profile") { editing = true }
                     .prominentAction()
+                Button("Invite friends") { inviting = Invite.item(from: nil) }
             }
             if let url = URL(string: status.guidelinesUrl) {
                 Button("Community guidelines") { openURL(url) }
@@ -171,8 +184,8 @@ struct FriendsView: View {
                             Avatar(name: own.name, handle: own.handle, size: 64)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(own.name).font(.title3.weight(.semibold))
-                                Text("@\(own.handle)").foregroundStyle(.secondary)
-                                Text(own.visibility.label).font(.caption).foregroundStyle(.secondary)
+                                Text("@\(own.handle)").foregroundStyle(Color.textSecondary)
+                                Text(own.visibility.label).font(.caption).foregroundStyle(Color.textSecondary)
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -238,7 +251,7 @@ struct FriendsView: View {
                             } label: {
                                 LabeledContent("Likes") {
                                     if let unseen = own.unseenLikes, unseen > 0 {
-                                        Text("\(unseen) new")
+                                        Text("\(unseen) new likes")
                                     }
                                 }
                             }
@@ -252,7 +265,7 @@ struct FriendsView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Quizzes")
                                     Text("Test what you know about films and series")
-                                        .font(.footnote).foregroundStyle(.secondary)
+                                        .font(.footnote).foregroundStyle(Color.textSecondary)
                                 }
                             } icon: {
                                 Image(systemName: "questionmark.bubble")
@@ -319,25 +332,13 @@ struct FriendsView: View {
                         toggleLike: { toggleLike(item) }
                     )
                     .buttonStyle(.borderless)
-                    .onAppear {
-                        if index >= items.count - 5, !feedMoreFailed { Task { await loadMoreFeed() } }
-                    }
+                    .asksForMore(feedEnd == .more && !feedReloading && index >= items.count - 5) { await loadMoreFeed() }
                 }
             }
-            if feedLoadingMore {
-                Section { ProgressView().frame(maxWidth: .infinity) }
-                    .listRowBackground(Color.clear)
-            } else if feedMoreFailed {
-                // Scrolling no longer asks again once a page has failed,
-                // so the way on is a button.
-                CardRow {
-                    Button("Couldn't load more. Try again") { Task { await loadMoreFeed() } }
-                        .frame(maxWidth: .infinity)
-                }
-            }
+            ListEndRow(end: feedEnd) { await loadMoreFeed(retry: true) }
         case .failed(let failure):
             Section("From people you follow") {
-                Text(failure.socialMessage).foregroundStyle(.secondary)
+                Text(failure.socialMessage).foregroundStyle(Color.textSecondary)
                 Button("Retry") {
                     feed = .loading
                     Task { await loadFeed() }
@@ -345,16 +346,17 @@ struct FriendsView: View {
             }
         case .loading:
             Section("From people you follow") {
-                ProgressView().frame(maxWidth: .infinity)
+                SkeletonRows(rows: 4)
             }
         case .empty:
             Section("From people you follow") {
                 Text("Nothing yet. When people you follow share what they watch, it shows up here.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 // Says how to join in, to someone who has not.
                 if !own.shareWatching {
                     Button("Share what you watch") { editing = true }
                 }
+                Button("Invite friends") { inviting = Invite.item(from: own) }
             }
         }
     }
@@ -431,14 +433,14 @@ struct FriendsView: View {
         Section {
             switch results {
             case .empty:
-                Text("Find friends by their name or @handle.").foregroundStyle(.secondary)
+                Text("Find friends by their name or @handle.").foregroundStyle(Color.textSecondary)
             case .loading:
-                ProgressView().frame(maxWidth: .infinity)
+                SkeletonRows(rows: 3, people: true)
             case .failed(let failure):
-                Text(failure.socialMessage).foregroundStyle(.secondary)
+                Text(failure.socialMessage).foregroundStyle(Color.textSecondary)
             case .content(let people), .refreshing(let people):
                 if people.isEmpty {
-                    Text("Nobody found by that name.").foregroundStyle(.secondary)
+                    Text("Nobody found by that name.").foregroundStyle(Color.textSecondary)
                 } else {
                     ForEach(people, id: \.handle) { user in
                         NavigationLink {
@@ -450,6 +452,15 @@ struct FriendsView: View {
                 }
             }
         }
+    }
+
+    /// Shows the profile a link asked for. It waits while the caller has no
+    /// profile of their own: nobody's can be seen without one, so the
+    /// invitation to make one comes first and the link's profile after it.
+    private func openLinkedProfile() {
+        guard state.value?.profile != nil, let handle = DeepLinks.shared.pendingProfile else { return }
+        DeepLinks.shared.pendingProfile = nil
+        openUser = handle
     }
 
     private func load() async {
@@ -483,13 +494,15 @@ struct FriendsView: View {
     private func loadFeed() async {
         feedGeneration += 1
         let generation = feedGeneration
+        feedReloading = true
         let likesBefore = likes
         let sendingBefore = likesSending
         do {
             let page = try await session.client.socialFeed(cursor: nil)
             guard generation == feedGeneration else { return }
+            feedReloading = false
             feedNext = page.next
-            feedMoreFailed = false
+            feedEnd = page.next == nil ? .complete : .more
             // The fresh page knows the likes that were settled before it was
             // asked for; any tap since, or still on its way, stays ahead of it.
             likes = likes.filter { id, shown in
@@ -497,25 +510,29 @@ struct FriendsView: View {
             }
             feed = page.items.isEmpty ? .empty : .content(page.items)
         } catch {
-            // A refresh that fails keeps the entries already shown.
+            guard generation == feedGeneration else { return }
+            feedReloading = false
+            // A refresh that fails keeps the entries already shown. The page
+            // it dropped is asked for by the button.
+            if feedEnd == .loading { feedEnd = .failed }
             if feed.value == nil { feed = .failed(error) }
         }
     }
 
-    private func loadMoreFeed() async {
-        guard feed.value != nil, let cursor = feedNext, !feedLoadingMore else { return }
+    private func loadMoreFeed(retry: Bool = false) async {
+        guard feed.value != nil, !feedReloading, let cursor = feedNext else { return }
+        guard feedEnd == .more || (retry && feedEnd == .failed) else { return }
         let generation = feedGeneration
-        feedLoadingMore = true
-        feedMoreFailed = false
-        defer { feedLoadingMore = false }
+        feedEnd = .loading
         do {
             let page = try await session.client.socialFeed(cursor: cursor)
             // A refresh started meanwhile owns the list now.
             guard generation == feedGeneration, let shown = feed.value else { return }
             feedNext = page.next
+            feedEnd = page.next == nil ? .complete : .more
             feed = .content(shown + page.items)
         } catch {
-            if generation == feedGeneration { feedMoreFailed = true }
+            if generation == feedGeneration { feedEnd = .failed }
         }
     }
 
@@ -560,7 +577,7 @@ struct CountLabel: View {
     var body: some View {
         VStack(spacing: 2) {
             Text(value, format: .number).font(.title3.weight(.semibold))
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)

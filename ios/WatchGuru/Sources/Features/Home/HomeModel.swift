@@ -18,9 +18,17 @@ final class HomeModel {
     /// about them.
     @ObservationIgnored private var marked: Set<Int64> = []
 
+    /// Series put on hold or dropped here (#458), by title, until the server
+    /// or the queue knows: no list that lands meanwhile brings them back.
+    @ObservationIgnored private var offList: Set<Int64> = []
+
     /// Last month in one card (#257), early in a month only; nil otherwise,
     /// once dismissed, or when nothing was watched.
     private(set) var wrap: MonthlyWrapResponse?
+
+    /// How often a series was watched to its last aired episode from here and
+    /// left so: a moment to ask for a rating of the app (#430).
+    private(set) var seriesFinished = 0
 
     private let client: WatchGuruClient
     private let offline: OfflineClient
@@ -29,9 +37,14 @@ final class HomeModel {
     /// Where a mark offers its undo (#224). Nil in previews.
     var undo: UndoCenter?
 
-    init(client: WatchGuruClient, offline: OfflineClient) {
+    private let patience: Duration
+
+    /// - Parameter patience: how long a first load may take before Up Next
+    ///   shows as it was last seen.
+    init(client: WatchGuruClient, offline: OfflineClient, patience: Duration = FirstLoad.keptCopyAfter) {
         self.client = client
         self.offline = offline
+        self.patience = patience
     }
 
     /// Counts loads, so only the newest one may change what is shown. Up
@@ -40,7 +53,32 @@ final class HomeModel {
     /// an episode that was just marked: the accidental rewatch again.
     private var loadGeneration = 0
 
-    func load() async {
+    /// Up Next has answered, with nothing: also while it is asked again.
+    var nothingOnTheGo: Bool {
+        if case .empty = state { return true }
+        return state.value?.isEmpty == true
+    }
+
+    /// Up Next is being read again, with what it had still on screen.
+    var isReading: Bool {
+        if case .refreshing = state { return true }
+        return false
+    }
+
+    /// The cards are the copy from last time, shown while a load is slow or
+    /// for want of a connection, and no answer has replaced them yet (#439).
+    private var isKeptCopy = false
+
+    /// Nothing is known yet, or only what was known last time: the screen
+    /// asks when it is back.
+    var wantsAnswer: Bool {
+        if case .loading = state { return true }
+        return isKeptCopy
+    }
+
+    /// - Parameter quiet: leaves an empty Up Next as it is until the answer
+    ///   is there.
+    func load(quiet: Bool = true) async {
         loadGeneration += 1
         let generation = loadGeneration
         let known = marked
@@ -53,22 +91,32 @@ final class HomeModel {
             }
         }
         let before = state
-        let previous = state.value
+        // The empty screen stays while it is read again, as the cards do: it
+        // has a shelf to scroll and a sheet to open (#416), and this runs on
+        // its own every few minutes.
+        let previous = nothingOnTheGo ? (quiet ? [] : nil) : state.value
         if let previous {
             state = .refreshing(previous)
         } else {
             state = .loading
+            isKeptCopy = false
         }
+        let meanwhile = previous == nil ? Task { await showKeptCopy(for: generation) } : nil
+        defer { meanwhile?.cancel() }
 
         do {
             let offline = offline
-            let entries = previous == nil
-                ? try await FirstLoad.retrying { () async throws(APIFailure) in try await offline.upNext() }
-                : try await offline.upNext()
+            let read = previous == nil
+                ? try await FirstLoad.retrying { () async throws(APIFailure) in try await offline.upNextRead() }
+                : try await offline.upNextRead()
             guard generation == loadGeneration else { return }
-            state = entries.isEmpty ? .empty : .content(entries)
+            state = shown(read.rows)
+            isKeptCopy = read.isKeptCopy
         } catch {
             guard generation == loadGeneration else { return }
+            // What was there before, or the copy that came up meanwhile, also
+            // when its last card has been dealt with since.
+            let cards = previous ?? (isKeptCopy ? state.value ?? [] : nil)
             // Cut short, not failed (#298): the task that asked went away
             // (the screen left, or the app went inactive for a moment at
             // launch). The request ends as "cancelled", which is nothing to
@@ -77,10 +125,13 @@ final class HomeModel {
             if Task.isCancelled {
                 // What was there before: cards, the empty message or the
                 // error. Never refreshing, which would leave a spinner on.
-                if let previous {
-                    state = Self.shown(previous, without: known)
+                if let cards {
+                    state = shown(cards, without: known)
                 } else {
-                    state = before
+                    // After the taste setup what was there is not true any
+                    // more: still to be read, which it is when the screen
+                    // is back.
+                    state = quiet ? before : .loading
                 }
                 return
             }
@@ -88,16 +139,28 @@ final class HomeModel {
             // quietly every few minutes, and a blip on the network must not
             // swap Up Next for an error page. Without those marked since: a
             // card that was live again on one of them would be tapped again.
-            if let previous {
-                state = Self.shown(previous, without: known)
+            if let cards {
+                state = shown(cards, without: known)
             } else {
                 state = .failed(error)
             }
         }
     }
 
-    private static func shown(_ entries: [UpNextResponse], without marked: Set<Int64>) -> ViewState<[UpNextResponse]> {
-        let left = entries.filter { !marked.contains($0.nextEpisodeId) }
+    /// Up Next as it was last seen, once a first load has taken too long.
+    private func showKeptCopy(for generation: Int) async {
+        try? await Task.sleep(for: patience)
+        guard !Task.isCancelled, let read = await offline.keptUpNext() else { return }
+        let kept = read.filter { !offList.contains($0.titleId) }
+        guard !kept.isEmpty else { return }
+        // The answer, or another load, may have come meanwhile.
+        guard !Task.isCancelled, generation == loadGeneration, case .loading = state else { return }
+        state = .refreshing(kept)
+        isKeptCopy = true
+    }
+
+    private func shown(_ entries: [UpNextResponse], without marked: Set<Int64> = []) -> ViewState<[UpNextResponse]> {
+        let left = entries.filter { !marked.contains($0.nextEpisodeId) && !offList.contains($0.titleId) }
         return left.isEmpty ? .empty : .content(left)
     }
 
@@ -153,7 +216,14 @@ final class HomeModel {
         // Queued counts too: the mark will reach the server, and the undo
         // flushes the queue first so the unmark lands after it.
         let offline = offline
-        undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle)) {
+        // Not while it waits for a connection, where nothing could be shown.
+        let finished = written == .sent && entry.watchedEpisodes + 1 == entry.airedEpisodes
+        let message = finished
+            ? UndoMessages.caughtUp(entry.nextEpisodeCode, of: entry.primaryTitle)
+            : UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle)
+        undo?.offer(message, kept: { [weak self] in
+            if finished { self?.seriesFinished += 1 }
+        }) {
             await offline.unmark([episodeId])
         }
         if written == .sent {
@@ -168,7 +238,63 @@ final class HomeModel {
         // has just failed, takes its time; later reloads leave the episode
         // out for as long as its mark waits. The card comes back with the
         // next episode once the mark has been sent.
-        if let shown = state.value { state = Self.shown(shown, without: [episodeId]) }
+        if let shown = state.value { state = self.shown(shown, without: [episodeId]) }
         marking.remove(episodeId)
+    }
+
+    /// Takes a series off Up Next: on hold, or dropped (#458).
+    ///
+    /// The card goes with the tap, and Undo puts it back as Watching, also
+    /// one that was Watched with a new episode out: setting Watched would
+    /// tick that episode.
+    func setAside(_ entry: UpNextResponse, as status: UpdateWatchlistItem.Status) async {
+        let titleId = entry.titleId
+        guard let itemId = entry.libraryItemId, offList.insert(titleId).inserted else { return }
+        let place = state.value?.firstIndex { $0.titleId == titleId } ?? 0
+        if let cards = state.value { state = shown(cards) }
+
+        // This one included.
+        let asked = offline.statusChoices.count(of: itemId) + 1
+        let written = await offline.takeOffUpNext(itemId: itemId, titleId: titleId, status)
+        if case .failed(let failure) = written {
+            offList.remove(titleId)
+            // Signed out meanwhile: nothing to tell whoever comes next.
+            guard failure != .unauthorised else { return }
+            // Back at once: the list may not load either.
+            if var cards = state.value ?? (nothingOnTheGo ? [] : nil),
+               !cards.contains(where: { $0.titleId == titleId }) {
+                cards.insert(entry, at: min(place, cards.count))
+                state = shown(cards)
+            }
+            undo?.refused(nil) { [weak self] in
+                // Only while it is still listed, and not over a status chosen
+                // since on another screen, which this list may not show yet.
+                guard let self, self.offline.statusChoices.count(of: itemId) == asked,
+                      self.state.value?.contains(where: { $0.titleId == titleId }) == true else { return }
+                await self.setAside(entry, as: status)
+            }
+            await load()
+            return
+        }
+        let offline = offline
+        undo?.offer(
+            UndoMessages.setAside(entry.primaryTitle, as: status),
+            action: UndoMessages.setAsideAction(status)
+        ) { [weak self] in
+            // Not over a status chosen since, on whatever screen (#415):
+            // shake still offers this long after the banner has gone.
+            guard offline.statusChoices.count(of: itemId) == asked else { return false }
+            self?.offList.remove(titleId)
+            let back = await offline.updateLibraryItem(itemId: itemId, UpdateWatchlistItem(status: .watching))
+            if case .failed = back { return false }
+            return true
+        }
+        // The Library shows the new status; while the change waits, the
+        // offline client leaves the series out by itself.
+        if written == .sent {
+            onWatched?()
+            await load()
+        }
+        offList.remove(titleId)
     }
 }

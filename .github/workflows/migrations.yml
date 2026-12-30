@@ -1,0 +1,19 @@
+name: Migrations
+
+# One number for each database migration, new ones above dev's, and none that is
+# on dev changed. dhuelin/app-ci's shared check; seconds on Linux. Right before
+# merging a pull request with a migration, re-run it: it fetches dev again.
+on:
+  pull_request:
+    paths:
+      - 'backend/src/main/resources/db/migration/**'
+      - '.github/workflows/migrations.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  migrations:
+    uses: dhuelin/app-ci/.github/workflows/migrations.yml@v1
+    with:
+      folder: backend/src/main/resources/db/migration

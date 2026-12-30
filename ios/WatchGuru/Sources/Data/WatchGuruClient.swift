@@ -27,7 +27,11 @@ actor WatchGuruClient {
     /// starting its own. The check-and-set is safe because it runs without an
     /// `await` between reading and writing, so the actor cannot interleave
     /// another task in the middle.
-    private var renewal: Task<Renewal, Never>?
+    private var renewal: Task<(outcome: Renewal, ended: Bool), Never>?
+
+    /// Asks the system for time to finish, and returns what to call when
+    /// done. The app's; a widget and most tests have none.
+    private let leaving: (@Sendable () async -> @Sendable () -> Void)?
 
     /// Called when the refresh token is refused. Not transient: it means
     /// revoked, expired, or detected as reused, and the user must sign in
@@ -38,14 +42,18 @@ actor WatchGuruClient {
     ///   - renew: answers a renewal in place of `sessions`; for tests.
     ///   - requests: makes the requests in place of the generated client's
     ///     own URL session; for tests that need a server that answers.
+    ///   - backgroundTime: asks the system for time to finish a renewal when
+    ///     the app is left, and returns what to call when it is done.
     init(
         baseURL: URL,
         tokens: TokenStore,
         sessions: SessionClient? = nil,
         renew: (@Sendable (String) async -> Renewal)? = nil,
-        requests: RequestBuilderFactory? = nil
+        requests: RequestBuilderFactory? = nil,
+        backgroundTime: (@Sendable () async -> @Sendable () -> Void)? = nil
     ) {
         self.tokens = tokens
+        self.leaving = backgroundTime
         let sessions = sessions ?? SessionClient(baseURL: baseURL)
         self.renew = renew ?? { await sessions.refresh(refreshToken: $0) }
         // A configuration of our own rather than the shared singleton, so tests
@@ -57,7 +65,7 @@ actor WatchGuruClient {
         self.configuration.customHeaders[ContentLanguage.header] = ContentLanguage.current()
         // Method, path, status and time of the last calls, for Diagnostics (#323).
         self.configuration.interceptor = APILogInterceptor(log: .shared)
-        if let requests { self.configuration.requestBuilderFactory = requests }
+        self.configuration.requestBuilderFactory = requests ?? PatientRequests()
     }
 
     func setOnSessionLost(_ handler: @escaping @Sendable () -> Void) {
@@ -89,7 +97,7 @@ actor WatchGuruClient {
     ///   takes that result instead of spending a second, rotated token.
     private func renewSession(presented: String) async -> Renewal {
         if let existing = renewal {
-            return await existing.value
+            return await existing.value.outcome
         }
         if let current = tokens.tokens(), current.refreshToken != presented {
             // Renewed while this call was in flight. `recover` already catches
@@ -103,23 +111,33 @@ actor WatchGuruClient {
         // run first, read the old access token back from the store and retry
         // with it: a second 401, and at launch, when every screen's first call
         // is refused at once, Up Next's error page.
-        let task = Task { [renew, tokens] () -> Renewal in
+        // A refused session goes in there too, or a call that joined could
+        // send its token once more.
+        //
+        // With time from the system: a phone locked before the answer lands
+        // would leave the old token spent and the new one unread, and once
+        // the server's window for a repeat is over that ends the session
+        // (#496).
+        let task = Task { [renew, tokens, leaving] () -> (outcome: Renewal, ended: Bool) in
+            let done = await leaving?()
+            defer { done?() }
             let outcome = await renew(presented)
             // Signed out while the renewal was on the way: the answer must
             // not sign them back in.
             if case .renewed(let renewed) = outcome, tokens.tokens()?.refreshToken == presented {
                 tokens.save(renewed)
             }
-            return outcome
+            // Only the session that was refused is lost, not one the user
+            // started while the renewal was on its way.
+            let ended = outcome == .refused && tokens.tokens()?.refreshToken == presented
+            if ended { tokens.clear() }
+            return (outcome, ended)
         }
         renewal = task
         defer { renewal = nil }
 
-        let outcome = await task.value
-        // Only the session that was refused is lost, not one the user started
-        // while the renewal was on its way.
-        if outcome == .refused, tokens.tokens()?.refreshToken == presented {
-            tokens.clear()
+        let (outcome, ended) = await task.value
+        if ended {
             // Whoever signs in next must not inherit this user's Friends status.
             forgetSocialStatus()
             onSessionLost?()
@@ -138,13 +156,24 @@ actor WatchGuruClient {
     /// went out before another call's renewal finished) retries with the new
     /// one rather than spending the refresh token again.
     ///
+    /// Only as the account that sent it (#682): a call of one person that is
+    /// refused after another signed in is over, or it would change, or delete,
+    /// something of theirs.
+    ///
     /// Not private, so a test can drive a renewal without a server.
     /// - Parameter sent: the access token the refused call carried.
     func recover(from failure: APIFailure, sent: String?) async -> APIFailure? {
         guard case .unauthorised = failure, let current = tokens.tokens() else { return failure }
-        if let sent, current.accessToken != sent { return nil }
+        if let sent, current.accessToken != sent { return isAccount(of: sent) ? nil : failure }
         let outcome = await renewSession(presented: current.refreshToken)
+        // Asked again: the renewal took a while.
+        if case .renewed = outcome, let sent, !isAccount(of: sent) { return failure }
         return WatchGuruClient.failure(after: outcome, of: failure)
+    }
+
+    /// Whether the session now is one of the account this access token is of.
+    private func isAccount(of sent: String) -> Bool {
+        tokens.tokens()?.accountId == Tokens.accountId(in: sent)
     }
 
     /// What a refused call reports once its renewal has answered; nil when it
@@ -189,7 +218,7 @@ actor WatchGuruClient {
     func search(_ query: String, page: Int = 1, anime: Bool = false) async throws(APIFailure) -> SearchResponse {
         try await run {
             try await TitleControllerAPI.searchTitles(query: query, page: page, anime: anime ? true : nil, apiConfiguration: $0)
-        }
+        }.openable
     }
 
     /// What people are watching this week.
@@ -197,12 +226,12 @@ actor WatchGuruClient {
     /// The answer to an empty search box: a tracker that shows nothing until a
     /// title is typed asks a new user to already know what they want.
     func trending(page: Int = 1) async throws(APIFailure) -> SearchResponse {
-        try await run { try await TitleControllerAPI.getTrending(page: page, apiConfiguration: $0) }
+        try await run { try await TitleControllerAPI.getTrending(page: page, apiConfiguration: $0) }.openable
     }
 
     /// Popular anime series (#263): the empty box under Search's Anime scope.
     func popularAnime(page: Int = 1) async throws(APIFailure) -> SearchResponse {
-        try await run { try await TitleControllerAPI.getPopularAnime(page: page, apiConfiguration: $0) }
+        try await run { try await TitleControllerAPI.getPopularAnime(page: page, apiConfiguration: $0) }.openable
     }
 
     func title(_ id: Int64) async throws(APIFailure) -> TitleResponse {
@@ -230,7 +259,11 @@ actor WatchGuruClient {
 
     /// What the swipe setup knows so far, and whether it was ever done.
     func tasteProfile() async throws(APIFailure) -> TasteProfileResponse {
-        let profile = try await run { try await TasteControllerAPI.getTasteProfile(apiConfiguration: $0) }
+        var profile = try await run { try await TasteControllerAPI.getTasteProfile(apiConfiguration: $0) }
+        // Without the genres this build has no name for (#438); saving the
+        // picks could not send them either.
+        profile.genres.removeAll { $0 == .unknownDefaultOpenApi }
+        profile.topGenres.removeAll { $0.genre == .unknownDefaultOpenApi }
         UsageAnalytics.set(.onboarded, profile.onboardedAt == nil ? "no" : "yes")
         return profile
     }
@@ -238,12 +271,14 @@ actor WatchGuruClient {
     /// The next cards of the taste deck, best first.
     func tasteDeck(count: Int = 10) async throws(APIFailure) -> [TasteCard] {
         try await run { try await TasteControllerAPI.getTasteDeck(count: count, apiConfiguration: $0) }.cards
+            // Of a kind this build can neither open nor swipe (#438).
+            .filter { $0.titleType != .unknownDefaultOpenApi }
     }
 
     func recordTasteSwipe(_ swipe: TasteSwipe) async throws(APIFailure) -> TasteSwipeResponse {
         let response = try await run { try await TasteControllerAPI.recordTasteSwipe(tasteSwipe: swipe, apiConfiguration: $0) }
         // "Still watching?" sends the same swipe again with a flag: one swipe.
-        if swipe.stillWatching != true { UsageAnalytics.log(.tasteSwipe(swipe.verdict)) }
+        if swipe.stillWatching == nil { UsageAnalytics.log(.tasteSwipe(swipe.verdict)) }
         return response
     }
 
@@ -282,6 +317,13 @@ actor WatchGuruClient {
     func reviewEpisodeWatch(episodeId: Int64, _ review: ReviewWatch) async throws(APIFailure) -> WatchEventResponse {
         try await run {
             try await WatchHistoryControllerAPI.reviewEpisodeWatch(episodeId: episodeId, reviewWatch: review, apiConfiguration: $0)
+        }
+    }
+
+    /// The same on one entry of the history, whichever viewing it is (#456).
+    func reviewWatchEvent(eventId: Int64, _ review: ReviewWatch) async throws(APIFailure) -> WatchEventResponse {
+        try await run {
+            try await WatchHistoryControllerAPI.reviewWatchEvent(eventId: eventId, reviewWatch: review, apiConfiguration: $0)
         }
     }
 
@@ -470,7 +512,7 @@ actor WatchGuruClient {
 
     /// The start of the day this moment falls in, in UTC.
     ///
-    /// The calendar is the user's, because the day meant is the one they are
+    /// The time zone is the user's, because the day meant is the one they are
     /// reading off their own screen; the time of day is then discarded.
     /// Internal rather than private so the zone arithmetic can be tested
     /// directly: the case that matters is a user far enough east that their
@@ -478,10 +520,8 @@ actor WatchGuruClient {
     /// rather than relied upon -- it takes only values and touches nothing on
     /// the actor, and saying so keeps it callable from a test without an await.
     nonisolated static func asDayInUTC(_ date: Date, calendar: Calendar = .current) -> Date {
-        let day = calendar.dateComponents([.year, .month, .day], from: date)
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(secondsFromGMT: 0)!
-        return utc.date(from: day) ?? date
+        let day = calendar.gregorian.dateComponents([.year, .month, .day], from: date)
+        return Calendar.server.date(from: day) ?? date
     }
 
     /// Marks everything up to and including one episode.
@@ -513,9 +553,10 @@ actor WatchGuruClient {
     /// Removes an episode from the watched history entirely.
     ///
     /// Idempotent server-side, so a retry after a dropped response is safe.
-    func unmarkEpisode(episodeId: Int64) async throws(APIFailure) {
+    /// - Parameter undo: whether this takes back a mark made by mistake.
+    func unmarkEpisode(episodeId: Int64, undo: Bool = false) async throws(APIFailure) {
         try await runVoid {
-            try await WatchHistoryControllerAPI.unmarkEpisode(episodeId: episodeId, apiConfiguration: $0)
+            try await WatchHistoryControllerAPI.unmarkEpisode(episodeId: episodeId, undo: undo, apiConfiguration: $0)
         }
     }
 
@@ -531,8 +572,11 @@ actor WatchGuruClient {
         try await run { try await WatchHistoryControllerAPI.getMonthlyWrap(apiConfiguration: $0) }
     }
 
+    /// The most series the server puts on Up Next (#512).
+    static let upNextLimit = 50
+
     /// The next unwatched episode of every series in progress.
-    func upNext(limit: Int = 20) async throws(APIFailure) -> [UpNextResponse] {
+    func upNext(limit: Int = WatchGuruClient.upNextLimit) async throws(APIFailure) -> [UpNextResponse] {
         try await run { try await WatchHistoryControllerAPI.getUpNext(limit: limit, apiConfiguration: $0) }
     }
 
@@ -566,7 +610,7 @@ actor WatchGuruClient {
     ///   arrives is the day the user tapped rather than the one their local
     ///   midnight happens to fall on in UTC.
     func history(
-        page: Int = 0,
+        after: WatchEventResponse? = nil,
         size: Int = 50,
         from: Date? = nil,
         to: Date? = nil,
@@ -577,13 +621,14 @@ actor WatchGuruClient {
         let trimmed = query?.trimmingCharacters(in: .whitespacesAndNewlines)
         return try await run {
             try await WatchHistoryControllerAPI.getHistory(
-                page: page,
                 size: size,
                 from: from.map { Self.asDayInUTC($0) },
                 to: to.map { Self.asDayInUTC($0) },
                 type: type,
                 serviceId: serviceId,
                 query: (trimmed?.isEmpty ?? true) ? nil : trimmed,
+                beforeId: after?.id,
+                beforeAt: after?.watchedAt,
                 apiConfiguration: $0)
         }
     }
@@ -612,10 +657,13 @@ actor WatchGuruClient {
     /// found"; then every service it knows is the answer, as it was before,
     /// so a build from `dev` still works against the live server until the
     /// backend is deployed.
-    func streamingServices() async throws(APIFailure) -> [StreamingServiceResponse] {
+    ///
+    /// `withHistory` adds every service the user's own viewings have.
+    func streamingServices(withHistory: Bool = false) async throws(APIFailure) -> [StreamingServiceResponse] {
         do {
             return try await run {
-                try await StreamingControllerAPI.listMyStreamingServices(apiConfiguration: $0)
+                try await StreamingControllerAPI.listMyStreamingServices(
+                    withHistory: withHistory, apiConfiguration: $0)
             }
         } catch .notFound {
             return try await everyStreamingService()
@@ -840,9 +888,10 @@ actor WatchGuruClient {
         let request: PreviewImport
         switch file {
         case .text(let text):
-            request = PreviewImport(content: text, fileName: fileName, stepwise: stepwise)
+            request = PreviewImport(content: text, fileName: fileName, paged: stepwise, stepwise: stepwise)
         case .zip(let data):
-            request = PreviewImport(contentBase64: data.base64EncodedString(), fileName: fileName, stepwise: stepwise)
+            request = PreviewImport(
+                contentBase64: data.base64EncodedString(), fileName: fileName, paged: stepwise, stepwise: stepwise)
         }
         return try await run {
             try await ImportControllerAPI.previewImport(previewImport: request, apiConfiguration: $0)
@@ -850,9 +899,54 @@ actor WatchGuruClient {
     }
 
     /// Matches the next batch of a file the server is holding from a preview.
+    ///
+    /// Waits when the server is busy: giving up would cost the batches already
+    /// matched.
     func continueImportPreview(continuation: String) async throws(APIFailure) -> ImportPreviewResponse {
-        try await run {
-            try await ImportControllerAPI.continueImportPreview(continuation: continuation, apiConfiguration: $0)
+        try await run { configuration in
+            try await RetryAfter.whenNotBusy {
+                try await ImportControllerAPI.continueImportPreview(
+                    continuation: continuation, apiConfiguration: configuration)
+            }
+        }
+    }
+
+    /// A finished preview with every row of the file.
+    ///
+    /// A long one comes with its first rows only, and the server hands out the
+    /// rest a page at a time: in one answer they would be several megabytes
+    /// (#520).
+    func withAllRows(_ preview: ImportPreviewResponse) async throws(APIFailure) -> ImportPreviewResponse {
+        guard let continuation = preview.continuation, let total = preview.totalRows else { return preview }
+        var whole = preview
+        while whole.rows.count < total {
+            let page = try await self.page(of: continuation, from: whole.rows.count)
+            // Never the same question for ever.
+            guard !page.rows.isEmpty else { throw .unexpected(status: nil, message: "a page without rows") } // not copy
+            whole.rows += page.rows
+        }
+        whole.continuation = nil
+        return whole
+    }
+
+    /// One page, asked for up to three times: a lost answer must not cost the
+    /// whole file.
+    private func page(of continuation: String, from: Int) async throws(APIFailure) -> ImportRowsResponse {
+        var lost = 0
+        while true {
+            do {
+                return try await run { configuration in
+                    try await RetryAfter.whenNotBusy {
+                        try await ImportControllerAPI.getImportPreviewRows(
+                            continuation: continuation, from: from, apiConfiguration: configuration)
+                    }
+                }
+            } catch {
+                lost += 1
+                guard error.unanswered, lost < 3 else { throw error }
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { throw error }
+            }
         }
     }
 
@@ -1379,5 +1473,15 @@ actor WatchGuruClient {
               !code.isEmpty
         else { return nil }
         return code
+    }
+}
+
+private extension SearchResponse {
+    /// Without hits of a kind this build does not know (#438): it could
+    /// neither open nor add them.
+    var openable: SearchResponse {
+        var known = self
+        known.results.removeAll { $0.titleType == .unknownDefaultOpenApi }
+        return known
     }
 }

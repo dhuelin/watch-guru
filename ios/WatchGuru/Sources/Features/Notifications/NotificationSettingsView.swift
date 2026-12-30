@@ -13,6 +13,7 @@ struct NotificationSettingsView: View {
 
     @Environment(Session.self) private var session
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: NotificationSettingsModel?
 
     var body: some View {
@@ -20,7 +21,7 @@ struct NotificationSettingsView: View {
             if let model {
                 switch model.state {
                 case .loading:
-                    ProgressView()
+                    FormSkeleton()
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 case .content(let settings), .refreshing(let settings):
@@ -29,19 +30,31 @@ struct NotificationSettingsView: View {
                     EmptyView()
                 }
             } else {
-                ProgressView()
+                FormSkeleton()
             }
         }
         .navigationTitle("Notifications")
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if model == nil {
-                model = NotificationSettingsModel(client: session.client)
+                model = NotificationSettingsModel(client: session.client, notifications: session.notifications)
             }
             // On every appearance, not only the first: permission can be
             // revoked in the Settings app while this screen is in the
             // background.
             await model?.load()
+            // And another try, if registering came to nothing.
+            await session.notifications.cameBack()
+        }
+        // This phone has just been registered, or forgotten.
+        .onChange(of: session.notifications.registration) { _, registration in
+            guard registration != .underWay else { return }
+            Task { await model?.load() }
+        }
+        // Back from the Settings app, where the permission may have changed.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await model?.load() }
         }
         .alert("Couldn't save notification settings", isPresented: Binding(
             get: { model?.failureMessage != nil },
@@ -66,7 +79,7 @@ struct NotificationSettingsView: View {
                 ))
                 .disabled(model.isBusy)
             } footer: {
-                Text("Told when a new episode of something you are watching airs.")
+                Text("Get notified when a new episode of a series you're watching airs.")
             }
 
             if let obstacle = model.obstacle {
@@ -83,7 +96,7 @@ struct NotificationSettingsView: View {
             Section {
                 if settings.series.isEmpty {
                     Text("You have not muted anything. Every series in your library can notify you.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 } else {
                     ForEach(settings.series, id: \.titleId) { series in
                         Toggle(series.titleName, isOn: Binding(
@@ -100,7 +113,7 @@ struct NotificationSettingsView: View {
             } header: {
                 Text("Muted series")
             } footer: {
-                Text("Turn a series off on its own screen. Switching one back on here removes it from this list.")
+                Text("These series will not notify you. Mute a series on its own page; switch it back on here to unmute it.")
             }
         }
     }
@@ -139,7 +152,7 @@ private struct ObstacleNote: View {
                 if let reason {
                     Text(reason)
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             }
 

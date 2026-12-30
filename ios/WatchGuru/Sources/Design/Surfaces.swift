@@ -25,6 +25,14 @@ extension Color {
     static let caution = Color("Caution")
     static let negative = Color("Negative")
 
+    /// Words that matter less than the title above them: a date, a place, a
+    /// count. The system's `.secondary` measures 3.3:1 on the light screen;
+    /// this is 6:1, and stronger with Increase Contrast.
+    static let textSecondary = Color("TextSecondary")
+    /// The outline of a control that is not on: the ring to tick, a chip, an
+    /// empty star. 3:1 or more, which is what a shape needs to be seen.
+    static let controlOutline = Color("ControlOutline")
+
     /// Fills under white text, such as swipe actions: the light-mode status
     /// values in both themes, 6.5:1 with white. System orange and red give
     /// white text 2.2 and 3.6:1.
@@ -57,6 +65,22 @@ extension View {
         self
             .scrollContentBackground(.hidden)
             .background(Color.screenBackground)
+    }
+}
+
+private struct RoomyLineLimit: ViewModifier {
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    func body(content: Content) -> some View {
+        content.lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+    }
+}
+
+extension View {
+    /// One line, so rows stay one height; three at the accessibility sizes,
+    /// where one line holds a word or two and reading it matters more.
+    func roomyLineLimit() -> some View {
+        modifier(RoomyLineLimit())
     }
 }
 

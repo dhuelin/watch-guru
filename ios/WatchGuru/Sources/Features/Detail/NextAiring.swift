@@ -17,13 +17,14 @@ struct NextAiring: Equatable {
     /// Not the server's `aired`, which turns at the server's midnight (UTC):
     /// west of it, tomorrow's episode would already count as aired tonight.
     /// Specials are left out: they are not part of the run anyone waits for.
+    /// So is an episode already watched.
     static func find(in seasons: [SeasonResponse], today: Date = .now, calendar: Calendar = .current) -> NextAiring? {
         let start = calendar.startOfDay(for: today)
         let upcoming = seasons
             .filter { $0.seasonNumber > 0 }
             .flatMap(\.episodes)
             .compactMap { episode -> (episode: EpisodeResponse, day: Date)? in
-                guard let airDate = episode.airDate else { return nil }
+                guard !episode.watched, let airDate = episode.airDate else { return nil }
                 // Air dates are calendar days, sent as UTC midnight.
                 let day = ComingUpEntry.localDay(fromUTCMidnight: airDate, calendar: calendar)
                 return day >= start ? (episode, day) : nil
@@ -68,7 +69,7 @@ struct NextAiring: Equatable {
     }
 }
 
-/// The countdown line on a series' title screen: what is coming, and on which day.
+/// The countdown line on a series' title screen and under a milestone: what is coming, and on which day.
 struct NextAiringLine: View {
     let next: NextAiring
 
@@ -81,7 +82,7 @@ struct NextAiringLine: View {
             Image(systemName: "calendar.badge.clock")
         }
         .font(.subheadline)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.textSecondary)
         // Heard in full, without the dot.
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(Text(verbatim: "\(next.sentence), \(next.dayText(wide: true))"))

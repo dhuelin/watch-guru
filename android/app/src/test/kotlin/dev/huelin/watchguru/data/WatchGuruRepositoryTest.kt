@@ -4,6 +4,10 @@ import dev.huelin.watchguru.api.apis.MeControllerApi
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.ImportPreviewResponse
+import dev.huelin.watchguru.api.models.ImportRowResponse
+import dev.huelin.watchguru.api.models.ImportRowsResponse
+import dev.huelin.watchguru.api.models.SearchHit
 import dev.huelin.watchguru.api.models.SearchResponse
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.UserResponse
@@ -83,10 +87,12 @@ class WatchGuruRepositoryTest {
         streaming: dev.huelin.watchguru.api.apis.StreamingControllerApi = object : dev.huelin.watchguru.api.apis.StreamingControllerApi {
             override suspend fun listLinkedAccounts() = fail()
             override suspend fun listStreamingServices() = fail()
-            override suspend fun listMyStreamingServices() = fail()
+            override suspend fun listMyStreamingServices(withHistory: Boolean?) = fail()
             override suspend fun reconcileStreamingServices(region: String?) = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
+        nextBatch: suspend () -> Response<ImportPreviewResponse> = { throw UnsupportedOperationException() },
+        rowsFrom: suspend (Int) -> Response<ImportRowsResponse> = { throw UnsupportedOperationException() },
     ) = WatchGuruRepository(
         titles = titles,
         watchlist = watchlist,
@@ -100,6 +106,12 @@ class WatchGuruRepositoryTest {
                 type: WatchHistoryControllerApi.TypeGetHistory?,
                 serviceId: Long?,
                 query: String?,
+                beforeId: Long?,
+                beforeAt: java.time.OffsetDateTime?,
+            ) = fail()
+            override suspend fun reviewWatchEvent(
+                eventId: Long,
+                reviewWatch: dev.huelin.watchguru.api.models.ReviewWatch,
             ) = fail()
             override suspend fun reviewEpisodeWatch(
                 episodeId: Long,
@@ -121,8 +133,8 @@ class WatchGuruRepositoryTest {
             ) = fail()
             override suspend fun getUpNext(limit: Int?) = fail()
             override suspend fun getComingUp(from: java.time.LocalDate?, to: java.time.LocalDate?) = fail()
-            override suspend fun unmarkEpisode(episodeId: Long) = fail()
-            override suspend fun deleteWatchEvent(eventId: Long) = fail()
+            override suspend fun unmarkEpisode(episodeId: Long, undo: Boolean?) = fail()
+            override suspend fun deleteWatchEvent(eventId: Long, undo: Boolean?) = fail()
             override suspend fun markWatchedUpTo(
                 markWatchedUpTo: dev.huelin.watchguru.api.models.MarkWatchedUpTo,
             ) = fail()
@@ -176,7 +188,8 @@ class WatchGuruRepositoryTest {
             override suspend fun commitImport(
                 commitImport: dev.huelin.watchguru.api.models.CommitImport,
             ) = fail()
-            override suspend fun continueImportPreview(continuation: String) = fail()
+            override suspend fun continueImportPreview(continuation: String) = nextBatch()
+            override suspend fun getImportPreviewRows(continuation: String, from: Int) = rowsFrom(from)
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
         notifications = object : dev.huelin.watchguru.api.apis.NotificationControllerApi {
@@ -208,6 +221,119 @@ class WatchGuruRepositoryTest {
 
     private fun <T> errorResponse(code: Int): Response<T> =
         Response.error(code, "".toResponseBody("application/problem+json".toMediaType()))
+
+    @Test
+    fun `a search hit of a kind this build does not know is left out`() = runTest {
+        // #438: it could neither be opened nor added.
+        fun hit(id: Long, type: SearchHit.TitleType) = SearchHit(providerId = id, title = "Title $id", titleType = type)
+        val page = emptyPage().copy(
+            results = listOf(hit(1, SearchHit.TitleType.unknown_default_open_api), hit(2, SearchHit.TitleType.MOVIE)),
+        )
+        val repository = repositoryWith(titles = StubTitles { Response.success(page) })
+
+        listOf(repository.search("title"), repository.trending(), repository.popularAnime()).forEach { result ->
+            assertEquals(listOf(2L), result.valueOrNull()?.results?.map { it.providerId })
+        }
+    }
+
+    /** A long import must not start over because others run at the same time (#520). */
+    @Test
+    fun `the next batch of an import is asked for again when the server is busy`() = runTest {
+        var asked = 0
+        val preview = ImportPreviewResponse(
+            alreadyImported = 0, problems = emptyList(), rows = emptyList(),
+            source = ImportPreviewResponse.Source.IMDB, warnings = emptyList(),
+        )
+        val result = repositoryWith(nextBatch = {
+            if (++asked == 1) {
+                Response.error(
+                    "".toResponseBody(),
+                    okhttp3.Response.Builder()
+                        .request(okhttp3.Request.Builder().url("https://example.invalid/").build())
+                        .protocol(okhttp3.Protocol.HTTP_1_1)
+                        .code(429)
+                        .message("busy")
+                        .header("Retry-After", "1")
+                        .build(),
+                )
+            } else {
+                Response.success(preview)
+            }
+        }).continueImportPreview("the-file")
+
+        assertEquals(ApiResult.Success(preview), result)
+        assertEquals(2, asked)
+    }
+
+    private fun rows(numbers: IntRange) = numbers.map {
+        ImportRowResponse(
+            candidates = emptyList(), sourceRef = "row:$it",
+            status = ImportRowResponse.Status.UNMATCHED, titleText = "Film $it",
+        )
+    }
+
+    private fun firstOfFive() = ImportPreviewResponse(
+        alreadyImported = 0, problems = emptyList(), rows = rows(0..1), warnings = listOf("a note"),
+        source = ImportPreviewResponse.Source.NETFLIX, continuation = "the-file", pendingRows = 0, totalRows = 5,
+    )
+
+    @Test
+    fun `the rows of a long preview are fetched page by page, in order`() = runTest {
+        val asked = mutableListOf<Int>()
+        val result = repositoryWith(rowsFrom = { from ->
+            asked += from
+            Response.success(ImportRowsResponse(rows(from..minOf(from + 1, 4))))
+        }).withAllRows(firstOfFive())
+
+        val whole = (result as ApiResult.Success).value
+        assertEquals(rows(0..4), whole.rows)
+        assertEquals(listOf("a note"), whole.warnings)
+        assertEquals(listOf(2, 4), asked)
+    }
+
+    @Test
+    fun `a page whose answer got lost is asked for again, twice at most`() = runTest {
+        val asked = mutableListOf<Int>()
+        val result = repositoryWith(rowsFrom = { from ->
+            asked += from
+            if (asked.size < 3) throw IOException("lost")
+            Response.success(ImportRowsResponse(rows(from..4)))
+        }).withAllRows(firstOfFive())
+        assertEquals(rows(0..4), (result as ApiResult.Success).value.rows)
+        assertEquals(listOf(2, 2, 2), asked)
+
+        asked.clear()
+        val offline = repositoryWith(rowsFrom = { asked += it; throw IOException("lost") }).withAllRows(firstOfFive())
+        assertEquals(ApiResult.Failure.Offline, offline)
+        assertEquals(3, asked.size)
+    }
+
+    @Test
+    fun `a preview that is whole asks for nothing more`() = runTest {
+        val whole = firstOfFive().copy(rows = rows(0..4), continuation = null)
+        assertEquals(ApiResult.Success(whole), repositoryWith().withAllRows(whole))
+    }
+
+    @Test
+    fun `a page that fails or is empty fails the preview`() = runTest {
+        val gone = repositoryWith(rowsFrom = { errorResponse(404) }).withAllRows(firstOfFive())
+        assertEquals(ApiResult.Failure.NotFound, gone)
+        val empty = repositoryWith(rowsFrom = { Response.success(ImportRowsResponse(emptyList())) })
+            .withAllRows(firstOfFive())
+        assertTrue(empty is ApiResult.Failure)
+    }
+
+    @Test
+    fun `a call whose caller has gone is no failure`() = runTest {
+        var thrown: Throwable? = null
+        try {
+            repositoryWith(nextBatch = { throw kotlinx.coroutines.CancellationException("gone") })
+                .continueImportPreview("the-file")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            thrown = e
+        }
+        assertEquals("gone", thrown?.message)
+    }
 
     @Test
     fun `a successful call returns its body`() = runTest {
@@ -251,6 +377,24 @@ class WatchGuruRepositoryTest {
         // Offline would tell people their data is gone when it is not.
         assertEquals(ApiResult.Failure.Upstream, repositoryWith(titles = StubTitles { errorResponse(502) }).search("x"))
         assertEquals(ApiResult.Failure.Upstream, repositoryWith(titles = StubTitles { errorResponse(503) }).search("x"))
+    }
+
+    @Test
+    fun `a server that says when to ask again is busy, not a catalogue that is down`() = runTest {
+        val busy = Response.error<SearchResponse>(
+            "{}".toResponseBody("application/problem+json".toMediaType()),
+            okhttp3.Response.Builder()
+                .request(okhttp3.Request.Builder().url("https://example.org/").build())
+                .protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(503)
+                .message("Service Unavailable")
+                .header("Retry-After", "5")
+                .build(),
+        )
+        assertEquals(
+            ApiResult.Failure.Unexpected(503, "Service Unavailable", retryAfter = 5),
+            repositoryWith(titles = StubTitles { busy }).search("x"),
+        )
     }
 
     @Test
@@ -405,7 +549,7 @@ class WatchGuruRepositoryTest {
         private val mine: () -> Response<List<dev.huelin.watchguru.api.models.StreamingServiceResponse>>,
     ) : dev.huelin.watchguru.api.apis.StreamingControllerApi {
         val everyServiceAsked = mutableListOf<Unit>()
-        override suspend fun listMyStreamingServices() = mine()
+        override suspend fun listMyStreamingServices(withHistory: Boolean?) = mine()
         override suspend fun listStreamingServices(): Response<List<dev.huelin.watchguru.api.models.StreamingServiceResponse>> {
             everyServiceAsked += Unit
             return Response.success(listOf(

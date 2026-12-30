@@ -15,9 +15,9 @@ import com.google.android.libraries.identity.googleid.GoogleIdTokenParsingExcept
 /**
  * Obtains a Google ID token via Credential Manager.
  *
- * The backend accepts the provider's ID token directly as a bearer token, so
- * there is no exchange step and no registration call: the first valid token
- * provisions an account.
+ * The token is sent to the backend once, which answers with a session of our
+ * own ([SessionRepository]). There is no registration call: the first valid
+ * token provisions an account.
  *
  * Credential Manager rather than the deprecated `GoogleSignInClient`. The
  * token's audience is the **web** client id, not the Android one -- that is

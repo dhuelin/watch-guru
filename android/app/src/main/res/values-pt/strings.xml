@@ -21,6 +21,7 @@
     <string name="status_completed">Assistido</string>
     <string name="status_on_hold">Pausado</string>
     <string name="status_dropped">Abandonado</string>
+    <string name="status_other">Na sua biblioteca</string>
 
     <string name="action_mark_watched">Marcar como assistido</string>
     <!-- Short, beside a question that already says what is marked. -->
@@ -36,16 +37,23 @@
         <item quantity="many">Marcar também os %1$d de episódios antes de %2$s?</item>
         <item quantity="other">Marcar também os %1$d episódios antes de %2$s?</item>
     </plurals>
-    <string name="action_add_to_library">Adicionar à biblioteca</string>
+    <string name="action_add_to_watchlist">Adicionar a Quero ver</string>
     <string name="action_retry">Tentar de novo</string>
     <string name="action_ok">OK</string>
 
     <string name="empty_up_next">Nada em andamento. Comece uma série e ela aparecerá aqui.</string>
+    <string name="action_find_something">Encontrar algo para assistir</string>
+    <string name="start_from_watchlist">Comece algo de Quero ver</string>
     <string name="title_history">Histórico</string>
     <string name="empty_history">Nada assistido ainda. Marcar um episódio o mostrará aqui.</string>
-    <string name="action_view_history">Histórico de exibição</string>
+    <string name="empty_history_filtered">Nenhuma exibição corresponde a essa busca.</string>
     <string name="empty_library">Nada acompanhado ainda. Busque um filme ou série para começar.</string>
-    <string name="empty_search">Nenhum resultado para \"%1$s\".</string>
+    <string name="empty_library_watchlist">Nada em Quero ver</string>
+    <string name="empty_library_watching">Nada que você esteja assistindo</string>
+    <string name="empty_library_watched">Nada assistido</string>
+    <string name="empty_library_on_hold">Nada pausado</string>
+    <string name="empty_library_dropped">Nada abandonado</string>
+    <string name="empty_search">Nenhum resultado para “%1$s”.</string>
     <string name="search_hint">Buscar filmes e séries</string>
     <string name="search_prompt">Busque algo para assistir.</string>
     <!-- Heading over the shelf shown before anything is typed. Named, because
@@ -60,8 +68,15 @@
     <string name="library_not_tracked">Você ainda não acompanha isto.</string>
     <string name="action_remove_from_library">Remover da biblioteca</string>
     <string name="library_your_rating">Sua nota</string>
+    <string name="library_view_options">Opções de visualização</string>
+    <string name="library_show_as">Mostrar como</string>
+    <string name="library_layout_grid">Grade</string>
+    <string name="library_layout_list">Lista</string>
+    <string name="library_sort_by">Ordenar por</string>
+    <string name="library_sort_added">Adicionados recentemente</string>
+    <string name="library_sort_title">Título</string>
+    <string name="library_sort_released">Data de lançamento</string>
     <string name="library_not_rated">Sem nota</string>
-    <string name="action_clear_rating">Limpar</string>
     <string name="library_rating_value">%1$d / 10</string>
 
     <string name="error_offline">Offline: as alterações serão sincronizadas quando você se reconectar.</string>
@@ -80,7 +95,16 @@
     <string name="action_sign_in_apple">Entrar com a Apple</string>
     <string name="action_sign_in_google">Entrar com o Google</string>
     <string name="action_sign_out">Sair</string>
+    <string name="sign_out_title">Sair da conta?</string>
+    <string name="sign_out_message">Sua biblioteca continua na sua conta.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%1$d alteração ainda não foi sincronizada e será perdida.</item>
+        <item quantity="many">%1$d de alterações ainda não foram sincronizadas e serão perdidas.</item>
+        <item quantity="other">%1$d alterações ainda não foram sincronizadas e serão perdidas.</item>
+    </plurals>
     <string name="action_delete_account">Apagar conta</string>
+    <!-- Takes the place of "Delete account" while the server deletes it. -->
+    <string name="delete_account_running">Apagando sua conta…</string>
     <string name="action_cancel">Cancelar</string>
     <string name="delete_account_title">Apagar sua conta?</string>
     <string name="delete_account_message">Isto remove sua biblioteca, progresso e histórico para sempre. Não pode ser desfeito.</string>
@@ -92,6 +116,7 @@
     <string name="region_picker_title">Escolha sua região</string>
     <string name="region_search_hint">Buscar países</string>
     <string name="region_explainer">As ofertas de streaming são mostradas para este país.</string>
+    <string name="error_account_delete">Não foi possível apagar sua conta. Tente novamente.</string>
     <string name="error_region_update">Não foi possível mudar sua região. Tente novamente.</string>
 
     <!-- Where to watch. The provider gives one link per region listing every
@@ -103,6 +128,7 @@
     <string name="offer_ads">Grátis com anúncios</string>
     <string name="offer_rent">Alugar</string>
     <string name="offer_buy">Comprar</string>
+    <string name="offer_other">Outras opções</string>
     <string name="action_watch_options">Ver todas as opções</string>
     <string name="where_to_watch_region">Ofertas para o país definido no seu perfil.</string>
     <string name="where_to_watch_none">Não está em nenhum serviço de streaming na sua região.</string>
@@ -224,7 +250,7 @@
     <string name="history_until">Até %1$s</string>
     <string name="history_clear_dates">Limpar datas</string>
     <string name="history_watched_on">Assistido em</string>
-    <string name="history_watched_where">Assistido onde</string>
+    <string name="history_watched_where">Onde assistiu</string>
     <string name="services_popular">Populares</string>
     <string name="services_all">Todos os serviços</string>
     <string name="services_search">Buscar serviços</string>
@@ -241,7 +267,7 @@
     <string name="film_logged_on">Adicionado ao seu histórico em %1$s.</string>
     <!-- Deliberately different from the sent case: on a train the honest
          answer is that the record is still on the phone. -->
-    <string name="film_log_queued">Salvo para %1$s. Será enviado quando você voltar a ficar online.</string>
+    <string name="film_log_queued">Salvo para %1$s. Será enviado assim que possível.</string>
 
     <string name="tmdb_attribution">Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</string>
 
@@ -266,7 +292,7 @@
     <string name="cd_poster">Pôster de %1$s</string>
     <plurals name="cd_progress">
         <item quantity="one">%1$d de %2$d episódio assistido</item>
-        <item quantity="many">%1$d de %2$d episódios assistidos</item>
+        <item quantity="many">%1$d de %2$d de episódios assistidos</item>
         <item quantity="other">%1$d de %2$d episódios assistidos</item>
     </plurals>
     <!-- Names the episode and the series, because Up Next shows several of
@@ -274,7 +300,10 @@
     <string name="cd_mark_next_episode">Marcar %1$s de %2$s como assistido</string>
     <string name="cd_more_actions">Mais ações para %1$s</string>
     <string name="cd_your_rating">Sua nota de zero a dez</string>
+    <string name="cd_remove_rating">Remover nota</string>
     <string name="cd_loading">Carregando</string>
+    <string name="cd_show_password">Mostrar a senha</string>
+    <string name="cd_hide_password">Ocultar a senha</string>
     <string name="cd_delete_entry">Apagar este registro de %1$s</string>
 
     <!-- Title detail figures. Format strings rather than concatenation, so a
@@ -300,7 +329,21 @@
     <string name="import_title">Importar</string>
     <string name="import_intro">Traga o que você já assistiu. Nada é adicionado à sua biblioteca até você ver o conteúdo do arquivo e dizer sim.</string>
     <string name="import_sources_title">Arquivos aceitos</string>
-    <string name="import_sources_body">IMDb (Ratings, Watchlist ou uma lista → Export), Letterboxd (Settings → Import &amp; Export, o ZIP como está), Netflix (Atividade de exibição → Baixar tudo), TV Time (os arquivos tvtime-movies e tvtime-series do TV Time Out), TodoMovies (o arquivo de backup .todomovieslist) e o CSV do próprio Watch Guru. O formato é identificado pelo arquivo, então não há nada para escolher.</string>
+    <string name="import_steps_title">Como obter o arquivo</string>
+    <string name="import_step_letterboxd_1">Entre em letterboxd.com por um navegador e abra Settings.</string>
+    <string name="import_step_letterboxd_2">Escolha “Export your data” e salve o ZIP.</string>
+    <string name="import_step_letterboxd_3">Volte aqui e escolha o ZIP como está.</string>
+    <string name="import_step_tvtime_1">O TV Time encerrou. Procure o arquivo que você salvou antes: o ZIP do TV Time ou os dois arquivos do TV Time Out.</string>
+    <string name="import_step_tvtime_2">Escolha o ZIP como está; ele tem os filmes e as séries. Se ele pedir uma senha, descompacte antes e escolha um arquivo de dentro.</string>
+    <string name="import_step_tvtime_3">Com o TV Time Out, importe primeiro tvtime-movies e depois tvtime-series.</string>
+    <string name="import_from_letterboxd">Em letterboxd.com, Settings, “Export your data”. O ZIP como está.</string>
+    <string name="import_from_tvtime">O ZIP que o TV Time fornecia, ou tvtime-movies e tvtime-series do TV Time Out.</string>
+    <string name="import_from_imdb">Abra em imdb.com suas avaliações, a Watchlist ou uma lista e escolha “Export”.</string>
+    <string name="import_from_netflix">Em netflix.com, Conta › Perfis, seu perfil, “O que foi assistido” e, no fim, “Baixar todos”.</string>
+    <string name="import_from_todomovies">O arquivo de backup, que termina em .todomovieslist.</string>
+    <string name="import_from_watch_guru">Um arquivo CSV no formato do próprio Watch Guru.</string>
+    <string name="import_format_note">O formato é identificado pelo arquivo, então não há nada para escolher.</string>
+    <string name="import_open_site">Abrir %1$s</string>
     <string name="action_choose_file">Escolher um arquivo</string>
     <string name="import_reading">Lendo o arquivo…</string>
     <string name="import_source_label">Lido como %1$s</string>
@@ -340,7 +383,7 @@
     <string name="state_expanded">Expandido</string>
     <string name="state_collapsed">Recolhido</string>
     <string name="import_summary_episodes">Episódios</string>
-    <string name="import_summary_shows">Em todas as séries</string>
+    <string name="import_summary_shows">Séries</string>
     <string name="import_summary_titles">Títulos</string>
     <string name="import_summary_watchlist">Para Quero ver</string>
     <string name="import_summary_lists">Para suas listas</string>
@@ -352,6 +395,7 @@
     <string name="import_done_title">Importado</string>
     <string name="import_done_body">%1$d adicionados, %2$d já estavam lá.</string>
     <string name="import_done_failed">%1$d não puderam ser salvos.</string>
+    <string name="action_see_library">Ver sua biblioteca</string>
     <string name="action_import_another">Importar outro arquivo</string>
     <string name="error_import_unreadable">Não foi possível ler esse arquivo.</string>
     <string name="error_import_too_large">Esse arquivo é grande demais para importar.</string>
@@ -365,8 +409,10 @@
     <string name="notifications_new_episodes">Novos episódios</string>
     <string name="notifications_new_episodes_detail">Receba um aviso quando for ao ar um novo episódio de uma série que você está assistindo.</string>
     <string name="notifications_permission_needed">O Android ainda não permite que o Watch Guru envie notificações, então isto fica desativado até você permitir.</string>
+    <string name="notifications_card_title">Saiba quando saem novos episódios</string>
+    <string name="notifications_card_message">O Watch Guru pode avisar quando for ao ar um novo episódio de uma série que você está assistindo.</string>
     <string name="action_allow_notifications">Permitir notificações</string>
-    <string name="notifications_no_devices">Este dispositivo ainda não está registrado para notificações, então nada pode chegar nele.</string>
+    <string name="notifications_no_devices">Este dispositivo ainda não está registrado para notificações.</string>
     <string name="notifications_series_detail">Estas séries não vão avisar você. Silencie uma série na própria página dela; reative aqui para tirar o silêncio.</string>
     <string name="notifications_series_heading">Séries silenciadas</string>
     <string name="notifications_no_series">Você não silenciou nada. Todas as séries da sua biblioteca podem avisar você.</string>
@@ -374,10 +420,9 @@
     <string name="notifications_unavailable">Não foi possível carregar os ajustes de notificação.</string>
     <string name="widget_description">O que assistir a seguir, para marcar sem abrir o app.</string>
     <string name="widget_up_next">A seguir</string>
-    <string name="widget_mark_watched">Assistido</string>
     <string name="widget_signed_out">Entre para ver o que vem a seguir.</string>
     <string name="widget_nothing_next">Nada esperando. Toque para encontrar algo.</string>
-    <string name="widget_offline">Sem conexão. Melhor não mostrar nada do que mostrar algo errado.</string>
+    <string name="widget_offline">Sem conexão. Toque para abrir o Watch Guru.</string>
     <string name="widget_unavailable">Não foi possível carregar agora.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
     <!-- Coming up widget and the round Watched button (#281). -->
@@ -385,6 +430,13 @@
     <string name="widget_coming_up_description">Novos episódios das séries que você acompanha, por dia.</string>
     <string name="widget_nothing_coming_up">Nada em breve.</string>
     <string name="widget_cd_mark_watched">Marcar %1$s de %2$s como assistido</string>
+    <string name="widget_marked">Assistido</string>
+    <string name="widget_refused">Não aplicado</string>
+    <string name="widget_still_watched">Continua assistido</string>
+    <string name="widget_cd_undo">Desfazer: %1$s de %2$s assistido</string>
+    <string name="widget_preview_series">Sua série</string>
+    <string name="widget_preview_episode">T2 E5</string>
+    <string name="widget_preview_episode_later">T1 E3</string>
 
     <!-- Season and episode listing. The progress line exists twice rather
          than once with a clause appended: a language that orders the clause
@@ -400,7 +452,7 @@
     <string name="title_episodes">Episódios</string>
     <plurals name="episode_progress">
         <item quantity="one">%1$d de %2$d episódio</item>
-        <item quantity="many">%1$d de %2$d episódios</item>
+        <item quantity="many">%1$d de %2$d de episódios</item>
         <item quantity="other">%1$d de %2$d episódios</item>
     </plurals>
     <string name="episode_next">Próximo: %1$s</string>
@@ -423,11 +475,20 @@
     <string name="action_show_as_list">Mostrar como lista</string>
     <string name="action_show_as_grid">Mostrar como grade</string>
     <string name="cd_in_library">%1$s está na sua biblioteca</string>
-    <string name="cd_add_title_to_library">Adicionar %1$s à sua biblioteca</string>
+    <string name="cd_add_title_to_watchlist">Adicionar %1$s a Quero ver</string>
     <string name="title_up_next">A seguir</string>
     <string name="change_refused">Sua alteração não pôde ser aplicada.</string>
     <string name="change_refused_episode">Sua alteração em %1$s não pôde ser aplicada.</string>
     <string name="snackbar_marked_watched">%1$s de %2$s marcado como assistido</string>
+    <string name="snackbar_added_to_library">%1$s adicionado à sua biblioteca</string>
+    <string name="snackbar_marked_and_added">%1$s. Série adicionada à sua biblioteca.</string>
+    <string name="snackbar_marked_caught_up">%1$s marcado como assistido. Você está em dia com %2$s.</string>
+    <string name="up_next_menu">Mais ações</string>
+    <string name="action_mark_episode_watched">Marcar %1$s como assistido</string>
+    <string name="action_put_on_hold">Pausar</string>
+    <string name="action_drop">Abandonar</string>
+    <string name="snackbar_put_on_hold">%1$s em pausa</string>
+    <string name="snackbar_dropped">%1$s marcada como abandonada</string>
     <string name="action_undo">Desfazer</string>
     <string name="snackbar_entry_deleted">%1$s apagado do seu histórico</string>
     <string name="action_edit_entry">Editar</string>
@@ -450,7 +511,7 @@
     <string name="profile_ad_privacy_detail">Mude o que você aceitou para anúncios</string>
     <string name="profile_connected">Conectado</string>
     <string name="profile_not_connected">Não conectado</string>
-    <string name="profile_signed_in_with_google">Conectado com o Google</string>
+    <string name="profile_signed_in_with_apple">Conectado com a Apple</string>
     <string name="server_name_plex">Plex</string>
     <string name="server_name_jellyfin">Jellyfin</string>
     <string name="server_name_emby">Emby</string>
@@ -510,6 +571,8 @@
     <string name="social_visibility_approved_detail">Qualquer pessoa pode encontrar você, e você decide quem segue você.</string>
     <string name="social_visibility_everyone">Todos</string>
     <string name="social_visibility_everyone_detail">Qualquer pessoa pode encontrar e seguir você.</string>
+    <string name="needs_update">Atualize o Watch Guru para ver isto</string>
+    <string name="social_visibility_choose">Esta versão do Watch Guru não conhece sua opção atual. Escolha uma aqui ou atualize o app.</string>
     <string name="social_accept_guidelines">Concordo com as diretrizes da comunidade</string>
     <string name="social_read_guidelines">Ler as diretrizes</string>
     <string name="social_error_handle_taken">Esse usuário já existe. Tente outro.</string>
@@ -530,6 +593,12 @@
     <string name="social_web_profile_detail">Qualquer pessoa com o link pode ver uma página com seu nome, usuário, seus quatro favoritos e seus números em watchguru.moonwiselabs.com. Se qualquer pessoa pode seguir você e você compartilha o que assiste, a página mostra isso também. Buscadores podem listar a página.</string>
     <string name="social_web_profile_unavailable">Indisponível com “Só eu”. Escolha acima quem pode seguir você.</string>
     <string name="social_share_profile">Compartilhar perfil</string>
+    <!-- Button in Friends: opens the share sheet with a text and a link. -->
+    <string name="social_invite">Convidar amigos</string>
+    <!-- What an invited friend reads, from somebody without a Friends profile. The value is a link. -->
+    <string name="social_invite_text">Eu acompanho o que assisto com o Watch Guru: %1$s</string>
+    <!-- What an invited friend reads. The first value is the handle, the second a link. -->
+    <string name="social_invite_text_profile">Eu acompanho o que assisto com o Watch Guru. Me siga por lá, sou @%1$s: %2$s</string>
     <string name="social_feed_title">De pessoas que você segue</string>
     <string name="social_feed_empty">Nada ainda. Quando as pessoas que você segue compartilharem o que assistem, aparece aqui.</string>
     <string name="social_feed_open_title">Abrir título</string>
@@ -803,8 +872,14 @@
     <!-- Poster-first redesign (Dec 2026): Up Next's shelves and the line under a library poster. -->
     <string name="shelf_continue_watching">Continuar assistindo</string>
     <string name="shelf_your_queue">Sua fila</string>
+    <string name="up_next_more">“A seguir” mostra até %1$d séries. Se houver mais, elas estão na Biblioteca.</string>
+    <string name="up_next_open_library">Abrir Biblioteca</string>
     <!-- Library row: episodes still to watch. -->
-    <string name="library_episodes_left">Faltam %1$d</string>
+    <plurals name="episodes_left">
+        <item quantity="one">Falta %1$d</item>
+        <item quantity="many">Faltam %1$d</item>
+        <item quantity="other">Faltam %1$d</item>
+    </plurals>
     <string name="library_progress_short">%1$d de %2$d assistidos</string>
     <string name="episode_place">T%1$d E%2$d</string>
     <string name="episode_place_episode">E%1$d</string>
@@ -829,16 +904,15 @@
     <string name="taste_welcome_footer">Leva uns dois minutos. Você pode refazer em Perfil.</string>
     <string name="taste_seen_it">Assistido</string>
     <string name="taste_want_it">Quero ver</string>
-    <string name="taste_not_for_me">Não é pra mim</string>
     <string name="taste_get_started">Começar</string>
     <string name="taste_close">Fechar</string>
     <string name="taste_no_preference">Sem preferência</string>
-    <string name="taste_still_watching">Ainda assistindo? Mantenha em A seguir</string>
+    <string name="taste_still_watching">Ainda assistindo? Mantenha em “A seguir”</string>
     <string name="taste_unsaved">Algumas respostas não puderam ser salvas. Verifique sua conexão.</string>
     <string name="taste_summary_title_updated">Seu gosto foi atualizado</string>
     <string name="taste_so_far">Até agora</string>
     <string name="taste_picks_title">O que você assiste?</string>
-    <string name="taste_picks_body">Uma vantagem para seus primeiros cards. Opcional.</string>
+    <string name="taste_picks_body">Uma vantagem para seus primeiros cartões. Opcional.</string>
     <string name="taste_kind_series">Séries</string>
     <string name="taste_kind_movies">Filmes</string>
     <string name="taste_kind_both">Os dois</string>
@@ -869,16 +943,16 @@
     <string name="taste_want_to_watch">Quero ver</string>
     <string name="taste_not_interested">Não tenho interesse</string>
     <string name="taste_dont_know_it">Não conheço</string>
-    <string name="taste_dont_know">Não sei</string>
+    <string name="taste_dont_know">Não conheço</string>
     <string name="taste_show_details">Mostrar detalhes</string>
     <string name="taste_all_done_title">Por enquanto é isso</string>
-    <string name="taste_all_done_body">Você classificou todos os cards que tínhamos. Mais chegam conforme novos títulos são lançados.</string>
+    <string name="taste_all_done_body">Você classificou todos os cartões que tínhamos. Mais chegam conforme novos títulos são lançados.</string>
     <string name="taste_see_your_taste">Ver seu gosto</string>
     <string name="taste_feedback_seen">Marcado como assistido</string>
     <string name="taste_feedback_want">Adicionado a Quero ver</string>
     <string name="taste_feedback_not_interested">Não é pra você. Pode voltar em alguns meses.</string>
     <string name="taste_feedback_skipped">Pulado</string>
-    <string name="taste_feedback_hint">Arraste o card ou use os botões</string>
+    <string name="taste_feedback_hint">Arraste o cartão ou use os botões</string>
     <string name="taste_tap_for_details">Toque para ver detalhes</string>
     <string name="taste_reason_because">Porque você gostou de %1$s</string>
     <string name="taste_reason_picked">Escolhido para você</string>
@@ -889,17 +963,21 @@
     <string name="taste_stamp_want">QUERO VER</string>
     <string name="taste_summary_title">Sua biblioteca está pronta</string>
     <string name="taste_summary_line">Você gosta de %1$s.</string>
+    <string name="taste_still_title">Ainda está assistindo a alguma destas?</string>
+    <string name="taste_still_body">Toque nas que você ainda está assistindo e elas vão para “A seguir”. Abra uma lá para marcar até onde você viu.</string>
     <string name="taste_count_seen">Assistido</string>
     <string name="taste_count_want">Quero ver</string>
     <string name="taste_top_genres">Seus gêneros favoritos</string>
     <string name="taste_summary_hint">Ajuste quando quiser em Perfil, em Ajustar seu gosto. Títulos que você dispensou podem voltar depois, e a Busca sempre mostra tudo.</string>
-    <string name="taste_go_to_up_next">Ir para A seguir</string>
+    <string name="taste_go_to_up_next">Ir para “A seguir”</string>
     <string name="taste_keep_swiping">Continuar deslizando</string>
     <!-- Log sheet after marking an episode -->
     <string name="log_watched_code">Assistido · %1$s</string>
+    <string name="log_season_watched">Você assistiu à temporada %1$d inteira</string>
+    <string name="log_series_watched">Você assistiu à série inteira</string>
     <string name="log_watched">Assistido</string>
     <string name="log_when">%1$s · Hoje, %2$s</string>
-    <string name="log_queued">Salvo. Será enviado quando você voltar a ficar online.</string>
+    <string name="log_queued">Salvo. Será enviado assim que possível.</string>
     <string name="log_next">Próximo: %1$s %2$s</string>
     <plurals name="log_streak">
         <item quantity="one">Sequência de %d dia</item>
@@ -913,15 +991,14 @@
         <item quantity="other">Seu recorde é de %d dias.</item>
     </plurals>
     <string name="log_rating_spoken">%1$d de 10</string>
-    <string name="log_rating_hint">Deslize pelas estrelas ou toque. Meia estrela dá um número ímpar.</string>
+    <string name="log_rating_hint">Deslize pelas estrelas ou toque. Toque de novo na sua nota para removê-la.</string>
     <!-- Profile summary -->
     <string name="profile_strip_episodes">Episódios</string>
     <string name="profile_strip_films">Filmes</string>
     <string name="profile_strip_hours_value">%1$s h</string>
     <string name="profile_strip_past_year">Últimos 12 meses</string>
     <string name="profile_strip_streak">Sequência de dias</string>
-    <string name="profile_diary">Diário</string>
-    <string name="profile_diary_all">Ver todo o seu diário</string>
+    <string name="profile_history_all">Ver todo o seu histórico</string>
     <string name="profile_diary_film">Filme</string>
     <!-- Friends feed cards -->
     <string name="social_feed_person_recent">%1$s, assistiu algo nas últimas 24 horas</string>
@@ -956,15 +1033,15 @@
     <string name="favourites_full">Quatro escolhidos. Remova um para escolher outro.</string>
     <string name="log_rate_episode">Avalie este episódio</string>
     <string name="log_mood_title">Como foi?</string>
-    <string name="mood_hooked">Viciado</string>
+    <string name="mood_hooked">Viciante</string>
     <string name="mood_mind_blown">De cair o queixo</string>
     <string name="mood_laughed">Ri</string>
-    <string name="mood_moved">Emocionado</string>
+    <string name="mood_moved">Emocionante</string>
     <string name="mood_tense">Tenso</string>
     <string name="mood_meh">Mais ou menos</string>
     <string name="mood_chip">%1$s %2$s</string>
     <string name="log_note_title">Nota</string>
-    <string name="log_note_hint">O que ficou com você? Só você vê isto.</string>
+    <string name="log_note_hint">O que te marcou? Só você vê isto.</string>
     <string name="log_note_count">%1$d / %2$d</string>
     <string name="log_review_failed">Não foi possível salvar sua avaliação. Vamos tentar de novo quando você fechar isto.</string>
     <string name="detail_cast">Elenco</string>
@@ -1009,6 +1086,7 @@
     <string name="cd_next_month">Próximo mês</string>
     <string name="cd_new_episodes">Novos episódios</string>
     <string name="badge_series_premiere">Estreia da série</string>
+    <string name="badge_new">Novo</string>
     <string name="badge_new_season">Nova temporada</string>
     <string name="badge_mid_season_finale">Final de meia temporada</string>
     <string name="badge_season_finale">Final de temporada</string>
@@ -1034,7 +1112,7 @@
     <string name="bring_history_tvtime">TV Time</string>
     <string name="bring_history_tvtime_detail">Os arquivos que você exportou antes do fim do TV Time, ou pelo TV Time Out</string>
     <string name="bring_history_letterboxd">Letterboxd</string>
-    <string name="bring_history_letterboxd_detail">No letterboxd.com, Settings › Import &amp; Export, o ZIP como está</string>
+    <string name="bring_history_letterboxd_detail">“Export your data” nos ajustes do letterboxd.com, o ZIP como está</string>
     <string name="bring_history_trakt_detail">Conecte sua conta; seu histórico continua sincronizado</string>
     <string name="bring_history_other">IMDb, Netflix ou um arquivo CSV</string>
     <string name="bring_history_other_detail">Exporte pelo site e escolha o arquivo aqui</string>
@@ -1050,8 +1128,8 @@
     <string name="lists_delete">Apagar lista</string>
     <string name="lists_delete_question">Apagar %1$s?</string>
     <string name="lists_delete_message">Os títulos continuam na sua biblioteca.</string>
-    <string name="lists_empty">Nenhuma lista ainda. Reúna títulos para um momento, uma estação ou um amigo, quantas listas quiser.</string>
-    <string name="lists_no_titles">Nenhum título ainda. Escolha \"Adicionar a uma lista\" na tela de um título.</string>
+    <string name="lists_empty">Nenhuma lista ainda. Reúna títulos para um momento, uma estação ou um amigo. Crie quantas listas quiser.</string>
+    <string name="lists_no_titles">Nenhum título ainda. Escolha “Adicionar a uma lista” na página de um título.</string>
     <string name="lists_add_to_list">Adicionar a uma lista</string>
     <string name="lists_add_note">Adicionar nota</string>
     <string name="lists_edit_note">Editar nota</string>
@@ -1072,7 +1150,7 @@
     <string name="share_card_favourites_message">Meus quatro favoritos, no Watch Guru.</string>
     <string name="share_card_favourites_share">Compartilhar seus quatro favoritos</string>
     <string name="share_card_log_message">Acabei de ver %1$s, registrado no Watch Guru.</string>
-    <string name="share_card_log_share">Compartilhar esta sessão</string>
+    <string name="share_card_log_share">Compartilhar o que assisti</string>
     <plurals name="share_card_longest_streak">
         <item quantity="one">Maior sequência: %d dia</item>
         <item quantity="many">Maior sequência: %d de dias</item>
@@ -1143,8 +1221,10 @@
     <string name="plex_watchlist_notice_unmatched">Alguns títulos não puderam ser associados entre o Plex e o Watch Guru e ficaram de fora.</string>
     <string name="plex_watchlist_notice_failed">A última sincronização da sua lista Quero ver com o Plex não deu certo. A próxima tenta de novo.</string>
     <string name="filter_anime">Anime</string>
+    <string name="search_recent">Recentes</string>
+    <string name="search_recent_clear">Limpar buscas recentes</string>
     <string name="search_popular_anime">Animes populares</string>
-    <string name="empty_search_anime">Nenhum anime para \"%1$s\".</string>
+    <string name="empty_search_anime">Nenhum anime para “%1$s”.</string>
     <string name="empty_library_anime">Nenhum anime aqui ainda.</string>
     <string name="stats_anime">Anime</string>
     <plurals name="stats_anime_viewings">
@@ -1276,11 +1356,12 @@
     <string name="email_signin_password">Senha</string>
     <string name="email_signin_new_password">Nova senha</string>
     <string name="email_signin_password_hint">Pelo menos 8 caracteres.</string>
+    <string name="email_signin_password_again">Digite de novo a senha que você escolheu para esta conta. O app não a guarda.</string>
     <string name="email_signin_forgot">Esqueceu a senha?</string>
-    <string name="email_signin_to_sign_up">Novo por aqui? Crie uma conta</string>
+    <string name="email_signin_to_sign_up">Primeira vez aqui? Crie uma conta</string>
     <string name="email_signin_to_sign_in">Já tem uma conta? Entrar</string>
     <string name="email_signin_resend">Enviar um novo código</string>
-    <string name="email_signin_back">Voltar para entrar</string>
+    <string name="email_signin_back">Voltar ao login</string>
     <string name="email_signin_title">Entrar com e-mail</string>
     <string name="email_signin_create">Criar conta</string>
     <string name="email_signin_check_title">Confira seu e-mail</string>
@@ -1291,15 +1372,81 @@
     <string name="email_signin_set_password">Definir senha e entrar</string>
     <string name="email_signin_verify_explanation">Enviamos um e-mail para %1$s. Digite o código de 6 dígitos dele em até 15 minutos.</string>
     <string name="email_signin_forgot_explanation">Digite seu e-mail e enviaremos um código para definir uma nova senha.</string>
-    <string name="email_signin_reset_explanation">Se %1$s tiver uma conta, enviamos um código de 6 dígitos para ele.</string>
+    <string name="email_signin_reset_explanation">Se houver uma conta com %1$s, enviamos um código de 6 dígitos para esse e-mail.</string>
     <string name="email_signin_code_resent">Enviamos um novo código.</string>
     <string name="email_signin_error_invalid_email">Isso não parece um endereço de e-mail.</string>
     <string name="email_signin_error_weak_password">Use uma senha de 8 a 64 caracteres.</string>
-    <string name="email_signin_error_invalid_code">Esse código está errado ou expirou.</string>
+    <string name="email_signin_error_invalid_code">Esse código está incorreto ou expirou.</string>
+    <string name="email_signin_error_code_or_password">O código ou a senha está incorreto, ou o código expirou.</string>
     <string name="email_signin_error_invalid_credentials">O e-mail e a senha não correspondem.</string>
     <string name="email_signin_error_too_many_attempts">Muitos códigos incorretos. Peça um novo.</string>
     <string name="email_signin_error_too_many_codes">Muitos códigos foram enviados para este endereço. Tente novamente mais tarde.</string>
     <string name="email_signin_error_account_conflict">Este e-mail já tem uma conta. Entre com a Apple ou o Google, como da primeira vez.</string>
     <string name="email_signin_error_too_many_sign_in">Muitas tentativas. Tente novamente mais tarde ou redefina sua senha.</string>
     <string name="email_signin_error_generic">Não foi possível entrar. Tente novamente.</string>
+    <string name="email_signin_newest_code">Use o código do e-mail mais recente.</string>
+    <string name="email_signin_code_still_works">Um código que você já recebeu ainda funciona.</string>
+    <string name="email_signin_resend_in">Enviar um novo código em %1$d s</string>
+    <string name="email_signin_discard_title">Descartar este código?</string>
+    <string name="email_signin_discard_text">O código que enviamos só funciona enquanto esta tela estiver aberta. Se você a fechar, precisará pedir um novo.</string>
+    <string name="email_signin_discard">Descartar código</string>
+    <string name="email_signin_keep">Manter código</string>
+    <plurals name="email_signin_error_too_many_sign_in_minutes">
+        <item quantity="one">Muitas tentativas. Tente novamente em cerca de %1$d minuto ou redefina sua senha.</item>
+        <item quantity="many">Muitas tentativas. Tente novamente em cerca de %1$d minutos ou redefina sua senha.</item>
+        <item quantity="other">Muitas tentativas. Tente novamente em cerca de %1$d minutos ou redefina sua senha.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_sign_in_hours">
+        <item quantity="one">Muitas tentativas. Tente novamente em cerca de %1$d hora ou redefina sua senha.</item>
+        <item quantity="many">Muitas tentativas. Tente novamente em cerca de %1$d horas ou redefina sua senha.</item>
+        <item quantity="other">Muitas tentativas. Tente novamente em cerca de %1$d horas ou redefina sua senha.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_codes_minutes">
+        <item quantity="one">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d minuto.</item>
+        <item quantity="many">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d minutos.</item>
+        <item quantity="other">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d minutos.</item>
+    </plurals>
+    <plurals name="email_signin_error_too_many_codes_hours">
+        <item quantity="one">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d hora.</item>
+        <item quantity="many">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d horas.</item>
+        <item quantity="other">Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %1$d horas.</item>
+    </plurals>
+
+    <!-- Before "Watched" ticks the episodes of a series, before a season is taken back and before a title is removed (#415). %1$d = how many episodes. -->
+    <plurals name="watched_question_episodes">
+        <item quantity="one">Marcar %1$d episódio de %2$s como assistido?</item>
+        <item quantity="many">Marcar %1$d de episódios de %2$s como assistidos?</item>
+        <item quantity="other">Marcar %1$d episódios de %2$s como assistidos?</item>
+    </plurals>
+    <plurals name="watched_question_titles">
+        <item quantity="one">Marcar %1$d título como assistido?</item>
+        <item quantity="many">Marcar %1$d de títulos como assistidos?</item>
+        <item quantity="other">Marcar %1$d títulos como assistidos?</item>
+    </plurals>
+    <plurals name="watched_question_titles_episodes">
+        <item quantity="one">Incluindo %1$d episódio que você ainda não marcou.</item>
+        <item quantity="many">Incluindo %1$d de episódios que você ainda não marcou.</item>
+        <item quantity="other">Incluindo %1$d episódios que você ainda não marcou.</item>
+    </plurals>
+    <plurals name="season_unwatched_question">
+        <item quantity="one">Marcar %1$d episódio da temporada %2$d como não assistido?</item>
+        <item quantity="many">Marcar %1$d de episódios da temporada %2$d como não assistidos?</item>
+        <item quantity="other">Marcar %1$d episódios da temporada %2$d como não assistidos?</item>
+    </plurals>
+    <plurals name="specials_unwatched_question">
+        <item quantity="one">Marcar %1$d especial como não assistido?</item>
+        <item quantity="many">Marcar %1$d de especiais como não assistidos?</item>
+        <item quantity="other">Marcar %1$d especiais como não assistidos?</item>
+    </plurals>
+    <string name="watched_question_series">Marcar todos os episódios de %1$s como assistidos?</string>
+    <string name="watched_question_titles_series">Em uma série, são todos os episódios exibidos até agora.</string>
+    <string name="action_mark_season_unwatched">Marcar temporada como não assistida</string>
+    <string name="season_unwatched_message">O que você assistiu também sai do histórico, com suas notas. Não é possível desfazer.</string>
+    <plurals name="snackbar_marked_episodes">
+        <item quantity="one">%1$d episódio de %2$s marcado como assistido</item>
+        <item quantity="many">%1$d de episódios de %2$s marcados como assistidos</item>
+        <item quantity="other">%1$d episódios de %2$s marcados como assistidos</item>
+    </plurals>
+    <string name="remove_from_library_question">Remover %1$s da sua biblioteca?</string>
+    <string name="remove_from_library_message">O status e a sua nota vão junto. Seu histórico de exibição é mantido.</string>
 </resources>

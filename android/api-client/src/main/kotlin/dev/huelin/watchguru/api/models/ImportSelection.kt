@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -34,7 +39,10 @@ import kotlinx.serialization.Contextual
  * @param sourceRef 
  * @param titleId 
  * @param episodeId 
+ * @param episodeName 
+ * @param episodeNumber 
  * @param rating 
+ * @param seasonNumber 
  * @param titleText 
  * @param watchedAt 
  */
@@ -51,8 +59,17 @@ data class ImportSelection (
     @SerialName(value = "episodeId")
     val episodeId: kotlin.Long? = null,
 
+    @SerialName(value = "episodeName")
+    val episodeName: kotlin.String? = null,
+
+    @SerialName(value = "episodeNumber")
+    val episodeNumber: kotlin.Int? = null,
+
     @Contextual @SerialName(value = "rating")
     val rating: java.math.BigDecimal? = null,
+
+    @SerialName(value = "seasonNumber")
+    val seasonNumber: kotlin.Int? = null,
 
     @SerialName(value = "titleText")
     val titleText: kotlin.String? = null,

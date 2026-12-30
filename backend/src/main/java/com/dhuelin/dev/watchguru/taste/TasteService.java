@@ -257,18 +257,29 @@ public class TasteService {
     @Transactional
     public Long swipe(long userId, TitleType type, long tmdbId, TasteVerdict verdict, List<Long> genreIds,
                       String title, boolean stillWatching) {
+        // Before anything is read: a request that timed out in the app may
+        // still be running here when the next one about the same card arrives,
+        // and the last to finish must have seen what the other one did.
+        store.takeTurn(userId, type, tmdbId);
+        WatchlistItem existing = items.findByUserIdAndTmdbIds(userId, List.of(tmdbId)).stream()
+                .filter(i -> i.getTitle().getTitleType() == type)
+                .findFirst().orElse(null);
         TasteStore.Swipe previous = store.swipe(userId, type, tmdbId).orElse(null);
         Long createdItemId = previous == null ? null : previous.createdItemId();
+        if (existing != null && !items.lockAndRefresh(existing)) {
+            // Taken out by hand at this moment: as if it had been before.
+            createdItemId = existing.getId().equals(createdItemId) ? null : createdItemId;
+            existing = null;
+        }
 
         if (verdict == TasteVerdict.SEEN || verdict == TasteVerdict.WANT) {
             WatchStatus status = verdict == TasteVerdict.WANT ? WatchStatus.WATCHLIST
                     : type == TitleType.TV_SERIES && stillWatching ? WatchStatus.WATCHING
                     : WatchStatus.COMPLETED;
-            WatchlistItem existing = items.findByUserIdAndTmdbIds(userId, List.of(tmdbId)).stream()
-                    .filter(i -> i.getTitle().getTitleType() == type)
-                    .findFirst().orElse(null);
             if (existing == null) {
-                createdItemId = watchlist.add(userId, type, tmdbId, status).getId();
+                WatchlistService.Added added = watchlist.addOrFind(userId, type, tmdbId, status);
+                // Made by a tap or a sync a moment ago, it is not this deck's to take out again.
+                createdItemId = added.created() ? added.item().getId() : null;
             } else if (existing.getId().equals(createdItemId) && existing.getStatus() != status) {
                 // Changed their mind on a card this deck added: follow it.
                 watchlist.updateStatus(userId, existing.getId(), status);
@@ -294,6 +305,7 @@ public class TasteService {
      */
     @Transactional
     public void undo(long userId, TitleType type, long tmdbId) {
+        store.takeTurn(userId, type, tmdbId);
         store.swipe(userId, type, tmdbId).ifPresent(swipe -> {
             if (swipe.createdItemId() != null) {
                 removeQuietly(userId, swipe.createdItemId());
@@ -320,6 +332,8 @@ public class TasteService {
         // this transaction rollback-only even if it were caught here.
         items.findById(itemId)
                 .filter(item -> item.getUser().getId().equals(userId))
+                // Taken out by hand at this moment is gone as well.
+                .filter(items::lockAndRefresh)
                 .ifPresent(item -> watchlist.remove(userId, itemId));
     }
 

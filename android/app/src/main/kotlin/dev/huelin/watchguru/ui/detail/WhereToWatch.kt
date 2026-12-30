@@ -248,4 +248,5 @@ private fun AvailabilityResponse.OfferType.labelRes(): Int = when (this) {
     AvailabilityResponse.OfferType.ADS -> R.string.offer_ads
     AvailabilityResponse.OfferType.RENT -> R.string.offer_rent
     AvailabilityResponse.OfferType.BUY -> R.string.offer_buy
+    AvailabilityResponse.OfferType.unknown_default_open_api -> R.string.offer_other
 }

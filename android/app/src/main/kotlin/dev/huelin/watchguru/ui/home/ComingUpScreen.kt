@@ -65,7 +65,10 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.data.ComingUpLayout
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.TagLabel
+import dev.huelin.watchguru.ui.notifications.rememberListStateBelow
 import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.ui.theme.positive
 import java.time.DayOfWeek
@@ -91,13 +94,15 @@ fun ComingUpContent(
     layout: ComingUpLayout,
     window: ClosedRange<LocalDate>,
     onOpen: (ComingUpGroup) -> Unit,
+    onOpenSearch: () -> Unit,
+    card: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val today = LocalDate.now()
     when (layout) {
-        ComingUpLayout.LIST -> ComingUpList(byDay, today, onOpen, modifier)
-        ComingUpLayout.WEEK -> ComingUpWeek(byDay, today, window, onOpen, modifier)
-        ComingUpLayout.MONTH -> ComingUpMonth(byDay, today, window, onOpen, modifier)
+        ComingUpLayout.LIST -> ComingUpList(byDay, today, onOpen, onOpenSearch, card, modifier)
+        ComingUpLayout.WEEK -> ComingUpWeek(byDay, today, window, onOpen, card, modifier)
+        ComingUpLayout.MONTH -> ComingUpMonth(byDay, today, window, onOpen, card, modifier)
     }
 }
 
@@ -108,15 +113,20 @@ private fun ComingUpList(
     byDay: Map<LocalDate, List<ComingUpGroup>>,
     today: LocalDate,
     onOpen: (ComingUpGroup) -> Unit,
+    onOpenSearch: () -> Unit,
+    card: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier,
 ) {
     val upcoming = byDay.filterKeys { !it.isBefore(today) }
     if (upcoming.isEmpty()) {
-        FullScreenMessage(
-            icon = Icons.Outlined.Event,
-            message = stringResource(R.string.coming_up_empty),
-            modifier = modifier,
-        )
+        PullScrollable {
+            FullScreenMessage(
+                icon = Icons.Outlined.Event,
+                message = stringResource(R.string.coming_up_empty),
+                actionLabel = stringResource(R.string.action_find_something),
+                onAction = onOpenSearch,
+            )
+        }
         return
     }
     val weekEnd = today.plusDays(7)
@@ -126,10 +136,12 @@ private fun ComingUpList(
     val tomorrowLabel = stringResource(R.string.coming_up_tomorrow)
 
     LazyColumn(
+        state = rememberListStateBelow(card),
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (card != null) item(key = "notifications") { card(Modifier) }
         soon.forEach { (day, entries) ->
             item(key = "head-$day") {
                 DayHeader(dayTitle(day, today, todayLabel, tomorrowLabel), shortDate(day))
@@ -203,6 +215,7 @@ private fun ComingUpWeek(
     today: LocalDate,
     window: ClosedRange<LocalDate>,
     onOpen: (ComingUpGroup) -> Unit,
+    card: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier,
 ) {
     val firstDay = WeekFields.of(LocalLocale.current.platformLocale).firstDayOfWeek
@@ -224,10 +237,12 @@ private fun ComingUpWeek(
     }
 
     LazyColumn(
+        state = rememberListStateBelow(card),
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (card != null) item(key = "notifications") { card(Modifier) }
         item(key = "header") {
             val title = if (today in days) {
                 stringResource(R.string.coming_up_this_week)
@@ -282,6 +297,7 @@ private fun ComingUpMonth(
     today: LocalDate,
     window: ClosedRange<LocalDate>,
     onOpen: (ComingUpGroup) -> Unit,
+    card: (@Composable (Modifier) -> Unit)?,
     modifier: Modifier,
 ) {
     var month by rememberSaveable { mutableStateOf(YearMonth.from(today)) }
@@ -301,10 +317,12 @@ private fun ComingUpMonth(
     }
 
     LazyColumn(
+        state = rememberListStateBelow(card),
         modifier = modifier,
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 16.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        if (card != null) item(key = "notifications") { card(Modifier) }
         item(key = "header") {
             PagingHeader(
                 title = monthTitle(month),
@@ -583,17 +601,7 @@ private fun ComingUpRow(group: ComingUpGroup, showDate: Boolean, onOpen: () -> U
                 overflow = TextOverflow.Ellipsis,
             )
             badgeText(group.kind)?.let { badge ->
-                Text(
-                    text = badge.uppercase(LocalLocale.current.platformLocale),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier
-                        .padding(top = 3.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.tertiaryContainer)
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                )
+                TagLabel(badge, Modifier.padding(top = 3.dp))
             }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -627,7 +635,7 @@ private fun ComingUpRow(group: ComingUpGroup, showDate: Boolean, onOpen: () -> U
 
 @Composable
 private fun badgeText(kind: ComingUpResponse.Kind): String? = when (kind) {
-    ComingUpResponse.Kind.EPISODE -> null
+    ComingUpResponse.Kind.EPISODE, ComingUpResponse.Kind.unknown_default_open_api -> null
     ComingUpResponse.Kind.SERIES_PREMIERE -> stringResource(R.string.badge_series_premiere)
     ComingUpResponse.Kind.SEASON_PREMIERE -> stringResource(R.string.badge_new_season)
     ComingUpResponse.Kind.MID_SEASON_FINALE -> stringResource(R.string.badge_mid_season_finale)

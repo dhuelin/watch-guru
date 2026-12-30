@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
+import com.dhuelin.dev.watchguru.common.DatabaseTrouble;
 import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
@@ -10,15 +11,16 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.dhuelin.dev.watchguru.common.NotFoundException;
 
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 /**
@@ -40,6 +42,17 @@ public class ImportService {
 
     private static final Logger log = LoggerFactory.getLogger(ImportService.class);
 
+    /**
+     * Series whose episode list one commit may ask for, and for how long. The
+     * apps commit in slices, and only a series the user picked by hand, whose
+     * episodes were never fetched, needs one.
+     */
+    private static final int COMMIT_LOOKUPS = 20;
+    private static final Duration COMMIT_LOOKUP_TIME = Duration.ofSeconds(20);
+
+    /** Rows in one page of a preview: well under a megabyte for ordinary rows. */
+    public static final int PAGE_ROWS = 2_000;
+
     private final ImportMatcher matcher;
     private final ImportWriter writer;
     private final WatchEventRepository watchEvents;
@@ -59,7 +72,9 @@ public class ImportService {
      * @param pendingRows  rows still waiting for a lookup; 0 when the preview
      *                     is complete
      * @param totalRows    every row in the file, for a progress line
-     * @param continuation where to carry on matching, while rows are pending
+     * @param continuation where to carry on matching, while rows are pending,
+     *                     and after that where the rest of the rows is, for a
+     *                     client that asked for pages
      */
     public record Preview(ImportSource source,
                           List<MatchedRow> rows,
@@ -108,10 +123,24 @@ public class ImportService {
     /** {@link #start(AppUser, String, int, Duration, boolean)} for a file already read. */
     public Preview start(AppUser user, ImportParser.Parsed parsed, int providerLookups,
                          Duration timeLimit, boolean stepwise) {
-        ImportJobs.Job job = new ImportJobs.Job(user.getId(), parsed, existingRefs(user, parsed.rows()));
-        round(job, providerLookups, timeLimit);
+        return start(user, parsed, providerLookups, timeLimit, stepwise, false);
+    }
+
+    /**
+     * {@link #start(AppUser, ImportParser.Parsed, int, Duration, boolean)}
+     * for a client that may take the rows in pages.
+     *
+     * @param paged true from a client that fetches the rows after the first
+     *              {@value #PAGE_ROWS} with {@link #rows}. Only with
+     *              {@code stepwise}
+     */
+    public Preview start(AppUser user, ImportParser.Parsed parsed, int providerLookups,
+                         Duration timeLimit, boolean stepwise, boolean paged) {
+        ImportJobs.Job job = new ImportJobs.Job(user.getId(), parsed, existingRefs(user, parsed.rows()),
+                stepwise && paged);
+        round(job, providerLookups, timeLimit, stepwise);
         // Only a client that said it will come back gets its file kept.
-        if (stepwise && !job.pending().isEmpty()) {
+        if (stepwise && (!job.pending().isEmpty() || inPages(job))) {
             jobs.keep(job);
         }
         return previewOf(job, stepwise);
@@ -124,8 +153,8 @@ public class ImportService {
         // An app that retries a request it gave up on can arrive while the
         // first is still running; one batch at a time per file.
         synchronized (job) {
-            round(job, providerLookups, timeLimit);
-            if (job.pending().isEmpty()) {
+            round(job, providerLookups, timeLimit, true);
+            if (job.pending().isEmpty() && !inPages(job)) {
                 jobs.forget(job);
             }
             return previewOf(job, true);
@@ -133,15 +162,48 @@ public class ImportService {
     }
 
     /**
-     * Matches every pending row once more. A round that could not look
-     * anything up ends the job: asking again would only repeat it.
+     * A page of the rows of a file whose matching is done, from the row at
+     * {@code from} on. A page can be asked for again, the last one for a
+     * few minutes.
      */
-    private void round(ImportJobs.Job job, int providerLookups, Duration timeLimit) {
+    public List<MatchedRow> rows(AppUser user, String continuation, int from) {
+        ImportJobs.Job job = jobs.find(user.getId(), continuation)
+                .orElseThrow(() -> NotFoundException.of("Import", continuation));
+        synchronized (job) {
+            if (!job.pending().isEmpty()) {
+                // No client asks before its last batch.
+                throw NotFoundException.of("Finished import", continuation);
+            }
+            int total = job.results().length;
+            int start = Math.min(from, total);
+            int end = Math.min(start + PAGE_ROWS, total);
+            if (end == total) {
+                jobs.fetched(job);
+            }
+            return List.of(java.util.Arrays.copyOfRange(job.results(), start, end));
+        }
+    }
+
+    /** Whether the rows of this file go out in more than one answer. */
+    private static boolean inPages(ImportJobs.Job job) {
+        return job.paged() && job.results().length > PAGE_ROWS;
+    }
+
+    /**
+     * Goes on with the pending rows. A round that could not look anything up
+     * ends the job: asking again would only repeat it.
+     *
+     * @param stepwise whether another round may follow
+     */
+    private void round(ImportJobs.Job job, int providerLookups, Duration timeLimit, boolean stepwise) {
         List<Integer> indices = new ArrayList<>(job.pending());
         List<ImportRow> batch = indices.stream().map(i -> job.parsed().rows().get(i)).toList();
-        ImportMatcher.Counted counted = matcher.matchCounting(batch, providerLookups, timeLimit, job.external());
+        ImportMatcher.Counted counted = matcher.matchBatch(batch, providerLookups, timeLimit, job.learnt(), stepwise);
         Set<Integer> stillPending = new java.util.TreeSet<>();
-        for (int j = 0; j < indices.size(); j++) {
+        // Rows after those answered are as they were, waiting. That a round
+        // which settled nothing answers all of them is the matcher's part.
+        stillPending.addAll(indices.subList(counted.rows().size(), indices.size()));
+        for (int j = 0; j < counted.rows().size(); j++) {
             job.results()[indices.get(j)] = counted.rows().get(j);
             if (counted.refused().contains(j)) {
                 stillPending.add(indices.get(j));
@@ -159,6 +221,10 @@ public class ImportService {
             // What could not be read travels once, with the rows, like the warnings.
             return new Preview(job.parsed().source(), List.of(), List.of(), List.of(),
                     job.alreadyImported(), pending, rows.size(), job.continuation());
+        }
+        if (inPages(job)) {
+            return new Preview(job.parsed().source(), rows.subList(0, PAGE_ROWS), job.parsed().problems(),
+                    warningsFor(job.parsed(), rows), job.alreadyImported(), 0, rows.size(), job.continuation());
         }
         return new Preview(job.parsed().source(), rows, job.parsed().problems(),
                 warningsFor(job.parsed(), rows), job.alreadyImported(),
@@ -192,10 +258,22 @@ public class ImportService {
         int skipped = 0;
         int failed = 0;
         Set<String> unwritten = new LinkedHashSet<>();
+        // Why an episode was not found, once per title like the rest.
+        Map<String, String> notPlaced = new LinkedHashMap<>();
 
-        for (MatchedRow row : rows) {
+        for (MatchedRow row : placed(rows)) {
             if (row.status() != MatchStatus.MATCHED || row.titleId() == null) {
                 skipped++;
+                if (row.note() != null) {
+                    notPlaced.putIfAbsent(row.row().titleText(), row.note());
+                }
+                continue;
+            }
+            if (row.episodeId() == null && row.row().seasonNumber() != null) {
+                // Its episode could not be looked for (see placed), or the
+                // file names a season alone, which is no viewing of anything.
+                failed++;
+                unwritten.add(row.row().titleText());
                 continue;
             }
             try {
@@ -204,11 +282,12 @@ public class ImportService {
                 } else {
                     skipped++;
                 }
-            } catch (DataIntegrityViolationException e) {
-                // The unique index on (user, origin, origin_ref) fired: this
-                // row is already in, from an earlier run of the same file.
-                skipped++;
             } catch (RuntimeException e) {
+                if (DatabaseTrouble.isRecordedViewing(e)) {
+                    // Already in, from an earlier run of the same file.
+                    skipped++;
+                    continue;
+                }
                 failed++;
                 // Once per title: a series is a row for every episode.
                 if (row.row().titleText() != null && !row.row().titleText().isBlank()) {
@@ -217,12 +296,23 @@ public class ImportService {
                 log.warn("Import row failed for user {}: {}", user.getId(), e.toString());
             }
         }
-        List<String> problems = new ArrayList<>();
+        List<String> problems = new ArrayList<>(notPlaced.values());
         unwritten.forEach(title -> problems.add(Words.say("import.row_failed", title)));
         if (failed > 0) {
             problems.add(Words.say("import.rows_failed"));
         }
         return new Result(imported, skipped, failed, problems);
+    }
+
+    /** The rows with their episodes, where the user picked the series. Nothing here may cost the other rows. */
+    private List<MatchedRow> placed(List<MatchedRow> rows) {
+        try {
+            return matcher.placeEpisodes(rows, COMMIT_LOOKUPS, COMMIT_LOOKUP_TIME);
+        } catch (RuntimeException e) {
+            // Rows still without their episode are reported as not written.
+            log.warn("Could not look for the episodes of picked series: {}", e.toString());
+            return rows;
+        }
     }
 
     /**

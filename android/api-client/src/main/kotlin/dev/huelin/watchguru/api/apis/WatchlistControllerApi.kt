@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.AddToWatchlist
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
@@ -19,6 +20,7 @@ interface WatchlistControllerApi {
      * 
      * Responses:
      *  - 201: Created
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param addToWatchlist 
      * @return [WatchlistItemResponse]
@@ -32,6 +34,7 @@ interface WatchlistControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param titleId 
      * @return [TitleProgress]
@@ -45,11 +48,11 @@ interface WatchlistControllerApi {
     */
     @Serializable
     enum class StatusListWatchlist(val value: kotlin.String) {
-        @SerialName(value = "WATCHLIST") WATCHLIST("WATCHLIST"),
-        @SerialName(value = "WATCHING") WATCHING("WATCHING"),
-        @SerialName(value = "COMPLETED") COMPLETED("COMPLETED"),
-        @SerialName(value = "ON_HOLD") ON_HOLD("ON_HOLD"),
-        @SerialName(value = "DROPPED") DROPPED("DROPPED")
+            @SerialName(value = "WATCHLIST") WATCHLIST("WATCHLIST"),
+            @SerialName(value = "WATCHING") WATCHING("WATCHING"),
+            @SerialName(value = "COMPLETED") COMPLETED("COMPLETED"),
+            @SerialName(value = "ON_HOLD") ON_HOLD("ON_HOLD"),
+            @SerialName(value = "DROPPED") DROPPED("DROPPED"),
     }
 
     /**
@@ -58,6 +61,7 @@ interface WatchlistControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param status  (optional)
      * @param page  (optional, default to 0)
@@ -73,6 +77,7 @@ interface WatchlistControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param itemId 
      * @return [Unit]
@@ -86,6 +91,7 @@ interface WatchlistControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param itemId 
      * @param updateWatchlistItem 

@@ -13,9 +13,12 @@ import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.data.LayoutStore
+import dev.huelin.watchguru.data.OfflineRepository
+import dev.huelin.watchguru.data.RecentSearches
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.WatchedQuestion
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.TitleId
 import kotlinx.coroutines.FlowPreview
@@ -24,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
@@ -41,9 +45,19 @@ private const val DEBOUNCE_MS = 300L
 @HiltViewModel
 class SearchViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
+    private val offline: OfflineRepository,
     private val layoutStore: LayoutStore,
+    private val recentSearches: RecentSearches,
     private val analytics: Analytics,
 ) : ViewModel() {
+
+    /** Offered while the box is empty (#461). */
+    val recents: StateFlow<List<String>> = recentSearches.searches
+
+    /** A search that was meant: sent off, or one of its results used. */
+    fun rememberSearch() = recentSearches.add(_query.value)
+
+    fun clearRecents() = recentSearches.clear()
 
     /**
      * Posters or rows, as last chosen on this device. Null until one is
@@ -60,6 +74,13 @@ class SearchViewModel @Inject constructor(
     val results: StateFlow<UiState<List<SearchHit>>> = _results.asStateFlow()
 
     /**
+     * The question [results] answers, which is not yet the text in the box
+     * while somebody types; "" for none. Set in one step with them.
+     */
+    private val _answered = MutableStateFlow("")
+    val answered: StateFlow<String> = _answered.asStateFlow()
+
+    /**
      * What people are watching this week, shown while the box is empty.
      *
      * Held apart from [results] rather than loaded into it: coming back to an
@@ -69,23 +90,24 @@ class SearchViewModel @Inject constructor(
     private val _trending = MutableStateFlow<UiState<List<SearchHit>>>(UiState.Loading)
     val trending: StateFlow<UiState<List<SearchHit>>> = _trending.asStateFlow()
 
-    /** Search's Anime filter (#263): results narrowed to anime, popular anime for an empty box. */
-    private val _animeOnly = MutableStateFlow(false)
-    val animeOnly: StateFlow<Boolean> = _animeOnly.asStateFlow()
+    /** All, films, series, or anime (#263): what the results and the chart are narrowed to. */
+    private val _scope = MutableStateFlow(SearchScope.ALL)
+    val scope: StateFlow<SearchScope> = _scope.asStateFlow()
+    private val animeOnly get() = _scope.value == SearchScope.ANIME
 
     /** Popular anime series, loaded the first time the filter is turned on. */
     private val _anime = MutableStateFlow<UiState<List<SearchHit>>>(UiState.Loading)
     val anime: StateFlow<UiState<List<SearchHit>>> = _anime.asStateFlow()
     private var animeLoaded = false
 
-    fun setAnimeOnly(on: Boolean) {
-        if (_animeOnly.value == on) return
-        _animeOnly.value = on
-        if (on && !animeLoaded) loadAnime()
-        // A typed query is asked again: the server finds anime past the
-        // first page of a mixed search, which narrowing what is shown cannot.
-        val text = _query.value.trim()
-        if (text.length >= MIN_QUERY_LENGTH) viewModelScope.launch { runSearch(text) }
+    fun setScope(scope: SearchScope) {
+        val before = animeOnly
+        _scope.value = scope
+        // Films and series are picked out of the results that are there.
+        // A switch to or from anime asks a typed query again (see init): the
+        // server finds anime past the first page of a mixed search, which
+        // narrowing what is shown cannot.
+        if (animeOnly && !before && !animeLoaded) loadAnime()
     }
 
     /** Whether the box holds enough to have searched for anything. */
@@ -125,21 +147,40 @@ class SearchViewModel @Inject constructor(
     private val _openTitle = Channel<TitleId>(Channel.BUFFERED)
     val openTitle: Flow<TitleId> = _openTitle.receiveAsFlow()
 
+    /** The recent search last picked. */
+    private var picked: String? = null
+
+    /** Raised to ask the same question again. */
+    private val retries = MutableStateFlow(0)
+
     init {
         loadTrending()
 
         @OptIn(FlowPreview::class)
         viewModelScope.launch {
-            _query
-                .debounce(DEBOUNCE_MS)
+            // Everything that asks, in one place, so that only the newest
+            // question has an answer on its way.
+            combine(
+                // A recent search is whole already: nothing to wait for.
+                _query.debounce { if (it == picked) 0L else DEBOUNCE_MS }.map { it.trim() },
+                _scope.map { it == SearchScope.ANIME },
+                retries,
+            ) { text, anime, retry -> Triple(text, anime, retry) }
                 .distinctUntilChanged()
                 // collectLatest, so a slow response for "brea" is cancelled the
                 // moment "break" arrives and cannot overwrite newer results.
-                .collectLatest { text -> runSearch(text.trim()) }
+                .collectLatest { (text, anime, _) -> runSearch(text, anime) }
         }
     }
 
+    fun pickRecent(text: String) {
+        picked = text
+        _query.value = text
+        rememberSearch()
+    }
+
     fun onQueryChanged(text: String) {
+        picked = null
         _query.value = text
     }
 
@@ -163,6 +204,7 @@ class SearchViewModel @Inject constructor(
     fun open(hit: SearchHit) {
         if (_opening.value != null) return
         countOpened(hit)
+        rememberSearch()
 
         viewModelScope.launch {
             _opening.value = hit.providerId
@@ -202,8 +244,8 @@ class SearchViewModel @Inject constructor(
     fun retry() {
         viewModelScope.launch {
             when {
-                _query.value.trim().length >= MIN_QUERY_LENGTH -> runSearch(_query.value.trim())
-                _animeOnly.value -> loadAnime()
+                _query.value.trim().length >= MIN_QUERY_LENGTH -> retries.value += 1
+                animeOnly -> loadAnime()
                 else -> loadTrending()
             }
         }
@@ -246,6 +288,7 @@ class SearchViewModel @Inject constructor(
      */
     fun addToLibrary(hit: SearchHit) {
         if (hit.library != null || hit.providerId in _adding.value || hit.providerId in _added.value) return
+        rememberSearch()
 
         viewModelScope.launch {
             _adding.value = _adding.value + hit.providerId
@@ -267,11 +310,12 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    private suspend fun runSearch(text: String) {
+    private suspend fun runSearch(text: String, anime: Boolean) {
         if (text.length < MIN_QUERY_LENGTH) {
             // Not an error: an empty search box is the screen's resting state,
             // and one character is on the way to a real query.
             _results.value = UiState.Empty
+            _answered.value = ""
             return
         }
 
@@ -281,7 +325,9 @@ class SearchViewModel @Inject constructor(
         }
 
         openedResults.clear()
-        _results.value = when (val result = repository.search(text, anime = _animeOnly.value)) {
+        val result = repository.search(text, anime = anime)
+        _answered.value = "$anime $text"
+        _results.value = when (result) {
             is ApiResult.Success -> {
                 analytics.log(UsageEvent.search(result.value.results.size))
                 result.value.results.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
@@ -315,6 +361,25 @@ class SearchViewModel @Inject constructor(
         _selection.value = null
     }
 
+    /** The question before the ticked results are set to Watched (#415). */
+    private val _question = MutableStateFlow<WatchedQuestion?>(null)
+    val question: StateFlow<WatchedQuestion?> = _question.asStateFlow()
+
+    fun dismissQuestion() {
+        _question.value = null
+    }
+
+    /** One of the bar's buttons: asks first where a series would lose its place. */
+    fun chose(status: QuickStatus) {
+        val hits = _selection.value?.values?.toList() ?: return
+        val question = if (status == QuickStatus.WATCHED) {
+            WatchedQuestion.of(hits) { hit -> _added.value[hit.providerId]?.value ?: hit.library?.status?.value }
+        } else {
+            null
+        }
+        if (question == null) applyToSelection(status) else _question.value = question
+    }
+
     /**
      * Gives every ticked result one of the quick statuses, adding those not
      * yet in the library.
@@ -338,6 +403,7 @@ class SearchViewModel @Inject constructor(
                 _adding.value = _adding.value + hit.providerId
                 val itemId = hit.library?.itemId
                 val result = if (itemId != null) {
+                    offline.statusChosen(itemId)
                     repository.updateLibraryItem(itemId, update).also {
                         if (it is ApiResult.Success && status.status == WatchlistItemResponse.Status.WATCHLIST) {
                             analytics.log(
@@ -356,8 +422,12 @@ class SearchViewModel @Inject constructor(
                     when (val added = repository.addToLibrary(request)) {
                         is ApiResult.Success -> {
                             countAdded(hit, status.status)
-                            if (added.value.status == status.status) added
-                            else repository.updateLibraryItem(added.value.id, update)
+                            if (added.value.status == status.status) {
+                                added
+                            } else {
+                                offline.statusChosen(added.value.id)
+                                repository.updateLibraryItem(added.value.id, update)
+                            }
                         }
                         is ApiResult.Failure -> added
                     }

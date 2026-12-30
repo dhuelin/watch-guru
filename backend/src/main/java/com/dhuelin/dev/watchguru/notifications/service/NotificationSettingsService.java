@@ -10,15 +10,15 @@ import com.dhuelin.dev.watchguru.notifications.domain.NotificationPreference;
 import com.dhuelin.dev.watchguru.notifications.repository.DeviceTokenRepository;
 import com.dhuelin.dev.watchguru.notifications.repository.NotificationPreferenceRepository;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.domain.TimeZones;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.DateTimeException;
 import java.time.Instant;
-import java.time.ZoneId;
+import java.util.Arrays;
 import java.util.List;
 
 /** Device registration and the notification settings screen. */
@@ -27,19 +27,25 @@ public class NotificationSettingsService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationSettingsService.class);
 
+    /** Phones and tablets one account is notified on; nobody uses more. */
+    public static final int MAX_DEVICES = 10;
+
     private final DeviceTokenRepository devices;
     private final NotificationPreferenceRepository preferences;
     private final TitleRepository titles;
     private final AppUserRepository users;
+    private final PushSender push;
 
     public NotificationSettingsService(DeviceTokenRepository devices,
                                        NotificationPreferenceRepository preferences,
                                        TitleRepository titles,
-                                       AppUserRepository users) {
+                                       AppUserRepository users,
+                                       PushSender push) {
         this.devices = devices;
         this.preferences = preferences;
         this.titles = titles;
         this.users = users;
+        this.push = push;
     }
 
     /**
@@ -53,7 +59,7 @@ public class NotificationSettingsService {
      */
     @Transactional
     public void register(AppUser user, String token, DevicePlatform platform) {
-        register(user, token, platform, null);
+        register(user, token, platform, null, null);
     }
 
     /**
@@ -65,32 +71,53 @@ public class NotificationSettingsService {
      * part of the world. An unparseable zone is ignored rather than rejected:
      * the registration is what matters, and a bad zone leaves the previous
      * one, which is no worse than before the call.
+     *
+     * @param language the language the app shows, for the text of what is
+     *                 pushed to it; null for English
      */
     @Transactional
-    public void register(AppUser user, String token, DevicePlatform platform, String timeZone) {
+    public void register(AppUser user, String token, DevicePlatform platform, String timeZone, String language) {
         applyTimeZone(user, timeZone);
 
         DeviceToken existing = devices.findByToken(token).orElse(null);
         if (existing == null) {
-            devices.save(new DeviceToken(user, token, platform));
+            DeviceToken device = new DeviceToken(user, token, platform);
+            device.setLanguage(language);
+            devices.save(device);
+            keepNewest(user);
             return;
         }
         existing.setUser(user);
         existing.setPlatform(platform);
+        existing.setLanguage(language);
         existing.setLastSeenAt(Instant.now());
         devices.save(existing);
+        // It may have come from another account.
+        keepNewest(user);
+    }
+
+    /**
+     * Every notice goes to each device on the list, so a client that made up
+     * a token at each launch would turn one into thousands of calls and get
+     * the sender throttled for everybody (#478).
+     */
+    private void keepNewest(AppUser user) {
+        int dropped = devices.deleteAllButNewest(user.getId(), MAX_DEVICES);
+        if (dropped > 0) {
+            log.info("Dropped {} device(s) of user {} past the newest {}", dropped, user.getId(), MAX_DEVICES);
+        }
     }
 
     private void applyTimeZone(AppUser user, String timeZone) {
         if (timeZone == null || timeZone.isBlank() || timeZone.equals(user.getTimeZone())) {
             return;
         }
-        try {
-            user.setTimeZone(ZoneId.of(timeZone).getId());
-            users.save(user);
-        } catch (DateTimeException e) {
-            log.debug("Ignoring unknown time zone \"{}\" from a device registration", timeZone);
+        if (!TimeZones.isRegion(timeZone)) {
+            log.debug("Ignoring a time zone that is no region from a device registration");
+            return;
         }
+        user.setTimeZone(timeZone);
+        users.save(user);
     }
 
     /**
@@ -112,8 +139,9 @@ public class NotificationSettingsService {
                 .map(p -> new Responses.SeriesNotificationResponse(
                         p.getTitle().getId(), p.getTitle().getPrimaryTitle(), p.isNewEpisodes()))
                 .toList();
+        List<DevicePlatform> reached = Arrays.stream(DevicePlatform.values()).filter(push::reaches).toList();
         return new Responses.NotificationSettingsResponse(
-                user.isNotificationsEnabled(), series, devices.findByUserId(user.getId()).size());
+                user.isNotificationsEnabled(), series, devices.findByUserId(user.getId()).size(), reached);
     }
 
     @Transactional

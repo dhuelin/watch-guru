@@ -28,6 +28,15 @@ enum TitleChange: Equatable, Sendable {
         }
     }
 
+    /// Whether episodes are ticked with it.
+    var ticks: Bool {
+        switch self {
+        case .episode(_, let watched): watched
+        case .upTo, .season: true
+        case .status, .rating, .added, .removed: false
+        }
+    }
+
     /// Whether it is about the library entry, rather than the episodes.
     var changesEntry: Bool {
         switch self {
@@ -104,7 +113,7 @@ struct TitlePage: Equatable, Sendable {
         switch mutation {
         case .markEpisodeWatched(_, let episodeId, let titleId, _, _):
             return titleId == title.id ? [.episode(id: episodeId, watched: true)] : []
-        case .unmarkEpisode(_, let episodeId):
+        case .unmarkEpisode(_, let episodeId, _):
             // Names no title: about this one if the episode is in its list.
             return holds(episodeId) ? [.episode(id: episodeId, watched: false)] : []
         case .markWatchedUpTo(_, let episodeId, let titleId):
@@ -125,7 +134,7 @@ struct TitlePage: Equatable, Sendable {
             return changes
         case .removeFromLibrary(_, let itemId):
             return itemId == title.library?.itemId ? [.removed] : []
-        case .logFilmWatched:
+        case .logFilmWatched, .reviewEpisode:
             return []
         }
     }

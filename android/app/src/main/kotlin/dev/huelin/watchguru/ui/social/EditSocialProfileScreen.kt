@@ -2,9 +2,9 @@ package dev.huelin.watchguru.ui.social
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -62,6 +62,7 @@ import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.data.SocialCodes
 import dev.huelin.watchguru.data.socialCode
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.FormSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -130,7 +131,7 @@ fun EditSocialProfileScreen(
             )
         },
     ) { padding ->
-        val modifier = Modifier.fillMaxSize().padding(padding)
+        val modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
         when (val state = status) {
             is UiState.Error -> ErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
             is UiState.Content -> {
@@ -159,7 +160,7 @@ fun EditSocialProfileScreen(
                                     stringResource(R.string.social_handle_taken_hint, form.handle)
                                 HandleCheckResponse.Result.NOT_ALLOWED -> stringResource(R.string.social_handle_not_allowed)
                                 HandleCheckResponse.Result.INVALID -> stringResource(R.string.social_handle_needs_letter)
-                                HandleCheckResponse.Result.YOURS, null -> null
+                                HandleCheckResponse.Result.YOURS, HandleCheckResponse.Result.unknown_default_open_api, null -> null
                             }
                             if (hint != null) {
                                 Text(
@@ -208,13 +209,21 @@ fun EditSocialProfileScreen(
                         modifier = Modifier.padding(top = 24.dp, bottom = 4.dp).semantics { heading() },
                     )
                     Column(Modifier.selectableGroup()) {
-                        Visibility.entries.forEach { option ->
+                        Visibility.entries.filter { it != Visibility.unknown_default_open_api }.forEach { option ->
                             VisibilityOption(
                                 option = option,
                                 selected = option == form.visibility,
                                 onSelect = { viewModel.setVisibility(option) },
                             )
                         }
+                    }
+                    if (form.visibility == Visibility.unknown_default_open_api) {
+                        Text(
+                            text = stringResource(R.string.social_visibility_choose),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
                     }
                     // Opening up answers every waiting request at once; say so
                     // before it happens rather than after.
@@ -363,11 +372,7 @@ fun EditSocialProfileScreen(
 
                     Button(
                         onClick = viewModel::save,
-                        enabled = !saving && form.handle.length >= 3 && form.name.isNotBlank() &&
-                            handleCheck != HandleCheckResponse.Result.TAKEN &&
-                            handleCheck != HandleCheckResponse.Result.NOT_ALLOWED &&
-                            handleCheck != HandleCheckResponse.Result.INVALID &&
-                            (!needsAgreement || form.accepted),
+                        enabled = !saving && form.complete(handleCheck) && (!needsAgreement || form.accepted),
                         modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                     ) {
                         if (saving) {
@@ -378,7 +383,7 @@ fun EditSocialProfileScreen(
                     }
                 }
             }
-            else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else -> FormSkeleton(modifier)
         }
     }
 }
@@ -401,6 +406,7 @@ private fun VisibilityOption(option: Visibility, selected: Boolean, onSelect: ()
                         Visibility.ONLY_ME -> R.string.social_visibility_only_me_detail
                         Visibility.APPROVED -> R.string.social_visibility_approved_detail
                         Visibility.EVERYONE -> R.string.social_visibility_everyone_detail
+                        Visibility.unknown_default_open_api -> R.string.needs_update
                     },
                 ),
                 style = MaterialTheme.typography.bodyMedium,

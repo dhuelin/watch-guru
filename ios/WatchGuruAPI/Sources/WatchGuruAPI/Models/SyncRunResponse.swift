@@ -9,11 +9,12 @@ import Foundation
 
 public struct SyncRunResponse: Sendable, Codable, Hashable {
 
-    public enum Status: String, Sendable, Codable, CaseIterable {
+    public enum Status: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case running = "RUNNING"
         case success = "SUCCESS"
         case partial = "PARTIAL"
         case failed = "FAILED"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var errorMessage: String?
     public var finishedAt: Date?
@@ -73,3 +74,10 @@ public struct SyncRunResponse: Sendable, Codable, Hashable {
 
 
 extension SyncRunResponse: Identifiable {}
+
+extension SyncRunResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if status == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

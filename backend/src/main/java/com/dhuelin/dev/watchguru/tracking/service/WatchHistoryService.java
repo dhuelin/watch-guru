@@ -9,11 +9,13 @@ import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository
 import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
-import org.springframework.data.domain.Page;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -35,16 +37,22 @@ import java.util.Locale;
 @Service
 public class WatchHistoryService {
 
+    /** How far a date an app sends back may be from the stored one. */
+    private static final Duration SAME = Duration.ofMillis(1);
+
     private final WatchEventRepository events;
     private final EpisodeWatchRepository episodeWatches;
     private final StreamingServiceRepository services;
+    private final WatchlistItemRepository items;
 
     public WatchHistoryService(WatchEventRepository events,
                                EpisodeWatchRepository episodeWatches,
-                               StreamingServiceRepository services) {
+                               StreamingServiceRepository services,
+                               WatchlistItemRepository items) {
         this.events = events;
         this.episodeWatches = episodeWatches;
         this.services = services;
+        this.items = items;
     }
 
     /**
@@ -70,9 +78,12 @@ public class WatchHistoryService {
      * <p>Ordered by date and then by id, so two viewings recorded for the same
      * instant -- which a bulk "mark watched up to here" produces by the dozen --
      * come back in a stable order rather than shuffling between pages.
+     *
+     * @param after the last row the caller has, or null to start at the newest
      */
     @Transactional(readOnly = true)
-    public Page<WatchEvent> list(Long userId, Filter filter, Pageable pageable) {
+    public Slice<WatchEvent> list(Long userId, Filter filter, Cursor after, Pageable pageable) {
+        Cursor from = after == null ? null : exact(userId, after);
         return events.search(
                 userId,
                 filter.from(),
@@ -81,7 +92,38 @@ public class WatchHistoryService {
                 filter.type() == TitleType.MOVIE,
                 filter.serviceId(),
                 like(filter.query()),
+                from == null ? null : from.watchedAt(),
+                from == null ? null : from.id(),
                 pageable);
+    }
+
+    /**
+     * Where a page goes on: the row it follows.
+     *
+     * <p>The row and its date, not a page number: a sync or an import moves
+     * every later row down while the list is read, and a delete moves them up
+     * (#514). The date is there for a row deleted since.
+     */
+    public record Cursor(Instant watchedAt, long id) {
+    }
+
+    /**
+     * The cursor with the date as it is stored.
+     *
+     * <p>Postgres keeps microseconds and an app may send back milliseconds,
+     * cut or rounded. Taken as sent, a row of the same millisecond would be
+     * skipped. Only within that millisecond, though: a row whose date was
+     * corrected meanwhile has moved, and the reader has not.
+     */
+    private Cursor exact(Long userId, Cursor sent) {
+        return events.findById(sent.id())
+                .filter(event -> event.getUser().getId().equals(userId))
+                .map(WatchEvent::getWatchedAt)
+                .filter(stored -> Duration.between(stored, sent.watchedAt()).abs().compareTo(SAME) < 0)
+                .map(stored -> new Cursor(stored, sent.id()))
+                // Gone or moved: the whole millisecond again. The apps keep
+                // each row once.
+                .orElseGet(() -> new Cursor(sent.watchedAt().plus(SAME), sent.id()));
     }
 
     /**
@@ -98,11 +140,14 @@ public class WatchHistoryService {
      */
     @Transactional
     public WatchEvent update(Long userId, Long eventId, Instant watchedAt, Long serviceId) {
-        WatchEvent event = events.findById(eventId)
-                .orElseThrow(() -> NotFoundException.of("Watch event", eventId));
-        if (!event.getUser().getId().equals(userId)) {
-            throw NotFoundException.of("Watch event", eventId);
+        if (watchedAt != null) {
+            // In turn with a sync of the same title, which looks for the
+            // first viewing by date as well. Before the entry is read: a mark
+            // set while this waited would otherwise be missed.
+            items.lockPlace(userId, events.findOwnTitleId(userId, eventId)
+                    .orElseThrow(() -> NotFoundException.of("Watch event", eventId)));
         }
+        WatchEvent event = own(userId, eventId);
 
         if (serviceId != null) {
             StreamingService service = services.findById(serviceId)
@@ -137,10 +182,35 @@ public class WatchHistoryService {
                 .max(java.util.Comparator.comparing(WatchEvent::getWatchedAt)
                         .thenComparing(WatchEvent::getId))
                 .orElseThrow(() -> NotFoundException.of("Viewing of episode", episodeId));
-        latest.setRating(rating == null ? null : rating.shortValue());
-        latest.setMood(mood);
-        latest.setNote(note == null || note.isBlank() ? null : note.strip());
-        return events.save(latest);
+        return review(latest, rating, mood, note);
+    }
+
+    /**
+     * The same for one entry of the history, an episode's or a film's, which
+     * need not be the latest viewing (#456).
+     *
+     * @throws NotFoundException if the event is not this user's, as in
+     *         {@link #update}
+     */
+    @Transactional
+    public WatchEvent reviewWatchEvent(Long userId, Long eventId, Integer rating,
+                                       com.dhuelin.dev.watchguru.tracking.domain.WatchMood mood,
+                                       String note) {
+        return review(own(userId, eventId), rating, mood, note);
+    }
+
+    private WatchEvent review(WatchEvent event, Integer rating,
+                              com.dhuelin.dev.watchguru.tracking.domain.WatchMood mood, String note) {
+        event.setRating(rating == null ? null : rating.shortValue());
+        event.setMood(mood);
+        event.setNote(note == null || note.isBlank() ? null : note.strip());
+        return events.save(event);
+    }
+
+    private WatchEvent own(Long userId, Long eventId) {
+        return events.findById(eventId)
+                .filter(event -> event.getUser().getId().equals(userId))
+                .orElseThrow(() -> NotFoundException.of("Watch event", eventId));
     }
 
     /**

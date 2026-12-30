@@ -18,6 +18,11 @@ struct RootView: View {
 
     var body: some View {
         tabs
+        .environment(\.openSearch, {
+            session.freshSearches += 1
+            tab = .search
+        })
+        .environment(\.openLibrary, { tab = .library })
         // Changes waiting to sync show at the bottom of each tab
         // (`syncStatus()`), not above the whole tab view (#231).
         // On every return to the foreground, not on a timer: the moment worth
@@ -25,6 +30,7 @@ struct RootView: View {
         // signal is most likely to have come back.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
+            ImageLoader.shared.tryAgain()
             await session.offline.sync()
             session.pendingChanges = await session.offline.pendingCount()
             await session.refreshFriendsBadge()
@@ -32,6 +38,7 @@ struct RootView: View {
         // And when the connection comes back with the app still open (#412).
         .task {
             for await _ in Reachability.returns() {
+                ImageLoader.shared.tryAgain()
                 await session.offline.sync()
             }
         }
@@ -102,6 +109,15 @@ struct RootView: View {
         .onChange(of: DeepLinks.shared.pendingSharedList, initial: true) { _, link in
             if link != nil { tab = .library }
         }
+        // A title somebody shared (#466) opens in Search, where a title known
+        // only by TMDB's number is opened anyway.
+        .onChange(of: DeepLinks.shared.pendingSharedTitle, initial: true) { _, title in
+            if title != nil { tab = .search }
+        }
+        // A Friends profile, from its page on the web (#428).
+        .onChange(of: DeepLinks.shared.pendingProfile, initial: true) { _, handle in
+            if handle != nil { tab = .friends }
+        }
         // ⌘1 to ⌘5 switch tabs on an iPad keyboard, listed when ⌘ is held,
         // as in Apple's own tabbed apps (#234).
         .background { TabShortcuts(tab: $tab) }
@@ -124,7 +140,7 @@ struct RootView: View {
                 // HomeView brings its own container: a split view at regular
                 // width.
                 Tab("Home", systemImage: "house", value: AppTab.home) {
-                    HomeView().undoBanner().syncStatus().adBanner()
+                    HomeView { tab = .library }.undoBanner().syncStatus().adBanner()
                 }
                 // The system's search tab (#227): its own title and symbol,
                 // set apart at the trailing end of the bar on iOS 26 and at
@@ -149,7 +165,7 @@ struct RootView: View {
             .tabBarMinimizesOnScroll()
         } else {
             TabView(selection: $tab) {
-                HomeView()
+                HomeView { tab = .library }
                     .undoBanner().syncStatus().adBanner()
                     .tag(AppTab.home)
                     .tabItem { Label("Home", systemImage: "house") }
@@ -292,7 +308,7 @@ private struct PendingChangesLabel: View {
             Image(systemName: "icloud.and.arrow.up")
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.textSecondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         // As the notice above: a capsule on one line, and no round ends

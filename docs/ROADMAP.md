@@ -168,34 +168,25 @@ library rots.
 
 ---
 
-## Notifications are built and cannot yet deliver
-
-Everything about #19 exists except the thing only an account can provide.
+## Notifications: what is there and what is missing
 
 The backend scans for new episodes, honours quiet hours in the user's own time
-zone, records deliveries, and exposes a global switch and one per series. Both
-apps ask for permission, register the device, show the switches, and forget the
-device on sign-out — before clearing the token, because that call needs the
-session it is ending. On a shared phone that is the difference between the next
-user being notified about their own series and about the last user's.
+zone, records deliveries, exposes a global switch and one per series, and sends
+through APNs and FCM once their keys are set (#422, keys in
+[DEPLOYMENT.md](DEPLOYMENT.md#notifications-once)). Both apps ask for
+permission, register the device, show the switches, and forget the device on
+sign-out, before clearing the token, because that call needs the session it is
+ending. On a shared phone that is the difference between the next user being
+notified about their own series and about the last user's. On Android the app
+has no address with Google until notifications are allowed, and loses it when
+they are turned off (`DeviceRegistrar`). On an iPhone the backend forgets the
+phone in the same cases (`Notifications`). Before the system asks its one bare
+question, both apps say what notifications are for, on a card beside the days
+new episodes air, after an import and once a first episode is marked.
 
-What is missing is a credential on each platform, and they fail differently:
-
-- **iOS** gets a real APNs token the moment the App ID has the Push
-  Notifications capability and the profile is reissued (#30). Until then
-  `registerForRemoteNotifications` fails every launch, so `PushTokens` keeps the
-  system's reason and the settings screen shows it.
-- **Android** cannot get a token at all yet. FCM needs a `google-services.json`
-  from a Firebase project that does not exist (#37), and the Gradle plugin fails
-  the build outright when that file is absent. So `PushTokens` is an interface
-  with one implementation that returns null, and `NotificationModule` is the
-  single binding to change when the project exists.
-
-Returning null is deliberate rather than lazy. A plausible fake token would be
-accepted by the backend, counted as a registered device, and then silently
-deliver nothing — so the settings screen would claim notifications were working
-while no notification could possibly arrive. Null makes the screen say the true
-thing: this device is not registered, and nothing can reach it.
+Still missing (#37, #422): the two keys, which only the owner of the accounts
+can make. Until one is set the server says so (`reachable` in the notification
+settings), and neither app offers notifications.
 
 One consequence of the server's storage worth knowing, because it decides where
 the per-series switch has to live: a preference row exists only when a series has
@@ -327,6 +318,17 @@ JPEG in the App Group (`WidgetArtwork`); the widget reads files of a few
 kilobytes and draws a placeholder until they arrive. On Android the widget asks
 the app's Coil loader for bitmaps at their drawn size, from its disk cache,
 before composing, since every bitmap travels to the launcher in one parcel.
+
+**Keeping the Android widget right** ([#417](https://github.com/dhuelin/watch-guru/issues/417)).
+Glance runs `provideGlance` once per session and only recomposes for the next
+45 seconds, so what a widget shows is held in `HomeScreenWidgets` and collected
+in the content; a value read before `provideContent` would stay what it was. It
+is read again after every change made on the phone, after a sync, when the app
+comes to the front and is more than five minutes behind, when somebody signs in
+or out, and every four hours by `WidgetRefreshWorker`, which waits for a
+connection and also sends what was marked without one. A failure of any kind
+shows the last list there is, and so does a widget whose app Android has ended,
+until the answer arrives. When a session ends, both kept lists go with it.
 
 **How each platform gets its data differs, and it is not drift.** On Android a
 Glance widget runs inside the app's own process, so it uses the very repository

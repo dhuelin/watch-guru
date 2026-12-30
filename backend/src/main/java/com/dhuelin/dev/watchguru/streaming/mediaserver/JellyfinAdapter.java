@@ -68,13 +68,13 @@ public class JellyfinAdapter implements MediaServerAdapter {
 
         Optional<ImportRow> row = switch (type.toLowerCase(Locale.ROOT)) {
             case "movie" -> MediaServerRows.movie(slug(), itemKey,
-                    Payloads.text(root, "Name"), Payloads.integer(root, "Year"),
+                    name(root, "Name"), Payloads.integer(root, "Year"),
                     Payloads.text(root, "Provider_imdb"), watchedOn);
             case "episode" -> MediaServerRows.episode(slug(), itemKey,
-                    Payloads.text(root, "SeriesName"),
+                    name(root, "SeriesName"),
                     Payloads.integer(root, "SeasonNumber"),
                     Payloads.integer(root, "EpisodeNumber"),
-                    Payloads.text(root, "Name"), watchedOn);
+                    name(root, "Name"), watchedOn);
             default -> Optional.empty();
         };
 
@@ -82,5 +82,15 @@ public class JellyfinAdapter implements MediaServerAdapter {
         // username: without it there would be nothing to filter on at all.
         return row.map(r -> new MediaServerEvent(
                 Payloads.text(root, "NotificationUsername"), null, r));
+    }
+
+    /**
+     * A name without the backslashes the plugin puts before quotation marks.
+     * They are for its templates; with "Send All Properties" the body is JSON
+     * already and they arrive as part of the name.
+     */
+    private static String name(JsonNode root, String field) {
+        String text = Payloads.text(root, field);
+        return text == null ? null : text.replace("\\\"", "\"");
     }
 }

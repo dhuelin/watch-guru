@@ -1,11 +1,13 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.common.WatchedDates;
 import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -152,8 +154,26 @@ public final class ImportParser {
         ImportLimits whole = new ImportLimits(ImportLimits.MAX_ROWS_KEPT, ImportLimits.MAX_CELLS,
                 ImportLimits.MAX_FILLED_CELLS, ImportLimits.MAX_TEXT);
         List<ImportRow> rows = new ArrayList<>(Math.min(parsed.rows().size(), ImportLimits.MAX_ROWS_KEPT));
+        // The apps tell rows apart by their reference, so no two have the
+        // same. Netflix has a line for each time an episode was started.
+        Map<String, Integer> places = new HashMap<>();
         for (ImportRow row : parsed.rows()) {
+            Integer place = places.get(row.sourceRef());
+            if (place != null && !rows.get(place).agreesWith(row)) {
+                // Our own CSV's reference does not hold the id or the type:
+                // two films of one name and year are two rows.
+                row = row.toldApart();
+                place = places.get(row.sourceRef());
+            }
+            if (place != null) {
+                rows.set(place, rows.get(place).filledFrom(row));
+                continue;
+            }
+            int before = rows.size();
             whole.keep(rows, row);
+            if (rows.size() > before) {
+                places.put(row.sourceRef(), before);
+            }
         }
         List<String> problems = new ArrayList<>();
         int leftOut = limits.leftOut() + whole.leftOut();
@@ -237,7 +257,7 @@ public final class ImportParser {
     }
 
     private static Parsed readZip(Map<String, String> files, ImportLimits limits) {
-        if (!TvTimeExport.holds(files)) {
+        if (!TvTimeExport.holds(files) || TvTimeExport.holdsByNameOnly(files) && holdsLetterboxdToo(files)) {
             return LetterboxdZip.parse(files, limits);
         }
         Parsed tvTime = TvTimeExport.parse(files, limits);
@@ -689,11 +709,30 @@ public final class ImportParser {
         if (trimmed == null) {
             return null;
         }
+        LocalDate date;
         try {
-            return LocalDate.parse(trimmed.length() > 10 ? trimmed.substring(0, 10) : trimmed);
+            date = LocalDate.parse(trimmed.length() > 10 ? trimmed.substring(0, 10) : trimmed);
         } catch (RuntimeException e) {
             throw new IllegalArgumentException(Words.say("import.unreadable_date", trimmed));
         }
+        return possible(date, trimmed);
+    }
+
+    /** Nobody saw a film before there were any. */
+    private static final LocalDate FIRST_FILMS = LocalDate.of(1895, 1, 1);
+
+    /**
+     * A date somebody can have watched something on. One long before film, or
+     * one still to come, is a slip in the file ("0204", "2204"), and is told
+     * like a date that cannot be read rather than imported as it stands.
+     *
+     * @param wrote what the file has, for the line about it
+     */
+    private static LocalDate possible(LocalDate date, String wrote) {
+        if (date.isBefore(FIRST_FILMS) || WatchedDates.stillToCome(date, Clock.systemUTC())) {
+            throw new IllegalArgumentException(Words.say("import.impossible_date", wrote));
+        }
+        return date;
     }
 
     private static LocalDate netflixDate(String value) {
@@ -701,13 +740,15 @@ public final class ImportParser {
         if (trimmed == null) {
             return null;
         }
+        LocalDate date;
         try {
-            return LocalDate.parse(trimmed, NETFLIX_DATE);
+            date = LocalDate.parse(trimmed, NETFLIX_DATE);
         } catch (RuntimeException notTheirFormat) {
             // Some exports come back ISO; anything else is reported, not
             // quietly turned into "watched today".
             return isoDate(trimmed);
         }
+        return possible(date, trimmed);
     }
 
     private static TitleType titleType(String value) {

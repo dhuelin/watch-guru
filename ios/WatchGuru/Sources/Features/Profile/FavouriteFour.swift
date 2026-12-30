@@ -25,12 +25,12 @@ struct FavouriteFourRow: View {
                 } else {
                     Button(action: edit) {
                         RoundedRectangle(cornerRadius: 8, style: .continuous)
-                            .strokeBorder(.tertiary, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                            .strokeBorder(Color.controlOutline, style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
                             .aspectRatio(2.0 / 3.0, contentMode: .fit)
                             .overlay {
                                 Image(systemName: "plus")
                                     .font(.title3.weight(.semibold))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(Color.textSecondary)
                             }
                     }
                     .buttonStyle(.plain)
@@ -150,14 +150,6 @@ struct FavouritesEditor: View {
     private static let pageSize = 100
     private static let maxPages = 20
 
-    /// Release dates arrive as midnight UTC; read in UTC, a 1 January
-    /// release stays in its own year west of Greenwich.
-    private static let utc: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")! // not copy
-        return calendar
-    }()
-
     /// A title as the editor handles it, whichever list it came from.
     struct Choice: Identifiable, Hashable {
         let id: Int64
@@ -171,7 +163,7 @@ struct FavouritesEditor: View {
             Section {
                 if chosen.isEmpty {
                     Text("Pick up to four titles from your library.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
                 ForEach(chosen) { choice in
                     row(choice)
@@ -189,7 +181,7 @@ struct FavouritesEditor: View {
                 case .content(let all), .refreshing(let all):
                     let shown = filtered(all)
                     if shown.isEmpty {
-                        Text("Nothing in your library matches.").foregroundStyle(.secondary)
+                        Text("Nothing in your library matches.").foregroundStyle(Color.textSecondary)
                     }
                     ForEach(shown) { choice in
                         let picked = chosen.contains { $0.id == choice.id }
@@ -201,7 +193,7 @@ struct FavouritesEditor: View {
                                 Spacer()
                                 Image(systemName: picked ? "checkmark.circle.fill" : "plus.circle")
                                     .font(.title3)
-                                    .foregroundStyle(picked ? Color.accentColor : .secondary)
+                                    .foregroundStyle(picked ? Color.accentColor : .textSecondary)
                                     .accessibilityHidden(true)
                             }
                             .contentShape(Rectangle())
@@ -216,7 +208,7 @@ struct FavouritesEditor: View {
                     FailureView(failure: failure) { Task { await loadLibrary() } }
                 case .empty:
                     Text("Your library is empty. Add titles first, then pick your favourites.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             }
         }
@@ -256,7 +248,7 @@ struct FavouritesEditor: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(choice.title).lineLimit(2)
                 if let year = choice.year {
-                    Text(verbatim: String(year)).font(.footnote).foregroundStyle(.secondary)
+                    Text(verbatim: String(year)).font(.footnote).foregroundStyle(Color.textSecondary)
                 }
             }
         }
@@ -296,7 +288,7 @@ struct FavouritesEditor: View {
                         id: item.title.id,
                         title: item.title.primaryTitle,
                         posterUrl: item.title.posterUrl,
-                        year: date.map { Self.utc.component(.year, from: $0) })
+                        year: date?.releaseYear)
                 }
             library = choices.isEmpty ? .empty : .content(choices)
         } catch {

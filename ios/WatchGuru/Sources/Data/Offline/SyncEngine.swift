@@ -191,6 +191,8 @@ struct SyncEngine: Sendable {
             case .unauthorised: self = .unauthorised
             case .notFound: self = .gone
             case .upstream: self = .failed
+            // Never the answer to a change; it asks to wait all the same.
+            case .paused: self = .notNow
             case .unexpected(let status, _):
                 guard let status else {
                     // No answer to this change at all: a session that could

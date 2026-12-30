@@ -93,7 +93,7 @@ class SnapshotCache(
     private data class Envelope<T>(val storedAt: Long, val value: T)
 
     companion object {
-        /** Cache keys. Namespaced per user is unnecessary: sign-out clears them. */
+        /** Cache keys. Not named per user: see [DataOwner] for whose they are. */
         const val LIBRARY = "cache-library.json"
         const val UP_NEXT = "cache-up-next.json"
         /** The next two weeks of the calendar, for the Coming up widget (#281). */

@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.mediaserver;
 
+import com.dhuelin.dev.watchguru.common.DatabaseTrouble;
 import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
@@ -55,6 +56,9 @@ public class MediaServerWebhookService {
      */
     private static final int PROVIDER_LOOKUPS = 1;
 
+    /** Said on a link whose server has only sent empty messages. */
+    private static final String EMPTY = "sync.delivery.empty";
+
     private final LinkedStreamingAccountRepository accounts;
     private final SyncRunRepository syncRuns;
     private final MediaServers servers;
@@ -102,11 +106,25 @@ public class MediaServerWebhookService {
         MediaServerAdapter adapter = servers.require(slug);
         LinkedStreamingAccount account = authenticate(adapter, token);
 
+        if (payload.isBlank()) {
+            // What Jellyfin's plugin sends until its owner ticks "Send All
+            // Properties". The server says nothing about it, so the link does:
+            // while nothing has been noted on it yet. A template can be empty
+            // for some events and right for the others, and a connection that
+            // works, or has something better to say, is left as it is.
+            if ("jellyfin".equals(adapter.slug()) && account.getStatus() == LinkStatus.PENDING) {
+                noteOnLink(account, Words.kept(() -> Words.say(EMPTY, adapter.displayName())),
+                        LinkStatus.CONNECTED);
+            }
+            return Outcome.IGNORED;
+        }
+
         LocalDate today = LocalDate.now(clock.withZone(account.getUser().zone()));
         Optional<MediaServerEvent> event = adapter.read(payload, today);
         if (event.isEmpty()) {
             // A pause, a music track, or a payload missing the fields that name
             // what was played. Nothing to record and nothing to report.
+            forgetEmpty(account, adapter);
             return Outcome.IGNORED;
         }
         if (!isThisUsers(account, adapter, event.get())) {
@@ -115,6 +133,7 @@ public class MediaServerWebhookService {
             // an error either -- so no sync run and no error on the link.
             log.debug("Ignoring a {} delivery for account {} on link {}",
                     adapter.slug(), event.get().accountName(), account.getId());
+            forgetEmpty(account, adapter);
             return Outcome.IGNORED;
         }
 
@@ -131,6 +150,16 @@ public class MediaServerWebhookService {
             noteOnLink(account, message, LinkStatus.ERROR);
             log.warn("A {} delivery failed for link {}: {}", adapter.slug(), account.getId(), e.toString());
             throw e;
+        }
+    }
+
+    /**
+     * The message could be read, whatever it is about, so the setting is right
+     * now. For the ones nothing else is noted for; a viewing notes its own.
+     */
+    private void forgetEmpty(LinkedStreamingAccount account, MediaServerAdapter adapter) {
+        if (account.lastSyncSaid(EMPTY, adapter.displayName())) {
+            noteOnLink(account, null, LinkStatus.CONNECTED);
         }
     }
 
@@ -190,6 +219,11 @@ public class MediaServerWebhookService {
             noteOnLink(account, written ? null : run.getErrorMessage(), LinkStatus.CONNECTED);
             return written ? Outcome.RECORDED : Outcome.UNMATCHED;
         } catch (DataIntegrityViolationException e) {
+            if (!DatabaseTrouble.isRecordedViewing(e)) {
+                // Not known to be recorded: shown on the link as failed,
+                // rather than passed off as a repeat.
+                throw e;
+            }
             // The unique index on (user, origin, origin_ref) fired: this
             // viewing is already recorded. Servers retry deliveries they think
             // failed, and a proxy in front of this service may repeat one.

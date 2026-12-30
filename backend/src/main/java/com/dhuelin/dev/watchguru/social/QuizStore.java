@@ -38,7 +38,7 @@ public class QuizStore {
     /** How hard a quiz is, as its author or its players say. */
     public enum Difficulty { EASY, MEDIUM, HARD }
 
-    /** How the quizzes of a list are ordered. */
+    /** How the quizzes of a list are ordered, within one language: see {@link QuizStore#visible}. */
     public enum Sort {
         /** The service's own first, then the most taken: the order before #151. */
         DEFAULT,
@@ -87,7 +87,8 @@ public class QuizStore {
     // Columns are named so the outer query can filter and sort on them.
     private static final String SUMMARY = """
             SELECT * FROM (
-            SELECT q.id, q.author_id, p.handle, p.name, q.title_type, q.tmdb_id, q.title_name, t.id AS title_id,
+            SELECT q.id, q.author_id, p.handle, p.name, q.title_type, q.tmdb_id, q.title_name, q.language,
+                   t.id AS title_id,
                    qc.shown, att.n AS takers, att.avg AS average_score,
                    mine.score AS your_score, mine.total AS your_total, q.created_at, q.updated_at,
                    q.difficulty, q.up_to_season, rs.n AS ratings, rs.avg AS average_stars,
@@ -191,10 +192,16 @@ public class QuizStore {
      * given, of one difficulty when {@code difficulty} is (what players say,
      * once enough have, else what the author said).
      *
-     * @param others whether the viewer may see quizzes other people wrote
+     * <p>Those in the viewer's language come first, then the English ones,
+     * then the rest (#551): questions somebody cannot read are no quiz for
+     * them, however well rated. {@code sort} orders each of the three.
+     *
+     * @param others   whether the viewer may see quizzes other people wrote
+     * @param language the language the viewer's app is showing, as a primary
+     *                 subtag, e.g. {@code de}
      */
     public List<Summary> visible(long viewerId, boolean others, TitleType titleType, Long tmdbId,
-                                 Difficulty difficulty, Sort sort, int limit, int offset) {
+                                 Difficulty difficulty, Sort sort, String language, int limit, int offset) {
         MapSqlParameterSource args = viewer(viewerId, others);
         StringBuilder sql = new StringBuilder(SUMMARY);
         if (titleType != null) {
@@ -205,12 +212,14 @@ public class QuizStore {
             sql.append(" AND coalesce(x.player_difficulty, x.difficulty) = :difficulty");
             args.addValue("difficulty", difficulty.name());
         }
+        sql.append(" ORDER BY CASE x.language WHEN :language THEN 0 WHEN 'en' THEN 1 ELSE 2 END,");
+        args.addValue("language", language);
         sql.append(switch (sort == null ? Sort.DEFAULT : sort) {
-            case DEFAULT -> " ORDER BY (x.author_id IS NULL) DESC, x.takers DESC, x.id DESC";
-            case TOP -> " ORDER BY (coalesce(x.average_stars, 0) * x.ratings + :prior * :priorWeight)"
+            case DEFAULT -> " (x.author_id IS NULL) DESC, x.takers DESC, x.id DESC";
+            case TOP -> " (coalesce(x.average_stars, 0) * x.ratings + :prior * :priorWeight)"
                     + " / (x.ratings + :priorWeight) DESC, x.takers DESC, x.id DESC";
-            case POPULAR -> " ORDER BY x.takers DESC, x.id DESC";
-            case NEW -> " ORDER BY x.id DESC";
+            case POPULAR -> " x.takers DESC, x.id DESC";
+            case NEW -> " x.id DESC";
         });
         args.addValue("prior", PRIOR_STARS).addValue("priorWeight", PRIOR_WEIGHT);
         sql.append(" LIMIT :limit OFFSET :offset");

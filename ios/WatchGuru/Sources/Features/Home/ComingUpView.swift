@@ -15,9 +15,16 @@ struct ComingUpView<Header: View>: View {
     let open: (Int64) -> Void
 
     @AppStorage(ComingUpLayout.storageKey) private var layout = ComingUpLayout.list
+    @Environment(Session.self) private var session
+
+    /// Whether there is an episode to be notified about.
+    private var hasUpcoming: Bool {
+        model.state.value?.contains { $0.day >= model.today } ?? false
+    }
 
     var body: some View {
         content
+            .offersNotifications(when: hasUpcoming)
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Menu {
@@ -45,6 +52,9 @@ struct ComingUpView<Header: View>: View {
                 // Lazy: Later can hold months of a daily show.
                 LazyVStack(alignment: .leading, spacing: 16) {
                     header
+                    if hasUpcoming, session.notifications.isOffered {
+                        NotificationAskCard()
+                    }
                     switch layout {
                     case .list:
                         ComingUpList(entries: entries, today: model.today, open: open)
@@ -87,11 +97,13 @@ private struct ComingUpList: View {
     var body: some View {
         let upcoming = entries.filter { $0.day >= today }
         if upcoming.isEmpty {
-            ContentUnavailableView(
-                "Nothing coming up",
-                systemImage: "calendar.badge.clock",
-                description: Text("When new episodes of your series are announced, they show up here.")
-            )
+            ContentUnavailableView {
+                Label("Nothing coming up", systemImage: "calendar.badge.clock")
+            } description: {
+                Text("When new episodes of your series are announced, they show up here.")
+            } actions: {
+                FindSomethingButton()
+            }
             .padding(.top, 40)
         } else {
             let weekEnd = calendar.date(byAdding: .day, value: 7, to: today) ?? today
@@ -113,7 +125,7 @@ private struct ComingUpList: View {
                 ForEach(months.keys.sorted(), id: \.self) { month in
                     Text(month.formatted(.dateTime.month(.wide).year()))
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .accessibilityAddTraits(.isHeader)
                     ForEach(months[month] ?? []) { entry in
                         ComingUpRow(entry: entry, showDate: true) { open(entry.response.titleId) }
@@ -145,7 +157,7 @@ private struct DayHeader: View {
         HStack(alignment: .firstTextBaseline, spacing: 8) {
             Text(title).font(.title3.bold())
             if let subtitle {
-                Text(subtitle).font(.subheadline).foregroundStyle(.secondary)
+                Text(subtitle).font(.subheadline).foregroundStyle(Color.textSecondary)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -281,7 +293,7 @@ private struct ComingUpMonth: View {
             ForEach(symbols.indices, id: \.self) { index in
                 Text(symbols[index])
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity)
                     .accessibilityHidden(true)
             }
@@ -443,7 +455,7 @@ private struct DayCell: View {
                     .frame(width: 5, height: 5)
             }
             .frame(maxWidth: .infinity, minHeight: weekday == nil ? 44 : 64)
-            .foregroundStyle(isSelected ? Color.onAccent : (isPast ? Color.secondary : Color.primary))
+            .foregroundStyle(isSelected ? Color.onAccent : (isPast ? Color.textSecondary : Color.primary))
             .background {
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
                     .fill(isSelected ? Color.accentColor : Color.clear)
@@ -476,7 +488,7 @@ private struct SelectedDay: View {
         if entries.isEmpty {
             Text("Nothing airs this day.")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(maxWidth: .infinity, alignment: .leading)
         } else {
             EpisodeCard(entries: entries, showDate: false, open: open)
@@ -529,16 +541,10 @@ private struct ComingUpRow: View {
                         .lineLimit(large ? 3 : 1)
                     Text(entry.episodeLine)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .lineLimit(large ? 3 : 1)
                     if let badge = KindBadge.text(for: entry.kind) {
-                        Text(badge)
-                            .font(.caption2.weight(.heavy))
-                            .textCase(.uppercase)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .foregroundStyle(Color.accentColor)
-                            .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
+                        TagLabel(text: badge)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -556,7 +562,7 @@ private struct ComingUpRow: View {
                     if let service = response.serviceName {
                         Text(service)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .lineLimit(1)
                     }
                 }
@@ -574,7 +580,7 @@ private struct ComingUpRow: View {
 enum KindBadge {
     static func text(for kind: ComingUpResponse.Kind) -> String? {
         switch kind {
-        case .episode: nil
+        case .episode, .unknownDefaultOpenApi: nil
         case .seriesPremiere: String(localized: "Series premiere")
         case .seasonPremiere: String(localized: "New season")
         case .midSeasonFinale: String(localized: "Mid-season finale")

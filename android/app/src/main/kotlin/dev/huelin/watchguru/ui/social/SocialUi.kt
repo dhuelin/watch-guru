@@ -119,6 +119,8 @@ fun FollowButton(state: FollowState, enabled: Boolean, onClick: () -> Unit, modi
         FollowState.FOLLOWING -> OutlinedButton(onClick = onClick, enabled = enabled, modifier = modifier) {
             Text(stringResource(R.string.social_following_state))
         }
+        // No button rather than one that says or does the wrong thing (#438).
+        FollowState.unknown_default_open_api -> Unit
     }
 }
 

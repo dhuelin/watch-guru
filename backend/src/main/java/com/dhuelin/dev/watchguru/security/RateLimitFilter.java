@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.security;
 
+import com.dhuelin.dev.watchguru.common.ProblemWriter;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.servlet.FilterChain;
@@ -12,7 +13,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -76,6 +76,14 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("auth-mail", HttpMethod.POST, "/api/v1/auth/password/reset", 5),
             new Rule("auth", HttpMethod.POST, "/api/v1/auth/", 20),
             new Rule("webhook", HttpMethod.POST, "/api/v1/webhooks/", 120),
+            // The next batch of a file already here (docs/IMPORT.md, "Big
+            // files"). A batch whose lookups are answered at once is done in
+            // a second, and a long history takes many; the two turns there
+            // are for everybody bound it as well.
+            new Rule("import-continue", HttpMethod.POST, "/api/v1/me/imports/preview/", 20),
+            // The pages of a preview, up to a megabyte or so each: the longest
+            // history has 75.
+            new Rule("import-rows", HttpMethod.GET, "/api/v1/me/imports/preview/", 150),
             new Rule("import-preview", HttpMethod.POST, "/api/v1/me/imports/preview", 5),
             new Rule("search", HttpMethod.GET, "/api/v1/titles/search", 60),
             new Rule("trending", HttpMethod.GET, "/api/v1/titles/trending", 60),
@@ -211,12 +219,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return false;
         }
         long retryAfter = Math.max(1, ((window + 1) * length.toMillis() - nowMillis + 999) / 1000);
-        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.setHeader("Retry-After", Long.toString(retryAfter));
-        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        response.getWriter().write("""
-                {"type":"about:blank","title":"Too Many Requests","status":429,\
-                "detail":"Too many requests. Please wait a moment and try again."}""");
+        ProblemWriter.write(response, HttpStatus.TOO_MANY_REQUESTS,
+                "Too many requests. Please wait a moment and try again.");
         return true;
     }
 
@@ -293,7 +298,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
                 }
             }
         }
-        return "ip:" + request.getRemoteAddr();
+        String connection = request.getRemoteAddr();
+        String address = connection == null ? null : visitorKey(connection);
+        return "ip:" + (address == null ? connection : address);
     }
 
     /**

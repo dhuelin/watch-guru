@@ -32,6 +32,10 @@ final class ImportModel {
 
     private let client: WatchGuruClient
 
+    /// Called once an import has ended, however it ended: what is on other
+    /// screens may no longer be all there is.
+    var onCommitted: (() -> Void)?
+
     var stage: ImportStage = .choosing
     /// Rows sent so far while committing in slices, for the progress line.
     var commitProgress: (done: Int, total: Int)?
@@ -68,6 +72,9 @@ final class ImportModel {
         // reading and decoding one where the interface is drawn is a visible
         // hitch on the screen that is meant to be saying it is working.
         let read = await Task.detached { ImportFile.read(at: url) }.value
+        // Here and below: the user has left the screen, so there is nobody to
+        // tell, and what the client reports then is no failure.
+        guard !Task.isCancelled else { return }
         let file: ImportFile.Contents
         switch read {
         case .success(let contents):
@@ -85,32 +92,51 @@ final class ImportModel {
             var batches = 0
             while let continuation = preview.continuation,
                   let pending = preview.pendingRows, pending > 0, batches < Self.maximumBatches {
+                guard !Task.isCancelled else { return }
                 batches += 1
                 let total = preview.totalRows ?? pending
                 stage = .matching(done: total - pending, total: total)
                 do {
                     preview = try await client.continueImportPreview(continuation: continuation)
                 } catch {
-                    // Usually a server restart, which loses the kept file.
-                    failureMessage = String(localized: "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.")
-                    stage = .choosing
-                    UsageAnalytics.log(.errorShown(.import))
-                    return
+                    return matchingStopped()
                 }
             }
+            if preview.continuation != nil {
+                let total = preview.totalRows ?? preview.rows.count
+                stage = .matching(done: total, total: total)
+            }
+            do {
+                preview = try await client.withAllRows(preview)
+            } catch {
+                return matchingStopped()
+            }
+            guard !Task.isCancelled else { return }
+            // The server sends no reference twice (#593). An app must not end
+            // on it all the same.
             chosen = Dictionary(
-                uniqueKeysWithValues: preview.rows.compactMap { row -> (String, Int64)? in
+                preview.rows.compactMap { row -> (String, Int64)? in
                     guard row.status == .matched, let titleId = row.titleId else { return nil }
                     return (row.sourceRef, titleId)
-                }
+                },
+                uniquingKeysWith: { first, _ in first }
             )
             stage = .previewing(preview)
             UsageAnalytics.log(.importStarted(UsageAnalytics.ImportSource(preview.source)))
         } catch {
+            guard !Task.isCancelled else { return }
             failureMessage = String(localized: "The file could not be checked. Try again.")
             stage = .choosing
             UsageAnalytics.log(.errorShown(.import))
         }
+    }
+
+    /// Usually a server restart, which loses the kept file.
+    private func matchingStopped() {
+        guard !Task.isCancelled else { return }
+        failureMessage = String(localized: "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.")
+        stage = .choosing
+        UsageAnalytics.log(.errorShown(.import))
     }
 
     /// What the selected rows add up to, for the summary in place of a list.
@@ -189,7 +215,12 @@ final class ImportModel {
             // applied on the way out would move a viewing to the day before.
             return ImportSelection(
                 episodeId: row.episodeId,
+                // Which episode, for a series picked by hand: only the server
+                // can find it, now that it knows the series (#445).
+                episodeName: row.episodeName,
+                episodeNumber: row.episodeNumber,
                 rating: row.rating,
+                seasonNumber: row.seasonNumber,
                 sourceRef: row.sourceRef,
                 titleId: titleId,
                 titleText: row.titleText,
@@ -200,7 +231,10 @@ final class ImportModel {
         let source = UsageAnalytics.ImportSource(preview.source)
 
         stage = .committing(preview)
-        defer { commitProgress = nil }
+        defer {
+            commitProgress = nil
+            onCommitted?()
+        }
         // In slices: a TV Time history is ten thousand episodes, more than
         // the server takes in one request and longer than one should run.
         // Each row is written on its own and a repeat is a no-op, so a slice

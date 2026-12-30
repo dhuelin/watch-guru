@@ -1,23 +1,29 @@
 package dev.huelin.watchguru.ui.history
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.History
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -26,25 +32,28 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -59,17 +68,26 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.data.HistoryDays
+import dev.huelin.watchguru.ui.components.BarSearchField
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.ListEnd
+import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
+import dev.huelin.watchguru.ui.components.RefusedSnackbar
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.ViewingReview
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
+import dev.huelin.watchguru.ui.components.leavingTopBar
+import dev.huelin.watchguru.ui.components.listEnd
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 
 // Localised rather than patterned. ofPattern("d MMM yyyy") takes its month
 // NAME from the default locale but keeps English field order and punctuation,
@@ -84,6 +102,8 @@ private val DayFormat: DateTimeFormatter =
 @Composable
 fun HistoryScreen(
     onBack: () -> Unit,
+    onOpenSearch: () -> Unit,
+    onOpenLibrary: () -> Unit,
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val events by viewModel.events.collectAsStateWithLifecycle()
@@ -93,6 +113,41 @@ fun HistoryScreen(
     val serviceId by viewModel.serviceId.collectAsStateWithLifecycle()
     val range by viewModel.range.collectAsStateWithLifecycle()
     val services by viewModel.services.collectAsStateWithLifecycle()
+    val narrowed by viewModel.narrowed.collectAsStateWithLifecycle()
+    val content = events.contentOrNull()
+    // Once a filter was used the filters stay, whatever they leave (#416).
+    // Without one there is nothing to filter on an empty history.
+    val filterable = !content.isNullOrEmpty() || narrowed
+    // The search box is in the bar: from its button until Back closes it.
+    var searching by rememberSaveable { mutableStateOf(false) }
+    // The button was tapped, and the box has not taken the keyboard yet.
+    var openingSearch by remember { mutableStateOf(false) }
+    val closeSearch = {
+        searching = false
+        viewModel.setQuery("")
+    }
+    // Back closes the search box before it leaves the screen.
+    BackHandler(enabled = searching, onBack = closeSearch)
+
+    val listState = rememberLazyListState()
+    // Read here, not in the effect: that alone would not run it again.
+    val arrangement = viewModel.arrangement.collectAsStateWithLifecycle().value
+    var arrangedAs by rememberSaveable { mutableIntStateOf(arrangement) }
+    SideEffect {
+        if (arrangedAs != arrangement) {
+            arrangedAs = arrangement
+            // Asked for before the list is measured, so it never shows the
+            // wrong place.
+            listState.requestScrollToItem(0)
+        }
+    }
+    var bringingHistory by rememberSaveable { mutableStateOf(false) }
+    if (bringingHistory) {
+        BringHistoryDialog(
+            onDismiss = { bringingHistory = false },
+            onSeeLibrary = onOpenLibrary,
+        )
+    }
     // The id rather than the event: an id survives rotation without a custom
     // saver, and the event it names is in the list on screen anyway.
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -123,6 +178,10 @@ fun HistoryScreen(
         }
     }
 
+    // A correction that did not get through, with Retry (#456).
+    val refused by viewModel.refused.collectAsStateWithLifecycle()
+    RefusedSnackbar(refused, snackbarHostState, onTold = viewModel::refusalShown)
+
     // Leaving the screen ends the chance to undo, so the held-back delete goes
     // now rather than never. (A rotation sends it a little early too, which is
     // harmless: the user had already asked for it.)
@@ -130,143 +189,182 @@ fun HistoryScreen(
         onDispose { viewModel.commitPendingDelete() }
     }
 
+    val editing = content?.firstOrNull { it.id == editingId }
+    val bar = leavingTopBar(
+        showing = listOf(query, type, serviceId, range, content.isNullOrEmpty()),
+        pinned = searching,
+    )
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
+        // An open sheet carries the message instead: this one is under it.
+        snackbarHost = { if (editing == null) RoomySnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
-                title = { Text(stringResource(R.string.title_history)) },
+                // None with the search box in it: the bar can be dragged away
+                // by itself, and the box would go with it.
+                scrollBehavior = bar.takeIf { !searching },
+                // The colour of the chips' row under it, which stays.
+                colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
+                title = {
+                    if (searching) {
+                        BarSearchField(
+                            text = query,
+                            placeholder = stringResource(R.string.history_search_label),
+                            takeFocus = openingSearch,
+                            onFocusTaken = { openingSearch = false },
+                            onChange = viewModel::setQuery,
+                        )
+                    } else {
+                        Text(stringResource(R.string.title_history))
+                    }
+                },
+                actions = {
+                    if (filterable && !searching) {
+                        IconButton(onClick = {
+                            openingSearch = true
+                            searching = true
+                        }) {
+                            Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.history_search_label))
+                        }
+                    }
+                },
                 navigationIcon = {
-                    IconButton(onClick = onBack) {
+                    IconButton(onClick = if (searching) closeSearch else onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
             )
         },
     ) { padding ->
-        PullToRefresh(
-            state = events,
-            onRefresh = viewModel::refresh,
-            modifier = Modifier.fillMaxSize().padding(padding),
-        ) {
-            val content = events.contentOrNull()
-            when {
-                content != null -> {
-                    // Grouped before emitting, not while emitting. A `var lastDay`
-                    // carried through the item lambdas would be wrong: lazy items
-                    // compose on demand and out of order, so headers would appear
-                    // and vanish as the list scrolled.
-                    val days = remember(content) {
-                        HistoryDays.group(content, ZoneId.systemDefault())
-                    }
-                    // The next page is asked for a little before the end is
-                    // reached (#408), so the list usually just goes on. By
-                    // id, and the last rows as they are drawn: the rows sit
-                    // in their days, not in the order they arrived.
-                    val nearTheEnd = remember(days) {
-                        HistoryDays.lastDrawn(days, HistoryPages.AHEAD)
-                    }
-                    // Exactly when the view model would take the call. As a
-                    // key it asks again whenever that becomes true with the
-                    // last rows still on screen (a reload that ended, a page
-                    // that a reload cancelled): nothing would come into view
-                    // to ask.
-                    val canAsk = events is UiState.Content && end == HistoryEnd.MORE
-
-                    LazyColumn(modifier = Modifier.fillMaxSize()) {
-                        item(key = "filters") {
-                            Filters(
-                                query = query,
-                                type = type,
-                                serviceId = serviceId,
-                                range = range,
-                                services = services,
-                                onQuery = viewModel::setQuery,
-                                onType = viewModel::setType,
-                                onService = viewModel::setService,
-                                onRange = viewModel::setRange,
-                            )
-                        }
-                        days.forEach { day ->
-                            // "What did I watch last October" is the question this
-                            // screen exists to answer, so the day is the anchor.
-                            stickyHeader(key = "day-${day.date}") {
-                                Text(
-                                    text = day.date.format(DayFormat),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.primary,
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(MaterialTheme.colorScheme.surface)
-                                        .padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
-                                        .semantics {
-                                            contentDescription = day.date.format(DayFormat) +
-                                                ", " + HistoryDays.spokenSummary(day)
-                                        },
-                                )
-                            }
-                            items(day.events, key = { it.id }) { event ->
-                                if (event.id in nearTheEnd) {
-                                    LaunchedEffect(content.size, canAsk) {
-                                        if (canAsk) viewModel.loadMore()
-                                    }
-                                }
-                                HistoryRow(
-                                    event = event,
-                                    onEdit = { editingId = event.id },
-                                    onDelete = { viewModel.delete(event) },
-                                )
-                            }
-                        }
-                        when (end) {
-                            HistoryEnd.LOADING -> item(key = "more") {
-                                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                    CircularProgressIndicator()
-                                }
-                            }
-                            // Scrolling no longer asks again once a page has
-                            // failed, so the way on is a button.
-                            HistoryEnd.FAILED -> item(key = "more") {
-                                Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                                    TextButton(onClick = viewModel::retryMore) {
-                                        Text(stringResource(R.string.list_more_failed))
-                                    }
-                                }
-                            }
-                            HistoryEnd.MORE, HistoryEnd.COMPLETE -> Unit
-                        }
-                    }
-                }
-
-                events is UiState.Loading -> SkeletonList(
-                    posterWidth = null,
+        Column(modifier = Modifier.fillMaxSize().padding(padding)) {
+            if (filterable) {
+                Filters(
+                    type = type,
+                    serviceId = serviceId,
+                    range = range,
+                    services = services,
+                    onType = viewModel::setType,
+                    onService = viewModel::setService,
+                    onRange = viewModel::setRange,
                 )
+            }
 
-                events is UiState.Error -> PullScrollable {
-                    ErrorView(
-                        failure = (events as UiState.Error).failure,
-                        onRetry = viewModel::refresh,
-                    )
-                }
+            // Clear of the keyboard, which covers the lower half.
+            val messageAt = if (searching) Arrangement.Top else Arrangement.Center
+            PullToRefresh(
+                state = events,
+                onRefresh = viewModel::refresh,
+                modifier = Modifier.fillMaxSize(),
+            ) {
+                when {
+                    !content.isNullOrEmpty() -> {
+                        // Grouped before emitting, not while emitting. A `var lastDay`
+                        // carried through the item lambdas would be wrong: lazy items
+                        // compose on demand and out of order, so headers would appear
+                        // and vanish as the list scrolled.
+                        val days = remember(content) {
+                            HistoryDays.group(content, ZoneId.systemDefault())
+                        }
+                        // The next page is asked for a little before the end is
+                        // reached (#408), so the list usually just goes on. By
+                        // id, and the last rows as they are drawn: the rows sit
+                        // in their days, not in the order they arrived.
+                        val nearTheEnd = remember(days) {
+                            HistoryDays.lastDrawn(days, HistoryPages.AHEAD)
+                        }
+                        // Exactly when the view model would take the call. As a
+                        // key it asks again whenever that becomes true with the
+                        // last rows still on screen (a reload that ended, a page
+                        // that a reload cancelled): nothing would come into view
+                        // to ask.
+                        val canAsk = events is UiState.Content && end == ListEnd.MORE
 
-                else -> PullScrollable {
-                    FullScreenMessage(
-                        icon = Icons.Outlined.History,
-                        message = stringResource(R.string.empty_history),
-                    )
+                        LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
+                            days.forEach { day ->
+                                // "What did I watch last October" is the question this
+                                // screen exists to answer, so the day is the anchor.
+                                stickyHeader(key = "day-${day.date}") {
+                                    val viewings = pluralStringResource(
+                                        R.plurals.stats_anime_viewings, day.events.size, day.events.size,
+                                    )
+                                    Text(
+                                        text = day.date.format(DayFormat),
+                                        style = MaterialTheme.typography.labelLarge,
+                                        color = MaterialTheme.colorScheme.primary,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(MaterialTheme.colorScheme.surface)
+                                            .padding(start = 16.dp, top = 12.dp, bottom = 4.dp)
+                                            .semantics {
+                                                contentDescription = day.date.format(DayFormat) + ", " + viewings
+                                            },
+                                    )
+                                }
+                                items(day.events, key = { it.id }) { event ->
+                                    if (event.id in nearTheEnd) {
+                                        LaunchedEffect(content.size, canAsk) {
+                                            if (canAsk) viewModel.loadMore()
+                                        }
+                                    }
+                                    HistoryRow(
+                                        event = event,
+                                        onEdit = { editingId = event.id },
+                                        onDelete = { viewModel.delete(event) },
+                                    )
+                                }
+                            }
+                            listEnd(end, onRetry = viewModel::retryMore)
+                        }
+                    }
+
+                    events is UiState.Loading -> SkeletonList(posterWidth = 40.dp)
+
+                    events is UiState.Error -> PullScrollable {
+                        ErrorView(
+                            failure = (events as UiState.Error).failure,
+                            onRetry = viewModel::refresh,
+                            verticalArrangement = messageAt,
+                        )
+                    }
+
+                    narrowed -> PullScrollable {
+                        FullScreenMessage(
+                            icon = Icons.Outlined.FilterAlt,
+                            message = stringResource(R.string.empty_history_filtered),
+                            actionLabel = stringResource(R.string.action_show_all),
+                            onAction = {
+                                searching = false
+                                viewModel.showAll()
+                            },
+                            verticalArrangement = messageAt,
+                        )
+                    }
+
+                    else -> PullScrollable {
+                        FullScreenMessage(
+                            icon = Icons.Outlined.History,
+                            message = stringResource(R.string.empty_history),
+                            actionLabel = stringResource(R.string.action_find_something),
+                            onAction = onOpenSearch,
+                            secondActionLabel = stringResource(R.string.bring_history_title),
+                            onSecondAction = { bringingHistory = true },
+                        )
+                    }
                 }
             }
         }
     }
 
-    events.contentOrNull()?.firstOrNull { it.id == editingId }?.let { event ->
+    editing?.let { event ->
         EditEventSheet(
             event = event,
             services = services,
             onDismiss = { editingId = null },
-            onSave = { watchedAt, service ->
-                viewModel.edit(event, watchedAt, service)
+            onSave = { watchedAt, service, review ->
+                viewModel.edit(event, watchedAt, service, review)
                 editingId = null
             },
+            snackbar = snackbarHostState,
         )
     }
 }
@@ -323,7 +421,7 @@ private fun HistoryRow(
         },
     ) {
         Box {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     // Opaque, so the red background only shows where the row
@@ -343,29 +441,15 @@ private fun HistoryRow(
                         )
                     }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = event.primaryTitle,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                // Its name stands beside it.
+                Poster(
+                    url = event.posterUrl,
+                    title = event.primaryTitle,
+                    modifier = Modifier.width(40.dp).clearAndSetSemantics {},
                 )
-                // Hoisted: stringResource is composable, details() is not.
-                val rewatch = stringResource(R.string.history_rewatch)
-                val resources = LocalResources.current
-                val details = HistoryDays.details(event, rewatch) { EpisodePlace.short(it, resources) }
-                // Read short, heard in full (#381).
-                val heard = HistoryDays.details(event, rewatch) { EpisodePlace.spoken(it, resources) }
-                if (details.isNotEmpty()) {
-                    Text(
-                        text = details,
-                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
+                HistoryRowText(event)
             }
 
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -387,5 +471,35 @@ private fun HistoryRow(
                 )
             }
         }
+    }
+}
+
+/** The words of a viewing: the title, then what it was and where, then what was thought of it. */
+@Composable
+private fun HistoryRowText(event: WatchEventResponse) {
+    Column {
+        Text(
+            text = event.primaryTitle,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        // Hoisted: stringResource is composable, details() is not.
+        val rewatch = stringResource(R.string.history_rewatch)
+        val resources = LocalResources.current
+        val details = HistoryDays.details(event, rewatch) { EpisodePlace.short(it, resources) }
+        // Read short, heard in full (#381).
+        val heard = HistoryDays.details(event, rewatch) { EpisodePlace.spoken(it, resources) }
+        if (details.isNotEmpty()) {
+            Text(
+                text = details,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        ViewingReview(event)
     }
 }

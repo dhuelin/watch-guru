@@ -5,6 +5,7 @@ import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.LogMovieWatched
+import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
@@ -31,6 +32,7 @@ import kotlinx.serialization.builtins.ListSerializer
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneOffset
+import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -108,7 +110,12 @@ class OfflineRepository(
         val result = if (generation == running) patient { replay(mutation) } else ApiResult.Failure.Offline
         when {
             generation != running -> ApiResult.Failure.Offline
-            else -> result.also { if (it.arrived) accepted(mutation) }
+            else -> result.also {
+                if (it.arrived) {
+                    accepted(mutation)
+                    keptLibraryChanged(mutation)
+                }
+            }
         }
     }
 
@@ -161,7 +168,38 @@ class OfflineRepository(
      */
     suspend fun library(
         status: WatchlistControllerApi.StatusListWatchlist? = null,
-    ): ApiResult<List<WatchlistItemResponse>> {
+    ): ApiResult<List<WatchlistItemResponse>> = libraryRead(status).map { it.items }
+
+    /**
+     * The library as a screen shows it.
+     *
+     * @property keptCopy the server could not be reached, so this is the list
+     *   as last seen (#439): good to show, and still to be asked for
+     */
+    data class LibraryRead(val items: List<WatchlistItemResponse>, val keptCopy: Boolean)
+
+    /** [library], and whether it is only the copy from last time. */
+    suspend fun libraryRead(
+        status: WatchlistControllerApi.StatusListWatchlist? = null,
+    ): ApiResult<LibraryRead> {
+        val known = synchronized(snapshots) {
+            libraryReads += 1
+            libraryChanges.size
+        }
+        try {
+            return libraryRead(status, known)
+        } finally {
+            synchronized(snapshots) {
+                libraryReads -= 1
+                if (libraryReads == 0) libraryChanges.clear()
+            }
+        }
+    }
+
+    private suspend fun libraryRead(
+        status: WatchlistControllerApi.StatusListWatchlist?,
+        known: Int,
+    ): ApiResult<LibraryRead> {
         val started = generation
         // Read before the list as well: a change sent while the pages were on
         // their way is in the queue no more, and perhaps not in the list.
@@ -170,22 +208,42 @@ class OfflineRepository(
             network.library(status, page, LIBRARY_PAGE_SIZE)
         }
         if (result is ApiResult.Success) {
+            if (generation == started) serverAnswered()
             // Only the unfiltered list is worth caching: it is what the app
             // opens on, and caching every filter would store several
             // overlapping copies of the same rows.
-            if (status == null) {
-                withContext(io) {
-                    keep(started, SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()), result.value)
+            // A change the server took while the pages were on their way may
+            // not be in them. Looked up and kept in one step with
+            // [keptLibraryChanged], as for Up Next.
+            val items = withContext(io) {
+                synchronized(snapshots) {
+                    val items = changed(result.value, libraryChanges.drop(known))
+                    if (status == null) {
+                        keep(started, SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()), items)
+                    }
+                    items
                 }
             }
-            return ApiResult.Success(withWaiting(result.value, waiting, status))
+            return ApiResult.Success(LibraryRead(withWaiting(items, waiting, status), keptCopy = false))
         }
         if (result is ApiResult.Failure.Offline && status == null) {
-            withContext(io) { cached(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) }
-                ?.let { return ApiResult.Success(withWaiting(it, waiting, status)) }
+            keptLibrary(waiting)?.let { return ApiResult.Success(LibraryRead(it, keptCopy = true)) }
         }
-        return result
+        return result as ApiResult.Failure
     }
+
+    /**
+     * How many reads of the library are under way, and the changes to it the
+     * server has taken since the first of them began (#439). Under the lock
+     * of [snapshots].
+     */
+    private var libraryReads = 0
+    private val libraryChanges = mutableListOf<PendingMutation>()
+
+    /** The whole library as it was last seen, with the changes that wait in it; null when there is no copy. */
+    suspend fun keptLibrary(waiting: List<PendingMutation> = queue.pending()): List<WatchlistItemResponse>? =
+        withContext(io) { cached(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) }
+            ?.let { withWaiting(it, waiting, null) }
 
     /**
      * The library with the changes that wait already in it (#413): without
@@ -201,11 +259,19 @@ class OfflineRepository(
         filter: WatchlistControllerApi.StatusListWatchlist?,
     ): List<WatchlistItemResponse> {
         val waiting = (before + queue.pending()).distinct()
-        if (waiting.isEmpty()) return items
-        val removed = waiting.filterIsInstance<PendingMutation.RemoveFromLibrary>().mapTo(HashSet()) { it.itemId }
-        val updates = waiting.filterIsInstance<PendingMutation.UpdateLibraryItem>().groupBy { it.itemId }
-        return items.filterNot { it.id in removed }.mapNotNull { item ->
-            val changed = updates[item.id].orEmpty().fold(item) { entry, update ->
+        return changed(items, waiting).filter { filter == null || filter.value == it.status.value }
+    }
+
+    /** The library with these [changes] made to it. */
+    private fun changed(
+        items: List<WatchlistItemResponse>,
+        changes: List<PendingMutation>,
+    ): List<WatchlistItemResponse> {
+        if (changes.isEmpty()) return items
+        val removed = changes.filterIsInstance<PendingMutation.RemoveFromLibrary>().mapTo(HashSet()) { it.itemId }
+        val updates = changes.filterIsInstance<PendingMutation.UpdateLibraryItem>().groupBy { it.itemId }
+        return items.filterNot { it.id in removed }.map { item ->
+            updates[item.id].orEmpty().fold(item) { entry, update ->
                 entry.copy(
                     status = update.status
                         ?.let { name -> WatchlistItemResponse.Status.entries.firstOrNull { it.name == name } }
@@ -213,15 +279,56 @@ class OfflineRepository(
                     userRating = if (update.clearRating == true) null else update.rating?.toBigDecimal() ?: entry.userRating,
                 )
             }
-            changed.takeIf { filter == null || filter.value == it.status.value }
         }
     }
 
-    suspend fun upNext(limit: Int = 20): ApiResult<List<UpNextResponse>> {
+    /**
+     * The server has taken a change to the library: made in the kept copy
+     * too, or a title taken out would be back the next time that is shown
+     * (#439). Off the main thread, since the copy is all of the library.
+     */
+    private suspend fun keptLibraryChanged(change: PendingMutation) {
+        if (change !is PendingMutation.RemoveFromLibrary && change !is PendingMutation.UpdateLibraryItem) return
+        withContext(io) {
+            synchronized(snapshots) {
+                if (libraryReads > 0) libraryChanges += change
+                cache.amend(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) {
+                    changed(it, listOf(change))
+                }
+                if (change is PendingMutation.UpdateLibraryItem && change.takesOffUpNext) {
+                    cache.amend(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer())) { cards ->
+                        cards.filterNot { it.libraryItemId == change.itemId }
+                    }
+                }
+            }
+        }
+    }
+
+    suspend fun upNext(limit: Int = UP_NEXT_LIMIT): ApiResult<List<UpNextResponse>> {
+        val result = upNextNow(limit)
+        if (result is ApiResult.Failure.Offline) keptUpNext()?.let { return ApiResult.Success(it) }
+        return result
+    }
+
+    /**
+     * Up Next as it was last seen, less what a waiting mark has dealt with;
+     * null when there is no copy. The home screen widget shows it through a
+     * failure of any kind (#417): nobody can press Retry there, so the
+     * alternative is an apology that stays for hours.
+     */
+    fun keptUpNext(): List<UpNextResponse>? =
+        cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))?.let { withoutWaiting(it) }
+
+    /** [keptUpNext] for a screen: read off the main thread. */
+    suspend fun lastUpNext(): List<UpNextResponse>? = withContext(io) { keptUpNext() }
+
+    /** Up Next from the server, or the failure to get it. */
+    suspend fun upNextNow(limit: Int = UP_NEXT_LIMIT): ApiResult<List<UpNextResponse>> {
         val started = generation
         val asked = recent.moment()
         val result = network.upNext(limit)
         if (result is ApiResult.Success) {
+            if (generation == started) serverAnswered()
             // What waits is read first. A mark leaves the queue only after
             // it has been noted as accepted, so read in this order it is in
             // one of the two, never in neither.
@@ -240,10 +347,6 @@ class OfflineRepository(
                 current
             }
             return ApiResult.Success(withoutWaiting(current, waiting))
-        }
-        if (result is ApiResult.Failure.Offline) {
-            cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))
-                ?.let { return ApiResult.Success(withoutWaiting(it)) }
         }
         return result
     }
@@ -265,8 +368,13 @@ class OfflineRepository(
         pending: List<PendingMutation> = queue.pending(),
     ): List<UpNextResponse> {
         val waiting = pending.mapNotNull { it.watched }
-        if (waiting.isEmpty()) return entries
-        return entries.filterNot { card -> waiting.any { it.covers(card.titleId, card.nextEpisodeId) } }
+        // Put on hold or dropped, which the server does not know yet either.
+        val setAside = pending.filterIsInstance<PendingMutation.UpdateLibraryItem>()
+            .filter { it.takesOffUpNext }.map { it.itemId }
+        if (waiting.isEmpty() && setAside.isEmpty()) return entries
+        return entries.filterNot { card ->
+            card.libraryItemId in setAside || waiting.any { it.covers(card.titleId, card.nextEpisodeId) }
+        }
     }
 
     /**
@@ -291,24 +399,24 @@ class OfflineRepository(
 
     /**
      * The release calendar between two days, for the Coming up widget (#281).
-     *
-     * Network first and the last answer when offline, like [upNext], so a
-     * phone without signal still shows the week ahead; the widget drops the
-     * days that have passed.
+     * What it says is kept, for [keptComingUp].
      */
-    suspend fun comingUp(from: LocalDate, to: LocalDate): ApiResult<List<ComingUpResponse>> {
+    suspend fun comingUpNow(from: LocalDate, to: LocalDate): ApiResult<List<ComingUpResponse>> {
         val started = generation
         val result = network.comingUp(from, to)
         if (result is ApiResult.Success) {
             keep(started, SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()), result.value)
-            return result
-        }
-        if (result is ApiResult.Failure.Offline) {
-            cached(SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()))
-                ?.let { return ApiResult.Success(it) }
         }
         return result
     }
+
+    /**
+     * The calendar as it was last read, so a phone without signal still shows
+     * the week ahead; null when there is no copy. The widget drops the days
+     * that have passed.
+     */
+    fun keptComingUp(): List<ComingUpResponse>? =
+        cached(SnapshotCache.COMING_UP, ListSerializer(ComingUpResponse.serializer()))
 
     /**
      * Marks an episode watched, queueing it if there is no network.
@@ -331,6 +439,7 @@ class OfflineRepository(
         source: UsageEvent.EpisodeSource,
         onSent: (eventId: Long) -> Unit = {},
     ): Written {
+        marks.merge(titleId, 1, Int::plus)
         // Minted here, before the first attempt, and reused by every replay of
         // it: a reference made at send time would be a new one each try, which
         // is the same as having none.
@@ -411,38 +520,177 @@ class OfflineRepository(
         }
     }
 
-    /** @param counted false for an undo, which takes back a mark rather than unwatching. */
-    suspend fun unmarkEpisode(episodeId: Long, counted: Boolean = false): Written {
+    /** The user says that they have not watched the episode. The undo of a mark is [takeBack]. */
+    suspend fun unmarkEpisode(episodeId: Long): Written {
         // Whatever comes of it, the user has said this viewing is not one:
         // the next mark of the episode is a new viewing.
         recent.forget(episodeId)
         return write(
-            if (counted) UsageEvent.EPISODE_UNWATCHED else null,
+            UsageEvent.EPISODE_UNWATCHED,
             build = { id -> PendingMutation.UnmarkEpisode(id, episodeId) },
         ) { network.unmarkEpisode(episodeId) }
     }
 
+    /**
+     * What a log sheet still held when it closed (#439): a rating, a mood and
+     * a note on the latest viewing of the episode. Kept like any other change
+     * when it cannot be sent, since the sheet is no longer there to say so.
+     */
+    suspend fun reviewEpisode(episodeId: Long, review: ReviewWatch): Written = write(
+        null,
+        build = { id ->
+            PendingMutation.ReviewEpisode(id, episodeId, review.rating, review.mood?.name, review.note)
+        },
+    ) { network.reviewEpisodeWatch(episodeId, review) }
+
+    /** [reviewEpisode] for a screen that is going away and cannot wait for it. */
+    fun reviewEpisodeLater(episodeId: Long, review: ReviewWatch) {
+        background.launch { reviewEpisode(episodeId, review) }
+    }
+
+    /**
+     * Several episodes unticked, and perhaps a status put back: one change to
+     * whoever makes it (#415), and one turn here. Sent one by one, each with a
+     * turn of its own, a tap made meanwhile slipped in between and the rest
+     * then went over it.
+     *
+     * Once the connection goes, what is left waits in the queue together. The
+     * first refusal ends it.
+     *
+     * @param episodeIds in the order they are sent
+     * @param undo whether this takes back marks made a moment ago, rather than
+     *   saying that the episodes were not watched
+     * @param status the library entry and what it goes back to, sent last
+     * @param usage reported once, if any of it was done
+     */
+    suspend fun takeBack(
+        episodeIds: List<Long>,
+        undo: Boolean,
+        status: Pair<Long, UpdateWatchlistItem.Status>? = null,
+        usage: UsageEvent? = null,
+    ): Together = withContext(NonCancellable) {
+        val user = generation
+        val steps: List<(Long) -> PendingMutation> =
+            episodeIds.map { episode -> { id: Long -> PendingMutation.UnmarkEpisode(id, episode, undo) } } +
+                listOfNotNull(
+                    status?.let { (item, name) ->
+                        { id: Long -> PendingMutation.UpdateLibraryItem(id, item, name.name, rating = null, clearRating = null) }
+                    },
+                )
+        // Whatever comes of it, these viewings are none, as in [unmarkEpisode].
+        episodeIds.forEach(recent::forget)
+        val outcome = if (queue.pending().isNotEmpty()) {
+            together(steps, 0, queued(user, emptyList(), steps, sendSoon = true))
+        } else {
+            turn.withLock { together(user, steps) }
+        }
+        if (outcome.done > 0) usage?.let(onUsage)
+        outcome
+    }
+
+    private suspend fun together(user: Int, steps: List<(Long) -> PendingMutation>): Together {
+        if (queue.pending().isNotEmpty()) {
+            return together(steps, 0, queued(user, emptyList(), steps, sendSoon = true))
+        }
+        for ((done, step) in steps.withIndex()) {
+            if (generation != user) return Together(done, SIGNED_OUT)
+            val result = patient { replay(step(0)) }
+            when {
+                result.arrived -> Unit
+                result is ApiResult.Failure.Offline ->
+                    return together(steps, done, queued(user, emptyList(), steps.drop(done), sendSoon = false))
+                else -> {
+                    if (done > 0) onWrite()
+                    return Together(done, Written.Failed(result as ApiResult.Failure))
+                }
+            }
+        }
+        onWrite()
+        return Together(steps.size, Written.Sent)
+    }
+
+    /** All of them, unless whoever made them had signed out: then only those [sent]. */
+    private fun together(steps: List<*>, sent: Int, queued: Written) =
+        Together(if (queued is Written.Failed) sent else steps.size, queued)
+
+    /**
+     * How often a status has been chosen for a library entry, or it was
+     * removed, on any screen and from the tap on. An undo that puts a status
+     * back does not go over one chosen since (#415).
+     */
+    fun statusesAsked(itemId: Long): Int = statuses[itemId] ?: 0
+
+    /** A status chosen without this repository, as Search does it. */
+    fun statusChosen(itemId: Long) {
+        statuses.merge(itemId, 1, Int::plus)
+    }
+
+    /**
+     * How often episodes of this title have been marked, on any screen. A
+     * mark takes up a series that was on hold, so an undo of an older one
+     * does not put On hold back (#415).
+     */
+    fun marksMade(titleId: Long): Int = marks[titleId] ?: 0
+
+    private val statuses = ConcurrentHashMap<Long, Int>()
+    private val marks = ConcurrentHashMap<Long, Int>()
+
+    /**
+     * How several changes made as one went.
+     *
+     * @param done how many of them the server has or the queue holds, from
+     *   the first on; none of them when [written] says that nobody is signed
+     *   in any more
+     */
+    data class Together(val done: Int, val written: Written)
+
+    /**
+     * Takes back one viewing by its history entry, as the app's own Undo does:
+     * unmarking the episode would erase earlier viewings of it too.
+     *
+     * Not queued. An undo that arrives hours later is not one, and the entry
+     * can be deleted in History at any time.
+     */
+    suspend fun undoMark(eventId: Long, episodeId: Long): ApiResult<Unit> =
+        withContext(NonCancellable) {
+            network.deleteWatchEvent(eventId, undo = true).also {
+                if (it is ApiResult.Success) {
+                    // The next mark of the episode is a new viewing.
+                    recent.forget(episodeId)
+                    onWrite()
+                }
+            }
+        }
+
     /** @param titleId the series, so Up Next can leave it out while this waits. */
-    suspend fun markWatchedUpTo(episodeId: Long, titleId: Long): Written =
-        write(
+    suspend fun markWatchedUpTo(episodeId: Long, titleId: Long): Written {
+        marks.merge(titleId, 1, Int::plus)
+        return write(
             UsageEvent.EPISODES_CAUGHT_UP,
             build = { id -> PendingMutation.MarkWatchedUpTo(id, episodeId, titleId) },
         ) {
             network.markWatchedUpTo(episodeId)
                 .also { if (it.arrived) accepted(PendingMutation.MarkWatchedUpTo(0, episodeId, titleId)) }
         }
+    }
 
-    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written =
-        write(
+    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written {
+        marks.merge(titleId, 1, Int::plus)
+        return write(
             UsageEvent.SEASON_WATCHED,
             build = { id -> PendingMutation.MarkSeasonWatched(id, titleId, seasonNumber) },
         ) {
             network.markSeasonWatched(titleId, seasonNumber)
                 .also { if (it.arrived) accepted(PendingMutation.MarkSeasonWatched(0, titleId, seasonNumber)) }
         }
+    }
 
     /** @param source where the add was made, for analytics. */
     suspend fun addToLibrary(request: AddToWatchlist, source: UsageEvent.AddSource): Written {
+        // A kind this build does not know (#438): the server would refuse it, now or from the queue.
+        if (request.titleType == AddToWatchlist.TitleType.unknown_default_open_api) {
+            return Written.Failed(ApiResult.Failure.Unexpected(null, "unknown title type"))
+        }
         val type = UsageEvent.MediaType.of(request.titleType.value)
         // A plain add lands on the Watchlist; so does a quick "Watchlist".
         val onWatchlist = request.status == null || request.status == AddToWatchlist.Status.WATCHLIST
@@ -468,8 +716,9 @@ class OfflineRepository(
         update: UpdateWatchlistItem,
         mediaType: UsageEvent.MediaType? = null,
         source: UsageEvent.AddSource? = null,
-    ): Written =
-        write(
+    ): Written {
+        if (update.status != null) statuses.merge(itemId, 1, Int::plus)
+        return write(
             listOfNotNull(
                 update.rating?.let { UsageEvent.titleRated(it.toDouble()) },
                 if (update.status == UpdateWatchlistItem.Status.WATCHLIST && mediaType != null && source != null) {
@@ -488,19 +737,23 @@ class OfflineRepository(
                 )
             },
         ) { network.updateLibraryItem(itemId, update) }
+    }
 
     /** @param wasOnWatchlist counted as a Watchlist removal rather than a title removal. */
-    suspend fun removeFromLibrary(itemId: Long, mediaType: UsageEvent.MediaType, wasOnWatchlist: Boolean): Written =
-        write(
+    suspend fun removeFromLibrary(itemId: Long, mediaType: UsageEvent.MediaType, wasOnWatchlist: Boolean): Written {
+        statuses.merge(itemId, 1, Int::plus)
+        return write(
             if (wasOnWatchlist) UsageEvent.watchlistRemoved(mediaType) else UsageEvent.titleRemoved(mediaType),
             build = { id -> PendingMutation.RemoveFromLibrary(id, itemId) },
         ) { network.removeFromLibrary(itemId) }
+    }
 
     /**
      * Sends whatever is queued.
      *
      * Called when the app comes to the foreground, when the network comes
-     * back, and when a change has joined others that wait, not on a timer --
+     * back, when a change has joined others that wait, and when a list that
+     * loaded has shown that there is a connection. Not on a timer --
      * a timer would either be too slow to feel immediate or too fast to be
      * polite.
      */
@@ -544,6 +797,22 @@ class OfflineRepository(
     }
 
     /**
+     * A list has come from the server, so there is a connection: what waits
+     * goes out now, not at the next return to the app (#533). A change that
+     * got no answer is queued without a run of its own, and somebody who
+     * stays and only reads would see it wait beside lists that load.
+     *
+     * Not while a change or a run is on its way. Nor for a change the server
+     * has failed on: that one has its connection, and Up Next, read every two
+     * minutes, would use up its tries in ten.
+     */
+    private fun serverAnswered() {
+        if (turn.isLocked) return
+        val next = queue.pending().firstOrNull() ?: return
+        if (queue.attemptsOf(next.id) == null) kick()
+    }
+
+    /**
      * Bumped on sign-out. A read that was in flight then must not keep its
      * answer: written after the snapshots were cleared, it would be the
      * previous user's library on the next person's offline screen.
@@ -578,6 +847,16 @@ class OfflineRepository(
         }
         _pending.value = 0
         _lost.value = 0
+    }
+
+    /**
+     * The session is over: what the home screen widgets last showed goes, so
+     * that it cannot come back for whoever signs in next (#417). What waits
+     * to be sent and the library stay for the same person's return.
+     */
+    fun dropWidgetLists() = synchronized(snapshots) {
+        cache.evict(SnapshotCache.UP_NEXT)
+        cache.evict(SnapshotCache.COMING_UP)
     }
 
     /** Long enough that two phones cannot collide, short enough for the field. */
@@ -630,6 +909,7 @@ class OfflineRepository(
                 // Done, also when this version of the app cannot read what
                 // the server said about it.
                 result.arrived -> {
+                    keptLibraryChanged(build(0))
                     onWrite()
                     usage.forEach(onUsage)
                     Written.Sent
@@ -656,11 +936,18 @@ class OfflineRepository(
         usage: List<UsageEvent>,
         build: (Long) -> PendingMutation,
         sendSoon: Boolean,
+    ): Written = queued(user, usage, listOf(build), sendSoon)
+
+    private fun queued(
+        user: Int,
+        usage: List<UsageEvent>,
+        builds: List<(Long) -> PendingMutation>,
+        sendSoon: Boolean,
     ): Written {
         // Under the lock a sign-out clears the queue under, so the two cannot
         // cross.
         synchronized(snapshots) {
-            if (generation == user) queue.enqueue(build) else null
+            if (generation == user) builds.forEach { queue.enqueue(it) } else null
         } ?: return SIGNED_OUT
         _pending.value = queue.pending().size
         onWrite()
@@ -697,7 +984,15 @@ class OfflineRepository(
                 watchedAt = Instant.ofEpochSecond(mutation.watchedAtEpochSecond).atOffset(ZoneOffset.UTC),
             )
         )
-        is PendingMutation.UnmarkEpisode -> network.unmarkEpisode(mutation.episodeId)
+        is PendingMutation.UnmarkEpisode -> network.unmarkEpisode(mutation.episodeId, mutation.undo)
+        is PendingMutation.ReviewEpisode -> network.reviewEpisodeWatch(
+            mutation.episodeId,
+            ReviewWatch(
+                rating = mutation.rating,
+                mood = mutation.mood?.let { runCatching { ReviewWatch.Mood.valueOf(it) }.getOrNull() },
+                note = mutation.note,
+            ),
+        )
         is PendingMutation.MarkWatchedUpTo -> network.markWatchedUpTo(mutation.episodeId)
         is PendingMutation.MarkSeasonWatched -> network.markSeasonWatched(mutation.titleId, mutation.seasonNumber)
         is PendingMutation.AddToLibrary ->

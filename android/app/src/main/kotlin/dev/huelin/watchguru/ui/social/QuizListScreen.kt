@@ -2,7 +2,6 @@ package dev.huelin.watchguru.ui.social
 
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,7 +17,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Quiz
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.FilterChip
@@ -31,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,12 +46,16 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.apis.QuizControllerApi
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.data.QuizLevel
+import dev.huelin.watchguru.ui.components.AskForMore
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
+import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.listEnd
 
 /**
  * Quizzes to take, the service's own first: all of them from Friends, or the
@@ -69,6 +70,7 @@ fun QuizListScreen(
     viewModel: QuizListViewModel = hiltViewModel(),
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val end by viewModel.end.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val canWrite by viewModel.canWrite.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
@@ -113,7 +115,10 @@ fun QuizListScreen(
                     canWrite = canWrite,
                     filtered = level != null,
                     onRetry = viewModel::load,
+                    end = end,
+                    refreshing = refreshing,
                     onLoadMore = viewModel::loadMore,
+                    onRetryMore = viewModel::retryMore,
                     onOpenQuiz = onOpenQuiz,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -165,20 +170,22 @@ private fun QuizListContent(
     canWrite: Boolean,
     filtered: Boolean,
     onRetry: () -> Unit,
+    end: ListEnd,
+    refreshing: Boolean,
     onLoadMore: () -> Unit,
+    onRetryMore: () -> Unit,
     onOpenQuiz: (Long) -> Unit,
     modifier: Modifier,
 ) {
     when (val state = items) {
-        is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+        is UiState.Loading -> SkeletonList(modifier, posterWidth = if (titleId == null) 40.dp else null)
         is UiState.Error -> PullScrollable { SocialErrorView(state.failure, onRetry = onRetry, modifier = modifier) }
         is UiState.Content -> LazyColumn(modifier) {
             itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->
-                if (index >= state.value.size - 5) {
-                    LaunchedEffect(state.value.size) { onLoadMore() }
-                }
+                AskForMore(index, state.value.size, canAsk = end == ListEnd.MORE && !refreshing, onMore = onLoadMore)
                 QuizRow(item, showTitle = titleId == null, onClick = { onOpenQuiz(item.id) })
             }
+            listEnd(end, onRetry = onRetryMore)
         }
         else -> PullScrollable {
             FullScreenMessage(

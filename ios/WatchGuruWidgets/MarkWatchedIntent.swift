@@ -18,6 +18,9 @@ struct MarkWatchedIntent: AppIntent {
     static let title: LocalizedStringResource = "Mark watched"
     static let description = IntentDescription("Marks the next episode of a series as watched.")
     static let openAppWhenRun = false
+    // Only for the widget's button: in Shortcuts it would ask for two numbers
+    // nobody knows (#481).
+    static let isDiscoverable = false
 
     @Parameter(title: "Episode") var episodeId: Int
     @Parameter(title: "Series") var titleId: Int

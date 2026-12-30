@@ -2,6 +2,7 @@ package com.dhuelin.dev.watchguru.streaming.service;
 
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
+import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.imports.domain.MatchedRow;
@@ -118,11 +119,15 @@ public class StreamingWatchWriter {
             if (episode == null || !episode.getTitle().getId().equals(title.getId())) {
                 return Outcome.NOT_PLACED;
             }
-        } else if (row.row().isEpisode()) {
+        } else if (row.row().isEpisode() || title.getTitleType() == TitleType.TV_SERIES) {
             // An episode the catalogue could not place is not "watched the
             // series". Reported by the caller instead.
             return Outcome.NOT_PLACED;
         }
+
+        // Before anything is asked: what somebody else is just recording about
+        // this title must count here (#499).
+        items.lockPlace(user.getId(), title.getId());
 
         // Only the person unwatches, and what they unwatched stays so: a
         // viewing from before that is the one they removed (#187).

@@ -70,6 +70,65 @@ class ImportParserTest {
     }
 
     @Test
+    @DisplayName("a line that is there twice is one row: the apps tell rows apart by their reference (#593)")
+    void sameLineTwice() {
+        // Netflix has a line for each time an episode was started.
+        ImportParser.Parsed parsed = ImportParser.parse("""
+                Title,Date
+                "Breaking Bad: Season 5: Ozymandias",3/4/21
+                "Breaking Bad: Season 5: Felina",3/4/21
+                "Breaking Bad: Season 5: Ozymandias",3/4/21
+                "Breaking Bad: Season 5: Ozymandias",3/5/21
+                """);
+
+        assertThat(parsed.rows()).extracting(ImportRow::episodeName)
+                .containsExactly("Ozymandias", "Felina", "Ozymandias");
+        assertThat(parsed.rows()).extracting(ImportRow::sourceRef).doesNotHaveDuplicates();
+        assertThat(parsed.problems()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("lines of one film are one row that knows what any of them says")
+    void linesFillEachOther() {
+        ImportParser.Parsed parsed = ImportParser.parse("""
+                title,year,imdb_id,type,rating
+                Heat,1995,,,
+                Heat,1995,tt0113277,movie,
+                Heat,1995,,,9
+                Heat,1995,tt0113277,,8
+                """);
+
+        assertThat(parsed.rows()).hasSize(1);
+        ImportRow heat = parsed.rows().getFirst();
+        assertThat(heat.imdbId()).isEqualTo("tt0113277");
+        assertThat(heat.titleType()).isEqualTo(TitleType.MOVIE);
+        assertThat(heat.rating()).isEqualByComparingTo("9");
+    }
+
+    @Test
+    @DisplayName("two titles of one name and year stay two rows, under references of their own")
+    void sameNameTwoTitles() {
+        String csv = """
+                title,year,imdb_id,type
+                Fargo,2014,tt1,movie
+                Fargo,2014,tt2,movie
+                Fargo,2014,tt2,series
+                Fargo,2014,tt2,movie
+                """;
+        ImportParser.Parsed parsed = ImportParser.parse(csv);
+
+        assertThat(parsed.rows()).extracting(ImportRow::imdbId).containsExactly("tt1", "tt2", "tt2");
+        assertThat(parsed.rows()).extracting(ImportRow::titleType)
+                .containsExactly(TitleType.MOVIE, TitleType.MOVIE, TitleType.TV_SERIES);
+        assertThat(parsed.rows()).extracting(ImportRow::sourceRef).doesNotHaveDuplicates()
+                .allSatisfy(ref -> assertThat(ref).startsWith("wg:"));
+        // The first keeps the reference it always had; read again, all are the same.
+        assertThat(parsed.rows().getFirst().sourceRef())
+                .isEqualTo(ImportParser.parse("title,year\nFargo,2014\n").rows().getFirst().sourceRef());
+        assertThat(ImportParser.parse(csv).rows()).isEqualTo(parsed.rows());
+    }
+
+    @Test
     @DisplayName("Netflix viewing activity splits into series, season and episode name")
     void netflixEpisode() {
         String csv = """
@@ -272,6 +331,22 @@ class ImportParserTest {
 
         assertThat(parsed.rows()).isEmpty();
         assertThat(parsed.problems()).singleElement().asString().contains("2024-99-99");
+    }
+
+    @Test
+    @DisplayName("a date before there were films, or one still to come, is reported too (#520)")
+    void impossibleDateIsReported() {
+        String tomorrow = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1).toString();
+        String later = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(3).toString();
+        ImportParser.Parsed parsed = ImportParser.parse("title,watched_at\nFargo,0204-05-01\nHeat," + later
+                + "\nAlien,1895-01-01\nSeven," + tomorrow + "\nTenet,\n");
+
+        assertThat(parsed.rows()).extracting(ImportRow::titleText).containsExactly("Alien", "Seven", "Tenet");
+        assertThat(parsed.problems()).containsExactly(
+                "Line 2: impossible date \"0204-05-01\"", "Line 3: impossible date \"" + later + "\"");
+
+        assertThat(ImportParser.parse("Title,Date\n\"Heat\",\"1/2/80\"\n").problems())
+                .singleElement().asString().contains("impossible date \"1/2/80\"");
     }
 
     @Test
@@ -683,9 +758,9 @@ class ImportParserTest {
         assertThat(listed.tmdbId()).isEqualTo(291805L);
 
         assertThat(parsed.notes()).anyMatch(n -> n.contains("2 viewings fall on 2 days"));
-        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 movie you had not watched"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 film you had not watched"));
         assertThat(parsed.notes()).anyMatch(n -> n.contains("Kino"));
-        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("2 movies appear twice"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("2 films appear twice"));
     }
 
     @Test

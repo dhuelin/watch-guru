@@ -3,6 +3,7 @@ package dev.huelin.watchguru.ui.signin
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.net.Uri
+import android.os.SystemClock
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.annotation.StringRes
 import androidx.lifecycle.SavedStateHandle
@@ -22,8 +23,10 @@ import dev.huelin.watchguru.data.DeviceRegistrar
 import dev.huelin.watchguru.data.GoogleSignIn
 import dev.huelin.watchguru.data.LocalDataCleaner
 import dev.huelin.watchguru.data.PendingAppleSignIn
+import dev.huelin.watchguru.data.SessionEnd
 import dev.huelin.watchguru.data.SessionEvents
 import dev.huelin.watchguru.data.SessionRepository
+import dev.huelin.watchguru.data.SessionStart
 import dev.huelin.watchguru.data.SignInNonce
 import dev.huelin.watchguru.data.TokenStore
 import dev.huelin.watchguru.data.UsageEvent
@@ -33,7 +36,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 
 /** Where the app stands with respect to having a usable token. */
@@ -56,11 +58,8 @@ sealed interface AuthState {
  * Scoped to the activity rather than to a screen, because the navigation host
  * and the profile screen both need to act on the same state.
  *
- * Known limitation: the provider ID token is used directly as the bearer
- * token, and those expire in about an hour. There is no refresh yet, so a long
- * session ends in 401s rather than a silent renewal. Fixing that means either
- * a token exchange endpoint on the backend, tracked as #26, rather than a
- * retry here that cannot succeed.
+ * What a provider hands over is exchanged for a session of our own
+ * ([SessionRepository]), which [dev.huelin.watchguru.data.SessionAuthenticator] renews.
  */
 @HiltViewModel
 class SignInViewModel @Inject constructor(
@@ -71,6 +70,8 @@ class SignInViewModel @Inject constructor(
     private val sessionEvents: SessionEvents,
     private val localData: LocalDataCleaner,
     private val devices: DeviceRegistrar,
+    private val sessionEnd: SessionEnd,
+    private val sessionStart: SessionStart,
     private val analytics: Analytics,
     private val appleCallbacks: AppleCallbacks,
     appUpdate: AppUpdate,
@@ -79,6 +80,9 @@ class SignInViewModel @Inject constructor(
 
     /** Survives the process being ended while Apple's page is open. */
     private val pendingApple = PendingAppleSignIn(savedState)
+
+    /** Survives the process being ended while the mailed code is read (#444). */
+    private val pendingEmailCode = PendingEmailCode(savedState)
 
     private val _state = MutableStateFlow<AuthState>(AuthState.Checking)
     val state: StateFlow<AuthState> = _state.asStateFlow()
@@ -90,17 +94,66 @@ class SignInViewModel @Inject constructor(
      * [AuthState.Failed] -- that would drop them onto the sign-in screen while
      * their account still exists.
      */
-    private val _accountError = MutableStateFlow<String?>(null)
-    val accountError: StateFlow<String?> = _accountError.asStateFlow()
+    private val _accountError = MutableStateFlow<Int?>(null)
+    /** A string resource. */
+    val accountError: StateFlow<Int?> = _accountError.asStateFlow()
 
+    /**
+     * While the server deletes the account, which takes seconds when Apple or
+     * Trakt has to be told first (#548).
+     */
+    private val _deletingAccount = MutableStateFlow(false)
+    val deletingAccount: StateFlow<Boolean> = _deletingAccount.asStateFlow()
+
+    /** Whether the sign-in under way is Apple's, so its button shows the spinner. */
+    private val _appleSigningIn = MutableStateFlow(false)
+    val appleSigningIn: StateFlow<Boolean> = _appleSigningIn.asStateFlow()
+
+    /** The email and password flow while its dialog is open (#213). */
+    private val _emailSignIn = MutableStateFlow<EmailSignIn?>(null)
+    val emailSignIn: StateFlow<EmailSignIn?> = _emailSignIn.asStateFlow()
+
+    // Below everything it sets, and what it starts sets: properties are made
+    // in the order they are written, and a callback from Apple that is
+    // already waiting is handled before this block ends.
     init {
-        _state.value = if (tokens.tokens() == null) AuthState.SignedOut else AuthState.SignedIn
+        // Before the tokens are looked at: they may be left from a sign-out.
+        sessionEnd.finishIfCutOff()
+        // In this order: the end may complete between the two questions.
+        _state.value =
+            if (sessionEnd.underWay || tokens.tokens() == null) AuthState.SignedOut else AuthState.SignedIn
 
         // Every launch, not only the one after signing in: push services
         // reissue tokens without telling the app, so the only reliable policy
         // is to send whatever this device has each time. The server treats a
         // token it already knows as the same device.
-        if (_state.value == AuthState.SignedIn) registerDevice()
+        if (_state.value == AuthState.SignedIn) {
+            sessionStart.resume()
+            registerDevice()
+        }
+
+        // Back to the code step the person left for their mail app (#444).
+        if (_state.value == AuthState.SignedIn) {
+            pendingEmailCode.clear()
+        } else {
+            pendingEmailCode.load(SystemClock.elapsedRealtime())?.let { _emailSignIn.value = newEmailSignIn(it) }
+        }
+
+        // However the last session ended, also one refused in the background
+        // before the app was closed for good: nothing of it is shown now, nor
+        // to whoever signs in next.
+        if (_state.value == AuthState.SignedOut) devices.silence()
+
+        // Found out while no screen was there, by the widgets' own reading
+        // (#417). Said now, and acknowledged: left standing, it would be
+        // reported over the next session.
+        if (_state.value == AuthState.SignedOut && sessionEvents.expired.value) {
+            // As below, for a session that ends with the screen open.
+            analytics.signedOut()
+            localData.forgetSession()
+            _state.value = AuthState.Failed(R.string.signin_session_expired)
+            sessionEvents.acknowledge()
+        }
 
         // A renewal refused mid-request clears the tokens on a background
         // thread. Without this the app would stay on the signed-in screens and
@@ -121,9 +174,12 @@ class SignInViewModel @Inject constructor(
                     // not counted as this one.
                     analytics.signedOut()
                     localData.forgetSession()
+                    devices.silence()
                     _state.value = AuthState.Failed(R.string.signin_session_expired)
-                    sessionEvents.acknowledge()
                 }
+                // Also when nobody is signed in: it is about a session that
+                // is over, never about the one begun next.
+                if (expired) sessionEvents.acknowledge()
             }
         }
     }
@@ -156,10 +212,6 @@ class SignInViewModel @Inject constructor(
             }
         }
     }
-
-    /** Whether the sign-in under way is Apple's, so its button shows the spinner. */
-    private val _appleSigningIn = MutableStateFlow(false)
-    val appleSigningIn: StateFlow<Boolean> = _appleSigningIn.asStateFlow()
 
     /**
      * Opens Apple's web sign-in in the browser (#208). The result arrives
@@ -244,7 +296,8 @@ class SignInViewModel @Inject constructor(
     ): AuthState =
         when (val result = sessions.exchange(providerToken, nonce.raw, authorizationCode)) {
             is ApiResult.Success -> {
-                tokens.save(result.value.tokens)
+                sessionStart.begin(result.value.tokens)
+                closeEmailSignIn()
                 registerDevice()
                 analytics.signedIn(method = method, newAccount = result.value.newAccount)
                 AuthState.SignedIn
@@ -260,36 +313,18 @@ class SignInViewModel @Inject constructor(
         }
 
     /**
-     * Clears the token and everything derived from it.
+     * Clears the session and everything derived from it.
      *
-     * The token goes first and synchronously, so the very next request is
-     * already unauthenticated and the UI switches immediately; wiping the
-     * caches is disk I/O and follows on its own.
+     * The screen changes now; [SessionEnd] does the rest on its own, and a
+     * new sign-in waits for it. Nothing on the sign-in screen makes a request.
      *
      * A shared device must not leak the previous user's watch history, and
      * cached poster art alone is enough to do that -- see [LocalDataCleaner].
      */
     fun signOut() {
-        val refreshToken = tokens.tokens()?.refreshToken
-        // The screen changes now; the token survives a moment longer. Nothing
-        // on the sign-in screen makes a request, so the user waits for nothing
-        // -- and the one call below genuinely needs the session it is ending.
         _state.value = AuthState.SignedOut
         analytics.signedOut()
-        viewModelScope.launch {
-            // Before the token is cleared, because forgetting this device is an
-            // authenticated call about the caller's own device. It matters on a
-            // shared phone: a device left registered sends the next user
-            // notifications about the last one's series. Best-effort like the
-            // rest -- signing out must work on a plane -- and bounded, so a
-            // dead network cannot leave the token in place indefinitely.
-            withTimeoutOrNull(UnregisterTimeoutMillis) { devices.unregister() }
-            tokens.clear()
-            // Revoking server-side is best-effort too. The refresh token
-            // expires on its own if this never reaches the server.
-            refreshToken?.let { sessions.logout(it) }
-            localData.clear()
-        }
+        sessionEnd.begin()
     }
 
     /**
@@ -310,34 +345,52 @@ class SignInViewModel @Inject constructor(
      * cascades the delete rather than setting a flag.
      */
     fun deleteAccount() {
+        if (_deletingAccount.value) return
+        _deletingAccount.value = true
         viewModelScope.launch {
-            when (repository.deleteAccount()) {
-                is ApiResult.Success -> signOut()
-                is ApiResult.Failure ->
-                    _accountError.value = "Couldn't delete your account. Please try again."
+            val account = tokens.tokens()?.accountId
+            val result = repository.deleteAccount()
+            // The session can end on its own meanwhile, and somebody else
+            // sign in: theirs stays.
+            val now = tokens.tokens()
+            when (result) {
+                is ApiResult.Success -> if (now == null || now.accountId == account) signOut()
+                // Not for the next session: whoever is signed out reads that.
+                is ApiResult.Failure -> if (_state.value == AuthState.SignedIn && now?.accountId == account) {
+                    _accountError.value = R.string.error_account_delete
+                }
             }
+            _deletingAccount.value = false
         }
     }
 
     /** Whether the backend offers email sign-in yet (#213, from app-config). */
     val emailSignInAvailable: StateFlow<Boolean> = appUpdate.emailSignIn
 
-    /** The email and password flow while its dialog is open (#213). */
-    private val _emailSignIn = MutableStateFlow<EmailSignIn?>(null)
-    val emailSignIn: StateFlow<EmailSignIn?> = _emailSignIn.asStateFlow()
-
     fun openEmailSignIn() {
         if (_state.value == AuthState.SigningIn) return
-        _emailSignIn.value = EmailSignIn(sessions, viewModelScope) { signedIn ->
-            tokens.save(signedIn.tokens)
+        _emailSignIn.value = newEmailSignIn(waiting = null)
+    }
+
+    private fun newEmailSignIn(waiting: PendingEmailCode.Waiting?): EmailSignIn =
+        EmailSignIn(
+            sessions,
+            viewModelScope,
+            waiting,
+            now = SystemClock::elapsedRealtime,
+            keep = { if (it == null) pendingEmailCode.clear() else pendingEmailCode.save(it) },
+        ) { signedIn ->
+            pendingEmailCode.clear()
+            sessionStart.begin(signedIn.tokens)
             registerDevice()
             analytics.signedIn(method = UsageEvent.SignInMethod.EMAIL, newAccount = signedIn.newAccount)
             _emailSignIn.value = null
             _state.value = AuthState.SignedIn
         }
-    }
 
+    /** Also when another way in was taken: the next person here is not shown this address. */
     fun closeEmailSignIn() {
+        pendingEmailCode.clear()
         _emailSignIn.value = null
     }
 
@@ -349,10 +402,5 @@ class SignInViewModel @Inject constructor(
     /** Acknowledges the snackbar shown for [accountError]. */
     fun dismissAccountError() {
         _accountError.value = null
-    }
-
-    private companion object {
-        /** Long enough for one request, short enough not to strand a token. */
-        const val UnregisterTimeoutMillis = 5_000L
     }
 }

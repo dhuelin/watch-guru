@@ -14,6 +14,7 @@ import dev.huelin.watchguru.api.models.LogMovieWatched
 import dev.huelin.watchguru.api.models.MarkSeasonWatched
 import dev.huelin.watchguru.api.models.MarkWatchedUpTo
 import dev.huelin.watchguru.api.models.MonthlyWrapResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.UpdateWatchEvent
@@ -27,12 +28,14 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param eventId 
+     * @param undo  (optional, default to false)
      * @return [Unit]
      */
     @DELETE("api/v1/me/watch-events/{eventId}")
-    suspend fun deleteWatchEvent(@Path("eventId") eventId: kotlin.Long): Response<Unit>
+    suspend fun deleteWatchEvent(@Path("eventId") eventId: kotlin.Long, @Query("undo") undo: kotlin.Boolean? = false): Response<Unit>
 
     /**
      * GET api/v1/me/coming-up
@@ -40,6 +43,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param from  (optional)
      * @param to  (optional)
@@ -54,8 +58,8 @@ interface WatchHistoryControllerApi {
     */
     @Serializable
     enum class TypeGetHistory(val value: kotlin.String) {
-        @SerialName(value = "MOVIE") MOVIE("MOVIE"),
-        @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES")
+            @SerialName(value = "MOVIE") MOVIE("MOVIE"),
+            @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES"),
     }
 
     /**
@@ -64,6 +68,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param page  (optional, default to 0)
      * @param size  (optional, default to 50)
@@ -72,10 +77,12 @@ interface WatchHistoryControllerApi {
      * @param type  (optional)
      * @param serviceId  (optional)
      * @param query  (optional)
+     * @param beforeId  (optional)
+     * @param beforeAt  (optional)
      * @return [kotlin.collections.List<WatchEventResponse>]
      */
     @GET("api/v1/me/history")
-    suspend fun getHistory(@Query("page") page: kotlin.Int? = 0, @Query("size") size: kotlin.Int? = 50, @Query("from") from: java.time.LocalDate? = null, @Query("to") to: java.time.LocalDate? = null, @Query("type") type: TypeGetHistory? = null, @Query("serviceId") serviceId: kotlin.Long? = null, @Query("query") query: kotlin.String? = null): Response<kotlin.collections.List<WatchEventResponse>>
+    suspend fun getHistory(@Query("page") page: kotlin.Int? = 0, @Query("size") size: kotlin.Int? = 50, @Query("from") from: java.time.LocalDate? = null, @Query("to") to: java.time.LocalDate? = null, @Query("type") type: TypeGetHistory? = null, @Query("serviceId") serviceId: kotlin.Long? = null, @Query("query") query: kotlin.String? = null, @Query("beforeId") beforeId: kotlin.Long? = null, @Query("beforeAt") beforeAt: java.time.OffsetDateTime? = null): Response<kotlin.collections.List<WatchEventResponse>>
 
     /**
      * GET api/v1/me/stats/wrap
@@ -83,6 +90,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [MonthlyWrapResponse]
      */
@@ -95,9 +103,9 @@ interface WatchHistoryControllerApi {
     */
     @Serializable
     enum class PeriodGetStats(val value: kotlin.String) {
-        @SerialName(value = "MONTH") MONTH("MONTH"),
-        @SerialName(value = "YEAR") YEAR("YEAR"),
-        @SerialName(value = "ALL_TIME") ALL_TIME("ALL_TIME")
+            @SerialName(value = "MONTH") MONTH("MONTH"),
+            @SerialName(value = "YEAR") YEAR("YEAR"),
+            @SerialName(value = "ALL_TIME") ALL_TIME("ALL_TIME"),
     }
 
     /**
@@ -106,6 +114,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param months  (optional, default to 12)
      * @param period  (optional, default to Period.ALL_TIME)
@@ -120,6 +129,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param limit  (optional, default to 20)
      * @return [kotlin.collections.List<UpNextResponse>]
@@ -133,6 +143,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 201: Created
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param logEpisodeWatched 
      * @return [WatchEventResponse]
@@ -146,6 +157,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 201: Created
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param logMovieWatched 
      * @return [WatchEventResponse]
@@ -159,6 +171,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param markSeasonWatched 
      * @return [BulkMarkResponse]
@@ -172,6 +185,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param markWatchedUpTo 
      * @return [BulkMarkResponse]
@@ -185,6 +199,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param episodeId 
      * @param reviewWatch 
@@ -194,17 +209,34 @@ interface WatchHistoryControllerApi {
     suspend fun reviewEpisodeWatch(@Path("episodeId") episodeId: kotlin.Long, @Body reviewWatch: ReviewWatch): Response<WatchEventResponse>
 
     /**
+     * PUT api/v1/me/watch-events/{eventId}/review
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
+     *
+     * @param eventId 
+     * @param reviewWatch 
+     * @return [WatchEventResponse]
+     */
+    @PUT("api/v1/me/watch-events/{eventId}/review")
+    suspend fun reviewWatchEvent(@Path("eventId") eventId: kotlin.Long, @Body reviewWatch: ReviewWatch): Response<WatchEventResponse>
+
+    /**
      * DELETE api/v1/me/watch-events/episodes/{episodeId}
      * 
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param episodeId 
+     * @param undo  (optional, default to false)
      * @return [Unit]
      */
     @DELETE("api/v1/me/watch-events/episodes/{episodeId}")
-    suspend fun unmarkEpisode(@Path("episodeId") episodeId: kotlin.Long): Response<Unit>
+    suspend fun unmarkEpisode(@Path("episodeId") episodeId: kotlin.Long, @Query("undo") undo: kotlin.Boolean? = false): Response<Unit>
 
     /**
      * PATCH api/v1/me/watch-events/{eventId}
@@ -212,6 +244,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param eventId 
      * @param updateWatchEvent 

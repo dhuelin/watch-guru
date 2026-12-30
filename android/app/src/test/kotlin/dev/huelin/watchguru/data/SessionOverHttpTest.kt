@@ -1,7 +1,10 @@
 package dev.huelin.watchguru.data
 
+import okhttp3.Call
+import okhttp3.Callback
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import okhttp3.Response
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -12,6 +15,9 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.time.Instant
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.concurrent.thread
 
 /**
@@ -107,6 +113,55 @@ class SessionOverHttpTest {
             assertTrue("$thrown", thrown is SessionRenewalUnavailable)
             assertEquals(stoppedBy, failureOf(thrown!!))
             assertEquals("refresh-1", store.tokens()?.refreshToken)
+        }
+    }
+
+    @Test
+    fun `the calls of one screen share one renewal, more than five of them too`() {
+        // As the repositories make them: handed to the client together, which
+        // decides how many run at once. The renewal ends when all of them
+        // have been refused, or after a while if some are still held back.
+        val calls = 8
+        val refused = CountDownLatch(calls)
+        val renewals = AtomicInteger()
+        StubApi {
+            refused.countDown()
+            401
+        }.use { api ->
+            val stoppedBy = ApiResult.Failure.Unexpected(503, null)
+            val client = client(
+                SessionAuthenticator(
+                    tokens = InMemoryTokenStore(tokens("old-access")),
+                    refresh = {
+                        renewals.incrementAndGet()
+                        refused.await(3, TimeUnit.SECONDS)
+                        // The last refusal is written after it is counted.
+                        Thread.sleep(200)
+                        Renewal.Unavailable(stoppedBy)
+                    },
+                    onSessionLost = { throw AssertionError("session should not be lost") },
+                ),
+            ).newBuilder().dispatcher(apiDispatcher()).build()
+            val failures = CopyOnWriteArrayList<IOException>()
+            val ended = CountDownLatch(calls)
+
+            repeat(calls) {
+                client.newCall(api.request("old-access")).enqueue(object : Callback {
+                    override fun onFailure(call: Call, e: IOException) {
+                        failures += e
+                        ended.countDown()
+                    }
+
+                    override fun onResponse(call: Call, response: Response) {
+                        response.close()
+                        ended.countDown()
+                    }
+                })
+            }
+
+            assertTrue(ended.await(20, TimeUnit.SECONDS))
+            assertEquals(1, renewals.get())
+            assertEquals(List(calls) { stoppedBy }, failures.map(::failureOf))
         }
     }
 

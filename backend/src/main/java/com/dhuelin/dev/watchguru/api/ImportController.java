@@ -13,10 +13,13 @@ import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -43,8 +46,8 @@ public class ImportController {
      * stop several accounts doing it at once on one small machine. An import
      * is rare and a retry a few seconds later is cheap. A continuation takes
      * one of the same slots, as it matches the rows of its file that still
-     * wait, and it waits for one: its file is already here, and an app that
-     * is told to come back later would have to start again.
+     * wait, and it waits for one: its file is already here, and an app from
+     * before #592 that is told to come back later has to start again.
      */
     static final int CONCURRENT_PREVIEWS = 2;
     /** About one preview's provider lookups (lookup-time-per-request). */
@@ -98,7 +101,7 @@ public class ImportController {
             AppUser user = currentUser.require();
             return said(() -> toResponse(imports.start(user, read(request),
                     properties.providerLookupsPerImport(), properties.lookupTimePerRequest(),
-                    Boolean.TRUE.equals(request.stepwise()))));
+                    Boolean.TRUE.equals(request.stepwise()), Boolean.TRUE.equals(request.paged()))));
         } finally {
             previews.release();
         }
@@ -139,6 +142,20 @@ public class ImportController {
         } finally {
             previews.release();
         }
+    }
+
+    /**
+     * More rows of a preview that asked for pages, from the row at
+     * {@code from} on. Takes no slot: they are matched already. 404 once the
+     * file has expired, which is soon after its last page went out.
+     */
+    @GetMapping("/preview/{continuation}/rows")
+    @Operation(operationId = "getImportPreviewRows")
+    public Responses.ImportRowsResponse rows(@PathVariable String continuation,
+                                             @RequestParam @Min(0) int from) {
+        AppUser user = currentUser.require();
+        return new Responses.ImportRowsResponse(
+                imports.rows(user, continuation, from).stream().map(ImportController::toRow).toList());
     }
 
     /**
@@ -206,10 +223,9 @@ public class ImportController {
     /**
      * Rebuilds a row from what the client sent back.
      *
-     * <p>Only the fields a write needs. Whether this was an episode is decided
-     * by the presence of an episode id and nothing else: a row the user
-     * accepted has already been resolved, and a client that sends a title with
-     * no episode is asking for the title to be recorded.
+     * <p>Only the fields a write needs. The season and episode among them: a
+     * row whose series the user has just picked has no episode id yet, and
+     * without them it would read as "watched the whole series" (#445).
      *
      * <p>The title id is taken as given, because for an ambiguous row it is
      * the user's own choice between the candidates they were shown, and a
@@ -220,7 +236,10 @@ public class ImportController {
         ImportRow row = new ImportRow(
                 selection.sourceRef(),
                 selection.titleText() == null ? "" : selection.titleText(),
-                null, null, null, null, null, null,
+                null, null, null,
+                selection.seasonNumber(),
+                selection.episodeNumber(),
+                selection.episodeName(),
                 selection.watchedAt(),
                 selection.rating());
 

@@ -162,7 +162,9 @@ struct ListDetailView: View {
             ContentUnavailableView {
                 Label("No titles yet", systemImage: "text.badge.plus")
             } description: {
-                Text("Choose Add to list on a title's page, or press and hold a title in your library.")
+                Text("Choose Add to list on a title's page, or touch and hold a title in your library.")
+            } actions: {
+                FindSomethingButton()
             }
             .pullToRefresh { await model.load() }
         } else {
@@ -170,7 +172,7 @@ struct ListDetailView: View {
                 if let description = list.description, !description.isEmpty {
                     Text(verbatim: description)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .listRowSeparator(.hidden)
                 }
                 ForEach(list.items, id: \.titleId) { item in
@@ -207,7 +209,7 @@ struct ListDetailView: View {
                 }
                 Text("\(list.items.count) titles")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(maxWidth: .infinity)
                     .listRowSeparator(.hidden, edges: .bottom)
                     .moveDisabled(true)
@@ -223,6 +225,8 @@ struct ListDetailView: View {
 /// A link for the share sheet, as a sheet item.
 struct ShareItem: Identifiable {
     let url: URL
+    /// What is shared instead of the bare link, with the link in it.
+    var text: String?
     var id: URL { url }
 }
 
@@ -232,7 +236,7 @@ extension View {
     /// the sheet was cancelled.
     func shareSheet(_ item: Binding<ShareItem?>, counting content: UsageAnalytics.ShareContent) -> some View {
         sheet(item: item) { item in
-            ActivitySheet(items: [item.url]) { UsageAnalytics.log(.share(content)) }
+            ActivitySheet(items: [item.text ?? item.url]) { UsageAnalytics.log(.share(content)) }
                 .presentationDetents([.medium, .large])
                 .ignoresSafeArea()
         }
@@ -280,11 +284,11 @@ struct ListItemRow: View {
                     .lineLimit(2)
                 Text(verbatim: kindAndYear)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 if let note = item.note {
                     Text(verbatim: note)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .italic()
                         .lineLimit(3)
                 }
@@ -295,9 +299,12 @@ struct ListItemRow: View {
     }
 
     private var kindAndYear: String {
-        let kind = item.titleType == .movie ? String(localized: "Film") : String(localized: "TV series")
-        guard let year = item.year else { return kind }
-        return "\(kind) · \(year)"
+        let kind: String? = switch item.titleType {
+        case .movie: String(localized: "Film")
+        case .tvSeries: String(localized: "TV series")
+        case .unknownDefaultOpenApi: nil
+        }
+        return [kind, item.year.map { "\($0)" }].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

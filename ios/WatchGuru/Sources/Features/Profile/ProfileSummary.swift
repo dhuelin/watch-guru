@@ -49,7 +49,7 @@ struct ProfileStatsStrip: View {
                 .minimumScaleFactor(0.7)
             Text(label)
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
                 .lineLimit(2)
         }
@@ -90,16 +90,25 @@ struct DiaryRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(event.primaryTitle)
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .roomyLineLimit()
                 Text(verbatim: detail(separator: " · ", place: EpisodePlace.short))
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
+                    .foregroundStyle(Color.textSecondary)
+                    .roomyLineLimit()
+                ViewingReview(event: event)
             }
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [event.primaryTitle, detail(separator: ", ", place: EpisodePlace.spoken), event.watchedAt.formatted(date: .long, time: .omitted)].joined(separator: ", ")))
+        .accessibilityLabel(Text(verbatim: heard.joined(separator: ", ")))
+    }
+
+    private var heard: [String] {
+        [
+            event.primaryTitle,
+            detail(separator: ", ", place: EpisodePlace.spoken),
+            event.watchedAt.formatted(date: .long, time: .omitted),
+        ] + event.reviewHeard + [event.note].compactMap { $0 }
     }
 
     /// The episode's place is read short and heard in full.

@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { count, day, escape, initial, poster, renderProfile } from "../src/render.js";
+import { count, day, escape, initial, poster, renderListInvite, renderProfile, renderTitle } from "../src/render.js";
 
-const env = { PLAY_URL: "https://play.google.com/store/apps/details?id=dev.huelin.watchguru", APP_STORE_URL: "" };
+const env = { PLAY_URL: "", APP_STORE_URL: "" };
 const origin = "https://watchguru.moonwiselabs.com";
 
 const profile = {
@@ -49,17 +49,27 @@ test("dates are calendar days, not shifted by time zones", () => {
   assert.equal(day("nonsense"), "nonsense");
 });
 
-test("shows stats, favourites, recent viewings, OG tags and store links", () => {
+test("shows stats, favourites, recent viewings, OG tags and the way to the app", () => {
   const html = renderProfile(profile, env, origin);
   assert.match(html, /<title>Film &lt;Fan&gt; \(@film_fan\) on Watch Guru<\/title>/);
   assert.ok(html.includes('<link rel="canonical" href="https://watchguru.moonwiselabs.com/u/film_fan">'));
-  assert.ok(html.includes('content="https://watchguru.moonwiselabs.com/og.png"'));
+  assert.ok(html.includes('content="https://watchguru.moonwiselabs.com/og.jpg"'));
   assert.ok(html.includes("1 film, 2 episodes. Favourites: Heat"));
   assert.ok(html.includes("3 episodes"));
   assert.ok(html.includes("S02E03 · Who Is Alive?"));
   assert.ok(html.includes(">Film<"));
-  assert.ok(html.includes("Google Play"));
-  assert.ok(!html.includes("App Store"));
+  assert.ok(html.includes("Follow Film &lt;Fan&gt; on Watch Guru"));
+  assert.ok(html.includes('href="/get?src=profile"'));
+  assert.ok(html.includes('href="watchguru://profiles/film_fan"'));
+});
+
+test("credits TMDB for what comes from it, and only then", () => {
+  const notice = "This product uses the TMDB API but is not endorsed or certified by TMDB.";
+  const credit = (changes) => renderProfile({ ...profile, ...changes }, env, origin).split("<footer>")[1];
+  assert.ok(credit({}).includes('Titles and posters from <a href="https://www.themoviedb.org/">TMDB</a>. ' + notice));
+  assert.ok(credit({ favourites: [] }).includes("Titles from <a"));
+  assert.ok(!credit({ favourites: [], recent: [] }).includes("TMDB"));
+  assert.ok(renderTitle({ titleId: 1, title: "Heat", titleType: "MOVIE" }, "movie", "1", env, origin).includes(notice));
 });
 
 test("leaves out empty sections", () => {
@@ -74,4 +84,57 @@ test("the avatar letter keeps emoji whole, and posters are decorative", () => {
   const html = renderProfile(profile, env, origin);
   assert.ok(html.includes('alt=""'));
   assert.ok(html.includes("Day streak"));
+});
+
+test("a shared list's page leads to the app, or to getting it", () => {
+  const html = renderListInvite("AbC-def_123456789012", env, origin);
+  assert.ok(html.includes('href="watchguru://lists/shared/AbC-def_123456789012"'));
+  assert.ok(html.includes('href="/get?src=list"'));
+});
+
+test("Safari's app banner comes with the App Store listing", () => {
+  assert.ok(!renderProfile(profile, env, origin).includes("apple-itunes-app"));
+  const live = { ...env, APP_STORE_URL: "https://apps.apple.com/app/id123456789" };
+  assert.ok(renderProfile(profile, live, origin)
+    .includes('<meta name="apple-itunes-app" content="app-id=123456789, app-argument=watchguru://profiles/film_fan">'));
+  assert.ok(renderListInvite("AbC-def_123456789012", live, origin)
+    .includes("app-argument=watchguru://lists/shared/AbC-def_123456789012"));
+});
+
+test("an install is only offered once a store listing is public", () => {
+  const none = renderProfile(profile, env, origin);
+  assert.ok(none.includes("Coming to iPhone and Android."));
+  assert.ok(none.includes("See Watch Guru") && !none.includes("Get Watch Guru"));
+  const play = renderProfile(profile, { ...env, PLAY_URL: "https://play.test" }, origin);
+  assert.ok(play.includes("Free for Android, coming to iPhone.") && play.includes("Get Watch Guru"));
+});
+
+test("structured data names the person, and no name can end it", () => {
+  const html = renderProfile({ handle: "ann", name: "</script><b>Ann" }, {}, "https://watchguru.moonwiselabs.com");
+  const [, data] = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(html);
+  const { "@type": type, url, mainEntity } = JSON.parse(data);
+  assert.equal(type, "ProfilePage");
+  assert.equal(url, "https://watchguru.moonwiselabs.com/u/ann");
+  assert.deepEqual(mainEntity, { "@type": "Person", name: "</script><b>Ann", alternateName: "@ann" });
+});
+
+test("a title's page: escaped, with its poster in the preview, TMDB named, and the way into the app", () => {
+  const html = renderTitle({
+    titleId: 12, titleType: "MOVIE", title: "<b>Heat</b>", year: 1995,
+    posterUrl: "https://image.tmdb.org/t/p/w342/heat.jpg", overview: "A \"thief\" & a cop.",
+  }, "movie", "949", env, origin);
+  assert.ok(!html.includes("<b>Heat"));
+  assert.ok(html.includes("<title>&lt;b&gt;Heat&lt;/b&gt; (1995) on Watch Guru</title>"));
+  assert.ok(html.includes("A &quot;thief&quot; &amp; a cop."));
+  assert.ok(html.includes('<meta property="og:image" content="https://image.tmdb.org/t/p/w342/heat.jpg">'));
+  assert.ok(html.includes("Film · 1995"));
+  assert.ok(html.includes('href="watchguru://titles/12"') && html.includes('href="/get?src=title"'));
+  assert.ok(html.includes("not endorsed or certified by TMDB"));
+});
+
+test("a title without a year, a plot or a poster still has a page", () => {
+  const html = renderTitle({ titleId: 3, titleType: "TV_SERIES", title: "New" }, "tv", "5", env, origin);
+  assert.ok(html.includes("<title>New on Watch Guru</title>") && html.includes('<p class="handle">Series</p>'));
+  assert.ok(html.includes('<div class="poster blank" aria-hidden="true">N</div>') && !html.includes("and poster"));
+  assert.ok(html.includes("/og.jpg") && !html.includes("undefined") && !html.includes("null"));
 });

@@ -9,9 +9,10 @@ import Foundation
 
 public struct RecommendationResponse: Sendable, Codable, Hashable {
 
-    public enum TitleType: String, Sendable, Codable, CaseIterable {
+    public enum TitleType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var createdAt: Date
     public var handle: String
@@ -81,3 +82,10 @@ public struct RecommendationResponse: Sendable, Codable, Hashable {
 
 
 extension RecommendationResponse: Identifiable {}
+
+extension RecommendationResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if titleType == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

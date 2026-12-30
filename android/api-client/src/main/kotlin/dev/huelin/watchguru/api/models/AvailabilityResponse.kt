@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -65,15 +70,30 @@ data class AvailabilityResponse (
     /**
      * 
      *
-     * Values: FLATRATE,RENT,BUY,ADS,FREE
+     * Values: FLATRATE,RENT,BUY,ADS,FREE,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = OfferTypeSerializer::class)
     enum class OfferType(val value: kotlin.String) {
         @SerialName(value = "FLATRATE") FLATRATE("FLATRATE"),
         @SerialName(value = "RENT") RENT("RENT"),
         @SerialName(value = "BUY") BUY("BUY"),
         @SerialName(value = "ADS") ADS("ADS"),
-        @SerialName(value = "FREE") FREE("FREE");
+        @SerialName(value = "FREE") FREE("FREE"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object OfferTypeSerializer : KSerializer<OfferType> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): OfferType {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return OfferType.entries.firstOrNull { it.value == value }
+                ?: OfferType.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: OfferType) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

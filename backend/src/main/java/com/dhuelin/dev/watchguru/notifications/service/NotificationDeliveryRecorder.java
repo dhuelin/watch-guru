@@ -19,11 +19,10 @@ import java.util.UUID;
  * The two writes the scan makes, each in a transaction of its own.
  *
  * <p>Separate from {@link NewEpisodeNotifier} for a mechanical reason: the
- * scan reads in one long read-only transaction, and these have to commit
- * independently of it. A claim that commits is what stops the next scan
- * repeating an announcement, and it must survive a later failure in the same
- * scan; a device the push service has rejected must be forgotten even though
- * the surrounding transaction may write nothing at all.
+ * scan decides under one lock, and a claim has to commit independently of
+ * it: that is what stops the next scan repeating an announcement, and it must
+ * survive a later failure in the same scan. The other two follow a message
+ * that was sent outside any transaction.
  *
  * <p>{@code REQUIRES_NEW} also puts the unique-constraint violation in
  * {@link #claim} on its own transaction boundary, so a race that loses rolls

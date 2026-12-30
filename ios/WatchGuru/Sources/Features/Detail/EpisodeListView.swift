@@ -22,6 +22,7 @@ struct SeasonEpisodes: View {
     let markWatched: (EpisodeResponse) -> Void
     let markUpTo: (EpisodeResponse) -> Void
     let markSeason: (SeasonResponse) -> Void
+    let unmarkSeason: (SeasonResponse) -> Void
     let openEpisode: (EpisodeResponse) -> Void
     /// Whether the one-time tip about swiping and holding an episode shows
     /// above the episodes (#336).
@@ -67,7 +68,7 @@ struct SeasonEpisodes: View {
             }
 
             if let season {
-                SeasonSummary(season: season) { markSeason(season) }
+                SeasonSummary(season: season) { markSeason(season) } unmarkSeason: { unmarkSeason(season) }
                     .listRowInsets(EdgeInsets(top: 4, leading: 16, bottom: 4, trailing: 16))
 
                 // Only above a season with an episode the gestures work on.
@@ -116,7 +117,8 @@ struct SeasonEpisodes: View {
     }
 }
 
-/// The chosen season's count, and the one action on a whole season.
+/// The chosen season's count, and the one action on a whole season: marking
+/// what is left of it, or taking a finished one back (#415).
 ///
 /// A button rather than a menu holding it: a menu with a single item is an
 /// extra tap for nothing. It names what it does, so it is not mistaken for
@@ -124,23 +126,67 @@ struct SeasonEpisodes: View {
 private struct SeasonSummary: View {
     let season: SeasonResponse
     let markSeason: () -> Void
+    let unmarkSeason: () -> Void
+
+    @State private var confirmingUnmark = false
 
     var body: some View {
-        HStack(spacing: 12) {
-            Text(subtitle)
-                .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
-
-            if TitleDetailModel.canMarkSeason(season) {
-                Button(action: markSeason) {
-                    Label("Mark season watched", systemImage: "checkmark.circle")
-                        .font(.subheadline.weight(.semibold))
-                        .frame(minHeight: 44)
-                }
-                .buttonStyle(.borderless)
+        // The button goes under the count when the two do not fit side by
+        // side, in German or at a large text size.
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 12) {
+                count.lineLimit(1)
+                Spacer(minLength: 0)
+                action.lineLimit(1)
             }
+            VStack(alignment: .leading, spacing: 0) {
+                count
+                action
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
+        // Here rather than on the button, which moves when the text grows.
+        .confirmationDialog(
+            unmarkQuestion, isPresented: $confirmingUnmark, titleVisibility: .visible
+        ) {
+            Button("Mark unwatched", role: .destructive, action: unmarkSeason)
+            Button("Cancel", role: .cancel) {}
+        } message: {
+            Text("The viewings go from your history, with your ratings and notes. This cannot be undone.")
+        }
+    }
+
+    private var count: some View {
+        Text(subtitle)
+            .font(.subheadline)
+            .foregroundStyle(Color.textSecondary)
+    }
+
+    @ViewBuilder private var action: some View {
+        if TitleDetailModel.canMarkSeason(season) {
+            Button(action: markSeason) {
+                Label("Mark season watched", systemImage: "checkmark.circle")
+                    .font(.subheadline.weight(.semibold))
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+        } else if season.episodes.contains(where: \.watched) {
+            // Quieter than the mark: it is there for the day it is needed.
+            Button { confirmingUnmark = true } label: {
+                Text("Mark season unwatched")
+                    .font(.subheadline)
+                    .frame(minHeight: 44)
+            }
+            .buttonStyle(.borderless)
+            .tint(Color.textSecondary)
+        }
+    }
+
+    private var unmarkQuestion: String {
+        let count = season.episodes.filter(\.watched).count
+        return season.seasonNumber == 0
+            ? String(localized: "Mark \(count) specials unwatched?")
+            : String(localized: "Mark \(count) episodes of season \(season.seasonNumber) unwatched?")
     }
 
     private var subtitle: String {
@@ -193,16 +239,16 @@ private struct EpisodeRow: View {
                         }
                         Text(verbatim: caption(episode.place.short))
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .accessibilityLabel(caption(episode.place.spoken))
                         Text(verbatim: episode.name ?? episode.place.short)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(2)
-                            .foregroundStyle(episode.watched || !episode.aired ? .secondary : .primary)
+                            .foregroundStyle(episode.watched || !episode.aired ? Color.textSecondary : Color.primary)
                         if let status {
                             Text(verbatim: status)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -317,22 +363,22 @@ private struct EpisodeRow: View {
     /// celebrates finishing and not unticking.
     private var watchedBounce: Int { episode.watched ? episode.watchCount : 0 }
 
-    /// Filled once watched; a strong ring on the next episode, a faint one
-    /// on the rest. An unaired episode cannot be watched, so the control is
+    /// Filled once watched; a strong ring on the next episode, a quieter
+    /// one on the rest. An unaired episode cannot be watched, so the control is
     /// disabled rather than offering an action the server would reject. A
     /// watched one toggles back, which is the common correction.
     private var watchedControl: some View {
         Button(action: markWatched) {
             Image(systemName: "checkmark")
                 .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(episode.watched ? Color.onAccent : (isNext ? Color.accentColor : Color.secondary.opacity(0.6)))
+                .foregroundStyle(episode.watched ? Color.onAccent : (isNext ? Color.accentColor : Color.controlOutline))
                 .frame(width: 44, height: 44)
                 .background {
                     if episode.watched {
                         Circle().fill(Color.accentColor)
                     } else {
                         Circle().strokeBorder(
-                            isNext ? Color.accentColor : Color.secondary.opacity(0.4),
+                            isNext ? Color.accentColor : Color.controlOutline,
                             lineWidth: isNext ? 2 : 1.5)
                     }
                 }
@@ -351,6 +397,8 @@ private struct EpisodeRow: View {
                 ? Text("Mark \(episode.place.spoken) unwatched")
                 : Text("Mark \(episode.place.spoken) watched")
         )
+        // SwiftUI reads the checkmark symbol as "selected", ticked or not (#562).
+        .accessibilityRemoveTraits(.isSelected)
     }
 
     /// "S2 E3 · 47 min", with the place read short or heard in full (#381).
@@ -364,8 +412,9 @@ private struct EpisodeRow: View {
     /// would show it verbatim, in English, in every language.
     private var status: String? {
         if !episode.aired {
-            return episode.airDate.map { String(localized: "Airs \($0.formatted(.dateTime.day().month().year()))") }
-                ?? String(localized: "Not yet aired")
+            guard let airDate = episode.airDate else { return String(localized: "Not yet aired") }
+            let day = Calendar.current.startOfDay(fromServer: airDate)
+            return String(localized: "Airs \(day.formatted(.dateTime.day().month().year()))")
         }
         if episode.watchCount > 1 {
             return String(localized: "Watched \(episode.watchCount) times")
@@ -377,8 +426,8 @@ private struct EpisodeRow: View {
 /// The offer, after an episode is ticked, to mark the unwatched ones before it.
 ///
 /// A banner rather than an alert: someone who skipped a recap on purpose
-/// should be able to ignore it, and it goes away on its own. Not while
-/// VoiceOver is on, though, where reaching it can take longer than that.
+/// should be able to ignore it, and it goes away on its own. Not for someone
+/// who may need longer to reach it, though (`staysUntilDismissed`).
 struct CatchUpBanner: View {
     let offer: TitleDetailModel.CatchUpOffer
     let accept: () -> Void
@@ -403,14 +452,16 @@ struct CatchUpBanner: View {
                 .accessibilityLabel(message(offer.episode.place.spoken))
 
             HStack(spacing: 4) {
-                Button("Mark", action: accept)
-                    .prominentAction()
-                    .controlSize(.small)
+                Button(action: accept) {
+                    // 44 pt with the button's own padding.
+                    Text("Mark").frame(minHeight: 30)
+                }
+                .prominentAction()
 
                 Button(action: dismiss) {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
@@ -429,7 +480,7 @@ struct CatchUpBanner: View {
         .task(id: TimerKey(offer: offer, voiceOver: voiceOver)) {
             // Said aloud, since VoiceOver would otherwise never find it.
             if voiceOver { AccessibilityNotification.Announcement(message(offer.episode.place.spoken)).post() }
-            guard !voiceOver else { return }
+            guard !UndoCenter.staysUntilDismissed else { return }
             try? await Task.sleep(for: .seconds(8))
             if !Task.isCancelled { dismiss() }
         }

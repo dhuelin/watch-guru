@@ -22,7 +22,7 @@ struct MediaServerView: View {
             if let model {
                 switch model.state {
                 case .loading:
-                    ProgressView()
+                    FormSkeleton()
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 case .content(let status), .refreshing(let status):
@@ -31,7 +31,7 @@ struct MediaServerView: View {
                     EmptyView()
                 }
             } else {
-                ProgressView()
+                FormSkeleton()
             }
         }
         .navigationTitle(model?.state.value?.serviceName ?? service.capitalized)
@@ -135,7 +135,7 @@ struct MediaServerView: View {
                     """
                 )
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             }
         }
         .onAppear {
@@ -179,7 +179,7 @@ private struct StatusRow: View {
             if let lastSyncAt = status.account?.lastSyncAt {
                 Text("Last heard from your server \(lastSyncAt.formatted(.relative(presentation: .named)))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }
@@ -201,7 +201,7 @@ private struct StatusRow: View {
         switch health {
         case .needsAttention: .caution
         case .working: .positive
-        default: .secondary
+        default: .textSecondary
         }
     }
 }
@@ -242,7 +242,7 @@ private struct DeliveryRow: View {
             Spacer(minLength: 12)
             Text(run.startedAt.formatted(.relative(presentation: .named)))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 }

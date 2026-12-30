@@ -72,8 +72,18 @@ object Routes {
 
     /** And with the trailing slash the page also answers to. */
     const val SHARED_LIST_WEB_LINK_SLASH = "https://watchguru.moonwiselabs.com/l/{token}/"
-    /** A series, from a widget (#226, #281); opens under Home. */
+
+    /** A title somebody shared, by its web address (#466): TMDB's kind and number, not our id. */
+    const val LINKED_TITLE = "search/shared-title/{kind}/{providerId}"
+    const val TITLE_WEB_LINK = "https://watchguru.moonwiselabs.com/t/{kind}/{providerId}"
+    const val TITLE_WEB_LINK_SLASH = "https://watchguru.moonwiselabs.com/t/{kind}/{providerId}/"
+    const val ARG_TITLE_KIND = "kind"
+    const val ARG_PROVIDER_ID = "providerId"
+    /** A series, from a widget (#226, #281), and any title from its page on the web; opens under Home. */
     const val TITLE_DEEP_LINK = "watchguru://titles/{titleId}"
+    /** The same with one of its episodes open, from a notification (#422). */
+    const val EPISODE_DEEP_LINK = "watchguru://titles/{titleId}/episodes/{episodeId}"
+    const val ARG_EPISODE_ID = "episodeId"
     /** Coming up on Home, from its widget (#281). MainActivity picks the half. */
     const val COMING_UP_DEEP_LINK = "watchguru://coming-up"
 
@@ -129,7 +139,13 @@ object Routes {
 
     /** Friends (#90). People are addressed by handle, which is URL-safe by construction. */
     const val SOCIAL_EDIT = "friends/edit"
+
+    /** The same screen opened from Profile, so that the tab stays (#455). */
+    const val PROFILE_SOCIAL_EDIT = "profile/friends/edit"
     const val SOCIAL_USER = "friends/user/{handle}"
+
+    /** The same profile, from its page on the web (#428). */
+    const val SOCIAL_USER_DEEP_LINK = "watchguru://profiles/{handle}"
     const val SOCIAL_PEOPLE = "friends/people/{list}?handle={handle}"
     const val SOCIAL_RECOMMENDATIONS = "friends/recommendations"
     const val SOCIAL_LIKES = "friends/likes"

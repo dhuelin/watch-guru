@@ -23,6 +23,9 @@ import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.offline.PendingMutation
+import dev.huelin.watchguru.api.models.NotificationSettingsResponse
+import dev.huelin.watchguru.data.reachesAndroid
+import dev.huelin.watchguru.data.review.ReviewPrompt
 import dev.huelin.watchguru.data.valueOrNull
 import dev.huelin.watchguru.ui.components.Refused
 import dev.huelin.watchguru.ui.components.UiState
@@ -35,6 +38,8 @@ import javax.inject.Inject
 import kotlin.math.roundToInt
 import kotlin.reflect.KClass
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +58,9 @@ class TitleDetailViewModel @Inject constructor(
 ) : ViewModel() {
 
     private val titleId: Long = checkNotNull(savedStateHandle[Routes.ARG_TITLE_ID])
+
+    /** The episode a notification was about (#422), open when the screen opens. */
+    val linkedEpisodeId: Long? = savedStateHandle.get<Long>(Routes.ARG_EPISODE_ID)?.takeIf { it > 0 }
 
     private val _title = MutableStateFlow<UiState<TitleResponse>>(UiState.Loading)
     val title: StateFlow<UiState<TitleResponse>> = _title.asStateFlow()
@@ -88,7 +96,18 @@ class TitleDetailViewModel @Inject constructor(
     val myServices: StateFlow<Set<Long>> get() = services.selected
 
     private val _notifyNewEpisodes = MutableStateFlow<Boolean?>(null)
+    /** Null while there is no bell to show: see [refreshNotification]. */
     val notifyNewEpisodes: StateFlow<Boolean?> = _notifyNewEpisodes.asStateFlow()
+
+    /**
+     * New each time this film is rated 4 stars or more, and null after any
+     * other rating: a moment to ask for a rating of the app (#430).
+     */
+    private val _filmRatedHigh = MutableStateFlow<Any?>(null)
+    val filmRatedHigh: StateFlow<Any?> = _filmRatedHigh.asStateFlow()
+
+    /** The newest rating given here: an answer to an older one is no moment. */
+    private var newestRating = Any()
 
     /** What happened to the last film viewing logged here, if any. */
     private val _filmLog = MutableStateFlow<FilmLog?>(null)
@@ -111,6 +130,14 @@ class TitleDetailViewModel @Inject constructor(
      */
     private val _catchUpOffer = MutableStateFlow<CatchUpOffer?>(null)
     val catchUpOffer: StateFlow<CatchUpOffer?> = _catchUpOffer.asStateFlow()
+
+    /**
+     * Several episodes just marked with one tap, for the Undo that follows
+     * (#415). Null when there is nothing to take back, and when the catch-up
+     * offer has the snackbar: "Mark season unwatched" is on screen then.
+     */
+    private val _marked = MutableStateFlow<Marked?>(null)
+    val marked: StateFlow<Marked?> = _marked.asStateFlow()
 
     /** The main cast; empty until read, and when it could not be. */
     private val _cast = MutableStateFlow<List<CastMemberResponse>>(emptyList())
@@ -141,6 +168,10 @@ class TitleDetailViewModel @Inject constructor(
     /** What the server refused, until the user has been told. */
     private val _refused = MutableStateFlow<Refused?>(null)
     val refused: StateFlow<Refused?> = _refused.asStateFlow()
+
+    /** A series the first mark put in the library, until the user has been told. */
+    private val _added = MutableStateFlow<Added?>(null)
+    val added: StateFlow<Added?> = _added.asStateFlow()
 
     // What is on screen is always these three, in this order (#413, #414):
     // what the server said last, the changes made since that it does not
@@ -260,24 +291,26 @@ class TitleDetailViewModel @Inject constructor(
     }
 
     /** The first read, shown piece by piece as it arrives. */
-    private suspend fun readFirst(): Boolean {
+    private suspend fun readFirst(): Boolean = coroutineScope {
         val waiting = offline.waiting()
         val title = when (val result = repository.title(titleId)) {
             is ApiResult.Success -> result.value
             is ApiResult.Failure -> {
                 _title.value = UiState.Error(result)
-                return false
+                return@coroutineScope false
             }
         }
         take(TitlePage(title), waiting, made = kept.size)
         // A film has neither episodes nor a next one to be told about.
-        if (!title.isSeries) return true
+        if (!title.isSeries) return@coroutineScope true
+        // All three at once: none needs another's answer.
+        launch { refreshNotification() }
+        val readingSeasons = async { repository.seasons(titleId).valueOrNull() }
         val progress = repository.progress(titleId).valueOrNull()
         take(TitlePage(title, progress), waiting, made = 0)
-        val seasons = repository.seasons(titleId).valueOrNull()
+        val seasons = readingSeasons.await()
         take(TitlePage(title, progress, seasons), waiting, made = 0)
-        refreshNotification()
-        return progress != null && seasons != null
+        progress != null && seasons != null
     }
 
     /**
@@ -303,8 +336,11 @@ class TitleDetailViewModel @Inject constructor(
             take(TitlePage(title), waiting, made)
             return true
         }
-        val progress = repository.progress(titleId).valueOrNull() ?: return false
-        val seasons = repository.seasons(titleId).valueOrNull() ?: return false
+        val (progress, seasons) = coroutineScope {
+            val readingSeasons = async { repository.seasons(titleId).valueOrNull() }
+            repository.progress(titleId).valueOrNull() to readingSeasons.await()
+        }
+        if (progress == null || seasons == null) return false
         if (!everything && entryMayHaveMoved(title.library?.status, progress)) {
             title = repository.title(titleId).valueOrNull() ?: title
         }
@@ -335,8 +371,13 @@ class TitleDetailViewModel @Inject constructor(
         show()
         // The sheet offers the episode after its own; the server decides
         // which one that is.
-        _loggedEpisode.update { it?.copy(next = nextOnSheet()) }
+        _loggedEpisode.update { it?.copy(next = nextOnSheet(), milestone = milestoneAfter(it.episodeId)) }
     }
+
+    private fun milestoneAfter(episodeId: Long): Milestone? =
+        _seasons.value?.let {
+            Milestone.after(episodeId, it.seasons, _title.value.contentOrNull()?.productionStatus, LocalDate.now())
+        }
 
     private fun nextOnSheet(): LoggedEpisode.Next? =
         _progress.value?.let { after -> after.nextEpisodeCode?.let { LoggedEpisode.Next(it, after.nextEpisodeName) } }
@@ -448,11 +489,20 @@ class TitleDetailViewModel @Inject constructor(
         // One that fails leaves it as it was: still no switch, or the last
         // position known.
         repository.notificationSettings().valueOrNull()?.let { settings ->
-            // Absent means un-muted, which is the default: the server keeps a
-            // row only for a series the user has turned off.
-            _notifyNewEpisodes.value =
-                settings.series.firstOrNull { it.titleId == titleId }?.newEpisodes ?: true
+            _notifyNewEpisodes.value = bell(settings)
         }
+    }
+
+    /**
+     * Where the bell stands, or null for none: while the server cannot send to
+     * Android, or with new episodes turned off in Settings, a bell would be a
+     * switch that does nothing (#422).
+     */
+    private fun bell(settings: NotificationSettingsResponse): Boolean? {
+        if (!settings.reachesAndroid || !settings.enabled) return null
+        // Absent means un-muted, which is the default: the server keeps a
+        // row only for a series the user has turned off.
+        return settings.series.firstOrNull { it.titleId == titleId }?.newEpisodes ?: true
     }
 
     /** Mutes or un-mutes new-episode notifications for this series. */
@@ -461,8 +511,7 @@ class TitleDetailViewModel @Inject constructor(
         _notifyNewEpisodes.value = on
         viewModelScope.launch {
             when (val result = repository.setSeriesNotification(titleId, on)) {
-                is ApiResult.Success -> _notifyNewEpisodes.value =
-                    result.value.series.firstOrNull { it.titleId == titleId }?.newEpisodes ?: true
+                is ApiResult.Success -> _notifyNewEpisodes.value = bell(result.value)
                 // Put it back rather than leaving a switch that says something
                 // the server does not, and say so: a switch that moves back by
                 // itself looks broken.
@@ -485,6 +534,7 @@ class TitleDetailViewModel @Inject constructor(
         val episode = all.flatMap { it.episodes }.firstOrNull { it.id == episodeId }
         // Counted before the write, from the list on screen.
         val earlier = episode?.takeIf { !currentlyWatched }?.let { earlierUnwatched(it, all) } ?: 0
+        val first = !currentlyWatched && startsTracking
         viewModelScope.launch {
             val written = make(
                 TitleChange.Episode(episodeId, watched = !currentlyWatched),
@@ -495,13 +545,15 @@ class TitleDetailViewModel @Inject constructor(
                 },
             ) {
                 if (currentlyWatched) {
-                    offline.unmarkEpisode(episodeId, counted = true)
+                    offline.unmarkEpisode(episodeId)
                 } else {
                     offline.markEpisodeWatched(episodeId, titleId, UsageEvent.EpisodeSource.DETAILS)
                 }
             }
+            if (first && written == OfflineRepository.Written.Sent) sayAdded()
             // Not from the episode sheet, which is about the one episode.
             if (written !is OfflineRepository.Written.Failed && offerCatchUp && episode != null && earlier > 0) {
+                _marked.value = null
                 _catchUpOffer.value = CatchUpOffer(episodeId = episode.id, code = episode.code, earlier = earlier)
             }
         }
@@ -517,9 +569,21 @@ class TitleDetailViewModel @Inject constructor(
     fun markUpTo(episodeId: Long) {
         // Whatever gap the offer was about, this fills it or moves it.
         _catchUpOffer.value = null
+        // What this will tick, read before the write, so an undo unticks
+        // exactly these and leaves what was watched before alone.
+        val ticking = _seasons.value?.seasons.orEmpty().let { all ->
+            all.flatMap { it.episodes }.firstOrNull { it.id == episodeId }?.let { unwatchedUpTo(it, all) }.orEmpty()
+        }
+        val before = statusNow
+        // This one included.
+        val asked = statusesAsked + 1
+        val first = startsTracking
         viewModelScope.launch {
-            make(TitleChange.UpTo(episodeId), owes = Read.WATCHED, retry = { markUpTo(episodeId) }) {
+            val written = make(TitleChange.UpTo(episodeId), owes = Read.WATCHED, retry = { markUpTo(episodeId) }) {
                 offline.markWatchedUpTo(episodeId, titleId)
+            }
+            if (written !is OfflineRepository.Written.Failed) {
+                offerUndo(ticking, before, asked, added = first && written == OfflineRepository.Written.Sent)
             }
         }
     }
@@ -539,16 +603,171 @@ class TitleDetailViewModel @Inject constructor(
         _catchUpOffer.value = null
         val first = season.episodes.filter { it.aired }.minByOrNull { it.episodeNumber }
         val earlier = first?.let { earlierUnwatched(it, all) } ?: 0
+        val ticking = season.episodes.filter { it.aired && !it.watched }.sortedBy { it.episodeNumber }.map { it.id }
+        val before = statusNow
+        // This one included.
+        val asked = statusesAsked + 1
+        val starts = startsTracking
         viewModelScope.launch {
             val written = make(
                 TitleChange.Season(seasonNumber),
                 owes = Read.WATCHED,
                 retry = { markSeason(seasonNumber) },
             ) { offline.markSeasonWatched(titleId, seasonNumber) }
-            if (written !is OfflineRepository.Written.Failed && first != null && earlier > 0) {
+            if (written is OfflineRepository.Written.Failed) return@launch
+            val added = starts && written == OfflineRepository.Written.Sent
+            if (first != null && earlier > 0) {
+                if (added) sayAdded()
+                _marked.value = null
                 _catchUpOffer.value = CatchUpOffer(episodeId = first.id, code = first.code, earlier = earlier)
+            } else {
+                offerUndo(ticking, before, asked, added)
             }
         }
+    }
+
+    /**
+     * Takes a finished season back, all of it (#415): the way back from a
+     * series or a season marked by mistake once the Undo has gone.
+     *
+     * The viewings go from the history with it, as when one episode is
+     * unticked, which is why the screen asks first.
+     */
+    fun unmarkSeason(seasonNumber: Int) {
+        val season = _seasons.value?.seasons.orEmpty().firstOrNull { it.seasonNumber == seasonNumber } ?: return
+        _catchUpOffer.value = null
+        _marked.value = null
+        takeBack(
+            season.episodes.filter { it.watched }.sortedBy { it.episodeNumber }.map { it.id },
+            status = null,
+            usage = UsageEvent.EPISODE_UNWATCHED,
+        )
+    }
+
+    /**
+     * @param before what the library entry said, which the marks may have moved
+     * @param asked [statusesAsked] by then
+     * @param added whether the marks put the series in the library
+     */
+    private fun offerUndo(ids: List<Long>, before: LibraryEntry.Status?, asked: Int, added: Boolean = false) {
+        if (ids.isEmpty()) return
+        _marked.value = Marked(ids, _title.value.contentOrNull()?.primaryTitle.orEmpty(), before, asked, added)
+    }
+
+    /**
+     * Whether the next mark is what puts the series in the library: the server
+     * adds one that is not there with its first episode (#407), and the screen
+     * says so (#491). Not again for a second tick made before the entry of the
+     * first has been read.
+     */
+    private val startsTracking: Boolean
+        get() {
+            val title = _title.value.contentOrNull() ?: return false
+            return title.library == null && _adding.value == Adding.NO && (kept + underway).none { it.ticks }
+        }
+
+    private fun sayAdded() {
+        _added.value = Added(_title.value.contentOrNull()?.primaryTitle ?: return)
+    }
+
+    /** The user has been told. */
+    fun addedShown(added: Added) {
+        if (_added.value === added) _added.value = null
+    }
+
+    /**
+     * What the library entry says, before a change that may move it. A tick
+     * takes the series on, which the entry shows only once it has been read
+     * again: a second one made before that must not remember On hold.
+     */
+    private val statusNow: LibraryEntry.Status?
+        get() {
+            val shown = _title.value.contentOrNull()?.library?.status
+            if (shown == null || shown == LibraryEntry.Status.COMPLETED) return shown
+            val last = (kept + underway).lastOrNull { it.ticks || it is TitleChange.Status }
+            return if (last?.ticks == true) LibraryEntry.Status.WATCHING else shown
+        }
+
+    /**
+     * How often something that moves this title's status has been asked for,
+     * on any screen: a status chosen, or episodes marked.
+     */
+    private val statusesAsked: Int
+        get() = offline.marksMade(titleId) +
+            (_title.value.contentOrNull()?.library?.let { offline.statusesAsked(it.itemId) } ?: 0)
+
+    /** Takes back what [marked] did, and nothing that was there before. */
+    fun undo(marked: Marked) {
+        undoShown(marked)
+        // Not Watched, for a series that had new episodes: the server takes
+        // that for all of them and would tick them again.
+        val status = marked.status?.takeIf { it != LibraryEntry.Status.COMPLETED }
+        takeBack(marked.ids, status, marked.asked)
+    }
+
+    /** The Undo has had its time, or was used. */
+    fun undoShown(marked: Marked) {
+        if (_marked.value === marked) _marked.value = null
+    }
+
+    /**
+     * Unticks several episodes, and puts a status back: all on screen at
+     * once, and one change on its way to the server, so that what is tapped
+     * next comes after all of it.
+     *
+     * @param ids in the order they aired. Taken back from the last one, so
+     *   that what comes next is guessed right.
+     * @param status not put back over one asked for since, [asked] says
+     * @param usage for an unwatching, which an undo of a mark is not
+     */
+    private fun takeBack(
+        ids: List<Long>,
+        status: LibraryEntry.Status?,
+        asked: Int = 0,
+        usage: UsageEvent? = null,
+    ) {
+        val entry = _title.value.contentOrNull()?.library?.itemId
+        val back = status?.takeIf {
+            // One this build does not know cannot be sent (#438).
+            entry != null && asked == statusesAsked && it != LibraryEntry.Status.unknown_default_open_api
+        }
+        val changes = ids.asReversed().map { TitleChange.Episode(it, watched = false) } +
+            listOfNotNull(back?.let(TitleChange::Status))
+        if (changes.isEmpty()) return
+        underway += changes
+        show()
+        viewModelScope.launch {
+            val (done, written) = offline.takeBack(
+                ids.asReversed(),
+                undo = usage == null,
+                status = back?.let { entry!! to UpdateWatchlistItem.Status.valueOf(it.name) },
+                usage = usage,
+            )
+            changes.forEach { underway.remove(it) }
+            if (done > 0) {
+                kept = kept + changes.take(done)
+                untold = true
+            }
+            if (written is OfflineRepository.Written.Failed) {
+                val left = ids.dropLast(done)
+                refuse(Refused { takeBack(left, status, asked, usage) })
+            }
+            waits = said?.changesIn(offline.waiting()).orEmpty().isNotEmpty()
+            show()
+            if (untold && underway.isEmpty()) libraryChanged()
+            if (waits) makeUpForReads() else read(Read.EVERYTHING)
+        }
+    }
+
+    /**
+     * How many episodes "Watched" for the whole series would tick (#415):
+     * the aired ones of the main run that are left. None for a film, and null
+     * while neither the episodes nor the count of a series has been read.
+     */
+    fun episodesLeft(): Int? {
+        if (_title.value.contentOrNull()?.titleType != TitleResponse.TitleType.TV_SERIES) return 0
+        val seasons = _seasons.value ?: return _progress.value?.let { it.airedEpisodes - it.watchedEpisodes }
+        return unwatchedMainRun(seasons.seasons).size
     }
 
     /** Takes up the offer: marks everything before the episode just ticked. */
@@ -617,25 +836,45 @@ class TitleDetailViewModel @Inject constructor(
         }
     }
 
+    /**
+     * For a series, Watched ticks every aired episode with it (#168): the
+     * screen asks first, and an Undo follows that puts back both (#415).
+     */
     fun setStatus(itemId: Long, status: UpdateWatchlistItem.Status) {
+        // One snackbar, one question: this answers what was offered before.
+        _catchUpOffer.value = null
+        val before = statusNow
+        val ticking = when (status) {
+            UpdateWatchlistItem.Status.COMPLETED -> unwatchedMainRun(_seasons.value?.seasons.orEmpty()).map { it.id }
+            else -> emptyList()
+        }
         updateEntry(
             itemId,
             UpdateWatchlistItem(status = status),
             TitleChange.Status(LibraryEntry.Status.valueOf(status.name)),
-        )
+        ) { asked, _ -> offerUndo(ticking, before, asked) }
     }
 
     /**
      * Records what the user thought of it, out of ten.
      *
-     * Ten rather than five stars because that is the scale the column has held
-     * since the first migration, and the one both the TMDB and IMDb figures
-     * beside it are on -- three scales on one screen is two too many.
+     * Ten because that is the scale the column has held since the first
+     * migration, and the one both the TMDB and IMDb figures beside it are on;
+     * [RatingBlock] shows it as five stars in halves.
      *
      * @param rating 1 to 10, or null to remove the rating
      */
     fun setRating(itemId: Long, rating: Int?) {
-        updateEntry(itemId, ratingUpdate(rating), TitleChange.Rating(rating))
+        _filmRatedHigh.value = null
+        val thisOne = Any()
+        newestRating = thisOne
+        updateEntry(itemId, ratingUpdate(rating), TitleChange.Rating(rating)) { _, written ->
+            // Not for a rating corrected meanwhile, nor for one that waits for
+            // a connection, where nothing could be shown.
+            if (newestRating !== thisOne || written !is OfflineRepository.Written.Sent) return@updateEntry
+            val film = _title.value.contentOrNull()?.titleType == TitleResponse.TitleType.MOVIE
+            if (film && rating != null && rating >= ReviewPrompt.HAPPY_RATING) _filmRatedHigh.value = Any()
+        }
     }
 
     fun removeFromLibrary(itemId: Long) {
@@ -653,13 +892,31 @@ class TitleDetailViewModel @Inject constructor(
         }
     }
 
-    private fun updateEntry(itemId: Long, update: UpdateWatchlistItem, change: TitleChange) {
+    private fun updateEntry(
+        itemId: Long,
+        update: UpdateWatchlistItem,
+        change: TitleChange,
+        then: (asked: Int, written: OfflineRepository.Written) -> Unit = { _, _ -> },
+    ) {
+        // This one included.
+        val asked = statusesAsked + 1
         val type = _title.value.contentOrNull()?.let { UsageEvent.MediaType.of(it.titleType.value) }
         viewModelScope.launch {
-            make(change, owes = Read.EVERYTHING, retry = { updateEntry(itemId, update, change) }) {
+            val written = make(change, owes = Read.EVERYTHING, retry = { updateEntry(itemId, update, change, then) }) {
                 offline.updateLibraryItem(itemId, update, type, UsageEvent.AddSource.DETAILS)
             }
+            if (written !is OfflineRepository.Written.Failed) then(asked, written)
         }
+    }
+
+    /**
+     * Asked, or left it: one rating is one moment, also when the screen comes
+     * back.
+     *
+     * @param moment not one that has begun since
+     */
+    fun filmRatedHighSeen(moment: Any) {
+        _filmRatedHigh.compareAndSet(moment, null)
     }
 
     /** Dismisses the confirmation, so it does not outlive the moment. */
@@ -686,6 +943,7 @@ class TitleDetailViewModel @Inject constructor(
     private fun logEpisode(next: Long, code: String?, name: String?) {
         if (_marking.value) return
         _catchUpOffer.value = null
+        val first = startsTracking
 
         viewModelScope.launch {
             // Busy until the mark is in: a double tap would log two episodes.
@@ -713,9 +971,11 @@ class TitleDetailViewModel @Inject constructor(
                 watchedAt = LocalTime.now(),
                 queued = written == OfflineRepository.Written.Queued,
                 next = nextOnSheet(),
+                milestone = milestoneAfter(next),
                 // Kept until the new figure arrives, so the line does not blink.
                 streak = previous?.streak,
             )
+            if (first && written == OfflineRepository.Written.Sent) sayAdded()
             // What was said about the episode before this one goes to the
             // server in the background: Next must not wait on it.
             previous?.let { saveReview(it) }
@@ -747,8 +1007,9 @@ class TitleDetailViewModel @Inject constructor(
      * For the open sheet, what is sent is whatever it says when the write
      * goes out, and the loop goes round again until the server has the
      * latest, so a quick change and change back cannot leave the first on
-     * the server. A sheet that has closed is sent from its last snapshot.
-     * Writes go one at a time, in order; repeating one is harmless.
+     * the server. A sheet that has closed is sent from its last snapshot,
+     * and kept when there is no connection (#439). Writes go one at a time, in
+     * order; repeating one is harmless.
      */
     private fun saveReview(logged: LoggedEpisode) {
         if (_loggedEpisode.value?.sameViewing(logged) != true) closedReviews.addLast(logged)
@@ -775,23 +1036,25 @@ class TitleDetailViewModel @Inject constructor(
                 }
                 return
             }
-            val result = repository.reviewEpisodeWatch(
-                target.episodeId,
-                ReviewWatch(rating = review.rating, mood = review.mood, note = review.trimmedNote),
-            )
-            val saved = result is ApiResult.Success
             if (closed != null) {
-                // Nowhere left to show a failure; the viewing itself is logged.
+                val written = offline.reviewEpisode(closed.episodeId, review.asSent())
                 closedReviews.removeFirst()
+                // Not found: the viewing was taken back, and this with it.
+                if (written is OfflineRepository.Written.Failed && written.failure != ApiResult.Failure.NotFound) {
+                    refuse(Refused(closed.code) { saveReview(closed) })
+                }
                 continue
             }
+            val saved = repository.reviewEpisodeWatch(target.episodeId, review.asSent()) is ApiResult.Success
             val open = _loggedEpisode.value
             if (open == null || !open.sameViewing(target)) continue
             if (saved) {
                 _loggedEpisode.update { it?.copy(savedReview = review, reviewFailed = false) }
             } else {
                 _loggedEpisode.update { it?.copy(reviewFailed = true) }
-                return
+                // The sheet offers to try again; one that closed meanwhile
+                // has nobody to.
+                if (closedReviews.isEmpty()) return
             }
         }
     }
@@ -833,10 +1096,34 @@ class TitleDetailViewModel @Inject constructor(
     /** Left in the middle of a run of ticks: said now rather than not at all. */
     override fun onCleared() {
         if (untold || underway.isNotEmpty()) libraryChanged()
+        // Reviews still to be sent do not go with the screen (#439). One that
+        // is on its way may go twice, which is harmless.
+        (closedReviews + listOfNotNull(_loggedEpisode.value))
+            .filterNot { it.queued || it.review.sameContentAs(it.savedReview) }
+            .forEach { offline.reviewEpisodeLater(it.episodeId, it.review.asSent()) }
     }
 
     /** An episode just ticked, and how many before it are still unwatched. */
     data class CatchUpOffer(val episodeId: Long, val code: String, val earlier: Int)
+
+    /**
+     * Episodes ticked together. Not a data class: two alike are still two.
+     *
+     * @param ids in the order they aired
+     * @param status what the library entry said before, if there was one
+     * @param asked how often a status had been asked for by then
+     * @param added whether this put the series in the library
+     */
+    class Marked(
+        val ids: List<Long>,
+        val title: String,
+        val status: LibraryEntry.Status?,
+        val asked: Int,
+        val added: Boolean = false,
+    )
+
+    /** A series that is in the library since its first mark. Not a data class, as [Marked]. */
+    class Added(val title: String)
 
     companion object {
         /**
@@ -849,6 +1136,23 @@ class TitleDetailViewModel @Inject constructor(
             if (status != LibraryEntry.Status.WATCHING || progress == null) return true
             return progress.nextEpisodeId == null || progress.watchedEpisodes == 0
         }
+
+        /** The aired episodes of the series proper that are not watched, in order. */
+        fun unwatchedMainRun(seasons: List<SeasonResponse>): List<EpisodeResponse> = seasons
+            .filter { it.seasonNumber > 0 }
+            .flatMap { it.episodes }
+            .filter { it.aired && !it.watched }
+            .sortedWith(compareBy({ it.seasonNumber }, { it.episodeNumber }))
+
+        /**
+         * What "mark all up to here" ticks. From a special that is nothing:
+         * the server leaves specials out, both ways.
+         */
+        fun unwatchedUpTo(target: EpisodeResponse, seasons: List<SeasonResponse>): List<Long> =
+            unwatchedMainRun(seasons).filter {
+                it.seasonNumber < target.seasonNumber ||
+                    (it.seasonNumber == target.seasonNumber && it.episodeNumber <= target.episodeNumber)
+            }.map { it.id }
 
         /**
          * How many aired, unwatched episodes of the main run come before this one.
@@ -899,6 +1203,8 @@ class TitleDetailViewModel @Inject constructor(
         val queued: Boolean,
         /** The episode after this one, or null when there is none. */
         val next: Next? = null,
+        /** The season or series this episode completed (#482). */
+        val milestone: Milestone? = null,
         val streak: Streak? = null,
         /** What the sheet shows, and what the server last accepted. */
         val review: Review = Review(),
@@ -915,6 +1221,8 @@ class TitleDetailViewModel @Inject constructor(
         ) {
             /** The note as sent: trimmed, null when empty. */
             val trimmedNote: String? get() = note.trim().take(MAX_NOTE).ifEmpty { null }
+
+            fun asSent() = ReviewWatch(rating = rating, mood = mood, note = trimmedNote)
 
             /** Whether the server would store the same thing for both. */
             fun sameContentAs(other: Review): Boolean =

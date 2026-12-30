@@ -131,14 +131,20 @@ private const val FIRE_FRACTION = 0.4f
  * a row merged with `mergeDescendants`. On the swipe container itself it is
  * never reached, because that node is not focusable.
  */
-fun Modifier.markAction(enabled: Boolean, label: String, onAction: () -> Unit): Modifier =
-    semantics {
-        if (enabled) {
-            customActions = listOf(
-                CustomAccessibilityAction(label) {
-                    onAction()
-                    true
-                },
-            )
+fun Modifier.markAction(
+    enabled: Boolean,
+    label: String,
+    /** What else a long press offers there, by name. */
+    more: List<Pair<String, () -> Unit>> = emptyList(),
+    onAction: () -> Unit,
+): Modifier = semantics {
+    val actions = if (enabled) listOf(label to onAction) + more else more
+    if (actions.isNotEmpty()) {
+        customActions = actions.map { (name, act) ->
+            CustomAccessibilityAction(name) {
+                act()
+                true
+            }
         }
     }
+}

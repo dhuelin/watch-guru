@@ -17,9 +17,8 @@ struct PeopleListView: View {
     @Environment(Session.self) private var session
     @State private var state: ViewState<[SocialUserResponse]> = .loading
     @State private var pending: Set<String> = []
-    @State private var nextPage = 0
-    @State private var exhausted = false
-    @State private var loadingMore = false
+    /// 50 is the server's page size for every people list.
+    @State private var pages = PageCount(size: 50)
     @State private var failure: String?
     /// A profile opened from a request row, which holds buttons of its own and
     /// so cannot be a link.
@@ -28,27 +27,23 @@ struct PeopleListView: View {
     /// follow back, until the user leaves.
     @State private var accepted: Set<String> = []
 
-    /// The server's page size for every people list.
-    private static let pageSize = 50
-
     var body: some View {
         Group {
             switch state {
             case .content(let people), .refreshing(let people):
-                List(people, id: \.handle) { user in
-                    row(user)
-                        .onAppear {
-                            if user.handle == people.suffix(5).first?.handle {
-                                Task { await loadMore() }
-                            }
-                        }
+                List {
+                    ForEach(Array(people.enumerated()), id: \.element.handle) { index, user in
+                        row(user)
+                            .asksForMore(pages.canAsk && index >= people.count - 5) { await loadMore() }
+                    }
+                    ListEndRow(end: pages.end) { await loadMore(retry: true) }
                 }
             case .empty:
                 FullScreenMessage(title: emptyTitle, symbol: emptySymbol)
             case .failed(let failure):
                 SocialFailureView(failure: failure) { Task { await load() } }
             case .loading:
-                ProgressView()
+                SkeletonList(people: true, style: .insetGrouped)
             }
         }
         .navigationTitle(title)
@@ -89,9 +84,11 @@ struct PeopleListView: View {
                         .prominentAction()
                         .disabled(busy)
                 case .requested:
-                    Text("Requested").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Requested").font(.subheadline).foregroundStyle(Color.textSecondary)
                 case .following:
-                    Text("Following").font(.subheadline).foregroundStyle(.secondary)
+                    Text("Following (state)").font(.subheadline).foregroundStyle(Color.textSecondary)
+                case .unknownDefaultOpenApi:
+                    EmptyView()
                 }
             }
         case .requests:
@@ -163,26 +160,26 @@ struct PeopleListView: View {
     }
 
     private func load() async {
+        let mine = pages.beginReload()
         do {
             let people = try await fetch(page: 0)
-            nextPage = 1
-            exhausted = people.count < Self.pageSize
+            guard pages.endReload(mine, rows: people.count) else { return }
             state = people.isEmpty ? .empty : .content(people)
         } catch {
+            guard pages.endReload(mine, rows: nil) else { return }
             if state.value == nil { state = .failed(error) }
         }
     }
 
-    private func loadMore() async {
-        guard let current = state.value, !exhausted, !loadingMore else { return }
-        loadingMore = true
-        defer { loadingMore = false }
-        // A failure is left to the next scroll; the rows shown are still right.
-        guard let more = try? await fetch(page: nextPage) else { return }
-        nextPage += 1
-        exhausted = more.count < Self.pageSize
+    private func loadMore(retry: Bool = false) async {
+        guard state.value != nil, let mine = pages.beginPage(retry: retry) else { return }
+        let more = try? await fetch(page: pages.next)
+        guard pages.endPage(mine, rows: more?.count), let more else { return }
+        // The rows as they are now: one answered meanwhile stays away.
+        let current = state.value ?? []
         let seen = Set(current.map(\.handle))
-        state = .content(current + more.filter { !seen.contains($0.handle) })
+        let rows = current + more.filter { !seen.contains($0.handle) }
+        state = rows.isEmpty ? .empty : .content(rows)
     }
 
     /// Accepts, and keeps the row to offer following back, the way Instagram

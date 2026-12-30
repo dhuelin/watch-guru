@@ -34,6 +34,7 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.util.UriComponentsBuilder;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -49,8 +50,10 @@ import java.util.List;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.reset;
 import static org.mockito.Mockito.times;
@@ -77,6 +80,9 @@ class TraktSyncIntegrationTest {
 
     @MockitoBean
     private TraktClient trakt;
+
+    @MockitoSpyBean
+    private com.dhuelin.dev.watchguru.streaming.service.StreamingWatchWriter writer;
 
     @Autowired
     private TraktConnectionService connections;
@@ -437,6 +443,36 @@ class TraktSyncIntegrationTest {
         assertThat(sync.sync(reload(account))).isEmpty();
 
         verify(trakt, never()).history(any(), any(), any(), anyInt());
+    }
+
+    @Test
+    @DisplayName("a viewing that cannot be recorded is counted, and the ones after it are recorded")
+    void carriesOnPastAViewingThatFails() {
+        doThrow(new IllegalStateException("this one never goes in")).when(writer).write(
+                any(), argThat(row -> row != null && row.episodeId() != null), any(), any());
+        LinkedStreamingAccount account = connect();
+        givenHistory(episode(12L), movie(11L));
+
+        TraktSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(eventsOf(user)).singleElement()
+                .satisfies(event -> assertThat(event.getOriginRef()).isEqualTo("trakt:11"));
+        assertThat(reload(account).getLastSyncCursor()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("a database that is not there leaves the place where it was")
+    void stopsWithoutADatabase() {
+        doThrow(new org.springframework.dao.CannotAcquireLockException("busy")).when(writer).write(
+                any(), any(), any(), any());
+        LinkedStreamingAccount account = connect();
+        String before = reload(account).getLastSyncCursor();
+        givenHistory(episode(12L), movie(11L));
+
+        assertThat(sync.sync(account)).isEmpty();
+
+        assertThat(reload(account).getLastSyncCursor()).isEqualTo(before);
     }
 
     /** Authorises through the real state and credential paths, with Trakt stubbed. */

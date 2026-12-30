@@ -1,9 +1,11 @@
+import Accessibility
 import AuthenticationServices
 import Foundation
 import GoogleSignIn
 import Observation
 import UIKit
 import WatchGuruAPI
+import WidgetKit
 
 /// Where the app stands with respect to having a usable token.
 enum AuthState: Equatable {
@@ -39,6 +41,10 @@ final class SignInModel {
     /// leaves the user signed in, so it cannot travel as `.failed`.
     var accountError: String?
 
+    /// While the server deletes the account, which takes seconds when Apple
+    /// or Trakt has to be told first (#548).
+    private(set) var isDeletingAccount = false
+
     /// Cleared local data belongs to whoever was signed in. Set by ``Session``.
     ///
     /// Not observed: a callback is wiring, not state, and nothing renders it.
@@ -52,6 +58,11 @@ final class SignInModel {
     /// cannot be done once the token has gone.
     var onSigningOut: (@Sendable () async -> Void)?
 
+    /// Run with the new session before it is saved, so before any request can
+    /// be made with it: what another account left on this phone goes here.
+    @ObservationIgnored
+    var onStarting: (@MainActor (Tokens) async -> Void)?
+
     /// Run once a session exists, for work that needs one.
     var onSignedIn: (@Sendable () async -> Void)?
 
@@ -63,6 +74,11 @@ final class SignInModel {
     /// asked for until its result arrives. Not observed: nothing renders it.
     @ObservationIgnored
     private var pendingNonce: SignInNonce?
+
+    /// The end of the last session, which still needs its token for a moment.
+    /// A new one is saved only after it, or it would be cleared with the old.
+    @ObservationIgnored
+    private var ending: Task<Void, Never>?
 
     init(tokens: TokenStore, client: WatchGuruClient, sessions: SessionClient) {
         self.tokens = tokens
@@ -186,7 +202,7 @@ final class SignInModel {
     }
 
     private func completeEmailSignIn(_ session: Tokens, newAccount: Bool) async {
-        tokens.save(session)
+        await begin(session)
         UsageAnalytics.signedIn(method: .email, newAccount: newAccount)
         state = .signedIn
         await onSignedIn?()
@@ -199,7 +215,8 @@ final class SignInModel {
         pendingNonce = nil
         state = .signingIn
         do {
-            tokens.save(try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw).tokens)
+            let session = try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw)
+            await begin(session.tokens)
         } catch {
             state = .failed("The local backend refused the test sign-in. Is tools/dev-backend.sh running? (\(error.localizedDescription))") // not copy
             return
@@ -228,13 +245,21 @@ final class SignInModel {
             let session = try await sessions.exchange(
                 providerToken: providerToken, nonce: nonce.raw, authorizationCode: authorizationCode
             )
-            tokens.save(session.tokens)
+            await begin(session.tokens)
             return session.newAccount
         } catch {
             state = .failed(failure)
             UsageAnalytics.logOnceConsented(.errorShown(.signIn))
             return nil
         }
+    }
+
+    /// Every sign-in ends here: the last session is over, the phone holds
+    /// nothing of another account, and only then is there a new session.
+    private func begin(_ session: Tokens) async {
+        await ending?.value
+        await onStarting?(session)
+        tokens.save(session)
     }
 
     /// Google's sheet, reduced to the one string this app needs.
@@ -286,6 +311,7 @@ final class SignInModel {
         // needs the session it is ending. Nothing on the sign-in screen makes a
         // request, so the user waits for nothing.
         URLCache.shared.removeAllCachedResponses()
+        ImageLoader.shared.clear()
         // Google keeps its own record of the signed-in user in the Keychain;
         // without this the next person to tap the button would be offered
         // the previous one's account first. A no-op after an Apple sign-in.
@@ -294,17 +320,21 @@ final class SignInModel {
         onSignedOut?()
         state = .signedOut
 
-        Task { [tokens, sessions, onSigningOut] in
+        ending = Task { [tokens, sessions, onSigningOut] in
             // Bounded by the hook itself, so a dead network cannot leave a
             // usable token in the Keychain of a phone just handed over.
             await onSigningOut?()
             tokens.clear()
+            // Drawn before this, when the kept data went, the widgets found a
+            // session with nothing in it; now they ask to sign in (#481).
+            WidgetCenter.shared.reloadAllTimelines()
 
             // Revoking server-side is best-effort and deliberately last: a
             // user who taps sign out on a plane must still be signed out. The
             // refresh token expires on its own if this never reaches us.
+            // On its own: the next sign-in does not wait for it.
             if let refreshToken {
-                await sessions.logout(refreshToken: refreshToken)
+                Task { await sessions.logout(refreshToken: refreshToken) }
             }
         }
     }
@@ -314,10 +344,23 @@ final class SignInModel {
     /// Required by App Review for any app offering account creation, and the
     /// backend cascades the delete rather than setting a flag.
     func deleteAccount() async {
+        guard !isDeletingAccount else { return }
+        isDeletingAccount = true
+        defer { isDeletingAccount = false }
+        var spoken = AttributedString(String(localized: "Deleting your account…"))
+        // VoiceOver is still reading the button that was pressed.
+        spoken.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(spoken).post()
+        let account = tokens.tokens()?.accountId
         do {
             try await client.deleteAccount()
+            // The session can end on its own meanwhile, and somebody else
+            // sign in: theirs stays.
+            if let now = tokens.tokens(), now.accountId != account { return }
             signOut()
         } catch {
+            // Not for the next session: whoever is signed out reads that.
+            guard state == .signedIn, tokens.tokens()?.accountId == account else { return }
             accountError = error.message
         }
     }

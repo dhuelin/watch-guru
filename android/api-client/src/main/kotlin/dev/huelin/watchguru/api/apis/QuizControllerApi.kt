@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import dev.huelin.watchguru.api.models.AnswerQuiz
 import dev.huelin.watchguru.api.models.CreateQuiz
 import dev.huelin.watchguru.api.models.FlagQuiz
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.QuizResponse
 import dev.huelin.watchguru.api.models.QuizResultResponse
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
@@ -24,6 +25,7 @@ interface QuizControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param id 
      * @param answerQuiz 
@@ -38,6 +40,7 @@ interface QuizControllerApi {
      * 
      * Responses:
      *  - 201: Created
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param createQuiz 
      * @return [QuizResponse]
@@ -51,6 +54,7 @@ interface QuizControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param id 
      * @return [Unit]
@@ -64,6 +68,7 @@ interface QuizControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param id 
      * @param flagQuiz 
@@ -78,6 +83,7 @@ interface QuizControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param id 
      * @return [QuizResponse]
@@ -91,10 +97,10 @@ interface QuizControllerApi {
     */
     @Serializable
     enum class SortListQuizzes(val value: kotlin.String) {
-        @SerialName(value = "DEFAULT") DEFAULT("DEFAULT"),
-        @SerialName(value = "TOP") TOP("TOP"),
-        @SerialName(value = "POPULAR") POPULAR("POPULAR"),
-        @SerialName(value = "NEW") NEW("NEW")
+            @SerialName(value = "DEFAULT") DEFAULT("DEFAULT"),
+            @SerialName(value = "TOP") TOP("TOP"),
+            @SerialName(value = "POPULAR") POPULAR("POPULAR"),
+            @SerialName(value = "NEW") NEW("NEW"),
     }
 
 
@@ -103,9 +109,9 @@ interface QuizControllerApi {
     */
     @Serializable
     enum class DifficultyListQuizzes(val value: kotlin.String) {
-        @SerialName(value = "EASY") EASY("EASY"),
-        @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
-        @SerialName(value = "HARD") HARD("HARD")
+            @SerialName(value = "EASY") EASY("EASY"),
+            @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
+            @SerialName(value = "HARD") HARD("HARD"),
     }
 
     /**
@@ -114,6 +120,7 @@ interface QuizControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param titleId  (optional)
      * @param page  (optional, default to 0)
@@ -130,6 +137,7 @@ interface QuizControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param id 
      * @param rateQuiz 
@@ -144,6 +152,7 @@ interface QuizControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param id 
      * @param reportUser 
@@ -158,6 +167,7 @@ interface QuizControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param id 
      * @param updateQuiz 

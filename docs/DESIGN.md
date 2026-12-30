@@ -46,8 +46,10 @@ is *what am I in the middle of*.
 everything aired so far, so a weekly series somebody is caught up on is
 Watched until its next episode airs. An episode airing does not change the
 status: the series stays under Watched, and the episode that aired since it
-was finished appears in Up Next, on its library row (in place of the check)
-and in a new-episode notification. Watching it leaves the series Watched if
+was finished appears in Up Next, in the Library (tagged "New" in place of the
+check, and never "1 left", which would contradict "Watched": #491; there the tag stays until the episode is
+watched, in Up Next for a week) and in a
+new-episode notification. Watching it leaves the series Watched if
 that was all of it, and moves it to Watching if more is out. Only a series
 with ticked episodes comes back this way; one added straight as Watched by a
 taste swipe stays put. Specials (season 0) never count, for the status as for
@@ -75,6 +77,8 @@ menus and the selection bar (#337).
 | Mark all up to here | `checkmark.circle.badge.checkmark` | menu text only |
 | Mark unwatched | `circle` | `Outlined.Circle` |
 | Add to watchlist | `bookmark` | `Outlined.BookmarkAdd` (`BookmarkBorder` in the selection bar and taste setup) |
+| Put on hold | `pause.circle` | `Outlined.PauseCircle` |
+| Drop | `xmark.circle` | `Outlined.Cancel` |
 | Not interested (taste setup) | `xmark` | `Outlined.Close` |
 | Add to list | `text.badge.plus` | `AutoMirrored.Outlined.PlaylistAdd` |
 | Recommend | `paperplane` | `AutoMirrored.Outlined.Send` |
@@ -122,9 +126,11 @@ the icon alone says which part of the app you are in (#337).
 | Diagnostics | `stethoscope` | `Outlined.MedicalServices` |
 | Notifications (a series' bell: off / on) | `bell` / `bell.fill` (`bell.badge.fill` on a settings tile) | `Outlined.NotificationsNone` / `Filled.Notifications` (`Outlined.Notifications` in Settings) |
 | Streak | `flame.fill` | `Filled.LocalFireDepartment` |
+| View options (layout and order of the Library, one menu) | `ellipsis.circle` | `Outlined.MoreVert` |
 
 Layout switches are not concepts: `list.bullet` / `AutoMirrored.Outlined.ViewList`
-means "show as a list", never Lists; `square.grid.2x2` / `Outlined.GridView` a
+means "show as a list", never Lists (which Android names on a chip above the
+titles, so that no two list glyphs stand side by side); `square.grid.2x2` / `Outlined.GridView` a
 grid; `calendar` / `Outlined.CalendarMonth` a month or a span of dates, and
 `calendar.day.timeline.left` / `Outlined.CalendarViewWeek` a week in Coming up. Filled forms appear on iOS
 settings tiles, where a white glyph sits on a coloured square as in Settings
@@ -166,8 +172,11 @@ device. `screen` and `card` are violet-tinted neutrals of the same hue.
   `Negative` (danger), read as `Color.positive`, `.caution` and `.negative`.
   System green, orange and red measure 2.0 to 3.2:1 as text on the light
   screen, so they are not used as a foreground; the sets are darker in light
-  mode, lighter in dark, and stronger again with Increase Contrast. Everything
-  else stays a semantic system colour (`.primary`, `.secondary`).
+  mode, lighter in dark, and stronger again with Increase Contrast.
+  `TextSecondary` (muted words) and `ControlOutline` (the unticked ring, a
+  chip's edge, an empty star) replace the system's `.secondary`, which is only
+  3.3:1 on the light screen; widgets keep it. Everything else stays a semantic
+  system colour (`.primary`, the fills).
 - **Android:** `ui/theme/Theme.kt`, as Material 3 roles: `primary`,
   `tertiary` (success), `error` (danger), `onSurfaceVariant` (muted),
   `ColorScheme.positive` and `ColorScheme.caution` (the iOS sets' values,
@@ -191,21 +200,27 @@ edge read as a settings page, however nicely they are carded.
 
 | | iOS | Android |
 |---|---|---|
-| Up Next | "Continue watching": the 5 most recent series as 16:9 cards of the next episode's still (`StillView`, poster as fallback), swiped sideways, then "Your queue" as compact rows in one card | The same: `Still`, a `LazyRow` of hero cards, then queue rows sharing one card |
-| Library, trending Search | A poster shelf at every width: 3 columns on a phone (2 at accessibility sizes), adaptive on iPad, a `ProgressStrip` along each poster's bottom edge | `LazyVerticalGrid` with 104dp minimum cells, the same strip |
-| Filters | `FilterChip` row, always visible; no filter menu behind an icon | Material `FilterChip` row |
+| Up Next | "Continue watching": the 5 most recent series as 16:9 cards of the next episode's still (`StillView`, poster as fallback), swiped sideways, then "Your queue" as compact rows in one card; both say how many aired episodes are left, and tag an episode that aired within a week as "New" (`TagLabel`, #482); a full list (50 series) ends by saying that any others are in Library, with a button that opens it | The same: `Still`, a `LazyRow` of hero cards, then queue rows sharing one card |
+| Library, trending Search | A poster shelf at every width: 3 columns on a phone (2 at accessibility sizes), adaptive on iPad, a `ProgressStrip` along each poster's bottom edge | `LazyVerticalGrid` with 96dp minimum cells that grow with the text (two across on a phone with larger text), the same strip |
+| Filters | `FilterChip` row, always visible; no filter menu behind an icon | Material `FilterChip` row that stays above the list as it scrolls (Library, History) |
+| Search in a list of one's own | The system's search field (`.searchable`) | A search button in the top bar that puts the box in the title's place (`BarSearchField`); Back closes it |
 | Search results for a query | Rows (`CardRow`): year, type and rating tell two matches apart | `RowCard`s |
 | Profile | Initials avatar; rows with a coloured `SettingsLabel` icon tile | `InitialsAvatar`; `IconTile` in each `NavRow` |
-| Title screen header | `BackdropView`, 240pt, poster over its faded lower edge | `Backdrop` and `DetailHeader`, 240dp |
+| Title screen header | `BackdropView`, 240pt, poster over its faded lower edge | `Backdrop` and `DetailHeader`, 240dp and the status bar: the artwork runs up under a clear bar (`TitleTopBar`) that turns solid on scroll and shows the name once the page's own has gone |
 | Title screen episodes | `FilterChip` row of seasons (specials last, a tick on finished ones), the season's count with a direct "Mark season watched" button, then rows with a 16:9 `StillView` thumbnail; the next episode is tinted with an UP NEXT badge | The same: `FilterChip` row, `TextButton`, `Still` thumbnails |
+| Log sheet after a mark | On top, a `MilestoneCard` when the episode completed its season or an ended series, or leaves nothing aired to watch: what was completed, what comes next, and for a season or series a card to share (#482) | The same |
 | Other screens (forms, settings) | System grouped style | Material defaults on `background` |
 | Floating elements (undo banner, sync line, episode panel, add button on a poster) | Liquid Glass on iOS 26+ via `floatingGlass(in:)`, frosted material before; the tab bar shrinks while scrolling down | Material 3 surfaces with tonal elevation |
 
 **Text on artwork only over a scrim.** A hero card's title and episode sit on
-a gradient that reaches 85% black, so white text clears 4.5:1 whatever the
-still is; the episode code badge sits on its own 55% black chip. At iOS
-accessibility sizes the words move below the still. Nowhere else does text go
-on an image.
+a gradient that is about 70% black behind them and reaches 85%, so white
+text clears 4.5:1 whatever the still is; the episode code badge, with how
+many are left, sits on its own 55% black chip, and "New" beside it is black on
+white. From the largest standard text size on iOS, and from 130% font scale on Android, all but
+the episode code moves below the still. The small iOS widget has its words on
+the still at every size, over a layer that is 55% black or more. In the
+Library's grid the same black on white "New" sits on the poster. Nowhere else
+does text go on an image.
 
 **Mark watched stays a visible button** on every card and queue row: filled
 on artwork, outlined in a list, 44pt / 48dp.
@@ -216,15 +231,24 @@ when it holds a choice. A long-press context menu is different: it is a
 confirmation for a bulk action that is never visible as a button, such as
 Android's "Mark all up to here" on an episode row.
 
+**All five statuses from the list** (#458): on iOS a long press in the Library
+has "Mark watched" and a Status submenu, the current one ticked and named under
+"Status". Up Next's long press, and the swipe in the iPad's list, have "Put on
+hold" and "Drop"; there a full swipe is always "Mark watched".
+
 ## Ratings
 
 Three rating sources appear in the product and they must never be confused.
 
 | Source | Scale | Shown as |
 |---|---|---|
-| TMDB | 0–10, one decimal | Plain number with the TMDB attribution nearby |
+| TMDB | 0–10, one decimal | "TMDB 7.8", the decimal sign as the language has it. On the taste cards, "★ 7.8" with the TMDB attribution nearby |
 | IMDb | 0–10, one decimal | Number badged as IMDb — only when non-null |
-| The user's own | 0–10 | Visually distinct from both; this is *their* opinion |
+| The user's own | 0–10 | Visually distinct from both; this is *their* opinion. In a row of the history, on Profile too: an accent-coloured star and "8 / 10", then the mood, with the private note under it on two lines at most |
+
+**One way to rate.** `RatingBlock` on both platforms: five stars holding the
+ten-point scale, slid or tapped, for a title, an episode after a mark, and a
+viewing in the history's editor. Never a menu or a slider beside it.
 
 A null rating is **omitted entirely**, never rendered as `0.0` or `—`. The
 `imdbRating` field is optional in the API precisely so the UI can tell "not
@@ -316,7 +340,10 @@ Every image needs three states, and the *failed* state is the one that gets
 forgotten: loading (a neutral placeholder at the correct aspect ratio, so
 nothing reflows when it arrives), loaded, and failed or absent (a placeholder
 carrying the title's initials — a large grey rectangle is indistinguishable
-from a bug).
+from a bug). On iOS every remote image goes through `RemoteImage`, which keeps
+pictures on disk for the offline library, decodes them at the size they are
+drawn at, and tries a failed one again when the connection or the app comes back; never
+`AsyncImage`, which spins for ever when a load fails.
 
 TMDB does not have artwork for everything. A title with no poster is normal,
 not exceptional.
@@ -359,7 +386,9 @@ often one-handed, often slightly drunk after four episodes.
 
 Identical wording on both platforms. Users switch devices; a status called
 "Watching" on one and "In progress" on the other is the same product
-contradicting itself.
+contradicting itself. `tools/check-copy-parity.py` fails on the same English with
+different translations, on one message in two close wordings, and on words this table
+retired; what differs on purpose is listed in it with the reason (#459).
 
 | Concept | Text | German | Spanish | French | Portuguese (Brazil) |
 |---|---|---|---|---|---|
@@ -368,17 +397,25 @@ contradicting itself.
 | `COMPLETED` | Watched | Gesehen | Visto | Vu | Assistido |
 | `ON_HOLD` | On hold | Pausiert | En pausa | En pause | Pausado |
 | `DROPPED` | Dropped | Abgebrochen | Abandonado | Abandonné | Abandonado |
+| Give `ON_HOLD`, from a series' long press or iPad swipe on Up Next (#458, #461) | Put on hold | Pausieren | Poner en pausa | Mettre en pause | Pausar |
+| Give `DROPPED`, in the same place. In German never "Abbrechen" alone: that is Cancel | Drop | Serie abbrechen | Abandonar | Abandonner | Abandonar |
 | Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
-| Save for later | Add to watchlist | Auf die Merkliste | Añadir a pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
+| The whole series, from its long press on iOS (#415) | Mark all episodes watched | Alle Folgen als gesehen markieren | Marcar todos los episodios como vistos | Marquer tous les épisodes comme vus | Marcar todos os episódios como assistidos |
+| Take a finished season back (#415), after a question | Mark season unwatched | Staffel als ungesehen markieren | Marcar temporada como no vista | Marquer la saison comme non vue | Marcar temporada como não assistida |
+| A film, also in the import and the taste setup (#459). Never "movie", nor "show" for a series | Film, Films | Film, Filme | Película, Películas | Film, Films | Filme, Filmes |
+| Turn a suggestion down (#459). Never "Not for me" | Not interested | Kein Interesse | No me interesa | Pas pour moi | Não tenho interesse |
+| What you have watched, by day (#459). Never "diary" | History | Verlauf | Historial | Historique | Histórico |
+| Save for later, on a title's screen and in Search too: that is where a plain add goes. "Watchlist" has its capital inside a sentence as well (#459) | Add to Watchlist | Auf die Merkliste | Añadir a Pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
 | Up Next | Up Next | Als Nächstes | A continuación | À suivre | A seguir |
 | Place in a series (#289, #347): every screen and widget, read in full by VoiceOver and TalkBack ("season 2, episode 5"); a range in one season is S2 E1–E8 | S2 E5 | S2 F5 | T2 E5 | S2 É5 | T2 E5 |
-| Streak | Day streak | Strähne | Racha | Jours d'affilée (never "série", which is a TV series) | Sequência |
+| Streak | Day streak | Tage in Folge, the longest one Rekord (never "Strähne") | Racha | Jours d'affilée (never "série", which is a TV series) | Sequência |
 | Friends | Friends | Freunde | Amigos | Amis | Amigos |
 | Custom list (#256) | List | Liste | Lista | Liste | Lista |
 | Put on a list | Add to list | Zur Liste hinzufügen | Añadir a una lista | Ajouter à une liste | Adicionar a uma lista |
 | Web profile (#258) | Show my profile on the web | Mein Profil im Web zeigen | Mostrar mi perfil en la web | Afficher mon profil sur le web | Mostrar meu perfil na web |
 | Share the web profile | Share profile | Profil teilen | Compartir perfil | Partager le profil | Compartilhar perfil |
 | Share a list by link (#295) | Share list | Liste teilen | Compartir lista | Partager la liste | Compartilhar lista |
+| Send somebody a link to join Friends (#467) | Invite friends | Freunde einladen | Invitar a amigos | Inviter des amis | Convidar amigos |
 | Take a list's link back | Stop sharing | Nicht mehr teilen | Dejar de compartir | Ne plus partager | Parar de compartilhar |
 | Japanese animation (#263): TMDB Animation genre, Japanese original language (Chinese and Korean animation deliberately not) | Anime | Anime | Anime | Anime | Anime |
 | Likes on what you watched (#186) | Likes | „Gefällt mir“-Angaben | Me gusta | J'aime | Curtidas |
@@ -407,8 +444,15 @@ Every list has four states, a paged one a fifth, and all are designed. A
 spinner over a blank screen is not a loading state; it is the absence of one.
 
 - **Empty** — says why it is empty and offers the action that fills it.
+  Where only watching something fills it (Library, Coming Up, History,
+  Statistics, a new list), that action is **Find something to watch**, which
+  opens Search; on Library, History and Statistics **Bring your history** is
+  offered under it (#455). Where a filter left nothing, it is **Show all**, and the
+  filters stay on screen. Up Next has the most to offer, as the first screen
+  after the taste setup (#416): the series on the Watchlist to start, or
+  **Bring your history** when there are none.
 - **Loading** — skeleton rows at the real row height, so nothing jumps when
-  data lands. Cached content shows immediately and refreshes underneath.
+  data lands. What is on screen stays while it is read again.
   Screens that aren't lists get a placeholder of their own shape: the title
   screen, Statistics, and profiles (own, a friend's, Friends). A spinner is
   only for a short action inside a button or a sheet, or for the next page
@@ -416,17 +460,23 @@ spinner over a blank screen is not a loading state; it is the absence of one.
 - **Refresh** — the main lists can be pulled to refresh on both platforms,
   including their empty and error states: Up Next, Coming up, Library,
   Lists, History and the Friends feed, and also list details, shared lists,
-  recommendations, likes, quizzes and people lists (Android since #343). The indicator
-  shows only for a pull; quiet refreshes (return to the tab, after a sync)
-  never show one.
+  recommendations, likes, quizzes and people lists (Android since #343). The
+  indicator shows only for a pull; quiet refreshes (return to the tab, after a
+  sync) never show one. A refresh that fails keeps what is on screen.
+- **Slow** — Up Next and Library show the list as last seen when a first
+  load has taken five seconds, and swap in the answer when it comes (#439).
+  Until it has come, the screen asks again on return and after a change.
+  A request that hears nothing for 30 seconds counts as offline.
 - **Error** — says what failed and what still works. Distinguish "we couldn't
   reach the catalogue" from "you're offline".
 - **Populated.**
-- **More** — a list that arrives a page at a time (History, the Friends
-  feed) asks for the next page a few rows before its end, so it usually just
-  goes on. While that page loads, a spinner row at the foot; when it failed,
-  a row that is one button, "Couldn't load more. Try again", and scrolling
-  does not ask again. Nothing at the foot once everything is there.
+- **More** — a list that arrives a page at a time (History, the Friends feed,
+  and the lists of people, likes, recommendations and quizzes) asks for the
+  next page a few rows before its end, so it usually just goes on. While that
+  page loads, a spinner row at the foot; when it failed, a row that is one
+  button, "Couldn't load more. Try again", and scrolling does not ask again.
+  Nothing at the foot once everything is there. One row for all of them:
+  `ListEndRow` (iOS), `listEnd` (Android).
 
 ### Tips for hidden gestures
 
@@ -459,8 +509,10 @@ stays on screen (#413). The rules, the same in both apps (`TitlePage` and
   its word replaces the guess.
 - **A refusal takes back only itself** and is said, with Retry: "Your change
   to S1 E3 could not be applied." Several while one is still shown become one
-  message and one Retry. It is not pushed aside by the next Undo, it is shown
-  on an open sheet as well, and it is never cut short, at any text size.
+  message and one Retry. It is not pushed aside by the next Undo or by a note
+  ("Couldn't undo that" comes after it), it is shown on an open sheet as well,
+  and it is never cut short, at any text size. Once the title screen was left
+  it says which title it was: "Your change to Severance · S1 E3 …".
 - **Retry makes the change that was refused**, and only if it is still to be
   made: a server that failed half-way may have taken it.
 - **A reload that fails changes nothing on screen**, and never puts an error
@@ -468,6 +520,44 @@ stays on screen (#413). The rules, the same in both apps (`TitlePage` and
   back.
 - **On Up Next** the tick stays until the next episode has taken the card
   over; a card is never live again on an episode just marked.
+- **The first episode marked on a series puts it in the library** (#407), and
+  the title screen says so (#491): after the message about the mark, or on its
+  own on Android where no Undo follows, once the server has it. An undo takes the
+  mark back and leaves the series on the Watchlist.
+
+### Many episodes with one tap (#415)
+
+"Watched" on a series ticks every aired episode of it (#168). One tap can so
+change hundreds of episodes and lose the place somebody had reached, so:
+
+- **It asks first when more than one episode would be ticked**, and says how
+  many: "Mark 62 episodes of Severance watched?" For a selection: "Mark 5
+  titles watched?", with the number of episodes. Films, finished series and
+  the last episode of a series go without a question. Search does not know how
+  far a series is, so it asks for one that is Watching, On hold or Dropped,
+  without a number.
+- **On the title screen an Undo follows**, for the series, a season and "Mark
+  all up to here". It unticks exactly what the tap ticked, and puts the status
+  back unless another one was chosen since: a series on hold is on hold again.
+  A Watched series with new episodes ends as Watching, since Watched would
+  tick them again. In the Library and in Search the
+  question is the protection; they do not know which episodes were ticked.
+- **It is one change on its way.** All of it goes to the server in one turn,
+  so what is tapped while the Undo is running comes after it.
+- **Before the episodes have been read** the title screen asks without a
+  number, and there is no Undo: it does not know what would be ticked.
+- **On Android the offer to mark what came before takes the place of the
+  Undo**: one snackbar, one question.
+- **"Mark season unwatched" is the way back later**, on a season with nothing
+  left to mark. It takes the viewings out of the history with it, so it asks
+  and has no Undo.
+- **Removing a title asks first** on the title screen, in both apps.
+- **A viewing deleted from History can be taken back** while the message is on
+  screen (#457). It is deleted on the server only once the message has gone,
+  because its rating and note could not be brought back. Leaving History ends
+  the chance.
+- **Signing out asks first**, and says how many changes that have not synced
+  yet would be lost.
 
 ## Changes made offline
 
@@ -482,12 +572,17 @@ the screen treats it as done (#14). The rules, the same in both apps (#412;
   sent in order. Only with nothing waiting is a change sent directly, so
   that a refusal shows on the screen it was made on.
 - **When.** On every return to the app, when the connection comes back while
-  the app is open, and when a change joins others that wait. Never on a
-  timer.
+  the app is open, when a change joins others that wait, and when Up Next or
+  the Library has loaded, which shows that there is a connection. Not the last
+  for a change the server has failed on. Never on a timer.
 - **Not for ever.** A change waits 15 seconds for the server's answer and is
   queued if none comes. Leaving the screen or the app does not cut a change
   off: it is sent or kept first (on iOS with the time the system grants for
   finishing a task).
+- **What a closed log sheet held is a change too.** A rating, a mood or a
+  note that was not sent when the sheet closed is kept and sent in its turn
+  (#439). Unmarking the episode takes it back with the viewing. While the
+  sheet is open a failure is shown on it instead.
 - **A mark that waits is not offered again.** Up Next leaves out the card
   that offers its episode; for "mark up to here" and a whole season it
   leaves out the series, whatever episode the card offers. The card comes
@@ -540,14 +635,6 @@ Known costs of these rules, accepted for now:
 - Offline, Up Next offers one episode per series: the card goes when its
   episode is marked, and only the server can say what comes next.
 - The notice says how many changes were given up, not which.
-- "Saved. It will be sent when you are back online." is also what a change
-  says that waits behind others while the phone is online: for a second or
-  two after a tunnel, or for as long as the server keeps failing on an
-  older change.
-- A change that got no answer in time, or whose connection failed on the
-  way, is not tried again until the next return to the app, the next return
-  of the connection or the next change, although a list that loads
-  meanwhile shows that there is a connection.
 - On iOS the 15 seconds can become a minute when the session has to be
   renewed first and the connection stalls just then. The change is queued
   all the same.
@@ -555,13 +642,47 @@ Known costs of these rules, accepted for now:
   for before the mark was accepted, also when the server made that list
   after it and it already offers the right episode. The reload after every
   accepted mark brings the series back.
-- On iOS the app and its widget keep the queue in one file with no lock
-  between them. In the seconds the app goes on sending after it was left, a
-  mark made on the widget can be lost, or a change that was sent can be
-  sent once more (which does no harm).
 
-Not yet: sending what waits while the app is closed, such as a mark made
-from a widget that had to wait. It goes the next time the app is opened.
+While the app is closed: on Android a mark made on the widget goes as soon as
+there is a connection, and whatever else waits goes along every few hours while
+a widget is on the home screen (#417). Without a widget, and on iOS, it goes the
+next time the app is opened.
+
+## Marking on the iOS widget
+
+Once its mark is sent or queued, the row moves on to the next episode of the
+same series (#440; `WidgetFeedStore.advance`). Up Next brings up to three
+episodes that follow, so that works without a connection too. After those the
+row goes, until the app has a new list. A tap on a button whose episode the row
+has already left does nothing: it would be a second viewing.
+
+## Marking on the Android widget
+
+The rules of the title screen, on a surface that has neither a snackbar nor a
+Retry (#417; `WidgetTicks`, `UpNextRows`):
+
+- **The row answers with the tap**: "Watched" in place of the episode, also
+  when Android had ended the app in between, and Undo in the button's place
+  once the server has the mark. After about eight seconds, or as long as the
+  phone's own setting for the time to take action asks for, the next episode
+  takes the row over. Its button does nothing for the first second, since it
+  is where Undo was.
+- **Rows keep their places** once one has been marked, until the next round or
+  the next look at the app. The server puts the series watched last on top;
+  under a finger that would be another series' button.
+- **A second tap is never a second viewing.** While a row speaks of a mark it
+  offers Undo and no check. A list more than five minutes old is read again
+  before a mark is made from it, since Plex or another phone may have recorded
+  the episode; if so, the row moves on and nothing is sent.
+- **Refused, it says so**: "Not applied", and the button is back. An undo that
+  did not work says "Still watched" and can be tried again.
+- **Undo deletes that one history entry**, as the app's Undo does. A mark that
+  waits for a connection has none yet, so it has no Undo.
+- **One round button in 48 dp**, a check or an arrow back, on every size with
+  room for it, so that the text beside it never moves. It used to be a pill
+  that said "Watched", which is the state and not the action.
+- **An old list is better than an apology.** Any failure shows the last list
+  there is; the message is for a phone that never had one.
 
 ## Motion
 
@@ -585,11 +706,19 @@ Non-negotiable, and covered in full by issue #23.
   rejects system green, orange, yellow or red in any form on iOS (a
   decorative glyph or a fill opts out with `// a11y: glyph`). Under white
   text, such as a swipe action, use `Color.cautionFill` or `.negativeFill`.
+  It rejects the system's secondary and fainter styles in the iOS app too:
+  `Color.textSecondary` for words, `.controlOutline` for a control's edge.
+  On Android it also fails on a colour value outside `ui/theme/`; a colour on
+  artwork opts out with `// a11y: artwork`.
+- A banner that goes on its own (Undo, the catch-up offer) stays, with a button
+  to close it, for VoiceOver, Switch Control and AssistiveTouch, and at the
+  accessibility text sizes.
 - Right-to-left works: iOS uses `chevron.backward/forward`, never
   `left/right`, and Android uses `Icons.AutoMirrored`. The same check enforces
   both; a physical swipe direction opts out with `// a11y: physical`.
 - Text scales to the largest accessibility size without clipping. Poster grids
-  and episode rows break first.
+  and episode rows break first: on Android an episode's still moves above its
+  text from 150% font scale.
 
 ## Platform divergence, on purpose
 
@@ -597,11 +726,11 @@ These should differ, and a reviewer should not file bugs about them:
 
 | | iOS | Android |
 |---|---|---|
-| Navigation | `NavigationStack`, large titles | Bottom bar, predictive back |
+| Navigation | `NavigationStack`, large titles | Bottom bar, or a rail at the side from 600dp of width (tablets, unfolded phones, a phone on its side); predictive back. The top bar of Up Next, Coming Up, Library, History and Friends leaves on the way down a list and is back with the first pull up; it stays with TalkBack, while selecting and while searching (`leavingTopBar`, #463) |
 | Row actions | Swipe actions, context menus; a full trailing swipe marks watched (the leading edge belongs to going back) | Swipe from the start edge marks watched; swipe-to-dismiss with undo snackbar deletes |
-| Confirmation | `.confirmationDialog` | Snackbar with undo |
+| Confirmation | `.confirmationDialog` | `ConfirmDialog` (an `AlertDialog`) for what cannot be undone or changes more than can be seen, a snackbar with Undo for the rest |
 | Sharing | Share sheet | Android share sheet |
-| Widgets | Up Next and Coming up (#281). WidgetKit; small, medium, large, extra large, and the lock screen (rectangular, circular, inline) and StandBy; artwork desaturated on a tinted home screen | Up Next and Coming up (#281). Glance, resizable, dynamic colour; Coming up redraws after midnight |
+| Widgets | Up Next and Coming up (#281). WidgetKit; small, medium, large, extra large, and the lock screen (rectangular, circular, inline) and StandBy; artwork desaturated on a tinted home screen | Up Next and Coming up (#281). Glance, resizable, dynamic colour; both read again every few hours, Coming up also after midnight (#417) |
 | Theming | Semantic system colours plus the brand roles in the asset catalog, each with an Increase Contrast variant | Material 3 roles from the brand palette; wallpaper colours if chosen in Profile |
 
 Someone holding both phones should recognise the same product and, if they

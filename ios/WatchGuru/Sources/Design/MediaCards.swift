@@ -59,20 +59,29 @@ struct StillView: View {
             .fill(Color.accentColor.opacity(0.25))
             .aspectRatio(Artwork.backdropAspectRatio, contentMode: .fit)
             .overlay {
-                if let source = url ?? fallbackURL {
-                    AsyncImage(url: source) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        ProgressView()
-                    }
+                if let url {
+                    RemoteImage(url: url) { Color.clear } fallback: { poster }
                 } else {
-                    Text(PosterView.initials(of: title))
-                        .font(.largeTitle.bold())
-                        .foregroundStyle(.secondary)
+                    poster
                 }
             }
             .clipped()
             .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var poster: some View {
+        if let fallbackURL {
+            RemoteImage(url: fallbackURL) { Color.clear } fallback: { initials }
+        } else {
+            initials
+        }
+    }
+
+    private var initials: some View {
+        Text(PosterView.initials(of: title))
+            .font(.largeTitle.bold())
+            .foregroundStyle(Color.textSecondary)
     }
 }
 
@@ -108,7 +117,7 @@ struct FilterChip: View {
                 Capsule().fill(isSelected ? Color.accentColor : Color.cardBackground)
             }
             .overlay {
-                Capsule().strokeBorder(isSelected ? Color.clear : Color.secondary.opacity(0.3))
+                Capsule().strokeBorder(isSelected ? Color.clear : Color.controlOutline)
             }
             // A 36 pt capsule, a 44 pt target (HIG minimum, #230): the
             // padding outside the background is invisible and still tappable.
@@ -148,7 +157,7 @@ struct SettingsLabel: View {
                     Text(title)
                     Text(detail)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             } else {
                 Text(title)
@@ -214,5 +223,7 @@ struct CheckCircleButton: View {
         .sensoryFeedback(.success, trigger: done) { _, now in now }
         .accessibilityLabel(accessibilityLabel)
         .accessibilityValue(done ? Text("Watched") : Text(verbatim: ""))
+        // SwiftUI reads the checkmark symbol as "selected", ticked or not (#562).
+        .accessibilityRemoveTraits(.isSelected)
     }
 }

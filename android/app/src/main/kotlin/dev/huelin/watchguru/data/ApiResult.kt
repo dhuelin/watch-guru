@@ -1,5 +1,9 @@
 package dev.huelin.watchguru.data
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
 /**
  * The outcome of a call to the backend.
  *
@@ -39,11 +43,14 @@ sealed interface ApiResult<out T> {
          *   not read the answer. For a change that was sent this means it
          *   arrived: the offline queue counts it as sent instead of sending it
          *   again to the same end (#412).
+         * @param retryAfter the seconds the server asks to wait before the
+         *   same request can succeed; read only where a screen says so.
          */
         data class Unexpected(
             val status: Int?,
             val message: String?,
             val unreadable: Boolean = false,
+            val retryAfter: Long? = null,
         ) : Failure
     }
 }
@@ -80,7 +87,14 @@ suspend fun <T> apiCall(block: suspend () -> retrofit2.Response<T>): ApiResult<T
             if (status >= 500 && status != 502 && status != 503) {
                 ApiFailureReporter.report("api.server", status)
             }
-            failureFor(status, response.message())
+            val wait = response.headers()["Retry-After"]?.toLongOrNull()
+            if (status == 503 && wait != null) {
+                // Our own server, busy with something else, which says when to
+                // ask again; a catalogue that is down does not (#500).
+                ApiResult.Failure.Unexpected(status, response.message(), retryAfter = wait)
+            } else {
+                failureFor(status, response.message())
+            }
         }
     } catch (e: kotlinx.serialization.SerializationException) {
         // The API and the app disagree about a response's shape. Retrofit
@@ -92,6 +106,9 @@ suspend fun <T> apiCall(block: suspend () -> retrofit2.Response<T>): ApiResult<T
         ApiResult.Failure.Unexpected(null, e.message, unreadable = true)
     } catch (e: java.io.IOException) {
         failureOf(e)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        // Whoever asked has gone: no failure, and nobody to tell.
+        throw e
     } catch (e: Exception) {
         ApiResult.Failure.Unexpected(null, e.message)
     }
@@ -153,8 +170,37 @@ suspend fun <T> retryingFirstLoad(
         // Only what may pass: an unexpected answer or an unreachable catalogue.
         // Offline, a refused session or a missing item would fail again.
         if (result !is ApiResult.Failure.Unexpected && result !is ApiResult.Failure.Upstream) return result
-        kotlinx.coroutines.delay(delayMs)
+        delay(delayMs)
         result = block()
     }
     return result
+}
+
+/** How long a first load may take before the list shows as it was last seen (#439). */
+const val KEPT_COPY_AFTER_MS = 5_000L
+
+/**
+ * Runs [load], and hands [show] the copy from last time if it takes longer than [patience] (#439).
+ *
+ * For a first load, when there is nothing on screen to keep. A connection that is slow rather than
+ * gone answers late or not at all, and the copy on the phone is worth more meanwhile than a skeleton
+ * for half a minute. The answer replaces it when it comes.
+ *
+ * @param kept the copy, or null when there is none worth showing
+ */
+suspend fun <T : Any, R> withKeptCopyMeanwhile(
+    kept: suspend () -> T?,
+    show: (T) -> Unit,
+    patience: Long = KEPT_COPY_AFTER_MS,
+    load: suspend () -> R,
+): R = coroutineScope {
+    val meanwhile = launch {
+        delay(patience)
+        kept()?.let(show)
+    }
+    try {
+        load()
+    } finally {
+        meanwhile.cancel()
+    }
 }

@@ -4,11 +4,15 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
+import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.alphabeticalServices
+import dev.huelin.watchguru.ui.components.ListEnd
+import dev.huelin.watchguru.ui.components.Refused
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.UsageEvent
@@ -69,6 +73,7 @@ enum class HistoryType(val api: WatchHistoryControllerApi.TypeGetHistory?) {
 class HistoryViewModel @Inject constructor(
     private val repository: WatchGuruRepository,
     private val analytics: Analytics,
+    profileEvents: ProfileEvents,
 ) : ViewModel() {
 
     private val _events = MutableStateFlow<UiState<List<WatchEventResponse>>>(UiState.Loading)
@@ -94,7 +99,18 @@ class HistoryViewModel @Inject constructor(
     private val _range = MutableStateFlow(DateRange.any())
     val range: StateFlow<DateRange> = _range.asStateFlow()
 
-    /** For the filter row and the edit sheet's picker. */
+    /**
+     * A filter has been used on this screen. From then on the filters stay
+     * whatever they leave: a search without a match used to take the search
+     * box with it, and with that the only way back (#416).
+     */
+    private val _narrowed = MutableStateFlow(false)
+    val narrowed: StateFlow<Boolean> = _narrowed.asStateFlow()
+
+    /**
+     * For the filter row and the edit sheet's picker: with every service that
+     * is in the history itself, wherever it is sold (#550).
+     */
     private val _services = MutableStateFlow<List<StreamingServiceResponse>>(emptyList())
     val services: StateFlow<List<StreamingServiceResponse>> = _services.asStateFlow()
 
@@ -114,10 +130,40 @@ class HistoryViewModel @Inject constructor(
     private val _deleteFailure = MutableStateFlow<ApiResult.Failure?>(null)
     val deleteFailure: StateFlow<ApiResult.Failure?> = _deleteFailure.asStateFlow()
 
+    /** Corrections the server would not take, offered again. */
+    private val _refused = MutableStateFlow<Refused?>(null)
+    val refused: StateFlow<Refused?> = _refused.asStateFlow()
+
+    /** The latest correction of each part of each entry. */
+    private val corrections = mutableMapOf<Pair<Long, Part>, Any>()
+
+    private enum class Part { DATE, SERVICE, REVIEW }
+
     private val pages = HistoryPages()
 
     /** What the foot of the list shows: nothing, a spinner or a retry. */
-    val end: StateFlow<HistoryEnd> = pages.end
+    val end: StateFlow<ListEnd> = pages.end
+
+    private val _arrangement = MutableStateFlow(0)
+
+    /**
+     * Counts the times other filters brought other rows: the list starts at
+     * its top then. By key it would stay with the day it had on top, which is
+     * far down once a filter is off again.
+     */
+    val arrangement: StateFlow<Int> = _arrangement.asStateFlow()
+
+    /** The filters changed, and their first page has not arrived yet. */
+    private var rearranging = false
+
+    /**
+     * The words the rows were last asked for with, null when that failed: the
+     * same words are then worth asking for again.
+     */
+    private var askedQuery: String? = null
+
+    /** What is searched for: a space typed after a word is no other search. */
+    private val words: String get() = _query.value.trim()
 
     private var loading: Job? = null
     private var loadingMore: Job? = null
@@ -126,12 +172,35 @@ class HistoryViewModel @Inject constructor(
         refresh()
         loadServices()
         watchTheSearchBox()
+        // An import or a sync has ended, maybe after its screen was closed:
+        // this one may no longer be empty, and may hold other services.
+        viewModelScope.launch {
+            profileEvents.watches.drop(1).collect {
+                if (_events.value is UiState.Empty) {
+                    refresh()
+                    loadServices()
+                }
+            }
+        }
     }
 
-    /** The first page, as the filters stand now: a pull, a filter, a retry. */
+    /**
+     * The first page, as the filters stand now: a pull, a filter, a retry.
+     * A pull that fails keeps the list.
+     */
     fun refresh() {
+        // A pull before the pause in typing is over is that search already.
+        if (askedQuery != null && words != askedQuery) rearranging = true
+        askedQuery = words
         val asked = asked()
-        load { pages.first(asked) }
+        val sameFilters = !rearranging
+        load { if (sameFilters) pages.refresh(asked) else pages.first(asked) }
+    }
+
+    /** The first page of other filters, shown from its top. */
+    private fun rearrange() {
+        rearranging = true
+        refresh()
     }
 
     /**
@@ -150,17 +219,25 @@ class HistoryViewModel @Inject constructor(
             _events.value = when (val current = _events.value) {
                 is UiState.Content -> UiState.Refreshing(current.value)
                 // A second load while the first is on its way keeps the rows
-                // too: the skeleton would take the search box, and with it
-                // the keyboard, from somebody still typing.
+                // too: the skeleton would flash with every pause in typing.
                 is UiState.Refreshing -> current
                 else -> UiState.Loading
             }
             when (val loaded = read()) {
-                HistoryPages.Loaded.Done -> show()
-                // A reload that failed left its list, which stays. A first
-                // page that failed left none, whatever the rows before it.
+                HistoryPages.Loaded.Done -> {
+                    if (rearranging) {
+                        rearranging = false
+                        _arrangement.value++
+                    }
+                    show()
+                }
+                // A refresh or a reload that failed left its list, which
+                // stays. The first page of other filters left none.
                 is HistoryPages.Loaded.Failed ->
-                    if (pages.isLoaded) show() else _events.value = UiState.Error(loaded.failure)
+                    if (pages.isLoaded) show() else {
+                        askedQuery = null
+                        _events.value = UiState.Error(loaded.failure)
+                    }
                 HistoryPages.Loaded.Replaced -> Unit
             }
         }
@@ -184,10 +261,10 @@ class HistoryViewModel @Inject constructor(
         val range = _range.value
         val type = _type.value.api
         val serviceId = _serviceId.value
-        val query = _query.value
-        return { page, size ->
+        val query = words
+        return { after, size ->
             repository.history(
-                page = page,
+                after = after,
                 size = size,
                 from = range.from,
                 to = range.to,
@@ -217,45 +294,100 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun setQuery(query: String) {
+        if (_query.value == query) return
+        _narrowed.value = true
         _query.value = query
     }
 
     fun setType(type: HistoryType) {
         if (_type.value == type) return
+        _narrowed.value = true
         _type.value = type
-        refresh()
+        rearrange()
     }
 
     fun setService(serviceId: Long?) {
         if (_serviceId.value == serviceId) return
+        _narrowed.value = true
         _serviceId.value = serviceId
-        refresh()
+        rearrange()
     }
 
     /** Scopes the timeline to a span of days, or to all of them. */
     fun setRange(range: DateRange) {
         if (_range.value == range) return
+        _narrowed.value = true
         _range.value = range
-        refresh()
+        rearrange()
+    }
+
+    /** Every filter off, from the message that nothing matches. */
+    fun showAll() {
+        _query.value = ""
+        _type.value = HistoryType.ALL
+        _serviceId.value = null
+        _range.value = DateRange.any()
+        rearrange()
     }
 
     /**
      * Corrects one entry.
      *
-     * Refreshes rather than patching the row in place: moving a date can move
-     * the entry into a different day, and can change which viewing counts as
-     * the rewatch. Both are the server's arithmetic, and guessing at them here
-     * would show something that disagrees with the next refresh.
+     * The server's answer goes into the row at once, and the list is read
+     * again after it: moving a date can change which viewing counts as the
+     * rewatch. That is the server's arithmetic, and guessing at it here would
+     * show something that disagrees with the next refresh.
      */
-    fun edit(event: WatchEventResponse, watchedAt: Instant?, serviceId: Long?) {
+    fun edit(event: WatchEventResponse, watchedAt: Instant?, serviceId: Long?, review: ReviewWatch? = null) {
+        val asked = Any()
+        if (watchedAt != null) corrections[event.id to Part.DATE] = asked
+        if (serviceId != null) corrections[event.id to Part.SERVICE] = asked
+        if (review != null) corrections[event.id to Part.REVIEW] = asked
         viewModelScope.launch {
-            val result = repository.updateWatchEvent(
-                eventId = event.id,
-                watchedAt = watchedAt?.atOffset(OffsetDateTime.now(ZoneId.systemDefault()).offset),
-                serviceId = serviceId,
-            )
-            if (result is ApiResult.Success) reload()
+            // NonCancellable, as a delete: leaving the screen must not drop a
+            // note that was typed (#456).
+            val result = withContext(NonCancellable) { send(event, watchedAt, serviceId, review) }
+            if (result is ApiResult.Failure) {
+                // Repeating the half that went through does no harm; what was
+                // corrected again since is left out.
+                _refused.value = Refused {
+                    fun <T> T.ifLatest(part: Part) = takeIf { corrections[event.id to part] === asked }
+                    val date = watchedAt.ifLatest(Part.DATE)
+                    val service = serviceId.ifLatest(Part.SERVICE)
+                    val said = review.ifLatest(Part.REVIEW)
+                    if (date != null || service != null || said != null) edit(event, date, service, said)
+                }.after(_refused.value)
+            }
+            // Also after a refusal: the date may have gone through before it.
+            reload()
         }
+    }
+
+    /** Only what changed; the review replaces rating, mood and note together. */
+    private suspend fun send(
+        event: WatchEventResponse,
+        watchedAt: Instant?,
+        serviceId: Long?,
+        review: ReviewWatch?,
+    ): ApiResult<WatchEventResponse>? {
+        val moved = if (watchedAt == null && serviceId == null) null else repository.updateWatchEvent(
+            eventId = event.id,
+            watchedAt = watchedAt?.atOffset(OffsetDateTime.now(ZoneId.systemDefault()).offset),
+            serviceId = serviceId,
+        )
+        if (moved is ApiResult.Success) correct(moved.value)
+        if (moved is ApiResult.Failure || review == null) return moved
+        return repository.reviewWatchEvent(event.id, review).also { if (it is ApiResult.Success) correct(it.value) }
+    }
+
+    private fun correct(row: WatchEventResponse) {
+        pages.correct(row)
+        redraw()
+    }
+
+    /** The message about [refused] has been read; a newer one stays. */
+    fun refusalShown(refused: Refused) {
+        if (_refused.value === refused) _refused.value = null
     }
 
     /**
@@ -328,7 +460,7 @@ class HistoryViewModel @Inject constructor(
 
     private fun loadServices() {
         viewModelScope.launch {
-            val result = repository.streamingServices()
+            val result = repository.streamingServices(withHistory = true)
             if (result is ApiResult.Success) {
                 // A to Z: both pickers search, and a name is what is looked for.
                 _services.value = alphabeticalServices(result.value)
@@ -345,7 +477,8 @@ class HistoryViewModel @Inject constructor(
      */
     private fun watchTheSearchBox() {
         viewModelScope.launch {
-            _query.drop(1).debounce(300).collect { refresh() }
+            // Not again when a chip or "Show all" has asked with these words.
+            _query.drop(1).debounce(300).collect { if (words != askedQuery) rearrange() }
         }
     }
 }

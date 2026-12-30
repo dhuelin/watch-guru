@@ -72,7 +72,7 @@ struct RecentPeopleRail: View {
 /// watched, then a way to keep it for later.
 ///
 /// Artwork leads, as on the other main screens. The person is their own
-/// button, the title another, and "Add to watchlist" a third, so a tap always
+/// button, the title another, and "Add to Watchlist" a third, so a tap always
 /// does what it lands on.
 struct FeedCard: View {
     let item: FeedItemResponse
@@ -106,7 +106,7 @@ struct FeedCard: View {
                         Text(item.name).font(.subheadline.weight(.semibold))
                         Text(verbatim: activity)
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                     Spacer(minLength: 0)
                 }
@@ -130,7 +130,7 @@ struct FeedCard: View {
                         if let shown = episode(), let heard = episode(EpisodePlace.spoken) {
                             Text(verbatim: shown)
                                 .font(.subheadline)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                                 .lineLimit(2)
                                 .accessibilityLabel(heard)
                         }
@@ -144,7 +144,7 @@ struct FeedCard: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     Image(systemName: "chevron.forward")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(.tertiary) // a11y: glyph
                         .accessibilityHidden(true)
                 }
                 .contentShape(Rectangle())
@@ -169,7 +169,7 @@ struct FeedCard: View {
             }
             if want == nil {
                 Button(action: wantToWatch) {
-                    Label("Add to watchlist", systemImage: "bookmark")
+                    Label("Add to Watchlist", systemImage: "bookmark")
                 }
             }
             Button(action: openPerson) {
@@ -184,12 +184,12 @@ struct FeedCard: View {
         Button(action: toggleLike) {
             HStack(spacing: 5) {
                 Image(systemName: likes.liked ? "heart.fill" : "heart")
-                    .foregroundStyle(likes.liked ? Color.pink : Color.secondary)
+                    .foregroundStyle(likes.liked ? Color.pink : Color.textSecondary)
                     .symbolEffect(.bounce, value: likes.liked)
                 if likes.count > 0 {
                     Text(verbatim: likes.count.formatted())
                         .monospacedDigit()
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .contentTransition(.numericText())
                 }
             }
@@ -210,14 +210,14 @@ struct FeedCard: View {
     private var wantButton: some View {
         switch want {
         case .added:
-            Label("Added to your watchlist", systemImage: "checkmark")
+            Label("Added to your Watchlist", systemImage: "checkmark")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(minHeight: 44)
         case .alreadyInLibrary:
             Label("Already in your library", systemImage: "checkmark")
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .frame(minHeight: 44)
         case .adding, nil:
             Button(action: wantToWatch) {
@@ -225,7 +225,7 @@ struct FeedCard: View {
                     if want == .adding {
                         ProgressView()
                     } else {
-                        Label("Add to watchlist", systemImage: "bookmark")
+                        Label("Add to Watchlist", systemImage: "bookmark")
                     }
                 }
                 .font(.subheadline.weight(.semibold))
@@ -233,7 +233,7 @@ struct FeedCard: View {
             }
             .buttonStyle(.bordered)
             .disabled(want == .adding)
-            .accessibilityHint(Text("Adds \(item.title) to your watchlist"))
+            .accessibilityHint(Text("Adds \(item.title) to your Watchlist"))
         }
     }
 
@@ -283,7 +283,7 @@ struct RecommendationCard: View {
                             Text("“\(note)”")
                                 .font(.subheadline)
                                 .italic()
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                                 .lineLimit(3)
                         }
                     }

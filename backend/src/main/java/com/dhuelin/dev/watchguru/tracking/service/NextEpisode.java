@@ -4,7 +4,9 @@ import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.tracking.domain.EpisodeWatch;
 
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -106,6 +108,32 @@ public final class NextEpisode {
             }
         }
         return null;
+    }
+
+    /**
+     * The episodes that come after {@code next} once it and each one before it
+     * has been watched, at most {@code count}: what a widget goes on with
+     * after a mark, before it can ask again (#440).
+     *
+     * @param watchedAt as for {@link #of(List, Function, Function, Map)}
+     * @param next      what that said is next
+     */
+    public static <E> List<E> after(List<E> aired, Function<E, Long> id, Function<E, Integer> season,
+                                    Map<Long, Instant> watchedAt, E next, int count) {
+        Map<Long, Instant> then = new HashMap<>(watchedAt);
+        Instant latest = then.values().stream().max(Comparator.naturalOrder()).orElse(Instant.EPOCH);
+        List<E> following = new ArrayList<>();
+        E watched = next;
+        while (following.size() < count) {
+            latest = latest.plusSeconds(1);
+            then.put(id.apply(watched), latest);
+            watched = of(aired, id, season, then);
+            if (watched == null) {
+                break;
+            }
+            following.add(watched);
+        }
+        return following;
     }
 
     private static boolean isSpecial(Integer seasonNumber) {

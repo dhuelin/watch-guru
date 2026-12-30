@@ -36,3 +36,10 @@ struct DeviceProof: Sendable, Equatable {
             .replacingOccurrences(of: "=", with: "")
     }
 }
+
+/// Its text form must not carry the verifier into a log or a crash report.
+extension DeviceProof: CustomStringConvertible, CustomDebugStringConvertible, CustomReflectable {
+    var description: String { String(describing: DeviceProof.self) }
+    var debugDescription: String { description }
+    var customMirror: Mirror { Mirror(self, children: [:]) }
+}

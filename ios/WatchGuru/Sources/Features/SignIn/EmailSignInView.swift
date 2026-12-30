@@ -11,6 +11,7 @@ struct EmailSignInView: View {
     @State var model: EmailSignInModel
     @Environment(\.dismiss) private var dismiss
     @FocusState private var focus: Field?
+    @State private var asksToDiscard = false
 
     private enum Field { case email, password, code }
 
@@ -27,13 +28,16 @@ struct EmailSignInView: View {
                         .focused($focus, equals: .email)
                         // Once a code is on its way, the address it went to
                         // stays put; Cancel starts again.
-                        .disabled(model.step == .verify || model.step == .reset)
+                        .disabled(model.awaitsCode)
 
-                    if model.step == .verify || model.step == .reset {
+                    if model.awaitsCode {
                         TextField("6-digit code", text: $model.code)
                             .textContentType(.oneTimeCode)
                             .keyboardType(.numberPad)
                             .focused($focus, equals: .code)
+                            .onChange(of: model.code) { old, _ in
+                                if model.isComplete(after: old) { Task { await model.submit() } }
+                            }
                     }
 
                     if model.step == .signIn {
@@ -87,7 +91,13 @@ struct EmailSignInView: View {
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
+                    Button("Cancel") {
+                        // A code is good only here: closing by accident would
+                        // waste it.
+                        if model.awaitsCode { asksToDiscard = true } else { dismiss() }
+                    }
+                    // The answer may be a session already.
+                    .disabled(model.busy && model.awaitsCode)
                 }
             }
             .onSubmit {
@@ -121,7 +131,13 @@ struct EmailSignInView: View {
                     AccessibilityNotification.Announcement(notice).post()
                 }
             }
-            .interactiveDismissDisabled(model.busy)
+            .interactiveDismissDisabled(model.busy || model.awaitsCode)
+            .alert("Discard this code?", isPresented: $asksToDiscard) {
+                Button("Discard code", role: .destructive) { dismiss() }
+                Button("Keep code", role: .cancel) {}
+            } message: {
+                Text("The code we sent works only as long as this stays open. After closing it, you need to ask for a new one.")
+            }
         }
     }
 
@@ -133,9 +149,19 @@ struct EmailSignInView: View {
             Button("New here? Create an account") { model.show(.signUp) }
         case .signUp:
             Button("Already have an account? Sign in") { model.show(.signIn) }
+            Link("Privacy policy", destination: HelpSection.privacyPolicy)
         case .verify, .reset:
-            Button("Send a new code") { Task { await model.resendCode() } }
-                .disabled(!model.canResend)
+            Button {
+                Task { await model.resendCode() }
+            } label: {
+                if model.resendIn > 0 {
+                    Text("Send a new code in \(model.resendIn) s")
+                        .monospacedDigit()
+                } else {
+                    Text("Send a new code")
+                }
+            }
+            .disabled(!model.canResend)
         case .forgot:
             Button("Back to sign in") { model.show(.signIn) }
         }

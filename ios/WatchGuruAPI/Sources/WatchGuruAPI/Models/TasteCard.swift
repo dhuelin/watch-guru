@@ -9,15 +9,17 @@ import Foundation
 
 public struct TasteCard: Sendable, Codable, Hashable {
 
-    public enum Reason: String, Sendable, Codable, CaseIterable {
+    public enum Reason: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case becauseYouLiked = "BECAUSE_YOU_LIKED"
         case yourGenres = "YOUR_GENRES"
         case popular = "POPULAR"
         case somethingNew = "SOMETHING_NEW"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
-    public enum TitleType: String, Sendable, Codable, CaseIterable {
+    public enum TitleType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var backdropUrl: String?
     public var becauseOf: String?
@@ -89,3 +91,11 @@ public struct TasteCard: Sendable, Codable, Hashable {
     }
 }
 
+
+extension TasteCard: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if reason == .unknownDefaultOpenApi { return true }
+        if titleType == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

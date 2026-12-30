@@ -21,7 +21,7 @@ struct PlexAccountView: View {
             if let model {
                 switch model.state {
                 case .loading:
-                    ProgressView()
+                    FormSkeleton()
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 case .content(let status), .refreshing(let status):
@@ -30,7 +30,7 @@ struct PlexAccountView: View {
                     EmptyView()
                 }
             } else {
-                ProgressView()
+                FormSkeleton()
             }
         }
         .navigationTitle("Plex")
@@ -110,7 +110,7 @@ struct PlexAccountView: View {
                     HStack(spacing: 12) {
                         ProgressView()
                         Text("Checking with Plex…")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
                 if let result = model.lastSync {
@@ -197,7 +197,7 @@ struct PlexAccountView: View {
             Section {
                 Text("Watch Guru keeps the access Plex gives it encrypted, reads only your own viewing history, and never your password. Disconnecting signs it out at Plex as well as here.")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }
@@ -220,12 +220,12 @@ private struct PlexStatusRow: View {
             if status.connected, let name = status.account?.accountLabel {
                 Text("Signed in as \(name)")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             if let lastSyncAt = status.account?.lastSyncAt {
                 Text("Last synced \(lastSyncAt.formatted(.relative(presentation: .named)))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }
@@ -247,7 +247,7 @@ private struct PlexStatusRow: View {
         switch health {
         case .needsAttention: .caution
         case .working: .positive
-        default: .secondary
+        default: .textSecondary
         }
     }
 }
@@ -268,7 +268,7 @@ private struct PlexSyncProgressRow: View {
                     .animation(.default, value: done)
                 Text("Read \(done) of \(total) viewings, \(run.itemsImported) recorded so far")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()
             } else {
                 ProgressView()
@@ -291,7 +291,7 @@ private struct PlexLastSyncRow: View {
             if !result.problems.isEmpty {
                 Text("Could not be matched: \(result.problems.joined(separator: ", "))")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
     }
@@ -308,7 +308,7 @@ private struct PlexSyncRunRow: View {
             Spacer(minLength: 12)
             Text(run.startedAt.formatted(.relative(presentation: .named)))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 }

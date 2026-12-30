@@ -16,6 +16,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -172,25 +174,60 @@ public class TraktConnectionService {
                 .orElseThrow(() -> NotFoundException.of("StreamingService", TRAKT_SLUG));
 
         TraktResponses.Token token = trakt.exchange(code, redirectUri(requestBaseUrl), flow.codeVerifier());
-        TraktTokens tokens = TraktTokens.from(token, clock.instant());
+        String traktAccount = trakt.account(token.accessToken()).orElse(null);
+        TraktTokens tokens = TraktTokens.from(token, traktAccount, clock.instant());
 
         LinkedStreamingAccount account = accounts
                 .findByUserIdAndStreamingServiceId(user.getId(), service.getId())
                 .orElseGet(() -> new LinkedStreamingAccount(user, service));
 
-        String ref = account.getCredentialRef();
-        if (ref == null) {
-            account.setCredentialRef(credentials.store(write(tokens)));
-        } else {
-            credentials.replace(ref, write(tokens));
+        // Stored anew and never over the old pair: by the reference a sync
+        // under way tells that the link is no longer the connection it
+        // started with, and keeps what it finds out about the old one to itself.
+        String previousRef = account.getCredentialRef();
+        TraktTokens previous = tokensFor(account).orElse(null);
+        account.setCredentialRef(credentials.store(write(tokens)));
+        if (previousRef != null) {
+            credentials.delete(previousRef);
         }
         account.setStatus(LinkStatus.CONNECTED);
         account.setSyncEnabled(true);
         account.setLastSyncError(null);
-        // Deliberately not cleared: a reconnection of an existing link keeps
-        // its cursor, so re-authorising after an expired token does not
-        // re-read the whole history it already has.
-        return accounts.save(account);
+        String before = previous == null ? null : previous.account();
+        if (traktAccount != null && traktAccount.equals(before)) {
+            // The same account: the cursor stays, so authorising again after
+            // an expired token does not read the whole history once more.
+            return accounts.save(account);
+        }
+        // Another Trakt account, or no telling: the older history of another
+        // one would never be asked for from this cursor (#501). What is
+        // recorded already is recognised by Trakt's ids.
+        account.setLastSyncCursor(null);
+        LinkedStreamingAccount saved = accounts.save(account);
+        if (previousRef != null) {
+            // Nor is another account's watchlist written to unasked; see disconnect.
+            watchlistSync.setEnabled(saved, false);
+        }
+        if (traktAccount != null && before != null) {
+            // Known to be somebody else's: nobody could end that access later.
+            // Not when it may be the same account, whose new access could end with it.
+            revokeOnceStored(previous.accessToken());
+        }
+        return saved;
+    }
+
+    /**
+     * Only after the commit: a sync under way that is refused with the old
+     * token until then writes that on the link, and this transaction would
+     * fail on it, with the old access gone and the new one not kept.
+     */
+    private void revokeOnceStored(String accessToken) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                trakt.revoke(accessToken);
+            }
+        });
     }
 
     /**
@@ -208,6 +245,10 @@ public class TraktConnectionService {
             credentials.delete(account.getCredentialRef());
             account.setCredentialRef(null);
             account.setSyncEnabled(false);
+            // The next connection may be another Trakt account, whose older
+            // history would never be asked for (#501). The same account's is
+            // read again, and recognised by Trakt's ids.
+            account.setLastSyncCursor(null);
             account.setStatus(LinkStatus.DISCONNECTED);
             accounts.save(account);
             // A reconnect starts with the watchlist switch off (#305): it may
@@ -264,7 +305,8 @@ public class TraktConnectionService {
 
         TraktTokens renewed;
         try {
-            renewed = TraktTokens.from(trakt.refresh(tokens.refreshToken(), redirectUri(null)), clock.instant());
+            renewed = TraktTokens.from(
+                    trakt.refresh(tokens.refreshToken(), redirectUri(null)), tokens.account(), clock.instant());
         } catch (TraktException e) {
             if (stillValid && !e.isAuthFailure()) {
                 log.info("Trakt did not renew the access of link {} just now ({}); "

@@ -13,10 +13,14 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
     var id: Self { self }
 
     /// The verb on a menu item, for a title that is not in this state yet.
-    var action: LocalizedStringKey {
+    ///
+    /// For a series "Watched" is about all of it, and says so: the same words
+    /// as on Up Next, where they mark one episode, cost people their place
+    /// (#415).
+    func action(isSeries: Bool) -> LocalizedStringKey {
         switch self {
-        case .watched: "Mark watched"
-        case .watchlist: "Add to watchlist"
+        case .watched: isSeries ? "Mark all episodes watched" : "Mark watched"
+        case .watchlist: "Add to Watchlist"
         }
     }
 
@@ -31,10 +35,11 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
 
     /// `action` and `label` as strings, for a UIKit menu, which takes no
     /// `LocalizedStringKey`. The same keys, so one translation serves both.
-    var actionText: String {
+    func actionText(isSeries: Bool) -> String {
         switch self {
-        case .watched: String(localized: "Mark watched")
-        case .watchlist: String(localized: "Add to watchlist")
+        case .watched:
+            isSeries ? String(localized: "Mark all episodes watched") : String(localized: "Mark watched")
+        case .watchlist: String(localized: "Add to Watchlist")
         }
     }
 
@@ -54,7 +59,6 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
 
     // The generated client has one status enum per model, all with the same
     // raw values, so each conversion is by raw value and cannot fail.
-    var itemStatus: WatchlistItemResponse.Status { .init(rawValue: rawValue)! }
     var updateStatus: UpdateWatchlistItem.Status { .init(rawValue: rawValue)! }
     var addStatus: AddToWatchlist.Status { .init(rawValue: rawValue)! }
 
@@ -71,12 +75,46 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
 /// The state the title is already in is shown ticked and cannot be chosen
 /// again; the other is a verb. A title outside the library has neither
 /// ticked, and the menu never names that state.
-func quickStatusMenuItems(current: QuickStatus?, set: @escaping (QuickStatus) -> Void) -> [TitleMenuItem] {
+func quickStatusMenuItems(
+    current: QuickStatus?, isSeries: Bool, set: @escaping (QuickStatus) -> Void
+) -> [TitleMenuItem] {
     QuickStatus.allCases.map { status in
         status == current
             ? TitleMenuItem(title: status.labelText, systemImage: "checkmark", isDone: true) {}
-            : TitleMenuItem(title: status.actionText, systemImage: status.symbol) { set(status) }
+            : TitleMenuItem(title: status.actionText(isSeries: isSeries), systemImage: status.symbol) { set(status) }
     }
+}
+
+/// The status items of a Library title's context menu (#458): marking it
+/// watched, one tap away, and a submenu with all five statuses, the current
+/// one ticked. On hold and Dropped were only on the title's own screen.
+@MainActor
+func libraryStatusMenuItems(
+    current: WatchlistItemResponse.Status, isSeries: Bool, set: @escaping (UpdateWatchlistItem.Status) -> Void
+) -> [TitleMenuItem] {
+    let all = TitleMenuItem(
+        title: String(localized: "Status"),
+        systemImage: current.style.symbol,
+        detail: LibraryEntryView.label(for: .init(rawValue: current.rawValue) ?? .unknownDefaultOpenApi),
+        choices: LibraryEntryView.statuses.map { status in
+            let isCurrent = status.rawValue == current.rawValue
+            return TitleMenuItem(
+                title: LibraryEntryView.label(for: status),
+                systemImage: WatchlistItemResponse.Status(rawValue: status.rawValue)?.style.symbol ?? "bookmark",
+                isChosen: isCurrent
+            ) {
+                // The ticked one again changes nothing.
+                if !isCurrent { set(status) }
+            }
+        }
+    )
+    guard current != .completed else { return [all] }
+    return [
+        TitleMenuItem(
+            title: QuickStatus.watched.actionText(isSeries: isSeries), systemImage: QuickStatus.watched.symbol
+        ) { set(.completed) },
+        all,
+    ]
 }
 
 /// What a long press lifts out of a list: the poster, the name, what it is,
@@ -100,7 +138,7 @@ struct TitlePreviewCard: View {
                         .lineLimit(4)
                     Text(subtitle)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -108,7 +146,7 @@ struct TitlePreviewCard: View {
             if let overview, !overview.isEmpty {
                 Text(overview)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(7)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -133,7 +171,7 @@ struct SelectionMark: View {
                     .foregroundStyle(Color.onAccent, Color.accentColor)
             } else {
                 Image(systemName: "circle")
-                    .foregroundStyle(onArtwork ? Color.white : Color.secondary)
+                    .foregroundStyle(onArtwork ? Color.white : Color.textSecondary)
             }
         }
         .font(.title2)
@@ -153,8 +191,12 @@ struct SelectionMark: View {
 struct QuickStatusAccessibility: ViewModifier {
     let isSelecting: Bool
     let isSelected: Bool
+    let isSeries: Bool
     let current: QuickStatus?
     let set: (QuickStatus) -> Void
+    /// Library only: the other statuses, and what they are chosen with (#458).
+    var others: [UpdateWatchlistItem.Status] = []
+    var setOther: (UpdateWatchlistItem.Status) -> Void = { _ in }
     /// Library only.
     var remove: (() -> Void)?
     /// Starts selecting with this title ticked, as the long press's "Select"
@@ -167,7 +209,14 @@ struct QuickStatusAccessibility: ViewModifier {
             .accessibilityActions {
                 if !isSelecting {
                     ForEach(QuickStatus.allCases.filter { $0 != current }) { status in
-                        Button(status.action) { set(status) }
+                        Button(status.action(isSeries: isSeries)) { set(status) }
+                    }
+                    ForEach(others, id: \.self) { status in
+                        Button {
+                            setOther(status)
+                        } label: {
+                            Text(verbatim: "\(String(localized: "Status")), \(LibraryEntryView.label(for: status))")
+                        }
                     }
                     if let select {
                         Button("Select") {

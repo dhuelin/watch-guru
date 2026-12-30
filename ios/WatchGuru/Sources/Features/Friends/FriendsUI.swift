@@ -127,7 +127,7 @@ struct FeedRow: View {
                     if !showPerson { poster }
                     VStack(alignment: .leading, spacing: 2) {
                         headline.lineLimit(2)
-                        Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: detail).font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // So the person liked sees it on their own list too.
@@ -137,7 +137,7 @@ struct FeedRow: View {
                             Text(verbatim: item.likes.formatted()).monospacedDigit()
                         }
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text("Likes: \(item.likes)"))
                     }
@@ -154,7 +154,7 @@ struct FeedRow: View {
                         Text(verbatim: item.likes.formatted()).monospacedDigit()
                     }
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
                 }
@@ -241,7 +241,7 @@ struct PersonRow: View {
         HStack(spacing: 12) {
             Avatar(name: user.name, handle: user.handle)
             VStack(alignment: .leading, spacing: 2) {
-                Text(user.name).font(.body).lineLimit(1)
+                Text(user.name).font(.body).roomyLineLimit()
                 HStack(spacing: 4) {
                     Text("@\(user.handle)")
                     if user.followsYou {
@@ -250,8 +250,8 @@ struct PersonRow: View {
                     }
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .foregroundStyle(Color.textSecondary)
+                .roomyLineLimit()
             }
         }
         .accessibilityElement(children: .combine)
@@ -276,8 +276,13 @@ struct FollowButton: View {
             Button(action: action) { Text("Requested").frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)
         case .following:
-            Button(action: action) { Text("Following").frame(maxWidth: .infinity) }
+            // A key of its own: French has one word for the list of people
+            // and another for this state.
+            Button(action: action) { Text("Following (state)").frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)
+        // No button rather than one that says or does the wrong thing (#438).
+        case .unknownDefaultOpenApi:
+            EmptyView()
         }
     }
 }
@@ -289,6 +294,7 @@ extension WatchGuruAPI.Visibility {
         case .onlyMe: "Only me"
         case .approved: "People you approve"
         case .everyone: "Everyone"
+        case .unknownDefaultOpenApi: "Update Watch Guru to see this"
         }
     }
 
@@ -297,6 +303,7 @@ extension WatchGuruAPI.Visibility {
         case .onlyMe: "Nobody can find or follow you."
         case .approved: "Anyone can find you, and you decide who follows you."
         case .everyone: "Anyone can find and follow you."
+        case .unknownDefaultOpenApi: "Update Watch Guru to see this"
         }
     }
 }
@@ -308,7 +315,7 @@ extension ReportReason {
         case .inappropriate: "Inappropriate content"
         case .impersonation: "Pretending to be someone else"
         case .spam: "Spam or scam"
-        case .other: "Something else"
+        case .other, .unknownDefaultOpenApi: "Something else"
         }
     }
 }

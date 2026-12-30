@@ -28,6 +28,21 @@ final class SeriesOnServer: @unchecked Sendable {
     }
 
     var watched: Set<Int64> { lock.withLock { watchedEpisodes } }
+    var status: LibraryEntry.Status? { lock.withLock { entry } }
+
+    /// What the viewings make of the library entry. A mark by hand takes a
+    /// series on, wherever it was; unticking leaves one that is on hold or
+    /// dropped where it is. Under the lock.
+    private func moveStatus(byMark: Bool) {
+        guard type == .tvSeries else { return }
+        // The first mark by hand adds a series that is not there (#407).
+        if !byMark, entry == nil || entry == .onHold || entry == .dropped { return }
+        if watchedEpisodes.isEmpty {
+            entry = .watchlist
+        } else {
+            entry = watchedEpisodes.isSuperset(of: Self.aired(in: 1, 2)) ? .completed : .watching
+        }
+    }
 
     enum Path {
         static let title = "GET /api/v1/titles/\(titleId)"
@@ -38,9 +53,17 @@ final class SeriesOnServer: @unchecked Sendable {
         static let remove = "DELETE /api/v1/me/watchlist/\(itemId)"
     }
 
+    private static func aired(in seasons: Int...) -> [Int64] {
+        shape.filter { seasons.contains($0.season) }.flatMap(\.episodes).filter { $0 != unaired }
+    }
+
     /// The episode a mark is about.
     static func marked(_ request: StubServer.Request) -> Int64? {
         guard request.line == StubServer.Path.mark else { return nil }
+        return episode(in: request)
+    }
+
+    private static func episode(in request: StubServer.Request) -> Int64? {
         let fields = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any]
         return (fields?["episodeId"] as? NSNumber)?.int64Value
     }
@@ -60,18 +83,37 @@ final class SeriesOnServer: @unchecked Sendable {
             case Path.remove:
                 entry = nil
                 return .done
+            case StubServer.Path.season:
+                let fields = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any]
+                if let season = (fields?["seasonNumber"] as? NSNumber)?.intValue {
+                    watchedEpisodes.formUnion(Self.aired(in: season))
+                    moveStatus(byMark: true)
+                }
+                return StubServer.usual(request)
+            case StubServer.Path.upTo:
+                if let last = Self.episode(in: request) {
+                    watchedEpisodes.formUnion(Self.aired(in: 1, 2).filter { $0 <= last })
+                    moveStatus(byMark: true)
+                }
+                return StubServer.usual(request)
             case StubServer.Path.mark:
-                if let id = Self.marked(request) { watchedEpisodes.insert(id) }
+                if let id = Self.marked(request) {
+                    watchedEpisodes.insert(id)
+                    moveStatus(byMark: true)
+                }
                 return StubServer.usual(request)
             default:
                 if request.method == "DELETE", let id = Int64(request.path.split(separator: "/").last ?? "") {
                     watchedEpisodes.remove(id)
+                    moveStatus(byMark: false)
                     return .done
                 }
                 if request.path == "/api/v1/me/watchlist/\(Self.itemId)" {
                     let fields = try? JSONSerialization.jsonObject(with: request.body) as? [String: Any]
                     if let status = (fields?["status"] as? String).flatMap(LibraryEntry.Status.init(rawValue:)) {
                         entry = status
+                        // Watched ticks the series proper (#168).
+                        if status == .completed, type == .tvSeries { watchedEpisodes.formUnion(Self.aired(in: 1, 2)) }
                     }
                     return .json(item(.watching))
                 }

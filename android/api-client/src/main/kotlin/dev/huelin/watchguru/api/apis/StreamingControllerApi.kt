@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.LinkedAccountResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 
 interface StreamingControllerApi {
@@ -17,6 +18,7 @@ interface StreamingControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [kotlin.collections.List<LinkedAccountResponse>]
      */
@@ -29,11 +31,13 @@ interface StreamingControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
+     * @param withHistory  (optional, default to false)
      * @return [kotlin.collections.List<StreamingServiceResponse>]
      */
     @GET("api/v1/me/streaming-services")
-    suspend fun listMyStreamingServices(): Response<kotlin.collections.List<StreamingServiceResponse>>
+    suspend fun listMyStreamingServices(@Query("withHistory") withHistory: kotlin.Boolean? = false): Response<kotlin.collections.List<StreamingServiceResponse>>
 
     /**
      * GET api/v1/streaming-services
@@ -41,6 +45,7 @@ interface StreamingControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [kotlin.collections.List<StreamingServiceResponse>]
      */
@@ -53,6 +58,7 @@ interface StreamingControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param region  (optional)
      * @return [kotlin.collections.Map<kotlin.String, kotlin.Any?>]

@@ -1,6 +1,10 @@
 package dev.huelin.watchguru.ui.social
 
+import dev.huelin.watchguru.api.models.HandleCheckResponse
+import dev.huelin.watchguru.api.models.Visibility
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SocialFormattingTest {
@@ -28,5 +32,15 @@ class SocialFormattingTest {
         // 49 letters and an emoji fit; the emoji is never split.
         val name = "a".repeat(49) + "🎬🎬"
         assertEquals("a".repeat(49) + "🎬", name.takeCodePoints(50))
+    }
+
+    @Test
+    fun `a profile is not saved with a visibility this build does not know`() {
+        // #438: the server would refuse it each time, whatever else was changed.
+        val form = EditSocialProfileViewModel.Form(handle = "walt", name = "Walt")
+        assertTrue(form.complete(null))
+        assertFalse(form.copy(visibility = Visibility.unknown_default_open_api).complete(null))
+        assertFalse(form.complete(HandleCheckResponse.Result.TAKEN))
+        assertFalse(form.copy(name = " ").complete(null))
     }
 }

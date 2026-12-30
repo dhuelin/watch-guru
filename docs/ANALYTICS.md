@@ -48,9 +48,9 @@ rating: never a title, an id, a search term or a handle. Buckets: results
 | `recommendation_sent` | A title recommended to followers | – |
 | `recommendation_opened` | A recommendation from someone opened | `source` = `friend` (`app` is kept for suggestions the app makes itself, none yet) |
 | `user_followed` | A follow (or follow request) sent | – |
-| `share` (Google's standard, without an item id) | A link handed to the target picked in the share sheet | `content_type` = `title` / `profile` / `list` (`title` is iOS only for now: Android has no title share yet) |
+| `share` (Google's standard, without an item id) | A link handed to the target picked in the share sheet | `content_type` = `title` / `profile` / `list` / `invite` |
 | `share_card` | A share card handed to the target picked in the share sheet (#257) | `card_type` = `stats` / `favourites` / `log` / `monthly_wrap` |
-| `notification_opened` | The app opened from a push (iOS only until Android has push, #37) | `type` = `new_episode` / `other` |
+| `notification_opened` | The app opened from a push | `type` = `new_episode` / `other` |
 | `settings_changed` | Region, streaming services, notifications changed. The app language is the system's setting, so it is a user property instead | `setting` = `region` / `streaming_services` / `notifications` |
 | `error_shown` | An error the person saw, counted each time it shows (a screen that fails twice counts twice) | `area` = `sign_in`, `sync`, `import`, `network` (a screen that could not load) |
 | `tip_shown` / `tip_closed` | A one-time tip for a hidden gesture (#336) on screen for the first time / gone for good, closed or because its gesture was used while it showed. A gesture found before its tip showed counts nothing | `tip` = `episodes` / `library`; on `tip_closed` also `reason` = `closed` / `used` |
@@ -85,7 +85,10 @@ consent allows collection; after sign-out only `app_language` is kept.
 after sign-in, so a `sign_up` or `login` logged at once would land while
 collection is still off. Both apps hold it (and a sign-in error) until this
 launch's consent step answers, then send it if the answer allows analytics
-and drop it if not.
+and drop it if not. The same for the taste setup's opening and its end: the
+consent form comes after a new account's setup (#232, #418), and
+`taste_setup_finished` is a step of the funnel below. The swipes in between
+are not held; where consent is required, a new account's are not counted.
 
 The offline writes are counted where they happen (`OfflineRepository`,
 `OfflineClient`), so a mark from Up Next, a title screen and a swipe all count,
@@ -157,7 +160,7 @@ is Firebase's app-instance id, which the reset above and sign-out delete.
 Because of this, people in the EEA who decline are not in the numbers at all,
 and on a fresh install nothing is counted before the consent step, which runs
 after sign-in. The sign-in itself is held until then (above), so a new user's
-`sign_up` is still counted when they agree. Read the reports with that in mind.
+`sign_up` and taste setup are still counted when they agree. Read the reports with that in mind.
 
 ## Debug builds send nothing
 
@@ -314,6 +317,9 @@ only (debug builds have no Firebase config, as above).
   request or response body is attached. Also `sync.lost`, when changes that
   waited offline were given up (#412): it carries how many (Android in
   `api_status`, iOS as `count` beside the report) and nothing about which.
+  Android also reports `signout.unfinished`, with nothing beside it, when a
+  sign-out that was cut off could not be finished at a start (#582),
+  and `artwork.uncleared` when the kept posters could not be deleted.
 - **No heap dumps.** On Android 17 and later Crashlytics can also upload a copy
   of the app's memory after a crash. It is off unless somebody sets it up in
   the Firebase console or CLI, and it has to stay off: such a copy can hold the

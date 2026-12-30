@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.security.password;
 
+import com.dhuelin.dev.watchguru.common.ProblemCode;
 import com.dhuelin.dev.watchguru.mail.MailProperties;
 import com.dhuelin.dev.watchguru.mail.Mailer;
 import com.dhuelin.dev.watchguru.security.ClientAddress;
@@ -53,8 +54,8 @@ import java.util.regex.Pattern;
  *
  * <p>Everything that reads or changes what one address has (codes, the
  * password, the counts) takes that address's turn first, so a sign-in and a
- * reset of one account run one after the other (#504) and the counts are
- * exact.
+ * reset of one account run one after the other (#504) and what is
+ * counted for an address is exact.
  *
  * <p>Answers never say whether an address has an account: sign-up and
  * "forgot password" answer the same for every address and leave the same
@@ -85,28 +86,35 @@ public class PasswordAuthService {
     static final int FAILURES_PER_DAY = 100;
     /** Of those, the share of one client. */
     static final int FAILURES_PER_DAY_AND_CLIENT = 30;
+    /**
+     * Failed password sign-ins of one client in an hour, over all addresses:
+     * a list of addresses tried once or twice each never reaches a limit of
+     * one address. High, since a mobile network shares one client address
+     * among many people.
+     */
+    static final int FAILURES_PER_HOUR_OF_CLIENT = 60;
     private static final Duration HOUR = Duration.ofHours(1);
     private static final Duration DAY = Duration.ofHours(24);
     /** First key of the advisory lock that gives one address its turn. */
     private static final int ADDRESS_LOCK = 9603;
 
-    /**
-     * Something counted for an address over a window.
-     *
-     * @param perClient whether it is counted for the address and the client together
-     */
-    private record Limit(String name, Duration window, int max, boolean perClient) {
+    /** What a limit counts for. */
+    private enum Whose { ADDRESS, ADDRESS_AND_CLIENT, CLIENT }
+
+    /** Something counted over a window. */
+    private record Limit(String name, Duration window, int max, Whose whose) {
     }
 
     private static final List<Limit> CODE_LIMITS = List.of(
-            new Limit("codes-hour", HOUR, CODES_PER_HOUR, false),
-            new Limit("codes-day", DAY, CODES_PER_DAY, false),
-            new Limit("codes-hour-client", HOUR, CODES_PER_HOUR_AND_CLIENT, true),
-            new Limit("codes-day-client", DAY, CODES_PER_DAY_AND_CLIENT, true));
+            new Limit("codes-hour", HOUR, CODES_PER_HOUR, Whose.ADDRESS),
+            new Limit("codes-day", DAY, CODES_PER_DAY, Whose.ADDRESS),
+            new Limit("codes-hour-client", HOUR, CODES_PER_HOUR_AND_CLIENT, Whose.ADDRESS_AND_CLIENT),
+            new Limit("codes-day-client", DAY, CODES_PER_DAY_AND_CLIENT, Whose.ADDRESS_AND_CLIENT));
     private static final List<Limit> PASSWORD_LIMITS = List.of(
-            new Limit("password-client", PAUSE, FAILURES_BEFORE_PAUSE, true),
-            new Limit("password-day-client", DAY, FAILURES_PER_DAY_AND_CLIENT, true),
-            new Limit("password-day", DAY, FAILURES_PER_DAY, false));
+            new Limit("password-client", PAUSE, FAILURES_BEFORE_PAUSE, Whose.ADDRESS_AND_CLIENT),
+            new Limit("password-day-client", DAY, FAILURES_PER_DAY_AND_CLIENT, Whose.ADDRESS_AND_CLIENT),
+            new Limit("password-day", DAY, FAILURES_PER_DAY, Whose.ADDRESS),
+            new Limit("password-hour-of-client", HOUR, FAILURES_PER_HOUR_OF_CLIENT, Whose.CLIENT));
     static final int MIN_LENGTH = 8;
     /** bcrypt reads 72 bytes; more would be cut silently, so it is refused. */
     static final int MAX_BYTES = 72;
@@ -217,7 +225,7 @@ public class PasswordAuthService {
                 // that exists, and does not hand one over on an address
                 // match (CurrentUserService); the person signs in the way
                 // they began.
-                throw new PasswordAuthException(HttpStatus.CONFLICT, "account_conflict",
+                throw new PasswordAuthException(HttpStatus.CONFLICT, ProblemCode.ACCOUNT_CONFLICT,
                         "An account already uses this address. Sign in the way you first did.");
             }
             // A row from before sign-in existed: the proven address claims it.
@@ -280,7 +288,7 @@ public class PasswordAuthService {
                 count(PASSWORD_LIMITS, email, client, now);
                 return new SignedIn(null, invalidCredentials());
             }
-            counters.clear(keys(PASSWORD_LIMITS, email, client));
+            counters.clear(keysOfAddress(PASSWORD_LIMITS, email, client));
             AppUser account = users.findById(credential.userId()).orElseThrow(PasswordAuthService::invalidCredentials);
             account.setLastLoginAt(now);
             return new SignedIn(sessions.start(users.save(account), now), null);
@@ -335,7 +343,7 @@ public class PasswordAuthService {
                 .orElseThrow(PasswordAuthService::invalidCode);
         setPassword(user.getId(), encoder.encode(password), now);
         sessions.revokeAllFor(user.getId(), "password reset");
-        counters.clear(keys(PASSWORD_LIMITS, email, client()));
+        counters.clear(keysOfAddress(PASSWORD_LIMITS, email, client()));
         // Told whatever the ceiling on mails says: it is the owner's only way to learn of it.
         mailBudget.take(now, true);
         send(null, email, CodeMails.passwordChanged(language));
@@ -345,17 +353,20 @@ public class PasswordAuthService {
 
     /**
      * Clears out codes past their time, nightly with the session cleanup.
-     * Without a transaction of its own: each statement lets go of its rows
-     * before the next one, so the cleanup never holds counters while it
-     * waits for codes that a request holds the other way round.
+     * Apart from the counters, so that neither cleanup holds rows of one
+     * while it waits for the other that a request holds the other way round.
      */
     @org.springframework.scheduling.annotation.Scheduled(cron = "${watch-guru.auth.session.cleanup-cron:0 15 4 * * *}")
     public int purgeExpiredCodes() {
         Instant now = Instant.now();
-        int codes = jdbc.sql("DELETE FROM email_code WHERE expires_at < ?")
+        return jdbc.sql("DELETE FROM email_code WHERE expires_at < ?")
                 .param(Timestamp.from(now.minus(Duration.ofHours(1)))).update();
-        counters.purge(now);
-        return codes;
+    }
+
+    /** Clears out the counters whose window is over, every hour: the shortest is a quarter of one. */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "${watch-guru.auth.counter-cleanup-cron:0 25 * * * *}")
+    public int purgeCounters() {
+        return counters.purge(Instant.now());
     }
 
     // -- codes --------------------------------------------------------------
@@ -395,7 +406,7 @@ public class PasswordAuthService {
         }
         List<PendingCode> open = mine.stream().filter(pending -> pending.attempts() < CODE_ATTEMPTS).toList();
         if (open.isEmpty()) {
-            throw new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts",
+            throw new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, ProblemCode.TOO_MANY_ATTEMPTS,
                     "Too many wrong codes. Ask for a new one.");
         }
         String presented = code == null ? "" : code.trim();
@@ -433,7 +444,7 @@ public class PasswordAuthService {
     /** The refusal for a request for a code while the address, or this client for it, has had its share. */
     private Optional<PasswordAuthException> codePause(String email, String client, Instant now) {
         return waitFor(CODE_LIMITS, email, client, now)
-                .map(wait -> new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_codes",
+                .map(wait -> new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, ProblemCode.TOO_MANY_CODES,
                         "Too many codes were sent to this address. Try again later.", wait));
     }
 
@@ -454,12 +465,21 @@ public class PasswordAuthService {
         return clients.ofCurrentRequest().orElse("none");
     }
 
-    private static String key(Limit limit, String email, String client) {
-        return hash(limit.name(), limit.perClient() ? email + "|" + client : email);
+    private String key(Limit limit, String email, String client) {
+        return counters.key(limit.name(), switch (limit.whose()) {
+            case ADDRESS -> email;
+            case ADDRESS_AND_CLIENT -> email + "|" + client;
+            case CLIENT -> client;
+        });
     }
 
-    private static List<String> keys(List<Limit> limits, String email, String client) {
-        return limits.stream().map(limit -> key(limit, email, client)).toList();
+    /**
+     * The counters a sign-in that worked, or a reset, clears: those of its
+     * address. What the client did to other addresses stays counted, or one
+     * account of one's own would buy a new allowance.
+     */
+    private List<String> keysOfAddress(List<Limit> limits, String email, String client) {
+        return limits.stream().filter(limit -> limit.whose() != Whose.CLIENT).map(limit -> key(limit, email, client)).toList();
     }
 
     /** How long until all of the limits have room again; empty when they have it now. */
@@ -481,7 +501,10 @@ public class PasswordAuthService {
             if (counters.hit(key, limit.window(), now).hits() == limit.max()) {
                 // Once, when it is reached, and with the start of the counter's
                 // key rather than the address: enough to follow one case.
-                if (limit.perClient()) {
+                if (limit.whose() == Whose.CLIENT) {
+                    // Without the key: it would follow one network address through all it does.
+                    log.info("Sign-in limit {} reached by one client", limit.name());
+                } else if (limit.whose() == Whose.ADDRESS_AND_CLIENT) {
                     log.info("Sign-in limit {} reached by one client (counter {})", limit.name(), key.substring(0, 12));
                 } else {
                     log.warn("Sign-in limit {} reached for an address (counter {})", limit.name(), key.substring(0, 12));
@@ -493,7 +516,7 @@ public class PasswordAuthService {
     /** The refusal for a password sign-in while this client, or the address, is paused. */
     private Optional<PasswordAuthException> passwordPause(String email, String client, Instant now) {
         return waitFor(PASSWORD_LIMITS, email, client, now)
-                .map(wait -> new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts",
+                .map(wait -> new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, ProblemCode.TOO_MANY_ATTEMPTS,
                         "Too many tries. Try again later, or reset your password.", wait));
     }
 
@@ -612,11 +635,11 @@ public class PasswordAuthService {
 
     static void checkPassword(String password) {
         if (password == null || password.codePointCount(0, password.length()) < MIN_LENGTH) {
-            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, "weak_password",
+            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, ProblemCode.WEAK_PASSWORD,
                     "Use at least " + MIN_LENGTH + " characters.");
         }
         if (password.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
-            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, "weak_password",
+            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, ProblemCode.WEAK_PASSWORD,
                     "That password is too long. Use up to 64 characters.");
         }
     }
@@ -626,7 +649,7 @@ public class PasswordAuthService {
     static String normalise(String email) {
         String normalised = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         if (normalised.length() > 320 || !EMAIL.matcher(normalised).matches()) {
-            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, "invalid_email",
+            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, ProblemCode.INVALID_EMAIL,
                     "That doesn't look like an email address.");
         }
         return normalised;
@@ -654,7 +677,7 @@ public class PasswordAuthService {
     /** The code routes exist only while a mailed code can arrive. */
     private void requireMail() {
         if (!mailer.available()) {
-            throw new PasswordAuthException(HttpStatus.NOT_FOUND, "not_available",
+            throw new PasswordAuthException(HttpStatus.NOT_FOUND, ProblemCode.NOT_AVAILABLE,
                     "Signing up with email is not available.");
         }
     }
@@ -729,12 +752,12 @@ public class PasswordAuthService {
     }
 
     private static PasswordAuthException invalidCredentials() {
-        return new PasswordAuthException(HttpStatus.UNAUTHORIZED, "invalid_credentials",
+        return new PasswordAuthException(HttpStatus.UNAUTHORIZED, ProblemCode.INVALID_CREDENTIALS,
                 "That email and password don't match.");
     }
 
     private static PasswordAuthException invalidCode() {
-        return new PasswordAuthException(HttpStatus.BAD_REQUEST, "invalid_code",
+        return new PasswordAuthException(HttpStatus.BAD_REQUEST, ProblemCode.INVALID_CODE,
                 "That code isn't right or has expired.");
     }
 }

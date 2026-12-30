@@ -15,6 +15,9 @@
       must not leave the device, or a cache of what the server already holds.
       A restored copy of the encrypted session cannot even be read: the
       Keystore key it was sealed with is never backed up.
+      From Android 12 on that no longer stops a copy from phone to phone, so
+      dataExtractionRules excludes everything there; fullBackupContent says the
+      same to Android 11 and older.
 
       icon and roundIcon point at the same adaptive icon. The round variant
       existed and was referenced by nothing, so a launcher that asks for one
@@ -23,6 +26,8 @@
     <application
         android:name=".WatchGuruApplication"
         android:allowBackup="false"
+        android:dataExtractionRules="@xml/data_extraction_rules"
+        android:fullBackupContent="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
@@ -82,6 +87,18 @@
         <meta-data
             android:name="firebase_crashlytics_collection_enabled"
             android:value="false" />
+        <!--
+          Notifications (#422). An install is addressed by its Firebase
+          installation id, which has taken the place of registration tokens;
+          the backend sends to that. It signs up only once notifications are
+          allowed (DeviceRegistrar), never by itself.
+        -->
+        <meta-data
+            android:name="firebase_messaging_installation_id_enabled"
+            android:value="true" />
+        <meta-data
+            android:name="firebase_messaging_auto_init_enabled"
+            android:value="false" />
 
         <activity
             android:name=".MainActivity"
@@ -94,10 +111,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- The widgets (#281): a series, and Coming up on Home. -->
+            <!--
+              The widgets (#281): a series, and Coming up on Home. A title also
+              from its page on the web (#466), hence BROWSABLE: it only shows
+              the title or one of its episodes, and changes nothing.
+            -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="watchguru"
                     android:host="titles" />
@@ -119,8 +141,17 @@
                     android:host="lists"
                     android:pathPrefix="/shared/" />
             </intent-filter>
+            <!-- A Friends profile (#428), from the watchguru.moonwiselabs.com/u/ page. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data
+                    android:scheme="watchguru"
+                    android:host="profiles" />
+            </intent-filter>
             <!--
-              The same list by its web address (#256): opened here straight away
+              The same list by its web address (#256), and a title (#466): opened here straight away
               once Android has checked website/'s assetlinks.json; until then
               it opens the page, which hands over as before.
             -->
@@ -132,6 +163,8 @@
                     android:scheme="https"
                     android:host="watchguru.moonwiselabs.com"
                     android:pathPrefix="/l/" />
+                <data android:pathPrefix="/t/movie/" />
+                <data android:pathPrefix="/t/tv/" />
             </intent-filter>
         </activity>
 
@@ -210,6 +243,14 @@
                 android:name="android.appwidget.provider"
                 android:resource="@xml/coming_up_widget_info" />
         </receiver>
+        <!-- A new episode, from the backend by way of Google (#422). -->
+        <service
+            android:name=".push.WatchGuruMessagingService"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="com.google.firebase.MESSAGING_EVENT" />
+            </intent-filter>
+        </service>
         <!-- Share cards (#257): the PNG in the cache, handed to the app picked in the share sheet. -->
         <provider
             android:name=".ui.share.ShareCardFileProvider"

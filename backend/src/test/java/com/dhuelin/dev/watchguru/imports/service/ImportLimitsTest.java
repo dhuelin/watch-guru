@@ -24,6 +24,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
@@ -31,6 +32,7 @@ import java.util.zip.ZipOutputStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -89,7 +91,7 @@ class ImportLimitsTest {
 
         assertThatThrownBy(() -> CsvReader.parse("a\n".repeat(300_001)))
                 .isInstanceOf(ImportLimits.TooLarge.class)
-                .hasMessage("more than 300,000 rows");
+                .hasMessage("more than 150,000 rows");
     }
 
     @Test
@@ -147,6 +149,15 @@ class ImportLimitsTest {
     }
 
     // --------------------------------------------- the rows an import comes to
+
+    /** So many lines, no two of them alike: the pattern with a number each. */
+    private static String lines(String pattern, int count) {
+        StringBuilder lines = new StringBuilder();
+        for (int i = 0; i < count; i++) {
+            lines.append(pattern.replace("%d", Integer.toString(i)));
+        }
+        return lines.toString();
+    }
 
     private static ImportRow row(String ref, String title, String imdbId, String episodeName) {
         return new ImportRow(ref, title, null, imdbId, TitleType.MOVIE, null, null, episodeName, null, null);
@@ -285,14 +296,16 @@ class ImportLimitsTest {
     @Test
     @DisplayName("an import comes to 150,000 rows at the most: a file of more is said in the preview")
     void fileOfMoreRows() {
-        String row = "A Film,1/2/20\n";
-
-        ImportParser.Parsed read = ImportParser.parse("Title,Date\n" + row.repeat(150_000));
+        ImportParser.Parsed read = ImportParser.parse("Title,Date\n" + lines("Film %d,1/2/20\n", 150_000));
         assertThat(read.source()).isEqualTo(ImportSource.NETFLIX);
         assertThat(read.rows()).hasSize(150_000);
         assertThat(read.problems()).isEmpty();
 
-        ImportParser.Parsed said = ImportParser.parse("Title,Date\n" + row.repeat(150_001));
+        // One of them there twice counts once.
+        assertThat(ImportParser.parse("Title,Date\n" + lines("Film %d,1/2/20\n", 150_000) + "Film 7,1/2/20\n").rows())
+                .isEqualTo(read.rows());
+
+        ImportParser.Parsed said = ImportParser.parse("Title,Date\n" + lines("Film %d,1/2/20\n", 150_001));
         assertThat(said.source()).isEqualTo(ImportSource.UNKNOWN);
         assertThat(said.rows()).isEmpty();
         assertThat(said.problems()).containsExactly(ROWS);
@@ -301,7 +314,7 @@ class ImportLimitsTest {
     @Test
     @DisplayName("the files of one import may have 300,000 rows together, as an export says a thing in more than one file")
     void letterboxdZip() throws IOException {
-        String diary = LETTERBOXD + "2024-01-30,F,1996,u\n".repeat(100_000);
+        String diary = LETTERBOXD + lines("2024-01-30,F%d,1996,u\n", 100_000);
         // The same film in every row: one row of the import.
         String row = "2023-06-06,G,1997,v\n";
 
@@ -314,21 +327,22 @@ class ImportLimitsTest {
         ImportParser.Parsed said = ImportParser.parseZip(zip(
                 "diary.csv", diary, "watched.csv", LETTERBOXD + row.repeat(199_999)));
         assertThat(said.rows()).isEmpty();
-        assertThat(said.problems()).containsExactly(ROWS_OF_A_ZIP.formatted("300,000"));
+        assertThat(said.problems()).containsExactly(ROWS_OF_A_ZIP.formatted("150,000"));
     }
 
     @Test
     @DisplayName("and what the files of a ZIP come to together is 150,000 rows at the most")
     void letterboxdLists() throws IOException {
         String list = LIST.formatted("Best");
-        String films = "1,Heat,1995,u,\n".repeat(75_000);
+        String films = lines("1,Heat %d,1995,u,\n", 75_000);
+        String others = lines("1,Ronin %d,1998,v,\n", 75_000);
 
-        ImportParser.Parsed read = ImportParser.parseZip(zip("lists/a.csv", list + films, "lists/b.csv", list + films));
+        ImportParser.Parsed read = ImportParser.parseZip(zip("lists/a.csv", list + films, "lists/b.csv", list + others));
         assertThat(read.source()).isEqualTo(ImportSource.LETTERBOXD);
         assertThat(read.rows()).hasSize(150_000);
 
         ImportParser.Parsed said = ImportParser.parseZip(zip(
-                "lists/a.csv", list + films, "lists/b.csv", list + films + "1,Heat,1995,u,\n"));
+                "lists/a.csv", list + films, "lists/b.csv", list + others + "1,Heat,1995,u,\n"));
         assertThat(said.rows()).isEmpty();
         assertThat(said.problems()).containsExactly(ROWS_OF_A_ZIP.formatted("150,000"));
     }
@@ -348,7 +362,7 @@ class ImportLimitsTest {
         ImportParser.Parsed said = ImportParser.parseZip(zip(
                 "tracking-prod-records-v2.csv", series, "seen_episode_source.csv", seen + "1,3,Final Space\n"));
         assertThat(said.rows()).isEmpty();
-        assertThat(said.problems()).containsExactly(ROWS_OF_A_ZIP.formatted("300,000"));
+        assertThat(said.problems()).containsExactly(ROWS_OF_A_ZIP.formatted("150,000"));
     }
 
     @Test
@@ -677,11 +691,13 @@ class ImportLimitsTest {
     @DisplayName("and its rows are counted once more, so that no reader is outside the limits")
     void whatAPreviewCarriesInRows() {
         ImportRow film = row("r", "Heat", null, null);
+        List<ImportRow> films = IntStream.rangeClosed(0, 150_000)
+                .mapToObj(i -> row("r" + i, "Heat", null, null)).toList();
 
         assertThat(ImportParser.kept(new ImportParser.Parsed(ImportSource.NETFLIX,
-                Collections.nCopies(150_000, film), List.of()), new ImportLimits()).rows()).hasSize(150_000);
+                films.subList(0, 150_000), List.of()), new ImportLimits()).rows()).hasSize(150_000);
         assertThatThrownBy(() -> ImportParser.kept(new ImportParser.Parsed(ImportSource.NETFLIX,
-                Collections.nCopies(150_001, film), List.of()), new ImportLimits()))
+                films, List.of()), new ImportLimits()))
                 .isInstanceOf(ImportLimits.TooLarge.class).hasMessage("more than 150,000 rows");
 
         // One a reader left out, and one it did not count.
@@ -887,13 +903,13 @@ class ImportLimitsTest {
         List<MatchedRow> waits = List.of(MatchedRow.unmatched(film, "settled"), MatchedRow.unmatched(other, "waits"));
 
         // Every row settled: nothing to come back for.
-        when(matcher.matchCounting(any(), anyInt(), any(), any()))
+        when(matcher.matchBatch(any(), anyInt(), any(), any(), anyBoolean()))
                 .thenReturn(new ImportMatcher.Counted(waits, 0, -1));
         assertThat(service.start(user, parsed, 0, null, true).continuation()).isNull();
         assertThat(jobs.size()).isZero();
 
         // A row waits, and the client did not say it will ask again.
-        when(matcher.matchCounting(any(), anyInt(), any(), any()))
+        when(matcher.matchBatch(any(), anyInt(), any(), any(), anyBoolean()))
                 .thenReturn(new ImportMatcher.Counted(waits, 0, 1, Set.of(1), Set.of()));
         assertThat(service.start(user, parsed, 0, null, false).continuation()).isNull();
         assertThat(jobs.size()).isZero();
@@ -902,6 +918,47 @@ class ImportLimitsTest {
         ImportService.Preview kept = service.start(user, parsed, 0, null, true);
         assertThat(kept.continuation()).isNotNull();
         assertThat(jobs.find(1L, kept.continuation())).isPresent();
+    }
+
+    @Test
+    @DisplayName("a file whose rows all went out stays five minutes, for an answer that got lost, and makes room first")
+    void fetchedFiles() {
+        ImportJobs.Job waiting = job(2, 1_000, 60);
+        ImportJobs.Job fetched = job(1, 1_000, 60);
+        jobs.keep(waiting);
+        jobs.keep(fetched);
+        jobs.fetched(fetched);
+
+        clock.move(Duration.ofMinutes(5).minusSeconds(1));
+        jobs.dropIdle();
+        assertThat(jobs.size()).isEqualTo(2);
+        clock.move(Duration.ofSeconds(1));
+        jobs.dropIdle();
+        assertThat(jobs.size()).isEqualTo(1);
+        assertThat(kept(fetched)).isFalse();
+        assertThat(kept(waiting)).isTrue();
+
+        // Asked about earlier than the other, and yet it is the other that goes.
+        ImportJobs.Job again = job(3, 1_000, 60);
+        jobs.keep(again);
+        jobs.fetched(again);
+        jobs.keep(job(4, 149_200, 200));
+        assertThat(kept(again)).isFalse();
+        assertThat(kept(waiting)).isTrue();
+
+        // First in line, and yet the one behind it has been idle for longer.
+        ImportJobs.Job late = job(5, 1_000, 60);
+        clock.move(ImportJobs.IDLE_LIFETIME.minusMinutes(1));
+        jobs.keep(late);
+        jobs.fetched(late);
+        clock.move(Duration.ofMinutes(1));
+        jobs.dropIdle();
+        assertThat(kept(waiting)).isFalse();
+        assertThat(kept(late)).isTrue();
+
+        // One that is gone does not come back.
+        jobs.fetched(fetched);
+        assertThat(kept(fetched)).isFalse();
     }
 
     @Test

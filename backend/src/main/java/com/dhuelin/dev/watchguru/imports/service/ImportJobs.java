@@ -8,10 +8,8 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -19,10 +17,11 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
- * Files part-way through being matched, held in memory between batches.
+ * Files part-way through being matched, or whose rows are being fetched page
+ * by page, held in memory between requests.
  *
  * <p>One per user: starting a second file drops the first. Gone after half an
- * hour without a request, and on a restart -- the client then gets a 404, and
+ * hour without a request, soon after its last page, and on a restart -- the client then gets a 404, and
  * the person chooses the file again. Never written anywhere: it is the user's
  * own file, and only for as long as the preview takes.
  *
@@ -34,6 +33,11 @@ import java.util.stream.IntStream;
 public class ImportJobs {
 
     static final Duration IDLE_LIFETIME = Duration.ofMinutes(30);
+    /**
+     * How long a file stays whose last page went out. The answer may get lost,
+     * and the iPhone notices after a minute, twice before its last try.
+     */
+    static final Duration FETCHED_LIFETIME = Duration.ofMinutes(5);
 
     /**
      * What a kept row is taken to weigh beside its text, in bytes: the row,
@@ -91,6 +95,14 @@ public class ImportJobs {
         return Optional.of(job);
     }
 
+    /** Every row of it went out: it has a short while left, and is the first to make room. */
+    synchronized void fetched(Job job) {
+        if (byUser.get(job.userId()) == job) {
+            job.asked = clock.instant().minus(IDLE_LIFETIME).plus(FETCHED_LIFETIME);
+            byUser.putFirst(job.userId(), job);
+        }
+    }
+
     synchronized void forget(Job job) {
         if (byUser.remove(job.userId(), job)) {
             weight -= job.weight();
@@ -117,8 +129,7 @@ public class ImportJobs {
         while (longestAgo.hasNext()) {
             Job job = longestAgo.next();
             if (job.asked.plus(IDLE_LIFETIME).isAfter(now)) {
-                // The rest were asked about later.
-                return;
+                continue;
             }
             longestAgo.remove();
             weight -= job.weight();
@@ -138,13 +149,20 @@ public class ImportJobs {
         private final ImportParser.Parsed parsed;
         private final MatchedRow[] results;
         private final int alreadyImported;
-        private final Map<String, Long> external = new HashMap<>();
+        private final boolean paged;
+        private final ImportMatcher.Learnt learnt = new ImportMatcher.Learnt();
         private final long weight;
         private Set<Integer> pending;
         /** When somebody last asked about it. Read and written by the store alone, under its lock. */
         private Instant asked;
 
         Job(Long userId, ImportParser.Parsed parsed, int alreadyImported) {
+            this(userId, parsed, alreadyImported, false);
+        }
+
+        /** @param paged whether the client fetches the rows page by page when matching is done */
+        Job(Long userId, ImportParser.Parsed parsed, int alreadyImported, boolean paged) {
+            this.paged = paged;
             this.userId = userId;
             this.parsed = parsed;
             this.alreadyImported = alreadyImported;
@@ -182,8 +200,12 @@ public class ImportJobs {
             return alreadyImported;
         }
 
-        Map<String, Long> external() {
-            return external;
+        boolean paged() {
+            return paged;
+        }
+
+        ImportMatcher.Learnt learnt() {
+            return learnt;
         }
 
         Set<Integer> pending() {

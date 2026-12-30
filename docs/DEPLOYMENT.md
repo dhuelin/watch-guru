@@ -11,9 +11,12 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 | `ios.yml` | PR that is not a draft, touching `ios/**`, the `tools/check-*.py` it runs, or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag, *Run workflow* on `main` | Test → build image → publish to GHCR → deploy; with a digest, only the deploy ([Going back](#going-back)) |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag, *Run workflow* (by hand or from `android-nightly.yml`) | Signed App Bundle; on a tag or *Run workflow*, uploaded to Play when configured; on a tag, also a GitHub release with the `.aab` attached |
-| `android-nightly.yml` | nightly, scheduled for 01:37 UTC | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
+| `android-nightly.yml` | once a day, scheduled for 01:37 UTC; GitHub may start it hours later | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
 | `release-ios.yml` | *Run workflow* (by hand or from `ios-nightly.yml`), a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
-| `ios-nightly.yml` | nightly, 01:17 UTC | Starts *Release iOS* on `dev` if the iOS app changed since the last `dev` build |
+| `ios-nightly.yml` | once a day, scheduled for 01:17 UTC but usually started between 07:00 and 09:00 | Starts *Release iOS* on `dev` if the iOS app changed since the last `dev` build |
+| `migrations.yml` | PR touching `backend/src/main/resources/db/migration/**` | One number per migration, above everything on `dev`; re-run it right before merging ([Migrations](#migrations)) |
+| `translations.yml` | push to `dev` or PR, touching the texts of either app or `l10n.json` | Every text in every language, placeholders intact |
+| `website.yml` | PR touching `website/**` or the policy documents; push to `main` touching them, or by hand | Tests; from `main`, deploys the Worker |
 | `branch-name.yml` | every PR | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
 
 ## Backend image
@@ -57,7 +60,16 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 - Runs as an **unprivileged user**; `/app` stays root-owned, so it writes
   nothing outside `/tmp`.
 - `MaxRAMPercentage` rather than a fixed heap, so one image behaves sensibly on
-  a 512MB and a 4GB allocation.
+  a 512MB and a 4GB allocation. 60%, which leaves about 400MB of Fly's 1GB for
+  everything beside the heap; 512MB of swap takes a short peak. Whether the
+  machine ever ran out of memory: `flyctl machine status <id>` lists it under
+  the events.
+- **Stopping** (#451): Fly sends SIGTERM and waits 40 seconds, the app gives
+  running requests 30. A job on a schedule or a sync under way is cut off and
+  starts again at its next run, Trakt and Plex from the last place they saved.
+  A full Plex re-read has to be asked for again. New connections are refused
+  from the first second, so a slow request makes the pause of a deploy longer
+  for everybody else.
 
 There is deliberately **no `HEALTHCHECK`**: the JRE image carries no curl or
 wget, and installing one purely to call a URL the orchestrator can already
@@ -114,20 +126,25 @@ half of the tables have no entity, so a clean start proves little). So:
 - The old version is serving meanwhile, and an `ALTER TABLE` that waits for one
   open query makes every later query wait behind it. Start a file that alters
   a busy table with `SET LOCAL lock_timeout = '5s';`: it then fails, the deploy
-  ends, and it can be run again.
+  ends, and it can be run again. Without that line a wait for a lock ends after
+  20 seconds (`connection-init-sql` in `application.yaml`).
 - An index on a big table locks it against writes while it is built: use
   `CREATE INDEX CONCURRENTLY` in a migration of its own. It runs outside a
-  transaction. If it fails, drop the half-built index and delete its row
+  transaction, and waits for every open transaction, also only 20 seconds: a
+  long one, such as a backup, makes it fail. For longer, begin the file with
+  `SET lock_timeout = '10min';` and end it with `SET lock_timeout = '20s';`,
+  because the connection goes back to the app, and put
+  `executeInTransaction=false` in a file beside it named like it plus `.conf`.
+  If it fails, drop the half-built index and delete its row
   (`DELETE FROM flyway_schema_history WHERE NOT success;`), or the next deploy
   is refused.
 - **Every migration has a version of its own, above everything on dev.** Two
   pull requests that each add the next number are both green on their own and
-  break dev together (#553, #560). Backend CI runs
-  `python3 tools/check-migrations.py`. Right before merging a pull request
-  that adds a migration, re-run its *Migration versions* job (its checkout
-  fetches the current dev), or on its branch run
-  `git fetch origin dev && python3 tools/check-migrations.py --base origin/dev`:
-  the check that ran when the pull request was pushed knows nothing of what
+  break dev together (#553, #560). The *Migrations* workflow checks it with
+  dhuelin/app-ci's `tools/check-migrations.py`, and that no migration on dev
+  was changed. Right before merging a pull request that adds a migration,
+  re-run that workflow, because it fetches the current dev: the check that ran
+  when the pull request was pushed knows nothing of what
   merged after it.
 
 ### Going back
@@ -311,11 +328,12 @@ leave it empty.
 | `SPRING_DATASOURCE_URL` / `_USERNAME` / `_PASSWORD` | Postgres. Flyway migrates on startup. |
 | `TMDB_API_TOKEN` | Without it, search and title detail return 503. The user's own library still works. |
 | `WATCH_GURU_AUTH_AUDIENCES` | **Required.** The OAuth client ids of the apps. Startup fails without it: an empty list would accept any token from Apple or Google, including one minted for a different application. |
-| `WATCH_GURU_AUTH_SESSION_SECRET` | **Required.** At least 32 random bytes, the HMAC key for the access tokens this service signs. Startup fails without it. There is no generated fallback on purpose — one would appear to work, then sign every user out on each restart and reject its own tokens across instances behind a load balancer. Rotating it invalidates every live access token, which is the intended emergency lever; refresh tokens survive, so clients recover on their next refresh. |
+| `WATCH_GURU_AUTH_SESSION_SECRET` | **Required.** At least 32 random bytes, the HMAC key for the access tokens this service signs. Startup fails without it. There is no generated fallback on purpose — one would appear to work, then sign every user out on each restart and reject its own tokens across instances behind a load balancer. Rotating it invalidates every live access token, which is the intended emergency lever; refresh tokens survive, so clients recover on their next refresh. The counts of failed sign-ins and sent codes start again with it. |
 | `WATCH_GURU_AUTH_SESSION_REFRESH_GRACE` | Optional, default `60s`. How long after a refresh the same refresh token is still answered (up to three more times), for an app that never got the first answer. `0s` turns it off: every repeat then ends the session. At most `5m`; the server does not start with more. See [AUTHENTICATION.md](AUTHENTICATION.md), "A refresh whose answer was lost". |
 | `WATCH_GURU_IMDB_ENABLED` | Off by default, for licensing reasons — see the roadmap. |
-| `WATCH_GURU_NOTIFICATIONS_ENABLED` | On by default, but nothing is delivered — see below. |
-| `WATCH_GURU_PUSH_PROVIDER` | `log` is the only value that exists today. |
+| `WATCH_GURU_NOTIFICATIONS_ENABLED` | New-episode notifications, on by default. They go to the platforms there is a key for: [Notifications, once](#notifications-once). |
+| `WATCH_GURU_APNS_TEAM_ID` / `_KEY_ID` / `_PRIVATE_KEY` | The APNs key for iPhones and iPads, all three or none. A value that cannot be used is an ERROR in the log at start-up and stops nothing else. |
+| `WATCH_GURU_FCM_SERVICE_ACCOUNT` | The JSON key of a Firebase service account, for Android phones. The same applies. |
 | `WATCH_GURU_TRAKT_CLIENT_ID` / `_SECRET` | A free Trakt application ([My Apps](https://developer.trakt.tv/apps)), whose redirect URI must be `<public base url>/api/v1/streaming/trakt/callback`. The client id is required: without it, connecting Trakt is refused up front rather than after the user has approved — see [`TRAKT.md`](TRAKT.md). The secret is optional (sign-in uses PKCE, #556; Trakt issues new applications no secret) and is sent only when set. The application needs a GitHub account linked to it under My Apps, or Trakt unapproves it. Production access brings a new client id. |
 | `WATCH_GURU_TRAKT_AUTHORIZE_URL` / `_AUTH_BASE_URL` / `_BASE_URL` | Optional. Trakt's sign-in page (default `https://auth.trakt.tv/oauth/authorize`), the host of its token calls (default `https://auth.trakt.tv`) and the host of its data calls (default `https://api.trakt.tv`). Set one only when Trakt moves it; see [`TRAKT.md`](TRAKT.md#what-trakt-asks-of-the-application). An empty value counts as not set; anything that is not an http(s) address stops the start-up. The sign-in page has to stay on `trakt.tv` or a host under it: the released apps open nothing else. |
 | `WATCH_GURU_APPLE_TEAM_ID` / `_KEY_ID` / `_PRIVATE_KEY` | A Sign in with Apple key, all three or none: with it, deleting an account also ends its Sign in with Apple, which Apple requires. Without it, or with a value that cannot be used (an ERROR in the log at start-up), everything else works. Needs `WATCH_GURU_CREDENTIALS_SECRET` too. Setup in [The Sign in with Apple key, once](#the-sign-in-with-apple-key-once). |
@@ -379,7 +397,9 @@ version is fine".
 | `WATCH_GURU_IOS_STORE_URL` | The App Store page, e.g. `https://apps.apple.com/app/id<Apple ID>`, once the app is live there. Until then iOS opens an App Store search for "Watch Guru". |
 | `WATCH_GURU_ANDROID_STORE_URL` | Defaults in the app to the Play listing of `dev.huelin.watchguru`. |
 
-Raise a **minimum** only when the backend drops something older apps need, and
+Raise a **minimum** only when the backend drops something older apps need, or
+is about to send a new enum value that they cannot read (README, "A new enum
+value"; apps from before #438), and
 only after the release that no longer needs it has been live in both stores
 for a while (store review and staged rollout take days). Prefer
 **recommended** for everything else. Versions are `MAJOR[.MINOR[.PATCH]]`; a
@@ -396,20 +416,52 @@ proxy or CDN included, is logging a credential. Either scrub
 `/api/v1/webhooks/` from access logs or treat them as sensitive. A user can
 retire theirs at any time from the app, which is also the remedy if one leaks.
 
-### Notifications deliver nothing yet
+### Notifications, once
 
-The new-episode scan is complete and running: it finds newly aired episodes of
-series a user follows, respects their global switch, their per-series mutes,
-their time zone and a daily cap, and records what it has announced so nothing
-is announced twice. What it does not have is a way to reach a phone. APNs and
-FCM both need credentials this project has never had, so the only sender that
-ships logs the message and writes **NOT DELIVERED** in the line.
+The new-episode scan finds newly aired episodes of series a user follows,
+respects their global switch, their per-series mutes, their time zone and a
+daily cap, and records what it has announced so nothing is announced twice. It
+sends to each platform there is a key for. Without one, nothing is announced to
+that platform and nothing is recorded as announced, and
+`GET /api/v1/me/notifications` leaves it out of `reachable`, which is how an
+app knows not to offer the bell.
 
-That is deliberate rather than unfinished-and-quiet: an empty implementation
-that reported success silently would leave a deployment looking like it was
-notifying people. Registering the credentials is tracked as a manual-setup
-issue, and until it is done the honest description of this feature is that it
-decides correctly and sends nothing.
+**iPhones and iPads (APNs).** Apple Developer → Certificates, Identifiers &
+Profiles → Keys → **+**, tick **Apple Push Notifications service (APNs)**,
+environment **Production** (or both), download the `.p8`. It downloads once.
+The App ID `dev.huelin.watchguru` needs the Push Notifications capability.
+
+```bash
+fly secrets set -a watch-guru-api \
+     WATCH_GURU_APNS_TEAM_ID='...' \
+     WATCH_GURU_APNS_KEY_ID='...' \
+     WATCH_GURU_APNS_PRIVATE_KEY="$(cat AuthKey_XXXXXXXXXX.p8)"
+```
+
+Builds from TestFlight and the App Store are reached. One run from Xcode
+registers with Apple's sandbox, which this does not send to: Apple answers
+`BadDeviceToken` and the device is forgotten until its next launch.
+
+**Android (FCM).** Google Cloud console, project `watchguru-5cc22` → IAM &
+Admin → Service accounts → create one for the backend with the role **Firebase
+Cloud Messaging API Admin** and nothing else → Keys → Add key → JSON. The
+Firebase Admin SDK's own account also works but may do far more than send.
+
+```bash
+fly secrets set -a watch-guru-api \
+     WATCH_GURU_FCM_SERVICE_ACCOUNT="$(cat service-account.json)"
+```
+
+What a phone registers is its Firebase installation id. Google has retired
+registration tokens in favour of it, so `POST /me/devices` takes that as the
+token, and the app needs `firebase-messaging` 25.1.2 or later,
+`firebase_messaging_installation_id_enabled` set to `true` in its manifest, and
+`onRegistered` in place of `onNewToken`.
+
+**Check it.** Setting a secret restarts the backend. The log then says nothing
+about a missing key, the settings answer names the platform in `reachable`, and
+the next scan (five past every hour, 09:00 to 21:00 where the user is) sends
+what is due. Delete the downloaded files afterwards.
 
 ## Website
 
@@ -445,10 +497,53 @@ Done on 2026-12-21:
 huelin-ops (ops.huelin.dev) probes every 5 minutes and sends a Telegram push
 after 2 failures in a row, and another when the check passes again.
 
-- **`watchguru-api`** (Fly health): `flyctl status -a watch-guru-api` and
-  `flyctl logs -a watch-guru-api`. A machine that stopped: `flyctl machine
-  start <id> -a watch-guru-api`. A bad release: see [Going back](#going-back). A
-  start takes about half a minute, so wait one more round before acting twice.
+Without a laptop, [fly.io/dashboard](https://fly.io/dashboard) shows both apps,
+their machines and their logs.
+
+- **`watchguru-api`** (Fly health). **Look at the database first**, whatever
+  the API's own state: `flyctl machine list -a watch-guru-db`. The API cannot
+  start without it and gives up after a few tries, so with the database down
+  its machine may be stopped too, and starting that one alone does not help.
+  While it runs without its database, the health address answers 503, `DOWN`
+  or not at all.
+  - The database machine is not `started`, or the API's log speaks of a
+    refused connection or of Flyway: the next point.
+  - Otherwise `flyctl status -a watch-guru-api` and `flyctl logs -a
+    watch-guru-api --no-tail`. A machine that stopped: `flyctl machine start
+    <id> -a watch-guru-api`. A bad release: see [Going back](#going-back). A
+    start takes about half a minute, so wait one more round before acting
+    twice.
+- **The database, `watch-guru-db`.** It is its own Fly app: from 2 to 8
+  December 2026 it was stopped, and the API was down with it (#324). In this
+  order:
+
+  ```bash
+  flyctl machine list -a watch-guru-db         # is it started? note the id
+  flyctl machine start <id> -a watch-guru-db   # when it is not
+  flyctl checks list -a watch-guru-db          # its own checks: pg, vm, role
+  flyctl logs -a watch-guru-db --no-tail       # when it does not stay up
+  flyctl volumes list -a watch-guru-db         # the volume and its size
+  ```
+
+  Then <https://watch-guru-api.fly.dev/actuator/health> says `UP` within a
+  minute or two. If not, start the API's machine as above.
+  - *Fly stopped it, or it stops again at once:* look for a payment or trial
+    notice under **Billing** in the dashboard.
+  - *The disk is full* (`disk-capacity` in the `pg` row, `checkDisk` in the
+    `vm` row): from 90% on Postgres only reads, so the API can say `UP` while
+    nothing can be saved. `flyctl volumes extend <volume id> -s <GB> -a
+    watch-guru-db`, and do what it says about a restart. A volume cannot be
+    made smaller again, and a bigger one costs more.
+  - *The data is gone:* "Real restore" in
+    [ops/backup/README.md](../ops/backup/README.md). Destroy neither the old
+    machine nor its volume before the restore is confirmed.
+- **`watch-guru-db-backup`** (the nightly backup failed, or no ping for 27
+  hours). With the database down it fails too, so that comes first. Otherwise
+  the app keeps working, and the copies from the nights before are in R2.
+  `flyctl logs -a watch-guru-backup --no-tail` gives the reason. `flyctl
+  machine list -a watch-guru-backup` shows the "nightly" machine; between two
+  nights it is `stopped`, which is right. `flyctl machine start <id> -a
+  watch-guru-backup` runs it again; the log then ends with `backup ok`.
 - **`watchguru-web`** alone (API fine): the Worker. `cd website && npx wrangler
   tail` shows its errors; rerun **Website** from `main` to redeploy. A 502 page
   with a healthy API points at the `WEB_KEY` / rate limit or the API URL.
@@ -524,7 +619,8 @@ same way the Schuessele app does. Nothing to set up on a Mac, no certificate
 or profile stored in the repository, and the repository is public, so the macOS
 minutes are free. It runs:
 
-- **nightly** at 01:17 UTC (02:17 in Zurich in winter, 03:17 in summer):
+- **once a day**, scheduled for 01:17 UTC; GitHub started it between 07:21 and
+  08:26 UTC in the last week of 2026:
   `ios-nightly.yml`, a small Linux job, checks whether `dev` changed
   `ios/`, `VERSION`, `release-ios.yml` or the two `tools/` scripts the
   archive runs since the last `dev`
@@ -744,10 +840,14 @@ Verified:
   `backend/` and rolls it out on Fly (last on 29 December 2026).
 - Starting once and exiting, as the release command does: tried by hand
   against an empty database, a migrated one, and one whose rows a migration
-  does not fit (exit 0, 0 and 1). CI repeats the first for every image.
+  does not fit (exit 0, 0 and 1). CI repeats the first for every image, and it
+  went through on Fly on 29 December 2026.
 - `release-android.yml` builds a bundle signed with the upload key on every
   merge to `main` that touches `android/`, which means the keystore, the API
   URL and the Google web client id are all set on `android-release`.
+- Release tags: `v1.0.0` and `v1.0.1` were pushed in December 2026. The bundle
+  went on the GitHub release and up to Play. The backend deploy of `v1.0.0`
+  failed; that of `v1.0.1` went through.
 - `DatabaseUrlEnvironmentPostProcessor` is covered by tests, including the
   escaped-password and `sslmode` cases a real host produces.
 - Both apps have run on an emulator and a simulator against a local backend
@@ -755,12 +855,10 @@ Verified:
 
 Not verified, and worth knowing before trusting any of it:
 
-- **The release command has not run on Fly yet**, and **no rollback has been
-  rehearsed** ([Going back](#going-back)). The first deploy after #434 shows
-  the one; the other takes one try at a quiet hour: roll back to the image
-  before, check the app, deploy `main` again, and write the date here (#545).
-- **No release tag has been pushed**, so the tag-only steps (creating the
-  release with its bundle, the Play upload) have never run.
-- **Neither app has signed in against real Apple or Google accounts** or a
-  deployed backend. The first internal-test and TestFlight builds are where
-  that gets proven.
+- **No rollback has been rehearsed** ([Going back](#going-back)). It takes one
+  try at a quiet hour: roll back to the image before, check the app, deploy
+  `main` again, and write the date here (#545).
+- **No backup restore is on record**: the drill's table in
+  [ops/backup/README.md](../ops/backup/README.md) is empty.
+- **How Fly stops the app** (#451, "Stopping" above) and whether 60% heap is
+  enough in production shows after the first deploy that carries them.

@@ -25,8 +25,8 @@ the old.
 | Server | Where to paste it | Notes |
 |---|---|---|
 | **Plex** | Settings → Webhooks → Add Webhook | Needs Plex Pass; webhooks are a Plex Pass feature |
-| **Jellyfin** | Dashboard → Plugins → Webhook → Add Generic Destination | Install the Webhook plugin first, and tick **Playback Stop** |
-| **Emby** | Settings → Notifications → Add Notification → Webhooks | Choose the playback events |
+| **Jellyfin** | Dashboard → Plugins → Webhook → Add Generic Destination | Install the Webhook plugin first, and tick **Playback Stop** and **Send All Properties**: without the second the plugin sends an empty message |
+| **Emby** | Settings → Notifications → Add Notification → Webhooks | Needs Emby Premiere. Choose the playback events; either content type it offers works |
 
 Then watch something. The app's connection screen shows when your server last
 called and what came of it — an integration that silently stops is worse than
@@ -48,10 +48,19 @@ This is the opposite direction, and the trade is stated plainly in the app:
   you press *Sync now*, Watch Guru asks plex.tv which servers **you own**, and
   reads each one's history since the last run. *Full sync* reads the whole
   history again from the start, to fill in anything missed.
+- When the catalogue provider gives no answer about a title, the sync stops
+  there, says so on the connection, and carries on with the next sync. After
+  24 hours (`watch-guru.plex.catalogue-wait`) the title is reported as not
+  matched and the sync reads on, passing over whatever else it gets no answer
+  for in that run. A server is read oldest first, so what is newer waits too;
+  each server waits by itself.
 - A sync only ever adds. It never unwatches an episode or film and never
   takes a title out of Watched; only you do that. What you unwatch here (an
   episode unmarked, a viewing deleted) is remembered, so no sync, not even a
-  full one, brings it back; watching it again on Plex afterwards does count.
+  full one, brings it back; watching it again on Plex afterwards does count. The Undo
+  offered right after a tick is not remembered: it only takes the tick back.
+  The same for a title you dropped or put on hold: a viewing from before that
+  is added to its history and leaves it there, a later one takes it up again.
   A full sync leaves what is already watched as it is instead of counting it
   again as a rewatch. Every other sync records a viewing once, however many
   sources report it: see [One viewing, recorded once](#one-viewing-recorded-once).

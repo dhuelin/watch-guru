@@ -143,6 +143,8 @@ fun ListsScreen(
                     FullScreenMessage(
                         icon = Icons.AutoMirrored.Outlined.ListAlt,
                         message = stringResource(R.string.lists_empty),
+                        actionLabel = stringResource(R.string.lists_new),
+                        onAction = { creating = true },
                     )
                 }
                 is UiState.Content, is UiState.Refreshing -> {

@@ -56,7 +56,7 @@ extension FlagQuiz.Reason {
         case .spam: String(localized: "Spam or advertising")
         case .wrongTitle: String(localized: "About a different title")
         case .duplicate: String(localized: "Copy of another quiz")
-        case .other: String(localized: "Something else")
+        case .other, .unknownDefaultOpenApi: String(localized: "Something else")
         }
     }
 
@@ -92,7 +92,7 @@ struct StarsSummary: View {
             HStack(spacing: 2) {
                 Image(systemName: "star.fill").foregroundStyle(.yellow) // a11y: glyph, the number beside it says it
                 Text(verbatim: average.formatted(.number.precision(.fractionLength(1))))
-                Text(verbatim: "(\(count))").foregroundStyle(.secondary)
+                Text(verbatim: "(\(count))").foregroundStyle(Color.textSecondary)
             }
             .font(.caption)
             .accessibilityElement(children: .ignore)
@@ -124,7 +124,7 @@ struct RateQuizSection: View {
                     } label: {
                         Image(systemName: value <= (stars ?? 0) ? "star.fill" : "star")
                             .font(.title2)
-                            .foregroundStyle(value <= (stars ?? 0) ? AnyShapeStyle(.yellow) : AnyShapeStyle(.secondary)) // a11y: glyph, filled vs outline
+                            .foregroundStyle(value <= (stars ?? 0) ? AnyShapeStyle(.yellow) : AnyShapeStyle(Color.textSecondary)) // a11y: glyph, filled vs outline
                             .frame(minWidth: 44, minHeight: 44)
                     }
                     .buttonStyle(.borderless)

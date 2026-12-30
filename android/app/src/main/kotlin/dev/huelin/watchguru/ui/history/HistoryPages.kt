@@ -2,40 +2,24 @@ package dev.huelin.watchguru.ui.history
 
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.ui.components.ListEnd
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-/** What the foot of the timeline shows (#408). */
-enum class HistoryEnd {
-    /** There may be more: the last rows coming into view ask for it. */
-    MORE,
-
-    /** The next page is on its way. */
-    LOADING,
-
-    /**
-     * The next page failed, or page after page brought nothing new. A button
-     * asks again; scrolling does not.
-     */
-    FAILED,
-
-    /** Everything is here. */
-    COMPLETE,
-}
-
-/** One page of the history, by position, for one set of filters. */
-internal typealias HistoryFetch = suspend (page: Int, size: Int) -> ApiResult<List<WatchEventResponse>>
+/** The rows after one row (null: the newest ones), for one set of filters. */
+internal typealias HistoryFetch = suspend (after: WatchEventResponse?, size: Int) -> ApiResult<List<WatchEventResponse>>
 
 /**
  * The part of the timeline that is loaded, and where its next page starts
  * (#408).
  *
- * The server hands the history out by position, newest first. Each row is
- * kept once: a viewing that arrives while the pages are being read (a sync,
- * an import) moves every later row down, so the next page starts with rows
- * the last one ended on.
+ * Newest first, and each page goes on from the last row of the one before
+ * (#514): a viewing that arrives while the pages are being read (a sync, an
+ * import) moves every later row down, and by number the next page would
+ * start with rows that are here already. Each row is still kept once: where
+ * that last row was deleted since, the server starts a moment before it.
  *
  * Every page follows the first: it is asked with the filters the first page
  * was asked with, whatever the filter row says by then. A query still being
@@ -57,8 +41,8 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
         data object Done : Loaded
 
         /**
-         * A first page that failed leaves nothing loaded; a reload that
-         * failed leaves the rows it found. [isLoaded] says which.
+         * A first page that failed leaves nothing loaded; a refresh or a
+         * reload that failed leaves the rows it found. [isLoaded] says which.
          */
         data class Failed(val failure: ApiResult.Failure) : Loaded
 
@@ -81,8 +65,8 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
      */
     private val hidden = mutableSetOf<Long>()
 
-    private val _end = MutableStateFlow(HistoryEnd.MORE)
-    val end: StateFlow<HistoryEnd> = _end.asStateFlow()
+    private val _end = MutableStateFlow(ListEnd.MORE)
+    val end: StateFlow<ListEnd> = _end.asStateFlow()
 
     /** What the rows were asked with, and every later page is. */
     private var fetch: HistoryFetch? = null
@@ -96,8 +80,8 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
     var isLoaded = false
         private set
 
-    /** How many pages the rows stand for, which is the next one to ask for. */
-    private var nextPage = 0
+    /** The last row of the last page read, which the next one goes on from. */
+    private var last: WatchEventResponse? = null
 
     /** Counts first pages and reloads; an answer to an older one is dropped. */
     private var generation = 0
@@ -106,13 +90,21 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
     private var replacing = false
 
     /** The first page, in place of whatever was loaded. */
-    suspend fun first(fetch: HistoryFetch): Loaded {
+    suspend fun first(fetch: HistoryFetch): Loaded = first(fetch, keeps = false)
+
+    /**
+     * The first page again, with the filters the rows here were asked for
+     * with (a pull): if it fails they stay, as after a reload.
+     */
+    suspend fun refresh(fetch: HistoryFetch): Loaded = first(fetch, keeps = isLoaded)
+
+    private suspend fun first(fetch: HistoryFetch, keeps: Boolean): Loaded {
         val mine = begin()
         this.fetch = fetch
-        isLoaded = false
-        return when (val result = fetch(0, pageSize)) {
-            is ApiResult.Success -> settle(mine, result.value, pages = 1, full = result.value.size >= pageSize)
-            is ApiResult.Failure -> failed(mine, result)
+        if (!keeps) isLoaded = false
+        return when (val result = fetch(null, pageSize)) {
+            is ApiResult.Success -> settle(mine, result.value, last = result.value.lastOrNull(), full = result.value.size >= pageSize)
+            is ApiResult.Failure -> if (keeps) kept(mine, result) else failed(mine, result)
         }
     }
 
@@ -132,25 +124,27 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
         // this fetch to read again, and nothing to keep if it fails.
         if (!isLoaded) return first(fetch)
         val mine = begin()
-        val one = nextPage <= 1
+        val one = rows.size <= pageSize
         val size = if (one) pageSize else pageSize * WIDE
-        val wanted = if (one) 1 else minOf((nextPage + WIDE - 1) / WIDE, MAX_WIDE_PAGES)
+        val wanted = if (one) 1 else minOf((rows.size + size - 1) / size, MAX_WIDE_PAGES)
         val read = mutableListOf<WatchEventResponse>()
         val seen = mutableSetOf<Long>()
+        var last: WatchEventResponse? = null
         var page = 0
         var full = true
         while (full && page < wanted) {
-            when (val result = fetch(page, size)) {
+            when (val result = fetch(last, size)) {
                 is ApiResult.Success -> {
                     if (mine != generation) return Loaded.Replaced
                     result.value.filterTo(read) { seen.add(it.id) }
+                    last = result.value.lastOrNull() ?: last
                     full = result.value.size >= size
                     page++
                 }
                 is ApiResult.Failure -> return kept(mine, result)
             }
         }
-        return settle(mine, read, pages = if (one) 1 else page * WIDE, full = full)
+        return settle(mine, read, last = last, full = full)
     }
 
     /**
@@ -165,49 +159,59 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
      */
     suspend fun more(retry: Boolean = false): Boolean {
         val fetch = fetch ?: return false
-        val asked = _end.value == HistoryEnd.MORE || (retry && _end.value == HistoryEnd.FAILED)
+        val asked = _end.value == ListEnd.MORE || (retry && _end.value == ListEnd.FAILED)
         if (!asked || replacing || !isLoaded) return false
 
         val mine = generation
         val before = rows.size
-        _end.value = HistoryEnd.LOADING
+        _end.value = ListEnd.LOADING
         try {
             var repeats = 0
             while (true) {
-                val result = fetch(nextPage, pageSize)
+                val result = fetch(last, pageSize)
                 if (mine != generation) return false
                 if (result !is ApiResult.Success) {
-                    _end.value = HistoryEnd.FAILED
+                    _end.value = ListEnd.FAILED
                     break
                 }
                 val seen = rows.mapTo(HashSet()) { it.id }
                 val fresh = result.value.filter { seen.add(it.id) }
                 rows = rows + fresh
-                nextPage++
+                last = result.value.lastOrNull() ?: last
                 if (result.value.size < pageSize) {
-                    _end.value = HistoryEnd.COMPLETE
+                    _end.value = ListEnd.COMPLETE
                     break
                 }
                 if (fresh.isNotEmpty()) {
-                    _end.value = HistoryEnd.MORE
+                    _end.value = ListEnd.MORE
                     break
                 }
-                // A full page of rows that are all here already: a sync is
-                // adding viewings faster than the pages are read. The next
-                // page is asked at once, because nothing new on screen means
-                // nothing would ask for it; after a few of those the button
-                // takes over rather than a loop. Paging by cursor (#514)
-                // ends this.
+                // A full page of rows that are all here already: the row to
+                // go on from was deleted since, and shared its moment with
+                // many others. The next page is asked at once, because
+                // nothing new on screen means nothing would ask for it;
+                // after a few of those the button takes over rather than a
+                // loop.
                 if (++repeats >= MAX_REPEATS) {
-                    _end.value = HistoryEnd.FAILED
+                    _end.value = ListEnd.FAILED
                     break
                 }
             }
         } catch (cancelled: CancellationException) {
-            if (mine == generation && _end.value == HistoryEnd.LOADING) _end.value = HistoryEnd.MORE
+            if (mine == generation && _end.value == ListEnd.LOADING) _end.value = ListEnd.MORE
             throw cancelled
         }
         return rows.size != before
+    }
+
+    /**
+     * The server's answer to a correction, in its row at once: the reload
+     * after it can take a while, and may fail. In the server's order too, as
+     * another date moves the row within its day. Whether it still fits the
+     * filters is the reload's to say, and so is where the next page starts.
+     */
+    fun correct(row: WatchEventResponse) {
+        rows = rows.map { if (it.id == row.id) row else it }.sortedByDescending { it.watchedAt.toInstant() }
     }
 
     /** Takes a row off the screen; see [shown]. */
@@ -222,22 +226,22 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
 
     private fun begin(): Int {
         // A page on its way belongs to the rows being replaced.
-        if (_end.value == HistoryEnd.LOADING) _end.value = HistoryEnd.MORE
+        if (_end.value == ListEnd.LOADING) _end.value = ListEnd.MORE
         replacing = true
         return ++generation
     }
 
-    private fun settle(mine: Int, read: List<WatchEventResponse>, pages: Int, full: Boolean): Loaded {
+    private fun settle(mine: Int, read: List<WatchEventResponse>, last: WatchEventResponse?, full: Boolean): Loaded {
         if (mine != generation) return Loaded.Replaced
         replacing = false
         isLoaded = true
         rows = read
-        nextPage = pages
-        _end.value = if (full) HistoryEnd.MORE else HistoryEnd.COMPLETE
+        this.last = last
+        _end.value = if (full) ListEnd.MORE else ListEnd.COMPLETE
         return Loaded.Done
     }
 
-    /** A reload that failed leaves the rows and their depth alone. */
+    /** A refresh or a reload that failed leaves the rows and their depth alone. */
     private fun kept(mine: Int, failure: ApiResult.Failure): Loaded {
         if (mine != generation) return Loaded.Replaced
         replacing = false
@@ -253,8 +257,8 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
         if (mine != generation) return Loaded.Replaced
         replacing = false
         rows = emptyList()
-        nextPage = 0
-        _end.value = HistoryEnd.MORE
+        last = null
+        _end.value = ListEnd.MORE
         return Loaded.Failed(failure)
     }
 

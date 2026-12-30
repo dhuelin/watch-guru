@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -46,6 +47,12 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
      * implicit join through {@code e.episode} in a where clause becomes an
      * inner join, which would drop every film from a search the moment a term
      * was typed.
+     *
+     * <p>A slice, not a page: nothing shows the total, and counting a long
+     * history for every fifty rows of it is a scan each time (#514).
+     *
+     * @param beforeAt the date of the row to go on from, or null to start at
+     *                 the newest; {@code beforeId} is that row
      */
     @Query(value = """
             select e from WatchEvent e
@@ -60,31 +67,24 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
               and (cast(:query as String) is null
                    or lower(t.primaryTitle) like :query
                    or lower(ep.name) like :query)
+              and (cast(:beforeAt as Instant) is null
+                   or (e.watchedAt <= :beforeAt and (e.watchedAt < :beforeAt or e.id < :beforeId)))
             order by e.watchedAt desc, e.id desc
-            """,
-            countQuery = """
-            select count(e) from WatchEvent e
-            left join e.title t
-            left join e.episode ep
-            where e.user.id = :userId
-              and (cast(:from as Instant) is null or e.watchedAt >= :from)
-              and (cast(:to as Instant) is null or e.watchedAt < :to)
-              and (:episodesOnly = false or e.episode is not null)
-              and (:moviesOnly = false or e.episode is null)
-              and (cast(:serviceId as Long) is null or e.streamingService.id = :serviceId)
-              and (cast(:query as String) is null
-                   or lower(t.primaryTitle) like :query
-                   or lower(ep.name) like :query)
             """)
-    Page<WatchEvent> search(@Param("userId") Long userId,
-                            @Param("from") Instant from,
-                            @Param("to") Instant to,
-                            @Param("episodesOnly") boolean episodesOnly,
-                            @Param("moviesOnly") boolean moviesOnly,
-                            @Param("serviceId") Long serviceId,
-                            @Param("query") String query,
-                            Pageable pageable);
+    Slice<WatchEvent> search(@Param("userId") Long userId,
+                             @Param("from") Instant from,
+                             @Param("to") Instant to,
+                             @Param("episodesOnly") boolean episodesOnly,
+                             @Param("moviesOnly") boolean moviesOnly,
+                             @Param("serviceId") Long serviceId,
+                             @Param("query") String query,
+                             @Param("beforeAt") Instant beforeAt,
+                             @Param("beforeId") Long beforeId,
+                             Pageable pageable);
+
     boolean existsByUserIdAndTitleIdAndEpisodeIsNull(Long userId, Long titleId);
+
+    boolean existsByUserIdAndTitleId(Long userId, Long titleId);
 
     /**
      * Every history entry for one episode.
@@ -95,6 +95,17 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
      * the moment anything recomputed.
      */
     List<WatchEvent> findByUserIdAndEpisodeId(Long userId, Long episodeId);
+
+    /** The title an entry of this person is about, without reading the entry itself. */
+    @Query("SELECT e.title.id FROM WatchEvent e WHERE e.id = :eventId AND e.user.id = :userId")
+    Optional<Long> findOwnTitleId(@Param("userId") Long userId, @Param("eventId") Long eventId);
+
+    /** The first time somebody saw an episode, of those on record. */
+    Optional<WatchEvent> findFirstByUserIdAndEpisodeIdOrderByWatchedAtAscIdAsc(Long userId, Long episodeId);
+
+    /** The same for a film. */
+    Optional<WatchEvent> findFirstByUserIdAndTitleIdAndEpisodeIsNullOrderByWatchedAtAscIdAsc(
+            Long userId, Long titleId);
 
     /**
      * Aggregates below take a {@code from} instant, and null means all time.
@@ -141,15 +152,22 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
     @Query("select max(e.watchedAt) from WatchEvent e where e.user.id = :userId")
     Instant lastWatchedAt(@Param("userId") Long userId);
 
-    /** Rows of {@code [year, month, viewings, minutes]}, oldest first. */
-    @Query("""
-            select year(e.watchedAt), month(e.watchedAt), count(e), coalesce(sum(e.minutesWatched), 0)
-            from WatchEvent e
-            where e.user.id = :userId and e.watchedAt >= :from
-            group by year(e.watchedAt), month(e.watchedAt)
-            order by year(e.watchedAt), month(e.watchedAt)
-            """)
-    List<Object[]> monthlyTotals(@Param("userId") Long userId, @Param("from") Instant from);
+    /**
+     * Rows of {@code [year, month, viewings, minutes]}, oldest first, months
+     * taken in the user's time zone like the days below (#477).
+     */
+    @Query(value = """
+            select extract(year from e.watched_at at time zone :zone) as year,
+                   extract(month from e.watched_at at time zone :zone) as month,
+                   count(*) as viewings,
+                   coalesce(sum(e.minutes_watched), 0) as minutes
+            from watch_event e
+            where e.user_id = :userId and e.watched_at >= :from
+            group by 1, 2
+            order by 1, 2
+            """, nativeQuery = true)
+    List<Object[]> monthlyTotals(@Param("userId") Long userId, @Param("zone") String zone,
+                                 @Param("from") Instant from);
 
     /** Rows of {@code [genreName, viewings, minutes]}, largest first. */
     @Query("""

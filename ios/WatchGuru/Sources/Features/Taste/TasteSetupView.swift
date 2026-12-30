@@ -40,7 +40,11 @@ struct TasteSetupView: View {
                     }
                 case .deck:
                     TasteDeckStep(model: model) {
-                        Task { await model.finish() }
+                        Task {
+                            await model.drain()
+                            session.watchRevision += 1
+                            await model.finish()
+                        }
                         go(.summary)
                     }
                 case .summary:
@@ -57,8 +61,9 @@ struct TasteSetupView: View {
         .task {
             if model == nil {
                 let created = TasteSetupModel(client: session.client)
+                created.onLibraryChanged = { [session] in session.watchRevision += 1 }
                 model = created
-                UsageAnalytics.log(.tasteSetupStarted)
+                UsageAnalytics.logOnceConsented(.tasteSetupStarted)
                 await created.start()
             }
         }
@@ -72,15 +77,30 @@ struct TasteSetupView: View {
     /// afterwards: waiting for them first left the screen stuck on a slow or
     /// failing connection, with no other way out (#216).
     private func close(skipped: Bool) {
-        UsageAnalytics.log(skipped ? .tasteSetupSkipped : .tasteSetupFinished)
+        UsageAnalytics.logOnceConsented(skipped ? .tasteSetupSkipped : .tasteSetupFinished)
         onClose()
         guard let model else { return }
+        session.libraryFilling = true
         Task { [session] in
+            // Not for long: without a connection every answer takes its three
+            // tries, and Home would be a skeleton with nothing to press.
+            let patience = Task {
+                try await Task.sleep(for: .seconds(5))
+                await Self.reloadHome(session)
+            }
             await model.drain()
-            // Home lists what is in the library; the deck just changed it.
-            session.watchRevision += 1
+            patience.cancel()
+            await Self.reloadHome(session)
             await model.finish()
         }
+    }
+
+    private static func reloadHome(_ session: Session) async {
+        // Home lists what is in the library; the deck just changed it.
+        session.watchRevision += 1
+        // Lets Home start, so that it goes from waiting to loading.
+        await Task.yield()
+        session.libraryFilling = false
     }
 }
 
@@ -92,13 +112,14 @@ private struct TasteWelcomeStep: View {
     let next: () -> Void
     let skip: () -> Void
     @State private var bringingHistory = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack {
                 Spacer()
                 Button("Skip setup", action: skip)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(minWidth: 44, minHeight: 44)
             }
 
@@ -106,18 +127,22 @@ private struct TasteWelcomeStep: View {
             // off the screen.
             ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-            fan
-                .frame(maxWidth: .infinity)
-                .frame(height: 300)
-                .padding(.top, 8)
-                .accessibilityHidden(true)
+            // Decoration: at the accessibility sizes it would push the
+            // headline off the screen.
+            if !typeSize.isAccessibilitySize {
+                fan
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 300)
+                    .padding(.top, 8)
+                    .accessibilityHidden(true)
+            }
 
             Text("Let's learn your taste")
                 .font(.largeTitle.bold())
                 .padding(.top, 24)
-            Text("Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next.")
+            Text("Swipe through a few series and films. Watch Guru fills your library and gets better at suggesting what to watch next.")
                 .font(.body)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .padding(.top, 8)
 
             HStack(spacing: 8) {
@@ -125,9 +150,12 @@ private struct TasteWelcomeStep: View {
                 // whatever the language, so these arrows must not mirror.
                 GestureHint(systemImage: "arrow.right", tint: .positive, text: "Watched") // a11y: physical
                 GestureHint(systemImage: "arrow.up", tint: .accentColor, text: "Watchlist")
-                GestureHint(systemImage: "arrow.left", tint: .caution, text: "Not for me") // a11y: physical
+                GestureHint(systemImage: "arrow.left", tint: .caution, text: "Not interested") // a11y: physical
             }
             .padding(.top, 20)
+            // With the words, not under them, where three lines each would
+            // leave the words no room.
+            if typeSize.isAccessibilitySize { secondary }
             }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -139,25 +167,7 @@ private struct TasteWelcomeStep: View {
             .controlSize(.large)
             .buttonBorderShape(.capsule)
             .padding(.top, 12)
-            // Somebody switching apps (#254) brings their history first, so
-            // the deck does not ask about titles they already logged. Right
-            // under the primary action, as the secondary choice, not fine print.
-            Button {
-                bringingHistory = true
-            } label: {
-                Text("Coming from TV Time, Trakt or Letterboxd?")
-                    .font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .padding(.top, 4)
-            Text("Takes about two minutes. You can do it again in Profile.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
-                .padding(.top, 4)
+            if !typeSize.isAccessibilitySize { secondary }
         }
         .sheet(isPresented: $bringingHistory) {
             BringHistoryView()
@@ -165,6 +175,29 @@ private struct TasteWelcomeStep: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
         .frame(maxWidth: 560)
+    }
+
+    /// Somebody switching apps (#254) brings their history first, so the deck
+    /// does not ask about titles they already logged. Right under the primary
+    /// action, as the secondary choice, not fine print.
+    @ViewBuilder
+    private var secondary: some View {
+        Button {
+            bringingHistory = true
+        } label: {
+            Text("Coming from TV Time, Trakt or Letterboxd?")
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .padding(.top, 4)
+        Text("Takes about two minutes. You can do it again in Profile.")
+            .font(.footnote)
+            .foregroundStyle(Color.textSecondary)
+            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(.center)
+            .padding(.top, 4)
     }
 
     /// The first three cards of the deck, fanned out: the deck is loading
@@ -202,7 +235,9 @@ private struct GestureHint: View {
                 .foregroundStyle(tint)
             Text(text)
                 .font(.footnote.weight(.semibold))
+                .multilineTextAlignment(.center)
         }
+        .padding(.horizontal, 6)
         .frame(maxWidth: .infinity)
         .padding(.vertical, 12)
         .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 14))
@@ -231,7 +266,7 @@ private struct TastePicksStep: View {
                 .accessibilityLabel(closes ? Text("Close") : Text("Back"))
                 Spacer()
                 Button("No preference", action: next)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(minHeight: 44)
             }
             .frame(minHeight: 44)
@@ -242,12 +277,12 @@ private struct TastePicksStep: View {
                         .font(.title.bold())
                         .padding(.top, 8)
                     Text("A head start for your first cards. Optional.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .padding(.top, 6)
 
-                    Picker("Series or movies", selection: $model.kinds) {
+                    Picker("Series or films", selection: $model.kinds) {
                         Text("Series").tag(TastePreferences.Kinds.series)
-                        Text("Movies").tag(TastePreferences.Kinds.movies)
+                        Text("Films").tag(TastePreferences.Kinds.movies)
                         Text("Both").tag(TastePreferences.Kinds.both)
                     }
                     .pickerStyle(.segmented)
@@ -255,7 +290,7 @@ private struct TastePicksStep: View {
 
                     Text("Genres you like")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .textCase(.uppercase)
                         .padding(.top, 26)
 
@@ -294,7 +329,7 @@ private struct TastePicksStep: View {
                 .frame(minHeight: 44)
                 .foregroundStyle(on ? Color.onAccent : Color.primary)
                 .background(on ? Color.accentColor : Color.clear, in: Capsule())
-                .overlay(Capsule().strokeBorder(on ? Color.accentColor : Color.secondary.opacity(0.4)))
+                .overlay(Capsule().strokeBorder(on ? Color.accentColor : Color.controlOutline))
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(on ? .isSelected : [])
@@ -348,6 +383,10 @@ private struct TasteSummaryStep: View {
     let keepSwiping: () -> Void
     let done: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+    /// Grows with the text under it, as the cast's photos do.
+    @ScaledMetric(relativeTo: .footnote) private var scaledPoster: CGFloat = 96
+
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             ScrollView {
@@ -364,27 +403,33 @@ private struct TasteSummaryStep: View {
                         .padding(.top, 20)
                     if let line = tasteLine {
                         Text(verbatim: line)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .padding(.top, 8)
+                    }
+
+                    stillWatching
+                    // A tick above may be one of them.
+                    if model.unsaved > 0 {
+                        TasteUnsavedLine().padding(.top, 12)
                     }
 
                     if let profile = model.profile {
                         Text("So far")
                             .font(.footnote.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .textCase(.uppercase)
                             .padding(.top, 24)
                         HStack(spacing: 10) {
                             CountTile(count: profile.seen, label: "Watched", tint: .positive)
                             CountTile(count: profile.want, label: "Watchlist", tint: .accentColor)
-                            CountTile(count: profile.notInterested, label: "Not for me", tint: .caution)
+                            CountTile(count: profile.notInterested, label: "Not interested", tint: .caution)
                         }
                         .padding(.top, 10)
 
                         if !profile.topGenres.isEmpty {
                             Text("Your top genres")
                                 .font(.footnote.weight(.semibold))
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                                 .textCase(.uppercase)
                                 .padding(.top, 26)
                             VStack(spacing: 10) {
@@ -400,7 +445,7 @@ private struct TasteSummaryStep: View {
                     Label {
                         Text("Sharpen it any time in Profile, under Tune your taste. Titles you passed on can come back later, and Search always shows everything.")
                             .font(.subheadline)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     } icon: {
                         Image(systemName: "sparkles").foregroundStyle(Color.accentColor)
                     }
@@ -408,8 +453,11 @@ private struct TasteSummaryStep: View {
                     .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
                     .padding(.top, 26)
                 }
+                // Inside the scroll view, so the posters can run to its edge.
+                .padding(.horizontal, Self.margin)
             }
 
+            Group {
             Button(action: done) {
                 (firstTime ? Text("Go to Up Next") : Text("Done")).frame(maxWidth: .infinity)
             }
@@ -420,10 +468,66 @@ private struct TasteSummaryStep: View {
             Button("Keep swiping", action: keepSwiping)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .padding(.top, 4)
+            }
+            .padding(.horizontal, Self.margin)
         }
-        .padding(.horizontal, 24)
         .padding(.bottom, 16)
         .frame(maxWidth: 560)
+    }
+
+    private static let margin: CGFloat = 24
+
+    /// The series marked as watched, to pick the ones still being watched
+    /// (#416): those go to Up Next, which would otherwise be empty after the
+    /// setup.
+    @ViewBuilder
+    private var stillWatching: some View {
+        let series = model.history.filter(\.isWatchedSeries)
+        if !series.isEmpty {
+            Text("Still watching any of these?")
+                .font(.headline)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.top, 26)
+            Text("Tap the ones you're in the middle of and they go to Up Next. Open one there to mark how far you are.")
+                .font(.subheadline)
+                .foregroundStyle(Color.textSecondary)
+                .padding(.top, 4)
+            ScrollView(.horizontal, showsIndicators: false) {
+                LazyHStack(alignment: .top, spacing: 12) {
+                    ForEach(series) { swiped in
+                        Button {
+                            model.setStillWatching(swiped.id, !swiped.stillWatching)
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                PosterView(url: swiped.card.posterUrl.flatMap(URL.init(string:)),
+                                           title: swiped.card.title)
+                                    .overlay(alignment: .topTrailing) {
+                                        SelectionMark(isSelected: swiped.stillWatching, onArtwork: true)
+                                            .padding(6)
+                                    }
+                                    .accessibilityHidden(true)
+                                Text(verbatim: swiped.card.title)
+                                    .font(.footnote.weight(.semibold))
+                                    .foregroundStyle(.primary)
+                                    // Room for all its lines in every one: the row is as
+                                    // high as its first, and squeezed the poster of a
+                                    // title that needed more.
+                                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2, reservesSpace: true)
+                                    .multilineTextAlignment(.leading)
+                            }
+                            .frame(width: min(scaledPoster, 144))
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(swiped.stillWatching ? .isSelected : [])
+                        .sensoryFeedback(.selection, trigger: swiped.stillWatching)
+                    }
+                }
+            }
+            // To the screen's edge, starting in line with the text.
+            .contentMargins(.horizontal, Self.margin, for: .scrollContent)
+            .padding(.horizontal, -Self.margin)
+            .padding(.top, 12)
+        }
     }
 
     /// "You like crime, sci-fi and comedy."
@@ -432,6 +536,15 @@ private struct TasteSummaryStep: View {
         guard !names.isEmpty else { return nil }
         let list = names.formatted(.list(type: .and))
         return String(localized: "You like \(list).")
+    }
+}
+
+/// Some answers did not reach the server, also after trying again.
+struct TasteUnsavedLine: View {
+    var body: some View {
+        Label("Some answers could not be saved. Check your connection.", systemImage: "wifi.exclamationmark")
+            .font(.footnote)
+            .foregroundStyle(Color.caution)
     }
 }
 
@@ -447,7 +560,7 @@ private struct CountTile: View {
                 .foregroundStyle(tint)
             Text(label)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(2)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -461,11 +574,19 @@ private struct GenreBar: View {
     let name: String
     let share: Double
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(spacing: 12) {
+        // Above the bar at the accessibility sizes, where a genre's name does
+        // not fit a column beside it.
+        let large = typeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6))
+            : AnyLayout(HStackLayout(spacing: 12))
+        layout {
             Text(verbatim: name)
                 .font(.subheadline.weight(.semibold))
-                .frame(width: 110, alignment: .leading)
+                .frame(width: large ? nil : 110, alignment: .leading)
             GeometryReader { proxy in
                 ZStack(alignment: .leading) {
                     Capsule().fill(.quaternary)

@@ -26,14 +26,19 @@ package dev.huelin.watchguru.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * 
  *
- * Values: NONE,REQUESTED,FOLLOWING
+ * Values: NONE,REQUESTED,FOLLOWING,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = FollowStateSerializer::class)
 enum class FollowState(val value: kotlin.String) {
 
     @SerialName(value = "NONE")
@@ -43,7 +48,10 @@ enum class FollowState(val value: kotlin.String) {
     REQUESTED("REQUESTED"),
 
     @SerialName(value = "FOLLOWING")
-    FOLLOWING("FOLLOWING");
+    FOLLOWING("FOLLOWING"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -69,6 +77,20 @@ enum class FollowState(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object FollowStateSerializer : KSerializer<FollowState> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): FollowState {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return FollowState.entries.firstOrNull { it.value == value }
+            ?: FollowState.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: FollowState) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

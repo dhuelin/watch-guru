@@ -28,6 +28,11 @@ import dev.huelin.watchguru.api.models.SeriesNotificationResponse
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -35,6 +40,7 @@ import kotlinx.serialization.Contextual
  * @param enabled 
  * @param registeredDevices 
  * @param series 
+ * @param reachable 
  */
 @Serializable
 
@@ -47,10 +53,38 @@ data class NotificationSettingsResponse (
     val registeredDevices: kotlin.Int,
 
     @SerialName(value = "series")
-    val series: kotlin.collections.List<SeriesNotificationResponse>
+    val series: kotlin.collections.List<SeriesNotificationResponse>,
+
+    @SerialName(value = "reachable")
+    val reachable: kotlin.collections.List<NotificationSettingsResponse.Reachable>? = null
 
 ) {
 
+    /**
+     * 
+     *
+     * Values: IOS,ANDROID,unknown_default_open_api
+     */
+    @Serializable(with = ReachableSerializer::class)
+    enum class Reachable(val value: kotlin.String) {
+        @SerialName(value = "IOS") IOS("IOS"),
+        @SerialName(value = "ANDROID") ANDROID("ANDROID"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object ReachableSerializer : KSerializer<Reachable> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Reachable {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Reachable.entries.firstOrNull { it.value == value }
+                ?: Reachable.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Reachable) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
+    }
 
 }
 

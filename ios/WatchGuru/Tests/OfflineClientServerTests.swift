@@ -82,8 +82,23 @@ struct OfflineClientServerTests {
     /// Returns once a change waits for its turn behind another.
     private func waiting(_ offline: OfflineClient) async {
         while await offline.waitingForTurn() == 0 {
-            try? await Task.sleep(for: .milliseconds(5))
+            // Past the time limit a sleep fails at once: without the way out
+            // this would go round for good, at full speed.
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { return }
         }
+    }
+
+    // MARK: Undo
+
+    @Test("an undo says that it is one, and an unwatching does not (#479)")
+    func undoSaysSo() async {
+        _ = await offline.takeBack([1], undo: true)
+        _ = await offline.takeBack([2], undo: false)
+        #expect(await offline.unmark([3]))
+
+        let asked = server.requests.filter { $0.method == "DELETE" }
+        #expect(asked.map(\.line) == [Path.unmark(1), Path.unmark(2), Path.unmark(3)])
+        #expect(asked.map { $0.query == "undo=true" } == [true, false, true])
     }
 
     // MARK: Order
@@ -108,6 +123,35 @@ struct OfflineClientServerTests {
 
         #expect(server.changes == [Path.unmark(1), Path.unmark(2)])
         #expect(queue.pending().isEmpty)
+    }
+
+    @Test("a list that loads shows a connection, and what waits goes out", arguments: [true, false])
+    func sentAfterARead(_ upNext: Bool) async throws {
+        server.answers { request in
+            request.line == "GET /api/v1/me/watchlist"
+                ? StubServer.Answer(status: 200, body: Data("[]".utf8)) : StubServer.usual(request)
+        }
+        queue.enqueue { .unmarkEpisode(id: $0, episodeId: 1) }
+
+        if upNext { _ = try await offline.upNext() } else { _ = try await offline.library() }
+
+        while !queue.pending().isEmpty {
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { break }
+        }
+        #expect(server.changes == [Path.unmark(1)])
+    }
+
+    @Test("a list that loads is no reason to try again what the server fails on")
+    func notAfterAFailure() async throws {
+        server.answers { $0.line == Path.unmark(1) ? .status(500) : StubServer.usual($0) }
+        queue.enqueue { .unmarkEpisode(id: $0, episodeId: 1) }
+        await offline.sync()
+        let tried = server.changes.count
+
+        _ = try await offline.upNext()
+        // A run started by the read would have had its turn before this one.
+        await offline.sync()
+        #expect(server.changes.count == 2 * tried)
     }
 
     @Test("a change made while the server fails on an older one waits behind it")
@@ -334,6 +378,13 @@ struct OfflineClientServerTests {
 
     // MARK: Up Next
 
+    @Test("asks for as many series as the server gives (#512)")
+    func asksForAllThereIs() async throws {
+        _ = try await offline.upNext()
+        let asked = server.requests.filter { $0.line == Path.upNext }
+        #expect(asked.map(\.query) == ["limit=50"])
+    }
+
     @Test("a list asked for before a mark was accepted does not offer its episode again")
     func aListOnItsWay() async throws {
         let offline = self.offline
@@ -511,6 +562,56 @@ struct OfflineClientServerTests {
         #expect(outcome.sent == 0)
         #expect(server.changes == [Path.unmark(1)])
         #expect(queue.pending() == [.unmarkEpisode(id: 1, episodeId: 7)])
+    }
+
+    // MARK: Several changes made as one (#415)
+
+    @Test("what is taken back together waits together once the connection goes")
+    func takeBackCutOff() async {
+        let offline = self.offline
+        server.answers { $0.line == Path.unmark(2) ? .unreachable : .done }
+
+        let outcome = await offline.takeBack([3, 2, 1], undo: true, status: (itemId: 7, status: .onHold))
+
+        #expect(outcome == OfflineClient.Together(done: 4, written: .queued))
+        // Not the first again, and nothing sent past the one that was cut off.
+        #expect(queue.pending() == [
+            .unmarkEpisode(id: 1, episodeId: 2, undo: true),
+            .unmarkEpisode(id: 2, episodeId: 1, undo: true),
+            .updateLibraryItem(id: 3, itemId: 7, status: "ON_HOLD", rating: nil, clearRating: nil),
+        ])
+    }
+
+    @Test("what is taken back together stops at sign-out")
+    func takeBackSignedOut() async {
+        let offline = self.offline
+        let gate = Gate()
+        server.answers { _ in
+            await gate.pass()
+            return .done
+        }
+        async let together = offline.takeBack([3, 2, 1], undo: false)
+        await gate.reached()
+        await offline.clearLocalData()
+        gate.open()
+
+        // The rest would go out under whoever signs in next.
+        let outcome = await together
+        #expect(outcome.written == .failed(.unauthorised))
+        #expect(server.changes == [Path.unmark(3)])
+        #expect(queue.pending().isEmpty)
+    }
+
+    @Test("what is taken back together stops at the first refusal and says how far it got")
+    func takeBackRefused() async {
+        let offline = self.offline
+        server.answers { $0.line == Path.unmark(2) ? .status(422) : .done }
+
+        let outcome = await offline.takeBack([3, 2, 1], undo: false)
+
+        #expect(outcome.done == 1)
+        #expect(server.changes == [Path.unmark(3), Path.unmark(2)])
+        #expect(queue.pending().isEmpty)
     }
 
     @Test("what a run gave up before sign-out is not counted for the next person")

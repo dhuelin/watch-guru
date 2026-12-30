@@ -12,6 +12,7 @@ import com.dhuelin.dev.watchguru.security.password.DeviceProof;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.api.validation.CountryCode;
 import com.dhuelin.dev.watchguru.api.validation.LanguageTag;
+import com.dhuelin.dev.watchguru.api.validation.TimeZoneName;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.AssertTrue;
@@ -141,7 +142,7 @@ public final class Requests {
             @Size(max = 128) String displayName,
             @CountryCode String region,
             @LanguageTag String language,
-            @Size(max = 64) String timeZone
+            @Size(max = 64) @TimeZoneName String timeZone
     ) {
     }
 
@@ -314,10 +315,13 @@ public final class Requests {
             // the columns of its watched.csv; the name tells them apart.
             @Size(max = 255) String fileName,
             // A ZIP (Letterboxd's export), base64-encoded, instead of content.
-            @Size(max = 10_000_000) String contentBase64
+            @Size(max = 10_000_000) String contentBase64,
+            // True from a client that fetches the rows page by page once
+            // matching is done; only together with stepwise.
+            Boolean paged
     ) {
         public PreviewImport(String content) {
-            this(content, null, null, null);
+            this(content, null, null, null, null);
         }
     }
 
@@ -343,7 +347,13 @@ public final class Requests {
      *                   repeated import write nothing the second time
      * @param titleId    the title to record against -- the preview's match, or
      *                   the one the user picked for an ambiguous row
-     * @param episodeId  the episode, for an episode row
+     * @param episodeId  the episode, for an episode row the preview placed
+     * @param seasonNumber  from the preview, for an episode row. With one of
+     *                   the next two it says that the row is an episode where
+     *                   there is no episodeId: the user picked the series, and
+     *                   the episode is looked for in it (#445)
+     * @param episodeNumber as in the preview
+     * @param episodeName as in the preview
      * @param titleText  what the file called it, for the failure summary
      * @param watchedAt  the date from the file; today if absent
      * @param rating     the rating from the file, 0-10. Sent back rather than
@@ -358,12 +368,21 @@ public final class Requests {
             @NotBlank @Size(max = ImportRow.LIST_REF_MAX) String sourceRef,
             @NotNull Long titleId,
             Long episodeId,
+            Integer seasonNumber,
+            Integer episodeNumber,
+            @Size(max = ImportRow.TEXT_MAX) String episodeName,
             @Size(max = ImportRow.TEXT_MAX) String titleText,
             // Date or date-time; see LenientLocalDateDeserializer for why the
             // server has to take both from its own generated clients.
             @JsonDeserialize(using = LenientLocalDateDeserializer.class) LocalDate watchedAt,
             @DecimalMin("0.0") @DecimalMax("10.0") BigDecimal rating
     ) {
+        /** Only a list row's reference is longer than what a viewing is kept under. No preview gives another. */
+        @JsonIgnore
+        @AssertTrue(message = "is too long for a row that is not of a list")
+        public boolean isSourceRefOfItsLength() {
+            return sourceRef == null || ImportRow.isRefThatIsKept(sourceRef);
+        }
     }
 
     /**

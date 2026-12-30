@@ -2,6 +2,7 @@ package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.api.dto.Requests;
 import com.dhuelin.dev.watchguru.api.dto.Responses;
+import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
 import com.dhuelin.dev.watchguru.notifications.service.NotificationSettingsService;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -30,10 +31,13 @@ public class NotificationController {
 
     private final CurrentUserService currentUser;
     private final NotificationSettingsService settings;
+    private final ContentLanguage language;
 
-    public NotificationController(CurrentUserService currentUser, NotificationSettingsService settings) {
+    public NotificationController(CurrentUserService currentUser, NotificationSettingsService settings,
+                                  ContentLanguage language) {
         this.currentUser = currentUser;
         this.settings = settings;
+        this.language = language;
     }
 
     /**
@@ -44,13 +48,16 @@ public class NotificationController {
      * changed.
      *
      * <p>The device's time zone rides along, because this is the only call
-     * that knows it. Without it every user's quiet hours are Greenwich's.
+     * that knows it. Without it every user's quiet hours are Greenwich's. So
+     * does the language the app shows, as Accept-Language, for the text of
+     * what is pushed to it.
      */
     @PostMapping("/devices")
     @Operation(operationId = "registerDevice")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void registerDevice(@Valid @RequestBody Requests.RegisterDevice request) {
-        settings.register(currentUser.require(), request.token(), request.platform(), request.timeZone());
+        settings.register(currentUser.require(), request.token(), request.platform(), request.timeZone(),
+                language.ofCurrentRequest().orElse(null));
     }
 
     /** Forgets one of the caller's devices; used on sign-out. */

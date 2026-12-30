@@ -44,20 +44,18 @@ struct QuizListView: View {
 
     @Environment(Session.self) private var session
     @State private var state: ViewState<[QuizSummaryResponse]> = .loading
-    @State private var nextPage = 0
-    @State private var exhausted = false
+    /// 30 is the server's page size for this list.
+    @State private var pages = PageCount(size: 30)
     @State private var canWrite = false
     @State private var route: QuizRoute?
     @State private var sort: QuizControllerAPI.Sort_listQuizzes = .top
     @State private var level: QuizLevel?
 
-    private static let pageSize = 30
-
     var body: some View {
         Group {
             switch state {
             case .loading:
-                ProgressView()
+                SkeletonList(posterWidth: titleId == nil ? 40 : nil, style: .insetGrouped)
             case .failed(let failure):
                 SocialFailureView(failure: failure) { Task { await load() } }
             case .empty:
@@ -82,10 +80,9 @@ struct QuizListView: View {
                             QuizRow(item: item, showTitle: titleId == nil)
                         }
                         .buttonStyle(.plain)
-                        .onAppear {
-                            if index >= items.count - 5 { Task { await loadMore() } }
-                        }
+                        .asksForMore(pages.canAsk && index >= items.count - 5) { await loadMore() }
                     }
+                    ListEndRow(end: pages.end) { await loadMore(retry: true) }
                 }
                 .pullToRefresh { await load() }
             }
@@ -134,31 +131,25 @@ struct QuizListView: View {
         if let own = try? await session.client.recentSocialStatus().profile {
             canWrite = own.guidelinesAccepted && !own.hidden && own.visibility != .onlyMe
         }
+        let mine = pages.beginReload()
         do {
             let page = try await session.client.quizzes(
                 titleId: titleId, page: 0, sort: titleId == nil ? nil : sort, difficulty: level
             )
-            nextPage = 1
-            exhausted = page.count < Self.pageSize
+            guard pages.endReload(mine, rows: page.count) else { return }
             state = page.isEmpty ? .empty : .content(page)
         } catch {
+            guard pages.endReload(mine, rows: nil) else { return }
             if state.value == nil { state = .failed(error) }
         }
     }
 
-    private func loadMore() async {
-        guard let shown = state.value, !exhausted else { return }
-        exhausted = true
-        guard let page = try? await session.client.quizzes(
-            titleId: titleId, page: nextPage, sort: titleId == nil ? nil : sort, difficulty: level
-        ) else {
-            exhausted = false
-            return
-        }
-        nextPage += 1
-        exhausted = page.count < Self.pageSize
-        guard let current = state.value else { return }
-        state = .content(current + page.filter { new in !shown.contains { $0.id == new.id } })
+    private func loadMore(retry: Bool = false) async {
+        guard state.value != nil, let mine = pages.beginPage(retry: retry) else { return }
+        let page = try? await session.client.quizzes(
+            titleId: titleId, page: pages.next, sort: titleId == nil ? nil : sort, difficulty: level)
+        guard pages.endPage(mine, rows: page?.count), let page, let current = state.value else { return }
+        state = .content(current + page.filter { new in !current.contains { $0.id == new.id } })
     }
 }
 
@@ -182,16 +173,16 @@ struct QuizRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 if showTitle {
                     Text(verbatim: item.year.map { "\(item.title) (\($0))" } ?? item.title).lineLimit(2)
-                    Text(verbatim: "\(byLine) · \(details)").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text(verbatim: "\(byLine) · \(details)").font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(2)
                 } else {
                     Text(verbatim: byLine).lineLimit(1)
-                    Text(verbatim: details).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text(verbatim: details).font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(2)
                 }
                 HStack(spacing: 6) {
                     DifficultyPill(level: item.playerLevel ?? item.level)
                     StarsSummary(average: item.averageStars, count: item.ratingCount)
                     if let scope = item.seasonScope {
-                        Text(verbatim: scope).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: scope).font(.caption).foregroundStyle(Color.textSecondary)
                     }
                     if item.spoilerRisk {
                         Label("Spoilers", systemImage: "eye.trianglebadge.exclamationmark")
@@ -256,7 +247,7 @@ struct TitleQuizzesSection: View {
             Text("Quizzes").font(.headline).accessibilityAddTraits(.isHeader)
             if quizzes.isEmpty {
                 Text("No quizzes about this title yet.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(Color.textSecondary)
             }
             ForEach(quizzes.prefix(Self.shown), id: \.id) { quiz in
                 Button { open(.quiz(quiz.id)) } label: {

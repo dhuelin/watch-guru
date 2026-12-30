@@ -31,6 +31,7 @@ import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.net.URI;
@@ -40,6 +41,9 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
@@ -74,6 +78,9 @@ class PlexSyncIntegrationTest {
 
     @MockitoBean
     private PlexClient plex;
+
+    @MockitoSpyBean
+    private com.dhuelin.dev.watchguru.streaming.service.StreamingWatchWriter writer;
 
     @Autowired
     private PlexConnectionService connections;
@@ -243,6 +250,38 @@ class PlexSyncIntegrationTest {
         assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 100));
         // One title named once, however many entries it had.
         assertThat(result.problems()).doesNotHaveDuplicates();
+    }
+
+    @Test
+    @DisplayName("a viewing that cannot be recorded is counted as failed, and the ones after it are recorded")
+    void carriesOnPastAViewingThatFails() {
+        doThrow(new IllegalStateException("this one never goes in")).when(writer).write(
+                any(), argThat(row -> row != null && "Severance".equals(row.titleName().split(" ")[0])),
+                any(), any(), anyBoolean());
+        LinkedStreamingAccount account = connect();
+        givenHistory(SERVER, null, episode("201"), movie("101"));
+
+        PlexSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.failed()).isEqualTo(1);
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(result.problems()).containsExactly(series.getPrimaryTitle());
+        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + WATCHED);
+    }
+
+    @Test
+    @DisplayName("a database that is not there stops the run where it is, so that nothing is passed over")
+    void stopsWithoutADatabase() {
+        doThrow(new org.springframework.dao.CannotAcquireLockException("busy")).when(writer).write(
+                any(), any(), any(), any(), anyBoolean());
+        LinkedStreamingAccount account = connect();
+        givenHistory(SERVER, null, episode("201"), movie("101"));
+
+        assertThatThrownBy(() -> sync.sync(account))
+                .isInstanceOf(org.springframework.dao.CannotAcquireLockException.class);
+
+        assertThat(reload(account).getLastSyncCursor()).satisfiesAnyOf(
+                cursor -> assertThat(cursor).isNull(), cursor -> assertThat(cursor).doesNotContain("server-1"));
     }
 
     @Test
@@ -453,6 +492,28 @@ class PlexSyncIntegrationTest {
         PlexSyncService.Result full = sync.sync(reload(account), true).orElseThrow();
 
         assertThat(full.imported()).isZero();
+        assertThat(eventsOf(user)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a mark taken back with Undo keeps nothing out, but what was unwatched before stays so (#479)")
+    void undoIsNoUnwatching() {
+        LinkedStreamingAccount account = connect();
+        Long episodeId = onlyEpisode().getId();
+        watchlist.logEpisodeWatched(user.getId(), episodeId, null, null);
+        watchlist.unmarkEpisode(user.getId(), episodeId, true);
+        WatchEvent again = watchlist.logEpisodeWatched(user.getId(), episodeId, null, null);
+        watchlist.deleteWatchEvent(user.getId(), again.getId(), true);
+        assertThat(eventsOf(user)).isEmpty();
+
+        givenHistory(SERVER, null, episode("102"));
+        sync.sync(account);
+        assertThat(eventsOf(user)).hasSize(1);
+
+        watchlist.unmarkEpisode(user.getId(), episodeId);
+        watchlist.logEpisodeWatched(user.getId(), episodeId, null, null);
+        watchlist.unmarkEpisode(user.getId(), episodeId, true);
+        sync.sync(reload(account), true);
         assertThat(eventsOf(user)).isEmpty();
     }
 

@@ -13,6 +13,7 @@ struct TasteDeckStep: View {
     let done: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var drag: CGSize = .zero
     @State private var leaving: TasteSetupModel.Verdict?
     @State private var details: OpenCard?
@@ -24,8 +25,11 @@ struct TasteDeckStep: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            learning
-                .padding(.top, 10)
+            // First to go where large text needs the room for the card.
+            if !typeSize.isAccessibilitySize {
+                learning
+                    .padding(.top, 10)
+            }
             stack
                 .padding(.top, 12)
             buttons
@@ -36,6 +40,10 @@ struct TasteDeckStep: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
         .frame(maxWidth: 560)
+        // Nothing here scrolls, as the card has to stay under the finger:
+        // past this size the words around it ran off the screen. The same
+        // limit as on the card; the details sheet has text at any size.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sensoryFeedback(.selection, trigger: armed)
         .sensoryFeedback(.impact(weight: .light), trigger: model.swipedCount)
         .sheet(item: $details) { open in
@@ -74,6 +82,7 @@ struct TasteDeckStep: View {
                 Text("\(model.swipedCount) of about \(model.suggested)")
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
+                    .multilineTextAlignment(.center)
                 Spacer()
 
                 Button("Done", action: done)
@@ -89,13 +98,13 @@ struct TasteDeckStep: View {
         HStack(spacing: 6) {
             Text("Learning")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .textCase(.uppercase)
             let top = (model.profile?.topGenres ?? []).prefix(3)
             if top.isEmpty {
                 Text("Swipe to start")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             } else {
                 ForEach(Array(top), id: \.genre) { share in
                     Text(verbatim: TasteGenreName.label(share.genre.rawValue))
@@ -132,7 +141,7 @@ struct TasteDeckStep: View {
                     .gesture(dragGesture)
                     .accessibilityElement(children: .combine)
                     .accessibilityAction(named: Text("Mark watched")) { decide(.seen) }
-                    .accessibilityAction(named: Text("Add to watchlist")) { decide(.want) }
+                    .accessibilityAction(named: Text("Add to Watchlist")) { decide(.want) }
                     .accessibilityAction(named: Text("Not interested")) { decide(.notInterested) }
                     .accessibilityAction(named: Text("Don't know it")) { decide(.skip) }
                     .accessibilityAction(named: Text("Show details")) { details = OpenCard(card: card) }
@@ -151,7 +160,7 @@ struct TasteDeckStep: View {
                     Text("That's all for now")
                         .font(.title2.bold())
                     Text("You have sorted every card we had. More arrive as new titles come out.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.center)
                     Button("See your taste", action: done)
                         .prominentAction()
@@ -210,10 +219,10 @@ struct TasteDeckStep: View {
                 .fixedSize()
                 .padding(.horizontal, 16)
                 .frame(minHeight: 48)
-                .overlay(Capsule().strokeBorder(.secondary.opacity(0.4)))
+                .overlay(Capsule().strokeBorder(Color.controlOutline))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.textSecondary)
         .accessibilityLabel("Don't know it")
     }
 
@@ -240,19 +249,17 @@ struct TasteDeckStep: View {
                 Group {
                     switch model.lastAction {
                     case .seen: Text("Marked as watched")
-                    case .want: Text("Added to your watchlist")
+                    case .want: Text("Added to your Watchlist")
                     case .notInterested: Text("Not for you. It can come back in a few months.")
                     case .skip: Text("Skipped")
                     case nil: Text("Drag the card, or use the buttons")
                     }
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             }
             if model.unsaved > 0 {
-                Label("Some answers could not be saved. Check your connection.", systemImage: "wifi.exclamationmark")
-                    .font(.footnote)
-                    .foregroundStyle(Color.caution)
+                TasteUnsavedLine()
             }
         }
         .multilineTextAlignment(.center)
@@ -264,7 +271,7 @@ struct TasteDeckStep: View {
     private func announce(_ verdict: TasteSetupModel.Verdict) {
         let text: String = switch verdict {
         case .seen: String(localized: "Marked as watched")
-        case .want: String(localized: "Added to your watchlist")
+        case .want: String(localized: "Added to your Watchlist")
         case .notInterested: String(localized: "Not for you. It can come back in a few months.")
         case .skip: String(localized: "Skipped")
         }
@@ -365,11 +372,9 @@ struct TasteCardView: View {
             // The card under this one is drawn too, so its poster is already
             // loading by the time it reaches the top.
             if let url = card.posterUrl.flatMap(URL.init(string:)) {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    ProgressView()
-                }
+                // Without a picture the card is as it is for a title that has
+                // none: its name is written below.
+                RemoteImage(url: url) { Color.clear } fallback: { Color.clear }
             }
             LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom)
 
@@ -393,8 +398,8 @@ struct TasteCardView: View {
 
     private var kindBadge: some View {
         HStack(spacing: 4) {
-            Text(card.titleType == .movie ? "Movie" : "Series")
-            if let year = card.releaseDate.map({ Calendar.current.component(.year, from: $0) }) {
+            Text(card.titleType == .movie ? "Film" : "Series")
+            if let year = card.releaseDate?.releaseYear {
                 Text(verbatim: "· \(year)")
             }
         }
@@ -459,7 +464,7 @@ struct TasteCardView: View {
             return Text("Picked for you")
         case .yourGenres: return Text("In your genres")
         case .somethingNew: return Text("Trying something new")
-        case .popular: return nil
+        case .popular, .unknownDefaultOpenApi: return nil
         }
     }
 
@@ -539,7 +544,7 @@ private struct TasteDetailsSheet: View {
 
     @ViewBuilder
     private var decisionButtons: some View {
-        Button("Not for me") { decide(.notInterested) }
+        Button("Not interested") { decide(.notInterested) }
             .buttonStyle(.bordered)
             .tint(Color.caution)
         Button("Watchlist") { decide(.want) }

@@ -9,7 +9,7 @@ import Foundation
 
 public struct FlagQuiz: Sendable, Codable, Hashable {
 
-    public enum Reason: String, Sendable, Codable, CaseIterable {
+    public enum Reason: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case wrongAnswer = "WRONG_ANSWER"
         case unclear = "UNCLEAR"
         case spoiler = "SPOILER"
@@ -18,6 +18,7 @@ public struct FlagQuiz: Sendable, Codable, Hashable {
         case wrongTitle = "WRONG_TITLE"
         case duplicate = "DUPLICATE"
         case other = "OTHER"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public static let noteRule = StringRule(minLength: 0, maxLength: 1000, pattern: nil)
     /** Optional, up to 200 characters, no links. */
@@ -47,3 +48,10 @@ public struct FlagQuiz: Sendable, Codable, Hashable {
     }
 }
 
+
+extension FlagQuiz: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if reason == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

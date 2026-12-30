@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 import WatchGuruAPI
 
-/// The sheet after "Mark … watched": what was logged, the streak it kept
+/// The sheet after "Mark … watched": the season or series it completed
+/// (``MilestoneCard``), what was logged, the streak it kept
 /// going, what the person thought of it (rating, mood, note), and the next
 /// episode one tap away.
 ///
@@ -26,6 +27,7 @@ struct LogSheetView: View {
     var posterUrl: String?
 
     @FocusState private var noteFocused: Bool
+    @State private var detent: PresentationDetent = .medium
 
     @Environment(\.dismiss) private var dismiss
 
@@ -36,16 +38,21 @@ struct LogSheetView: View {
             content
                 .toolbar(.hidden, for: .navigationBar)
         }
-        // Every logged viewing counts towards "used it for a while", also
-        // the ones closed with Next in the middle of a binge.
-        .task(id: logged.episodeId) { ReviewPrompt().record() }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
+        // A season or series takes room above the rating, which should not
+        // need a scroll for it.
+        .onChange(of: logged.milestone?.isShared ?? false, initial: true) { _, shared in
+            if shared { detent = .large }
+        }
         .presentationDragIndicator(.visible)
     }
 
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                if let milestone = logged.milestone {
+                    MilestoneCard(milestone: milestone, titleName: logged.titleName, posterUrl: posterUrl)
+                }
                 header
                 if let streak = logged.streak, streak.current >= 2 {
                     StreakLine(streak: streak)
@@ -66,7 +73,7 @@ struct LogSheetView: View {
                     if logged.reviewFailed {
                         Label("Couldn't save your review. It will be tried again when you close this.", systemImage: "exclamationmark.triangle")
                             .font(.footnote)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
             }
@@ -115,7 +122,8 @@ struct LogSheetView: View {
             ShareCardLink(kind: .log, message: shareMessage, make: { [card = LogShareCard.Content(logged: logged, review: review), posterUrl] in
                 await LogShareCard.png(card, posterUrl: posterUrl)
             }) {
-                Label("Share", systemImage: "square.and.arrow.up")
+                // Not only "Share": a season's card has a button of its own.
+                Label("Share this viewing", systemImage: "square.and.arrow.up")
                     .labelStyle(.iconOnly)
                     .font(.title3)
                     .frame(minWidth: 44, minHeight: 44)
@@ -152,12 +160,12 @@ struct LogSheetView: View {
 
             Text("\(logged.titleName) · Today, \(logged.watchedAt.formatted(date: .omitted, time: .shortened))")
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
 
             if logged.queued {
-                Label("Saved. It will be sent when you are back online.", systemImage: "icloud.slash")
+                Label("Saved. It will be sent as soon as possible.", systemImage: "icloud.and.arrow.up")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .padding(.top, 4)
             }
         }
@@ -215,23 +223,35 @@ struct LogSheetView: View {
     }
 }
 
-/// One viewing as a story-sized card (#257): the poster, the episode, the
+/// One viewing, or a season or series watched to its end (#482), as a
+/// story-sized card (#257): the poster, the episode, the
 /// stars and the mood. The note stays private, as the sheet promises.
-private struct LogShareCard: View {
+struct LogShareCard: View {
     /// What the card shows, taken from the sheet; never the note.
     struct Content: Sendable {
-        let code: String?
+        /// The episode's place as it is shown, or the season's name.
+        let place: String?
         let name: String?
         let titleName: String
         let rating: Int?
         let mood: ReviewWatch.Mood?
 
         init(logged: TitleDetailModel.LoggedEpisode, review: TitleDetailModel.LoggedEpisode.Review) {
-            code = logged.code
+            place = logged.code.map { EpisodePlace.short($0) }
             name = logged.name
             titleName = logged.titleName
             rating = review.rating
             mood = review.mood
+        }
+
+        /// A whole season, or the series without one (#482). No rating or
+        /// mood: those are of an episode.
+        init(watching season: String?, of titleName: String) {
+            place = season
+            name = nil
+            self.titleName = titleName
+            rating = nil
+            mood = nil
         }
     }
 
@@ -257,8 +277,8 @@ private struct LogShareCard: View {
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 8)
                 Group {
-                    if let code = content.code {
-                        Text("Watched · \(EpisodePlace.short(code))")
+                    if let place = content.place {
+                        Text("Watched · \(place)")
                     } else {
                         Text("Watched")
                     }
@@ -266,7 +286,7 @@ private struct LogShareCard: View {
                 .font(.system(size: 16, weight: .semibold))
                 .textCase(.uppercase)
                 .foregroundStyle(Color.accentColor)
-                // The episode's name as the headline; a film's own title.
+                // The episode's name as the headline; else the title's own.
                 Text(verbatim: content.name ?? content.titleName)
                     .font(.system(size: 28, weight: .heavy))
                     .lineLimit(2)
@@ -274,7 +294,7 @@ private struct LogShareCard: View {
                 if content.name != nil {
                     Text(verbatim: content.titleName)
                         .font(.system(size: 18, weight: .semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .lineLimit(1)
                 }
                 if let rating = content.rating {
@@ -317,7 +337,7 @@ private struct StreakLine: View {
                     }
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             }
         }
         .accessibilityElement(children: .combine)
@@ -328,23 +348,45 @@ private struct StreakLine: View {
 /// a whole star the even one, as rating apps people already know do it.
 /// A finger can slide across the row to pick a value, so the halves need no
 /// precise tap; tapping the current value again takes the rating back.
-private struct RatingBlock: View {
+struct RatingBlock: View {
+    let title: LocalizedStringKey
     let rating: Int?
     let isBusy: Bool
     let setRating: (Int?) -> Void
 
     @ScaledMetric(relativeTo: .largeTitle) private var starSize: CGFloat = 34
-    /// The value under the finger while it is down, nil otherwise. Gesture
-    /// state, so it resets itself when the scroll view or the sheet takes the
-    /// touch over and the drag never ends.
-    @GestureState private var dragging: Int?
+    /// The drag under way, nil otherwise. Gesture state, so it resets itself
+    /// when the scroll view or the sheet takes the touch over and the drag
+    /// never ends.
+    @GestureState private var slide: Slide?
+    /// How the latest drag began, for its end: the state above may be gone by
+    /// then.
+    @State private var begun: Slide?
 
+    /// Counts taps, for the click a slide gives with each value.
+    @State private var taps = 0
+
+    /// Written out: the private state above would make the one Swift gives
+    /// private too, and the title screen and the history's editor use this
+    /// block as well.
+    init(
+        title: LocalizedStringKey = "Rate this episode", rating: Int?, isBusy: Bool,
+        setRating: @escaping (Int?) -> Void
+    ) {
+        self.title = title
+        self.rating = rating
+        self.isBusy = isBusy
+        self.setRating = setRating
+    }
+
+    /// The value under the finger while it slides.
+    private var dragging: Int? { slide?.value }
     private var shown: Int? { dragging ?? rating }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Rate this episode")
+                Text(title)
                     .font(.headline)
                 Spacer()
                 Group {
@@ -355,7 +397,7 @@ private struct RatingBlock: View {
                     }
                 }
                 .font(.subheadline.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
             }
 
@@ -373,12 +415,18 @@ private struct RatingBlock: View {
                     @unknown default: break
                     }
                 }
+                .accessibilityActions {
+                    if rating != nil {
+                        Button("Remove rating") { commit(nil, toggles: false) }
+                    }
+                }
 
-            Text("Slide across the stars, or tap. Half a star is an odd number.")
+            Text("Slide across the stars, or tap. Tap your rating again to remove it.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
         .sensoryFeedback(.selection, trigger: dragging) { _, new in new != nil }
+        .sensoryFeedback(.selection, trigger: taps)
     }
 
     private var stars: some View {
@@ -389,25 +437,60 @@ private struct RatingBlock: View {
             ForEach(1...5, id: \.self) { star in
                 Image(systemName: symbol(for: star))
                     .font(.system(size: size))
-                    .foregroundStyle(fill(of: star) > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(fill(of: star) > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(Color.controlOutline))
                     .frame(width: cell, height: cell)
             }
         }
         .contentShape(Rectangle())
-        .gesture(
-            DragGesture(minimumDistance: 0)
-                .updating($dragging) { drag, state, _ in
-                    guard !isBusy else { return }
-                    state = value(at: drag.location.x, cell: cell)
+        // Beside the scrolling it stands in, not instead of it: a drag of its
+        // own would stop the screen from scrolling with a finger that starts
+        // here.
+        .simultaneousGesture(sliding(cell: cell).exclusively(before: tapping(cell: cell)))
+    }
+
+    /// Only a tap takes the rating back. It counts only when no slide began,
+    /// for a tap on iOS may move further than a short slide.
+    private func tapping(cell: CGFloat) -> some Gesture {
+        SpatialTapGesture()
+            .onEnded { tap in
+                guard !isBusy else { return }
+                taps += 1
+                commit(value(at: tap.location.x, cell: cell))
+            }
+    }
+
+    private func sliding(cell: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($slide) { drag, state, _ in
+                var now = state ?? Slide(drag)
+                now.value = now.isSideways && !isBusy ? value(at: drag.location.x, cell: cell) : nil
+                state = now
+            }
+            .onChanged { drag in
+                if begun?.start != drag.startLocation { begun = Slide(drag) }
+            }
+            .onEnded { drag in
+                let slide = begun?.start == drag.startLocation ? begun : nil
+                begun = nil
+                if (slide ?? Slide(drag)).isSideways {
+                    commit(value(at: drag.location.x, cell: cell), toggles: false)
                 }
-                .onEnded { drag in
-                    let picked = value(at: drag.location.x, cell: cell)
-                    // A tap barely moves; a slide is a deliberate choice, so
-                    // only a tap takes the rating back.
-                    let tapped = abs(drag.translation.width) < 8
-                    commit(picked, toggles: tapped)
-                }
-        )
+            }
+    }
+
+    /// One drag. Which way it goes is settled once, as it begins, as Android
+    /// does: a finger that scrolls the screen must not leave a rating behind,
+    /// and one that slides back to where it began still means the value there.
+    private struct Slide {
+        let start: CGPoint
+        let isSideways: Bool
+        /// The value under the finger.
+        var value: Int?
+
+        init(_ drag: DragGesture.Value) {
+            start = drag.startLocation
+            isSideways = abs(drag.translation.width) > abs(drag.translation.height) * 1.5
+        }
     }
 
     /// 1 to 10 for a point along the row: each star's left half is the odd
@@ -440,7 +523,7 @@ private struct RatingBlock: View {
 
 /// One mood for the episode, as chips that wrap. Tapping the chosen one again
 /// takes it back.
-private struct MoodChips: View {
+struct MoodChips: View {
     let mood: ReviewWatch.Mood?
     let pick: (ReviewWatch.Mood?) -> Void
 
@@ -448,7 +531,7 @@ private struct MoodChips: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("How was it?").font(.headline)
             ChipFlow(spacing: 8) {
-                ForEach(ReviewWatch.Mood.allCases, id: \.self) { option in
+                ForEach(ReviewWatch.Mood.allCases.filter { $0 != .unknownDefaultOpenApi }, id: \.self) { option in
                     let selected = option == mood
                     Button {
                         pick(selected ? nil : option)
@@ -459,7 +542,7 @@ private struct MoodChips: View {
                             .padding(.vertical, 8)
                             .frame(minHeight: 44)
                             .background(
-                                selected ? AnyShapeStyle(Color.accentColor.opacity(0.2)) : AnyShapeStyle(Color.cardBackground),
+                                selected ? AnyShapeStyle(Color.accentColor.opacity(0.2)) : AnyShapeStyle(Color(uiColor: .tertiarySystemFill)),
                                 in: Capsule())
                             .overlay(Capsule().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 1.5))
                     }
@@ -472,7 +555,8 @@ private struct MoodChips: View {
         .sensoryFeedback(.selection, trigger: mood)
     }
 
-    static func emoji(_ mood: ReviewWatch.Mood) -> String {
+    // nonisolated: a viewing is described off the main actor too.
+    nonisolated static func emoji(_ mood: ReviewWatch.Mood) -> String {
         switch mood {
         case .hooked: "🍿"
         case .mindBlown: "🤯"
@@ -480,10 +564,11 @@ private struct MoodChips: View {
         case .moved: "🥹"
         case .tense: "😬"
         case .meh: "😐"
+        case .unknownDefaultOpenApi: ""
         }
     }
 
-    static func label(_ mood: ReviewWatch.Mood) -> String {
+    nonisolated static func label(_ mood: ReviewWatch.Mood) -> String {
         switch mood {
         case .hooked: String(localized: "Hooked")
         case .mindBlown: String(localized: "Mind-blown")
@@ -491,6 +576,80 @@ private struct MoodChips: View {
         case .moved: String(localized: "Moved")
         case .tense: String(localized: "Tense")
         case .meh: String(localized: "Meh")
+        case .unknownDefaultOpenApi: ""
         }
+    }
+}
+
+/// What was said about one viewing on the sheet above, read back in the
+/// history and the diary (#456): the rating and the mood on one line, the
+/// note under them. Nothing where nothing was said.
+struct ViewingReview: View {
+    let event: WatchEventResponse
+
+    var body: some View {
+        if event.rating != nil || event.moodText != nil {
+            // Under each other where large text leaves no room side by side.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { rating; mood }.lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) { rating; mood }
+            }
+            .font(.caption)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: event.reviewHeard.joined(separator: ", ")))
+        }
+        if let note = event.note {
+            // Two lines of the note, not of the breaks in it.
+            Text(verbatim: note.split(whereSeparator: \.isNewline).joined(separator: " "))
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
+                .lineLimit(2)
+                .accessibilityLabel(Text(verbatim: note))
+        }
+    }
+
+    @ViewBuilder
+    private var rating: some View {
+        if let rating = event.rating {
+            HStack(spacing: 3) {
+                Image(systemName: "star.fill").imageScale(.small)
+                Text("\(rating) / 10").monospacedDigit()
+            }
+            .fontWeight(.semibold)
+            // Accent, as on the sheet: their own opinion, not TMDB's.
+            .foregroundStyle(Color.accentColor)
+        }
+    }
+
+    @ViewBuilder
+    private var mood: some View {
+        if let mood = event.moodText {
+            Text(verbatim: "\(mood.emoji) \(mood.label)").foregroundStyle(Color.textSecondary)
+        }
+    }
+}
+
+extension WatchEventResponse {
+    /// The mood as the sheet offers it; nil for none, and for one that a
+    /// newer server knows and this app does not.
+    var moodText: (emoji: String, label: String)? {
+        guard let known = knownMood else { return nil }
+        return (MoodChips.emoji(known), MoodChips.label(known))
+    }
+
+    /// What was said about this viewing, to be put right in the history. A
+    /// mood this app does not know cannot be sent back: saving clears it.
+    var review: TitleDetailModel.LoggedEpisode.Review {
+        .init(rating: rating, mood: knownMood, note: note ?? "")
+    }
+
+    private var knownMood: ReviewWatch.Mood? {
+        guard let mood, mood != .unknownDefaultOpenApi else { return nil }
+        return ReviewWatch.Mood(rawValue: mood.rawValue)
+    }
+
+    /// The rating and the mood as VoiceOver says them.
+    var reviewHeard: [String] {
+        [rating.map { String(localized: "\($0) out of 10") }, moodText?.label].compactMap { $0 }
     }
 }

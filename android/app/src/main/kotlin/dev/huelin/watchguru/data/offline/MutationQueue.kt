@@ -28,7 +28,7 @@ class MutationQueue(
      *
      * Collapsing happens here rather than at drain time so the queue never
      * grows unboundedly while offline: toggling one episode watched and
-     * unwatched forty times leaves one entry, not forty.
+     * unwatched forty times leaves two entries, not forty.
      */
     fun enqueue(build: (Long) -> PendingMutation): PendingMutation = synchronized(lock) {
         val current = load()
@@ -39,7 +39,11 @@ class MutationQueue(
         // "unmark episode 5" does not depend on what came before it. A
         // relative operation -- "increment", say -- could never be collapsed
         // this way.
-        val earlier = current.filter { it.target == built.target }
+        // An unmark also takes back what was said about the viewing.
+        val earlier = current.filter {
+            it.target == built.target ||
+                (built is PendingMutation.UnmarkEpisode && it is PendingMutation.ReviewEpisode && it.episodeId == built.episodeId)
+        }
         // A mark of an episode whose mark already waits is that same viewing
         // (#412): a card that still offered it, a second tap on the widget.
         // The one that waits stays as it is, with its reference and its time,
@@ -51,12 +55,22 @@ class MutationQueue(
             earlier.filterIsInstance<PendingMutation.MarkEpisodeWatched>().lastOrNull()
                 ?.let { return@synchronized it }
         }
-        // The one exception (#412): a change to a library entry says only
+        // An unmark that waits stays, and the mark goes behind it (#567): the
+        // server may still hold a viewing from before, and a mark on its own
+        // would be filed as a second one. An unmark takes back everything, so
+        // it does replace whatever waits for its episode.
+        val superseded =
+            if (built is PendingMutation.MarkEpisodeWatched) {
+                earlier.filterNot { it is PendingMutation.UnmarkEpisode }
+            } else {
+                earlier
+            }
+        // The other exception (#412): a change to a library entry says only
         // what it changes, so a rating waiting in the queue is carried into
         // the status change that replaces it instead of being lost with it.
         // Newest first, so that what was said last is what is kept.
-        val mutation = earlier.sortedByDescending { it.id }.fold(built) { later, before -> later.carrying(before) }
-        save(current - earlier.toSet() + mutation)
+        val mutation = superseded.sortedByDescending { it.id }.fold(built) { later, before -> later.carrying(before) }
+        save(current - superseded.toSet() + mutation)
         mutation
     }
 

@@ -17,6 +17,8 @@ struct SearchView: View {
     @State private var selection: [ProviderTitle: SearchHit] = [:]
     /// Bumped when a quick status lands, for the haptic.
     @State private var statusChanges = 0
+    /// The question before a series is set to Watched (#415).
+    @State private var watchedRequest: WatchedRequest?
     /// Posters or rows, once chosen on this device; empty until then, so the
     /// screen keeps its own default (see `layout(for:)`).
     @AppStorage(CollectionLayout.searchKey) private var chosenLayout = ""
@@ -50,6 +52,13 @@ struct SearchView: View {
                 await fresh.loadTrending()
             }
         }
+        .onChange(of: session.freshSearches) {
+            endSelecting()
+            opened = nil
+            searchPresented = false
+            model?.query = ""
+            model?.scope = .all
+        }
         .screenView(.search)
     }
 
@@ -81,7 +90,7 @@ struct SearchView: View {
                         // One "Loading" for VoiceOver, not six.
                         ForEach(0..<6, id: \.self) { index in
                             CardRow {
-                                SkeletonRow(showsPoster: true)
+                                SkeletonRow()
                                     .padding(TitleRowMetrics.padding)
                                     .listRowInsets(EdgeInsets())
                                     .accessibilityElement(children: .ignore)
@@ -188,6 +197,7 @@ struct SearchView: View {
         .animation(.snappy(duration: 0.2), value: selecting)
         .animation(.snappy(duration: 0.2), value: keyboardShown)
         .sensoryFeedback(.success, trigger: statusChanges)
+        .asksBeforeWatched($watchedRequest)
         // A refused add or quick status (#367): the row has gone back, and
         // this says why, so the user knows to try again.
         .alert(
@@ -196,21 +206,25 @@ struct SearchView: View {
         ) {
             Button("OK", role: .cancel) {}
         }
+        // A title somebody shared (#466), from its page on the web. Taken at
+        // once, so the same link tapped again later is a new one.
+        .onChange(of: DeepLinks.shared.pendingSharedTitle, initial: true) { _, title in
+            guard let title else { return }
+            DeepLinks.shared.pendingSharedTitle = nil
+            openedFromPreview = false
+            opened = title
+        }
         // A provider title, never a bare number: a hit's id is TMDB's, and the
         // detail screen takes ours. ProviderTitleView turns one into the other.
         // A tap slides the title in, so it can be swiped back from anywhere
         // as in Notes; only the long-press preview zooms into it (#300).
-        .navigationDestination(for: ProviderTitle.self) { title in
-            ProviderTitleView(title: title)
-                // Opening a result counts as a search worth remembering.
-                .onAppear {
-                    remember(model.query)
-                    model.opened(title)
-                }
-        }
         .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
+                // A link can replace the title that is open (#466): a new
+                // screen then, not one still showing the last title.
+                .id(title)
                 .zoomTransition(from: title, in: zoom, enabled: openedFromPreview)
+                // Opening a result counts as a search worth remembering.
                 .onAppear {
                     remember(model.query)
                     model.opened(title)
@@ -246,9 +260,7 @@ struct SearchView: View {
             if let hits = model.visible.value {
                 posters(hits, model: model)
             } else if case .loading = model.visible {
-                ProgressView()
-                    .frame(maxWidth: .infinity)
-                    .padding(.top, 80)
+                SkeletonPosterGrid(columns: columns, spacing: sizeClass == .regular ? PosterGrid.spacing : 16, top: 16)
             } else {
                 placeholder(model)
             }
@@ -312,7 +324,7 @@ struct SearchView: View {
                     } else {
                         Text(hit.subtitle)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
                 // The add control on the poster's corner, beside the
@@ -331,7 +343,12 @@ struct SearchView: View {
                         }
                         .buttonStyle(.plain)
                     } else {
-                        NavigationLink(value: ProviderTitle(hit)) {
+                        // Not a link: `opened` holds whatever title is open,
+                        // so a fresh search can close it.
+                        Button {
+                            openedFromPreview = false
+                            opened = ProviderTitle(hit)
+                        } label: {
                             caption
                         }
                         .buttonStyle(.plain)
@@ -359,7 +376,7 @@ struct SearchView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .foregroundStyle(.tint)
-                                .accessibilityLabel("Add \(hit.title) to your library")
+                                .accessibilityLabel("Add \(hit.title) to your Watchlist")
                             }
                         }
                         .frame(width: 44, height: 44)
@@ -428,12 +445,12 @@ struct SearchView: View {
 
     // MARK: - Quick status and selection (#159)
 
-    /// "Watched", "On your watchlist", or "In your library" for any other
+    /// "Watched", "On your Watchlist", or "In your library" for any other
     /// status.
     private func libraryCaption(_ status: QuickStatus?) -> LocalizedStringKey {
         switch status {
         case .watched: "Watched"
-        case .watchlist: "On your watchlist"
+        case .watchlist: "On your Watchlist"
         case nil: "In your library"
         }
     }
@@ -442,7 +459,9 @@ struct SearchView: View {
     /// Select.
     private func itemMenu(_ hit: SearchHit, model: SearchModel, cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius) -> some ViewModifier {
         TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
-            let statuses = quickStatusMenuItems(current: model.quickStatus(of: hit)) { status in
+            let statuses = quickStatusMenuItems(
+                current: model.quickStatus(of: hit), isSeries: hit.titleType == .tvSeries
+            ) { status in
                 apply(status, to: [hit], model: model)
             }
             return statuses + [
@@ -468,6 +487,7 @@ struct SearchView: View {
         QuickStatusAccessibility(
             isSelecting: selecting,
             isSelected: selection[hit.providerTitle] != nil,
+            isSeries: hit.titleType == .tvSeries,
             current: model.quickStatus(of: hit),
             set: { apply($0, to: [hit], model: model) },
             select: {
@@ -496,7 +516,18 @@ struct SearchView: View {
         selection = [:]
     }
 
+    /// Asks first where a series would lose its place (#415). A selection
+    /// stays until that is answered.
     private func apply(_ status: QuickStatus, to hits: [SearchHit], model: SearchModel) {
+        guard status == .watched,
+              let question = WatchedQuestion.about(hits, status: { model.knownStatus(of: $0) }) else {
+            set(status, on: hits, model: model)
+            return
+        }
+        watchedRequest = WatchedRequest(question: question) { set(status, on: hits, model: model) }
+    }
+
+    private func set(_ status: QuickStatus, on hits: [SearchHit], model: SearchModel) {
         endSelecting()
         guard !hits.isEmpty else { return }
         Task {
@@ -559,7 +590,7 @@ private struct SearchResultRow: View {
                     .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                 Text(hit.subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 // Words as well as the check, which on its own reads as
@@ -597,7 +628,7 @@ private struct SearchResultRow: View {
             // default-styled button.
             .buttonStyle(.borderless)
             .disabled(isAdding)
-            .accessibilityLabel("Add \(hit.title) to your library")
+            .accessibilityLabel("Add \(hit.title) to your Watchlist")
         }
     }
 }
@@ -615,7 +646,7 @@ private extension SearchHit {
                 : String(localized: "TV series")
         ]
         if let date = releaseDate {
-            parts.append(date.formatted(.dateTime.year()))
+            parts.append(String(date.releaseYear))
         }
         // A null rating is omitted rather than shown as 0.0: most titles
         // genuinely have no rating yet.
