@@ -96,6 +96,8 @@ class SignInViewModel @Inject constructor(
     val accountError: StateFlow<String?> = _accountError.asStateFlow()
 
     init {
+        // Before the tokens are looked at: they may be left from a sign-out.
+        sessionEnd.finishIfCutOff()
         _state.value =
             if (tokens.tokens() == null || sessionEnd.underWay) AuthState.SignedOut else AuthState.SignedIn
 
