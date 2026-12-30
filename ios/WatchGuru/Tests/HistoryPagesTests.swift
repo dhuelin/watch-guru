@@ -313,6 +313,53 @@ struct HistoryPagesTests {
         #expect(ids(pages) == [1, 2, 3, 4, 5])
     }
 
+    @Test func aRefreshThatFailsKeepsTheListAndItsDepthAndOneThatWorksStartsOver() async {
+        let source = history([1, 2, 3, 4, 5])
+        let offline = Switch()
+        let pages = HistoryPages(pageSize: 2)
+        let fetch: HistoryPages.Fetch = { after, size in
+            if offline.on { return .failure(.offline) }
+            return await source(after, size)
+        }
+        _ = await pages.first(fetch)
+        _ = await pages.more()
+
+        offline.on = true
+        let failed = await pages.refresh(fetch)
+        #expect(failed == .failed(.offline))
+        #expect(pages.isLoaded)
+        #expect(ids(pages) == [1, 2, 3, 4])
+        #expect(pages.end == .more)
+
+        offline.on = false
+        let refreshed = await pages.refresh(fetch)
+        #expect(refreshed == .done)
+        #expect(ids(pages) == [1, 2])
+    }
+
+    @Test func aRefreshAfterTheFirstPageOfOtherFiltersFailedHasNoListToKeep() async {
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first(history([1, 2, 3]))
+        _ = await pages.first { _, _ in .failure(.offline) }
+
+        _ = await pages.refresh { _, _ in .failure(.offline) }
+
+        #expect(!pages.isLoaded)
+        #expect(ids(pages).isEmpty)
+    }
+
+    @Test func theAnswerToACorrectionGoesIntoItsOwnRow() async {
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first(history([1, 2, 3]))
+        var corrected = pages.rows[1]
+        corrected.note = "Better the second time"
+
+        pages.correct(corrected)
+
+        #expect(ids(pages) == [1, 2])
+        #expect(pages.rows[1] == corrected)
+    }
+
     @Test func aReloadOfASinglePageThatFailsKeepsThatPage() async {
         let source = history([1, 2, 3])
         let offline = Switch()

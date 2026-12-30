@@ -208,6 +208,47 @@ class HistoryPagesTest {
     }
 
     @Test
+    fun `a refresh that fails keeps the list and its depth, and one that works starts over`() = runTest {
+        var offline = false
+        val source = history(1, 2, 3, 4, 5)
+        val fetch: HistoryFetch = { after, size -> if (offline) ApiResult.Failure.Offline else source(after, size) }
+        pages.first(fetch)
+        pages.more()
+
+        offline = true
+        assertEquals(HistoryPages.Loaded.Failed(ApiResult.Failure.Offline), pages.refresh(fetch))
+        assertTrue(pages.isLoaded)
+        assertEquals(listOf(1L, 2L, 3L, 4L), ids())
+        assertEquals(ListEnd.MORE, pages.end.value)
+
+        offline = false
+        assertEquals(HistoryPages.Loaded.Done, pages.refresh(fetch))
+        assertEquals(listOf(1L, 2L), ids())
+    }
+
+    @Test
+    fun `a refresh after the first page of other filters failed has no list to keep`() = runTest {
+        pages.first(history(1, 2, 3))
+        pages.first { _, _ -> ApiResult.Failure.Offline }
+
+        pages.refresh { _, _ -> ApiResult.Failure.Offline }
+
+        assertFalse(pages.isLoaded)
+        assertEquals(emptyList<Long>(), ids())
+    }
+
+    @Test
+    fun `the answer to a correction goes into its own row`() = runTest {
+        pages.first(history(1, 2, 3))
+        val corrected = pages.rows[1].copy(note = "Better the second time")
+
+        pages.correct(corrected)
+
+        assertEquals(listOf(1L, 2L), ids())
+        assertEquals(corrected, pages.rows[1])
+    }
+
+    @Test
     fun `a reload of a single page that fails keeps that page`() = runTest {
         var offline = false
         val source = history(1, 2, 3)
