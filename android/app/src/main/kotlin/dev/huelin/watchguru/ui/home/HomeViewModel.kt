@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.MonthlyWrapResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
+import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.OfflineRepository
@@ -91,6 +92,39 @@ class HomeViewModel @Inject constructor(
     private val _refused = MutableStateFlow<Refused?>(null)
     val refused: StateFlow<Refused?> = _refused.asStateFlow()
 
+    /** The series last put on hold or dropped here, while it can still be undone (#461). */
+    private val _setAside = MutableStateFlow<SetAside?>(null)
+    val setAside: StateFlow<SetAside?> = _setAside.asStateFlow()
+
+    /** Series just taken off the list, which a list made before that still has. */
+    private val offList = mutableMapOf<Long, SetAside>()
+
+    /**
+     * Series an Undo has put back, which a list made before that lacks: one
+     * on its way, or the kept one for as long as the Undo waits for a
+     * connection.
+     */
+    private val backOn = mutableMapOf<Long, SetAside>()
+
+    /** Those of [backOn] whose Undo waits for a connection. */
+    private val backLater = mutableSetOf<Long>()
+
+    /** Not once an episode was marked, on whatever screen: the card offers one that is watched. */
+    private val SetAside.current: Boolean get() = repository.marksMade(entry.titleId) == marks
+
+    /** A list as it was read, with what was just decided here. */
+    private fun List<UpNextResponse>.listed(): List<UpNextResponse> {
+        val cards = filterNot { it.titleId in offList }.toMutableList()
+        backOn.values
+            // Not over a status chosen since, on whatever screen.
+            .filter { repository.statusesAsked(it.itemId) in it.asked..it.asked + 1 }
+            .filter { it.current }
+            .filter { back -> cards.none { it.titleId == back.entry.titleId } }
+            .sortedBy { it.place }
+            .forEach { cards.add(it.place.coerceIn(0, cards.size), it.entry) }
+        return cards
+    }
+
     /** An undo that did not work, for a one-off snackbar. */
     private val _failure = MutableStateFlow<ApiResult.Failure?>(null)
     val failure: StateFlow<ApiResult.Failure?> = _failure.asStateFlow()
@@ -155,7 +189,7 @@ class HomeViewModel @Inject constructor(
                 withKeptCopyMeanwhile(
                     kept = { repository.lastUpNext()?.takeIf { it.isNotEmpty() } },
                     show = {
-                        _upNext.value = UiState.Refreshing(it)
+                        _upNext.value = UiState.Refreshing(it.listed())
                         copyShown = true
                     },
                 ) { retryingFirstLoad { repository.upNext() } }
@@ -163,8 +197,14 @@ class HomeViewModel @Inject constructor(
                 repository.upNext()
             }
             _upNext.value = when (result) {
-                is ApiResult.Success ->
-                    if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
+                is ApiResult.Success -> {
+                    // The Undo has been sent since: the list knows better.
+                    if (backLater.isNotEmpty() && repository.pending.value == 0) {
+                        backOn -= backLater
+                        backLater.clear()
+                    }
+                    result.value.listed().let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
+                }
                 // A failed refresh keeps the cards on screen: this also runs
                 // quietly every few minutes, and a blip on the network must
                 // not swap Up Next for an error page.
@@ -173,7 +213,10 @@ class HomeViewModel @Inject constructor(
                 is ApiResult.Failure -> when {
                     copyShown -> _upNext.value.contentOrNull().orEmpty()
                         .let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
-                    previous != null -> UiState.Content(previous)
+                    // As it stands now: a card may have gone meanwhile.
+                    previous != null -> _upNext.value.let { now ->
+                        if (now is UiState.Empty) now else UiState.Content(now.contentOrNull() ?: previous)
+                    }
                     else -> UiState.Error(result)
                 }
             }
@@ -194,6 +237,8 @@ class HomeViewModel @Inject constructor(
     fun markWatched(entry: UpNextResponse, source: UsageEvent.EpisodeSource = UsageEvent.EpisodeSource.UP_NEXT) {
         val episode = entry.nextEpisodeId
         if (episode in _marking.value) return
+        // The card moves on from here.
+        backOn -= entry.titleId
         _marking.value = _marking.value + episode
 
         viewModelScope.launch {
@@ -202,6 +247,8 @@ class HomeViewModel @Inject constructor(
             when (written) {
                 OfflineRepository.Written.Sent -> {
                     eventId?.let {
+                        // One message at a time, and one Undo: the newest.
+                        _setAside.value = null
                         _lastMarked.value = Marked(
                             it, entry.nextEpisodeCode, entry.primaryTitle,
                             finished = entry.watchedEpisodes + 1 == entry.airedEpisodes,
@@ -233,6 +280,110 @@ class HomeViewModel @Inject constructor(
     private fun markAgain(entry: UpNextResponse, source: UsageEvent.EpisodeSource) {
         val shown = _upNext.value.contentOrNull().orEmpty()
         if (shown.any { it.nextEpisodeId == entry.nextEpisodeId }) markWatched(entry, source)
+    }
+
+    /**
+     * Takes a series off Up Next: on hold, or dropped (#461, as #458 on iOS).
+     *
+     * The card goes with the tap, and Undo puts it back as Watching, also
+     * one that was Watched with a new episode out: setting Watched would
+     * tick that episode.
+     */
+    fun setAside(entry: UpNextResponse, status: UpdateWatchlistItem.Status) {
+        val itemId = entry.libraryItemId ?: return
+        if (entry.titleId in offList) return
+        val made = SetAside(
+            entry, itemId, status,
+            place = _upNext.value.contentOrNull().orEmpty().indexOfFirst { it.titleId == entry.titleId },
+            // This one included.
+            asked = repository.statusesAsked(itemId) + 1,
+            // Without the one still on its way for this very episode: an Undo
+            // must not offer it again.
+            marks = repository.marksMade(entry.titleId) - if (entry.nextEpisodeId in _marking.value) 1 else 0,
+        )
+        offList[entry.titleId] = made
+        backOn -= entry.titleId
+        redraw { it }
+        viewModelScope.launch {
+            val written = repository.updateLibraryItem(itemId, UpdateWatchlistItem(status = status))
+            if (written is OfflineRepository.Written.Failed) {
+                offList.remove(entry.titleId, made)
+                // Back at once: the list may not load either.
+                putBack(made)
+                _refused.value = Refused {
+                    // Only while it is still listed, and not over a status
+                    // chosen since, on whatever screen.
+                    val listed = _upNext.value.contentOrNull().orEmpty().any { it.titleId == entry.titleId }
+                    if (listed && repository.statusesAsked(itemId) == made.asked) setAside(entry, status)
+                }.after(_refused.value)
+                refresh()
+                return@launch
+            }
+            _lastMarked.value = null
+            _setAside.value = made
+            // While the change waits, the repository leaves the series out.
+            if (written == OfflineRepository.Written.Sent) {
+                refresh()
+                awaitRefresh()
+            }
+            // Unless it was put back and taken off again meanwhile.
+            offList.remove(entry.titleId, made)
+        }
+    }
+
+    /** Puts the series last taken off Up Next back on it. */
+    fun undoSetAside() {
+        val last = _setAside.value ?: return
+        val title = last.entry.titleId
+        _setAside.value = null
+        // Not over a status chosen since, on whatever screen (#415).
+        if (repository.statusesAsked(last.itemId) != last.asked) return
+        offList -= title
+        backOn[title] = last
+        // That was about an earlier Undo.
+        backLater -= title
+        putBack(last)
+        viewModelScope.launch {
+            val written = repository.updateLibraryItem(
+                last.itemId, UpdateWatchlistItem(status = UpdateWatchlistItem.Status.WATCHING),
+            )
+            when (written) {
+                OfflineRepository.Written.Sent -> {
+                    refresh()
+                    awaitRefresh()
+                    backOn.remove(title, last)
+                }
+                // Nothing to read yet: the card stays until it was sent.
+                OfflineRepository.Written.Queued -> if (backOn[title] === last) backLater += title
+                is OfflineRepository.Written.Failed -> {
+                    backOn.remove(title, last)
+                    redraw { cards -> cards.filterNot { it.titleId == title } }
+                    _failure.value = written.failure
+                    refresh()
+                }
+            }
+        }
+    }
+
+    /** The snackbar has gone; the series stays off the list. */
+    fun dismissSetAside() {
+        _setAside.value = null
+    }
+
+    private fun putBack(back: SetAside) = redraw { cards ->
+        if (!back.current || cards.any { it.titleId == back.entry.titleId }) cards
+        else cards.toMutableList().apply { add(back.place.coerceIn(0, size), back.entry) }
+    }
+
+    /** The cards on screen, changed here; a reload under way goes on. */
+    private fun redraw(change: (List<UpNextResponse>) -> List<UpNextResponse>) {
+        val shown = _upNext.value
+        val cards = change(shown.contentOrNull() ?: if (shown is UiState.Empty) emptyList() else return).listed()
+        _upNext.value = when {
+            shown is UiState.Refreshing -> UiState.Refreshing(cards)
+            cards.isEmpty() -> UiState.Empty
+            else -> UiState.Content(cards)
+        }
     }
 
     private fun takeAway(episode: Long) {
@@ -294,6 +445,18 @@ class HomeViewModel @Inject constructor(
             return cards?.takeIf { quiet || it.isNotEmpty() }
         }
     }
+
+    /** One series put on hold or dropped that may still be put back. */
+    data class SetAside(
+        val entry: UpNextResponse,
+        val itemId: Long,
+        val status: UpdateWatchlistItem.Status,
+        val place: Int,
+        /** How often its status had been chosen by then. */
+        val asked: Int,
+        /** How often its episodes had been marked by then. */
+        val marks: Int,
+    )
 
     /** One mark that may still be undone. */
     data class Marked(

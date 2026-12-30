@@ -294,6 +294,11 @@ class OfflineRepository(
                 cache.amend(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) {
                     changed(it, listOf(change))
                 }
+                if (change is PendingMutation.UpdateLibraryItem && change.takesOffUpNext) {
+                    cache.amend(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer())) { cards ->
+                        cards.filterNot { it.libraryItemId == change.itemId }
+                    }
+                }
             }
         }
     }
@@ -361,8 +366,13 @@ class OfflineRepository(
         pending: List<PendingMutation> = queue.pending(),
     ): List<UpNextResponse> {
         val waiting = pending.mapNotNull { it.watched }
-        if (waiting.isEmpty()) return entries
-        return entries.filterNot { card -> waiting.any { it.covers(card.titleId, card.nextEpisodeId) } }
+        // Put on hold or dropped, which the server does not know yet either.
+        val setAside = pending.filterIsInstance<PendingMutation.UpdateLibraryItem>()
+            .filter { it.takesOffUpNext }.map { it.itemId }
+        if (waiting.isEmpty() && setAside.isEmpty()) return entries
+        return entries.filterNot { card ->
+            card.libraryItemId in setAside || waiting.any { it.covers(card.titleId, card.nextEpisodeId) }
+        }
     }
 
     /**

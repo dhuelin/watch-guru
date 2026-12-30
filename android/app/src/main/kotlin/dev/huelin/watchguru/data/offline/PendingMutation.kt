@@ -217,6 +217,9 @@ sealed interface PendingMutation {
     ) : PendingMutation {
         override val target: String get() = "item:$itemId"
 
+        /** On hold or dropped: Up Next leaves such a series out (#461). */
+        val takesOffUpNext: Boolean get() = status == "ON_HOLD" || status == "DROPPED"
+
         override fun carrying(earlier: PendingMutation): PendingMutation {
             if (earlier !is UpdateLibraryItem) return this
             // A rating and taking a rating back are one answer to "what is the
