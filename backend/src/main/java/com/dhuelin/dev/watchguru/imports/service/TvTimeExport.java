@@ -27,6 +27,8 @@ import java.util.TreeMap;
 import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Reads TV Time's own data export: the ZIP of CSV files an account could
@@ -92,6 +94,24 @@ final class TvTimeExport {
 
     static boolean holds(Map<String, String> archive) {
         return archive.keySet().stream().anyMatch(TvTimeExport::wants);
+    }
+
+    /**
+     * Whether all that makes an archive look like this export is a file
+     * called like a list of seen episodes that is none by its columns:
+     * nothing to put before another export in the same archive.
+     */
+    static boolean holdsByNameOnly(Map<String, String> archive) {
+        return archive.entrySet().stream()
+                .filter(file -> wants(file.getKey()))
+                .allMatch(file -> named(ExportZip.baseName(file.getKey())) == Kind.SEEN
+                        && !isListOfSeen(file.getValue()));
+    }
+
+    private static boolean isListOfSeen(String text) {
+        List<List<String>> start = CsvReader.parse(text.lines().limit(1).collect(Collectors.joining()),
+                new ImportLimits());
+        return !start.isEmpty() && fits(names(start.getFirst()), Kind.SEEN);
     }
 
     /**
@@ -176,7 +196,7 @@ final class TvTimeExport {
         if (named != null && fits(header, named)) {
             return named;
         }
-        if (header.contains("tv_show_name") && header.contains("episode_number")) {
+        if (header.containsAll(Set.of("tv_show_name", "episode_season_number", "episode_number"))) {
             return Kind.SEEN;
         }
         boolean series = header.contains("series_name")
@@ -451,6 +471,8 @@ final class TvTimeExport {
             for (Watched one : watched) {
                 know(one.name(), one.tvdb(), tvdbByName, nameByTvdb);
             }
+            // Two series can share a name, and a list has nothing else.
+            Map<String, Set<Long>> sharedNames = sharedNames();
 
             List<ImportRow> rows = new ArrayList<>();
             // Of the series file: where an episode's row is, by its reference
@@ -511,16 +533,23 @@ final class TvTimeExport {
 
             // The other lists of the same episodes. What the series file has
             // is passed over; what only a list has comes in, with the id of
-            // its series where the series file knows the name.
+            // its series where the series file knows the name. Where it knows
+            // two series of that name, the row keeps the name alone: which of
+            // them was meant is not for this to guess.
             Map<String, Watched> listed = new HashMap<>();
             for (Watched one : seen) {
-                Long tvdb = tvdbByName.get(lower(one.name()));
+                Set<Long> namesakes = sharedNames.getOrDefault(lower(one.name()), Set.of());
+                Long tvdb = namesakes.isEmpty() ? tvdbByName.get(lower(one.name())) : null;
                 String show = identity(one.name(), tvdb);
-                String place = show + "|" + one.season() + "|" + one.episode();
+                String numbers = "|" + one.season() + "|" + one.episode();
+                String place = show + numbers;
                 begun.add(show);
+                // Where the series file would have it.
+                Set<String> places = new HashSet<>(Set.of(place));
+                namesakes.forEach(id -> places.add(identity(null, id) + numbers));
                 // A list has no column for it: what the series file calls a
                 // special is one here too.
-                boolean known = specials.contains(place) || (one.id() != null && specialIds.contains(one.id()));
+                boolean known = places.stream().anyMatch(specials::contains) || (one.id() != null && specialIds.contains(one.id()));
                 if (known || one.special()) {
                     if (!known && specials.add(place)) {
                         counts.specials++;
@@ -528,7 +557,7 @@ final class TvTimeExport {
                     continue;
                 }
                 ImportRow row = episode(one.name(), tvdb, one);
-                if (byPlace.containsKey(place)) {
+                if (places.stream().anyMatch(byPlace::containsKey)) {
                     continue;
                 }
                 if (byRef.containsKey(row.sourceRef())) {
@@ -573,6 +602,20 @@ final class TvTimeExport {
                 }
             }
             return rows;
+        }
+
+        /** The names more than one series of the series file has, with the ids of those series. */
+        private Map<String, Set<Long>> sharedNames() {
+            Map<String, Set<Long>> ids = new HashMap<>();
+            Stream.concat(shows.values().stream().map(show -> new Named(show.name(), show.tvdb())),
+                            watched.stream().map(one -> new Named(one.name(), one.tvdb())))
+                    .filter(one -> one.name() != null && one.tvdb() != null)
+                    .forEach(one -> ids.computeIfAbsent(lower(one.name()), name -> new HashSet<>()).add(one.tvdb()));
+            ids.values().removeIf(same -> same.size() < 2);
+            return ids;
+        }
+
+        private record Named(String name, Long tvdb) {
         }
 
         private static void know(String name, Long tvdb, Map<String, Long> tvdbByName, Map<Long, String> nameByTvdb) {
@@ -647,6 +690,7 @@ final class TvTimeExport {
             }
 
             // Counted over what is imported, not over the rows of the files.
+            counts.together(unique);
             int byName = 0;
             int undated = 0;
             String unreadable = null;

@@ -381,6 +381,64 @@ class TvTimeExportTest {
     }
 
     @Test
+    @DisplayName("an older list's rows of a name two series share are left to the name")
+    void aNameTwoSeriesShare() throws Exception {
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(files(
+                "tracking-prod-records-v2.csv", V2
+                        + show("Battlestar Galactica", "71173")
+                        + show("Battlestar Galactica", "73545")
+                        + episode("Battlestar Galactica", "73545", 1, 1, "500", "2021-09-22 13:48:27")
+                        + episode("Battlestar Galactica", "73545", 1, 3, "503", "2021-09-22 13:48:27",
+                                "is_special", "true"),
+                "seen_episode_source.csv", SEEN
+                        // Of the second series, and in the series file already.
+                        + seen("Battlestar Galactica", 1, 1, "", "2021-09-22 13:48:27")
+                        + seen("Battlestar Galactica", 1, 3, "", "2021-09-22 13:48:27")
+                        // Of either.
+                        + seen("Battlestar Galactica", 1, 2, "501", "2021-09-23 13:48:27"))));
+
+        assertThat(parsed.problems()).isEmpty();
+        assertThat(parsed.rows()).filteredOn(row -> row.episodeNumber() != null)
+                .extracting(ImportRow::episodeNumber, ImportRow::tvdbId)
+                .containsExactly(Tuple.tuple(1, 73545L), Tuple.tuple(2, null));
+        // The first one has no episode of its own: still something to watch.
+        assertThat(parsed.rows()).filteredOn(row -> row.episodeNumber() == null)
+                .extracting(ImportRow::tvdbId).containsExactly(71173L);
+        assertThat(parsed.notes()).anyMatch(note -> note.startsWith("1 episode or series carries no TheTVDB id"));
+    }
+
+    @Test
+    @DisplayName("a season ticked in one tap is said to share a day")
+    void tickedTogether() throws Exception {
+        StringBuilder file = new StringBuilder(V2 + show("Final Space", "332353") + show("Nine", "9"));
+        for (int number = 1; number <= 12; number++) {
+            file.append(episode("Final Space", "332353", 1, number, "100" + number, "2021-09-22 13:48:27"));
+        }
+        for (int number = 1; number <= 9; number++) {
+            file.append(episode("Nine", "9", 1, number, "900" + number, "2021-09-22 13:48:27"));
+        }
+        assertThat(series(file.toString()).notes()).contains("12 episodes fall on a day with 10 or more of the "
+                + "same series. If you ticked them together in TV Time, that is the day you ticked them, not the "
+                + "day you watched them.");
+    }
+
+    @Test
+    @DisplayName("a file only called like a list of seen episodes does not hide a Letterboxd export")
+    void onlyCalledLikeAList() throws Exception {
+        String films = "Date,Name,Year,Letterboxd URI\n2023-06-06,Fargo,1996,https://boxd.it/f2\n";
+        ImportParser.Parsed parsed = ImportParser.parseZip(zip(files(
+                "seen_episodes_of_mine.csv", "a,b\n1,2\n", "watched.csv", films)));
+        assertThat(parsed.rows()).extracting(ImportRow::titleText).containsExactly("Fargo");
+
+        // With nothing else to read, it is said what is wrong with it.
+        assertThat(ImportParser.parseZip(zip(files("seen_episodes_of_mine.csv", "a,b\n1,2\n"))).problems())
+                .anyMatch(problem -> problem.contains("Its columns: a, b."));
+        // A real list goes first, as before.
+        assertThat(ImportParser.parseZip(zip(files("seen_episode_source.csv", SEEN_FILE, "watched.csv", films)))
+                .rows()).allSatisfy(row -> assertThat(row.titleText()).isEqualTo("Final Space"));
+    }
+
+    @Test
     @DisplayName("every list of seen episodes is read, and an episode in two of them is one episode")
     void everyListOfSeenEpisodes() throws Exception {
         ImportParser.Parsed parsed = ImportParser.parseZip(zip(files(
