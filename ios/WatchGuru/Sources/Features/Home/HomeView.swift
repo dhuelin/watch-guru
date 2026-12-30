@@ -380,7 +380,9 @@ struct HomeView: View {
                 // someone who was not shown it. From the trailing edge, as
                 // on the title screen's episodes, where the leading one
                 // belongs to going back: one direction to learn for marking.
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                // No full swipe while a mark runs: the mark is not offered
+                // then, and a second quick swipe would set the series aside.
+                .swipeActions(edge: .trailing, allowsFullSwipe: !model.marking.contains(entry.nextEpisodeId)) {
                     if !model.marking.contains(entry.nextEpisodeId) {
                         Button {
                             Task { await model.markWatched(entry, source: .swipe) }
