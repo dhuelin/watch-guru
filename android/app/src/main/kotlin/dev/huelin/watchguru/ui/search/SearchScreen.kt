@@ -101,6 +101,8 @@ import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.WatchedDialog
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
+import dev.huelin.watchguru.ui.components.posterCellWidth
+import dev.huelin.watchguru.ui.components.scoreText
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.style
 
@@ -315,7 +317,7 @@ fun SearchScreen(
             val listState = key(scope, shelf) { rememberLazyListState() }
             when {
                 content != null && layout == CollectionLayout.GRID -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 96.dp),
+                    columns = GridCells.Adaptive(minSize = posterCellWidth()),
                     state = gridState,
                     modifier = Modifier.fillMaxSize().nestedScroll(hideKeyboardOnScroll),
                     contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
@@ -515,13 +517,15 @@ private fun SearchResultRow(
                         SearchHit.TitleType.TV_SERIES, SearchHit.TitleType.unknown_default_open_api -> R.string.title_type_series
                     },
                 )
+                // Named as TMDB's, as on iOS: a bare number could be anyone's opinion.
+                val score = hit.providerRating?.let { stringResource(R.string.detail_rating_tmdb, scoreText(it)) }
                 Text(
                     text = buildString {
                         append(type)
                         hit.releaseDate?.let { append(" · ${it.year}") }
                         // A null rating is omitted rather than shown as 0.0: most
                         // titles genuinely have no rating yet.
-                        hit.providerRating?.let { append(" · ${it.stripTrailingZeros().toPlainString()}") }
+                        score?.let { append(" · $it") }
                     },
                     style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -687,7 +691,7 @@ private fun AddControl(
             else -> FilledTonalIconButton(onClick = onAdd) {
                 Icon(
                     imageVector = Icons.Outlined.Add,
-                    contentDescription = stringResource(R.string.cd_add_title_to_library, title),
+                    contentDescription = stringResource(R.string.cd_add_title_to_watchlist, title),
                 )
             }
         }

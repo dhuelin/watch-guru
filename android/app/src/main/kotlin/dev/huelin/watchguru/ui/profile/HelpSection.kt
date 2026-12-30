@@ -37,6 +37,7 @@ import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ui.diagnostics.Diagnostics
 import dev.huelin.watchguru.ui.diagnostics.sendMail
+import dev.huelin.watchguru.ui.theme.TileColors
 import kotlinx.coroutines.launch
 
 /**

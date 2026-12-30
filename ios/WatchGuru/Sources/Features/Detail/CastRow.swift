@@ -52,7 +52,7 @@ struct CastRow: View {
             if let character = member.character {
                 Text(character)
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(2)
                     .multilineTextAlignment(.center)
             }
@@ -65,6 +65,6 @@ struct CastRow: View {
     private func initials(_ name: String) -> some View {
         Text(PosterView.initials(of: name))
             .font(.headline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.textSecondary)
     }
 }

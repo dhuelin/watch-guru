@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -45,6 +46,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.semantics.selected
 import dev.huelin.watchguru.data.ComingUpLayout
@@ -545,7 +547,8 @@ private fun MoreInLibrary(onOpenLibrary: () -> Unit, modifier: Modifier = Modifi
 
 /**
  * One series as a large card: the next episode's still, the series and the
- * episode over its darkened lower edge, a strip of progress along the bottom,
+ * episode over its darkened lower edge (below it with large text), a strip of
+ * progress along the bottom,
  * and the button that records the episode.
  */
 @Composable
@@ -660,19 +663,53 @@ private fun UpNextMenu(
 /** What the large card says about its episode: the still, its place, its name. */
 @Composable
 private fun HeroEpisode(entry: UpNextResponse) {
-    val episodeName = entry.nextEpisodeName
+    // Large words would reach above the scrim: below the still instead.
+    val below = LocalDensity.current.fontScale >= 1.3f
+    // The next episode fades in over the last one, which must not show through
+    // the words.
+    Column(Modifier.background(MaterialTheme.colorScheme.card)) {
+        HeroStill(entry, words = !below)
+        if (below) {
+            HeroWords(
+                entry,
+                title = MaterialTheme.colorScheme.onSurface,
+                episode = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 2,
+                // Clear of the round button in the card's corner.
+                modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 72.dp, bottom = 14.dp).heightIn(min = 48.dp),
+            )
+        }
+    }
+}
+
+/** The still of the next episode with its place, and with [words] the names over a scrim. */
+@Composable
+private fun HeroStill(entry: UpNextResponse, words: Boolean) {
     Box {
         Still(url = entry.nextEpisodeStillUrl, fallbackUrl = entry.posterUrl, title = entry.primaryTitle)
-        Box(
-            modifier = Modifier
-                .matchParentSize()
-                .background(
-                    Brush.verticalGradient(
-                        0.35f to Color.Transparent,
-                        1f to Color.Black.copy(alpha = 0.85f),
+        if (words) {
+            // Dark enough behind both lines for white text on any still.
+            Box(
+                modifier = Modifier
+                    .matchParentSize()
+                    .background(
+                        Brush.verticalGradient(
+                            0.25f to Color.Transparent,
+                            0.6f to Color.Black.copy(alpha = 0.7f),
+                            1f to Color.Black.copy(alpha = 0.85f),
+                        ),
                     ),
-                ),
-        )
+            )
+            HeroWords(
+                entry,
+                title = Color.White,
+                episode = Color.White.copy(alpha = 0.85f),
+                maxLines = 1,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(start = 14.dp, end = 72.dp, bottom = 14.dp),
+            )
+        }
         Text(
             text = EpisodePlace.short(entry.nextEpisodeCode, LocalResources.current),
             style = MaterialTheme.typography.labelMedium,
@@ -682,38 +719,39 @@ private fun HeroEpisode(entry: UpNextResponse) {
                 .align(Alignment.TopStart)
                 // Said once, in the episode name line, not twice. With no
                 // name there is no such line, so the badge says it.
-                .then(if (episodeName != null) Modifier.clearAndSetSemantics {} else Modifier)
+                .then(if (entry.nextEpisodeName != null) Modifier.clearAndSetSemantics {} else Modifier)
                 .padding(12.dp)
                 .clip(RoundedCornerShape(8.dp))
                 .background(Color.Black.copy(alpha = 0.55f))
                 .padding(horizontal = 8.dp, vertical = 4.dp),
         )
-        Column(
-            modifier = Modifier
-                .align(Alignment.BottomStart)
-                .padding(start = 14.dp, end = 72.dp, bottom = 14.dp),
-        ) {
+    }
+}
+
+/** The series and the name of its next episode. */
+@Composable
+private fun HeroWords(entry: UpNextResponse, title: Color, episode: Color, maxLines: Int, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        Text(
+            text = entry.primaryTitle,
+            style = MaterialTheme.typography.titleLarge,
+            fontWeight = FontWeight.Bold,
+            color = title,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+        )
+        // The code is on the badge in the corner, so this line only
+        // names the episode; TalkBack still hears code and name.
+        entry.nextEpisodeName?.let { name ->
+            val episodeLine = queueEpisodeLine(entry, LocalResources.current, spoken = true)
             Text(
-                text = entry.primaryTitle,
-                style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White,
-                maxLines = 1,
+                text = name,
+                style = MaterialTheme.typography.bodyMedium,
+                color = episode,
+                maxLines = maxLines,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.semantics { contentDescription = episodeLine },
             )
-            // The code is on the badge in the corner, so this line only
-            // names the episode; TalkBack still hears code and name.
-            if (episodeName != null) {
-                val episodeLine = queueEpisodeLine(entry, LocalResources.current, spoken = true)
-                Text(
-                    text = episodeName,
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = Color.White.copy(alpha = 0.85f),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.semantics { contentDescription = episodeLine },
-                )
-            }
         }
     }
 }

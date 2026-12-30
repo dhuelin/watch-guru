@@ -329,10 +329,10 @@ struct LibraryView: View {
             ForEach(0..<9, id: \.self) { _ in
                 VStack(alignment: .leading, spacing: 6) {
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.secondary.opacity(0.15))
+                        .fill(Color.secondary.opacity(0.15)) // a11y: glyph
                         .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(Color.secondary.opacity(0.15))
+                        .fill(Color.secondary.opacity(0.15)) // a11y: glyph
                         .frame(height: 12)
                         .padding(.trailing, 16)
                 }
@@ -623,7 +623,7 @@ struct LibraryView: View {
     /// English leaves alone, and "nichts auf Pause" is not "nichts abgebrochen".
     private func emptyTitle(for status: WatchlistControllerAPI.Status_listWatchlist) -> String {
         switch status {
-        case .watchlist: String(localized: "Nothing on your watchlist")
+        case .watchlist: String(localized: "Nothing on your Watchlist")
         case .watching: String(localized: "Nothing you're watching")
         case .completed: String(localized: "Nothing watched")
         case .onHold: String(localized: "Nothing on hold")
@@ -772,7 +772,7 @@ private struct LibraryRow: View {
         } else {
             Text(item.title.kindAndYear)
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .lineLimit(1)
         }
     }
@@ -788,13 +788,13 @@ private struct LibraryRow: View {
         } else if let progress = openProgress, progress.airedEpisodes > progress.watchedEpisodes {
             Text("\(progress.airedEpisodes - progress.watchedEpisodes) left")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
         } else if item.title.titleType == .movie, let minutes = item.title.runtimeMinutes, minutes > 0 {
             // Minutes, as the title screen and Android show it.
             Text("\(minutes) min")
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
         }
     }
@@ -860,13 +860,13 @@ private struct LibraryStatusCaption: View {
                 if let next = progress.nextPosition {
                     Text(next.short)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .monospacedDigit()
                         .accessibilityLabel(next.spoken)
                 } else {
                     Text("\(progress.watchedEpisodes) of \(progress.airedEpisodes) watched")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .monospacedDigit()
                 }
             }

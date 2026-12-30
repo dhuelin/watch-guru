@@ -70,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -111,9 +112,12 @@ import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.WatchedDialog
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
+import dev.huelin.watchguru.ui.components.posterCellWidth
 import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.TitleId
+import dev.huelin.watchguru.ui.theme.PositiveLight
+import dev.huelin.watchguru.ui.theme.positive
 import dev.huelin.watchguru.ui.theme.style
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -331,7 +335,7 @@ fun LibraryScreen(
                     // A shelf of posters: about three across on a phone, as many
                     // as fit on a tablet. Posters are what people recognise a title by.
                     content != null -> LazyVerticalGrid(
-                        columns = GridCells.Adaptive(minSize = 96.dp),
+                        columns = GridCells.Adaptive(minSize = posterCellWidth()),
                         state = gridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
@@ -553,7 +557,8 @@ private fun LibraryPosterCell(
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = null,
-                    tint = Color(0xFF2FB36B),
+                    // On white in both themes.
+                    tint = PositiveLight,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
                         .padding(6.dp)
@@ -593,7 +598,7 @@ private fun LibraryPosterCell(
                 text = stringResource(style.label),
                 style = MaterialTheme.typography.labelSmall,
                 color = style.color,
-                maxLines = 1,
+                maxLines = if (LocalDensity.current.fontScale >= 1.3f) 2 else 1,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(start = 4.dp),
             )
@@ -742,7 +747,7 @@ private fun LibraryRow(
                         completed -> Icon(
                             imageVector = Icons.Filled.CheckCircle,
                             contentDescription = null,
-                            tint = Color(0xFF2FB36B),
+                            tint = MaterialTheme.colorScheme.positive,
                             modifier = Modifier.size(16.dp),
                         )
                         progress != null && progress.airedEpisodes > progress.watchedEpisodes -> Text(

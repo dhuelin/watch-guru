@@ -305,7 +305,7 @@ private struct PendingChangesLabel: View {
             Image(systemName: "icloud.and.arrow.up")
         }
         .font(.footnote)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.textSecondary)
         .padding(.horizontal, 12)
         .padding(.vertical, 6)
         // As the notice above: a capsule on one line, and no round ends

@@ -37,6 +37,8 @@ final class UndoCenter {
         var held = false
         /// What was refused, to tell a second refusal of it from another.
         var about: String?
+        /// Whether it waits to be closed, as it was when it came up.
+        var stays = false
 
         static func == (a: Offer, b: Offer) -> Bool { a.id == b.id }
     }
@@ -61,9 +63,17 @@ final class UndoCenter {
     /// Refusals to tell once the banner that holds something back has gone.
     @ObservationIgnored private var afterHeld: [@MainActor () -> Void] = []
 
-    /// How long the banner stays. Long enough to read and reach; with
-    /// VoiceOver or Switch Control on it stays until dismissed or replaced,
-    /// since a timed control is one those users may never reach.
+    /// Whether a banner waits to be dismissed or replaced instead of going on
+    /// its own: a timed control is one that a person who uses VoiceOver,
+    /// Switch Control, AssistiveTouch or the largest text sizes may never
+    /// reach. iOS does not say whether Voice Control is on.
+    static var staysUntilDismissed: Bool {
+        UIAccessibility.isVoiceOverRunning || UIAccessibility.isSwitchControlRunning
+            || UIAccessibility.isAssistiveTouchRunning
+            || UIApplication.shared.preferredContentSizeCategory.isAccessibilityCategory
+    }
+
+    /// How long the banner stays otherwise. Long enough to read and reach.
     private static let shownFor: Duration = .seconds(6)
     /// One with a Retry says more, and what it says is news.
     private static let refusalShownFor: Duration = .seconds(10)
@@ -266,10 +276,12 @@ final class UndoCenter {
 
     private func show(_ offer: Offer) {
         let replaced = current
+        var offer = offer
+        offer.stays = Self.staysUntilDismissed
         current = offer
         if let replaced { finish(replaced) }
         hideTask?.cancel()
-        guard !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return }
+        guard !offer.stays else { return }
         hideTask = Task { [weak self] in
             try? await Task.sleep(for: offer.retry == nil ? Self.shownFor : Self.refusalShownFor)
             guard !Task.isCancelled else { return }
@@ -329,16 +341,16 @@ private struct UndoBanner: View {
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 0) {
-                    words(lines: nil)
-                        .padding(.top, 10)
-                        .padding(.trailing, 8)
-                    HStack(spacing: 12) {
-                        action
-                        Spacer(minLength: 0)
+                    HStack(alignment: .top, spacing: 8) {
+                        words(lines: nil).padding(.top, 10)
                         dismiss
                     }
+                    // A row of its own: a word this large needs all of it.
+                    action
                 }
-            } else if offer.isError {
+            } else if offer.isError || (offer.undoable && offer.stays) {
+                // Undo and a button to close leave the words too little of
+                // one line on a small phone.
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) {
                         icon
@@ -374,7 +386,7 @@ private struct UndoBanner: View {
         // VoiceOver's scrub gesture and a named action, since the swipe
         // below is not something VoiceOver can perform.
         .accessibilityAction(.escape) { center.hide(offer.id) }
-        .accessibilityAction(named: Text("Dismiss")) { center.hide(offer.id) }
+        .accessibilityAction(named: Text("Close")) { center.hide(offer.id) }
         // Swiping the banner down dismisses it, like a notification.
         .gesture(
             DragGesture(minimumDistance: 12).onEnded { value in
@@ -400,6 +412,11 @@ private struct UndoBanner: View {
     @ViewBuilder private var action: some View {
         if offer.undoable {
             Button("Undo") { center.undoFromBanner(offer.id) }
+                // One word: never broken in the middle, neither for want of
+                // room beside the message nor on a row of its own.
+                .lineLimit(1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.7 : 1)
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                 .modifier(BannerAction())
         } else if offer.retry != nil {
             Button("Retry") { center.retryFromBanner(offer) }
@@ -408,7 +425,9 @@ private struct UndoBanner: View {
     }
 
     @ViewBuilder private var dismiss: some View {
-        if !offer.undoable {
+        // Also beside Undo when the banner does not go on its own: a swipe
+        // is no way out for everyone who needs it to stay.
+        if !offer.undoable || offer.stays {
             Button {
                 center.hide(offer.id)
             } label: {
@@ -416,8 +435,8 @@ private struct UndoBanner: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .foregroundStyle(.secondary)
-            .accessibilityLabel("Dismiss")
+            .foregroundStyle(Color.textSecondary)
+            .accessibilityLabel("Close")
         }
     }
 }

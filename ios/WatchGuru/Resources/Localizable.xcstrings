@@ -5012,13 +5012,13 @@
         }
       }
     },
-    "Across shows" : {
+    "Across series" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Across shows"
+            "value" : "Across series"
           }
         },
         "de" : {
@@ -5153,49 +5153,13 @@
         }
       }
     },
-    "Add %@ to your library" : {
-      "comment" : "Search",
+    "Add %@ to your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add %@ to your library"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%@ zur Bibliothek hinzufügen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir %@ a tu biblioteca"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter %@ à votre bibliothèque"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adicionar %@ à sua biblioteca"
-          }
-        }
-      }
-    },
-    "Add %@ to your watchlist" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add %@ to your watchlist"
+            "value" : "Add %@ to your Watchlist"
           }
         },
         "de" : {
@@ -5400,37 +5364,37 @@
         }
       }
     },
-    "Add to library" : {
+    "Add to Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Add to library"
+            "value" : "Add to Watchlist"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Zur Bibliothek hinzufügen"
+            "value" : "Auf die Merkliste"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir a la biblioteca"
+            "value" : "Añadir a Pendientes"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ajouter à la bibliothèque"
+            "value" : "Ajouter aux « À voir »"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adicionar à biblioteca"
+            "value" : "Adicionar a Quero ver"
           }
         }
       }
@@ -5467,41 +5431,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Adicionar a uma lista"
-          }
-        }
-      }
-    },
-    "Add to watchlist" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Add to watchlist"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Auf die Merkliste"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Añadir a Pendientes"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Ajouter aux « À voir »"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Adicionar a Quero ver"
           }
         }
       }
@@ -5950,13 +5879,13 @@
         }
       }
     },
-    "Added to your watchlist" : {
+    "Added to your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Added to your watchlist"
+            "value" : "Added to your Watchlist"
           }
         },
         "de" : {
@@ -6021,13 +5950,13 @@
         }
       }
     },
-    "Adds %@ to your watchlist" : {
+    "Adds %@ to your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Adds %@ to your watchlist"
+            "value" : "Adds %@ to your Watchlist"
           }
         },
         "de" : {
@@ -11956,38 +11885,37 @@
         }
       }
     },
-    "Diary" : {
-      "comment" : "Profile summary",
+    "History" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diary"
+            "value" : "History"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tagebuch"
+            "value" : "Verlauf"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diario"
+            "value" : "Historial"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Journal"
+            "value" : "Historique"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Diário"
+            "value" : "Histórico"
           }
         }
       }
@@ -15005,41 +14933,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ocultar a lista"
-          }
-        }
-      }
-    },
-    "History" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "History"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verlauf"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Historial"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Historique"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Histórico"
           }
         }
       }
@@ -19258,76 +19151,6 @@
         }
       }
     },
-    "Movie" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Movie"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Film"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Película"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Film"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filme"
-          }
-        }
-      }
-    },
-    "Movies" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Movies"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filme"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Películas"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Films"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Filmes"
-          }
-        }
-      }
-    },
     "Muted series" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -21223,25 +21046,25 @@
         }
       }
     },
-    "Not for me" : {
+    "Not interested" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Not for me"
+            "value" : "Not interested"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nichts für mich"
+            "value" : "Kein Interesse"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No es para mí"
+            "value" : "No me interesa"
           }
         },
         "fr" : {
@@ -21253,7 +21076,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não é pra mim"
+            "value" : "Não tenho interesse"
           }
         }
       }
@@ -21359,41 +21182,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não encontrados (%lld)"
-          }
-        }
-      }
-    },
-    "Not interested" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Not interested"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kein Interesse"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No me interesa"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Pas pour moi"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não tenho interesse"
           }
         }
       }
@@ -21959,13 +21747,13 @@
         }
       }
     },
-    "Nothing on your watchlist" : {
+    "Nothing on your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nothing on your watchlist"
+            "value" : "Nothing on your Watchlist"
           }
         },
         "de" : {
@@ -22872,13 +22660,13 @@
         }
       }
     },
-    "On your watchlist" : {
+    "On your Watchlist" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "On your watchlist"
+            "value" : "On your Watchlist"
           }
         },
         "de" : {
@@ -28015,37 +27803,37 @@
         }
       }
     },
-    "See your whole diary" : {
+    "See your whole history" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "See your whole diary"
+            "value" : "See your whole history"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ganzes Tagebuch ansehen"
+            "value" : "Ganzen Verlauf ansehen"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ver todo tu diario"
+            "value" : "Ver todo tu historial"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voir tout votre journal"
+            "value" : "Voir tout votre historique"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ver todo o seu diário"
+            "value" : "Ver todo o seu histórico"
           }
         }
       }
@@ -28365,13 +28153,13 @@
         }
       }
     },
-    "Series or movies" : {
+    "Series or films" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Series or movies"
+            "value" : "Series or films"
           }
         },
         "de" : {
@@ -31208,13 +30996,13 @@
         }
       }
     },
-    "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next." : {
+    "Swipe through a few series and films. Watch Guru fills your library and gets better at suggesting what to watch next." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next."
+            "value" : "Swipe through a few series and films. Watch Guru fills your library and gets better at suggesting what to watch next."
           }
         },
         "de" : {
@@ -36466,41 +36254,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Ver perfil"
-          }
-        }
-      }
-    },
-    "Viewing history" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Viewing history"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Verlauf ansehen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Historial de visionado"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Historique de visionnage"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Histórico de exibição"
           }
         }
       }

@@ -20,7 +20,7 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
     func action(isSeries: Bool) -> LocalizedStringKey {
         switch self {
         case .watched: isSeries ? "Mark all episodes watched" : "Mark watched"
-        case .watchlist: "Add to watchlist"
+        case .watchlist: "Add to Watchlist"
         }
     }
 
@@ -39,7 +39,7 @@ enum QuickStatus: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .watched:
             isSeries ? String(localized: "Mark all episodes watched") : String(localized: "Mark watched")
-        case .watchlist: String(localized: "Add to watchlist")
+        case .watchlist: String(localized: "Add to Watchlist")
         }
     }
 
@@ -107,7 +107,7 @@ struct TitlePreviewCard: View {
                         .lineLimit(4)
                     Text(subtitle)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .lineLimit(2)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
@@ -115,7 +115,7 @@ struct TitlePreviewCard: View {
             if let overview, !overview.isEmpty {
                 Text(overview)
                     .font(.callout)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(7)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -140,7 +140,7 @@ struct SelectionMark: View {
                     .foregroundStyle(Color.onAccent, Color.accentColor)
             } else {
                 Image(systemName: "circle")
-                    .foregroundStyle(onArtwork ? Color.white : Color.secondary)
+                    .foregroundStyle(onArtwork ? Color.white : Color.textSecondary)
             }
         }
         .font(.title2)

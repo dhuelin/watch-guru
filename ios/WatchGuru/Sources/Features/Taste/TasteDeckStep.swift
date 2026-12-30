@@ -89,13 +89,13 @@ struct TasteDeckStep: View {
         HStack(spacing: 6) {
             Text("Learning")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 .textCase(.uppercase)
             let top = (model.profile?.topGenres ?? []).prefix(3)
             if top.isEmpty {
                 Text("Swipe to start")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             } else {
                 ForEach(Array(top), id: \.genre) { share in
                     Text(verbatim: TasteGenreName.label(share.genre.rawValue))
@@ -132,7 +132,7 @@ struct TasteDeckStep: View {
                     .gesture(dragGesture)
                     .accessibilityElement(children: .combine)
                     .accessibilityAction(named: Text("Mark watched")) { decide(.seen) }
-                    .accessibilityAction(named: Text("Add to watchlist")) { decide(.want) }
+                    .accessibilityAction(named: Text("Add to Watchlist")) { decide(.want) }
                     .accessibilityAction(named: Text("Not interested")) { decide(.notInterested) }
                     .accessibilityAction(named: Text("Don't know it")) { decide(.skip) }
                     .accessibilityAction(named: Text("Show details")) { details = OpenCard(card: card) }
@@ -151,7 +151,7 @@ struct TasteDeckStep: View {
                     Text("That's all for now")
                         .font(.title2.bold())
                     Text("You have sorted every card we had. More arrive as new titles come out.")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .multilineTextAlignment(.center)
                     Button("See your taste", action: done)
                         .prominentAction()
@@ -210,10 +210,10 @@ struct TasteDeckStep: View {
                 .fixedSize()
                 .padding(.horizontal, 16)
                 .frame(minHeight: 48)
-                .overlay(Capsule().strokeBorder(.secondary.opacity(0.4)))
+                .overlay(Capsule().strokeBorder(Color.controlOutline))
         }
         .buttonStyle(.plain)
-        .foregroundStyle(.secondary)
+        .foregroundStyle(Color.textSecondary)
         .accessibilityLabel("Don't know it")
     }
 
@@ -240,14 +240,14 @@ struct TasteDeckStep: View {
                 Group {
                     switch model.lastAction {
                     case .seen: Text("Marked as watched")
-                    case .want: Text("Added to your watchlist")
+                    case .want: Text("Added to your Watchlist")
                     case .notInterested: Text("Not for you. It can come back in a few months.")
                     case .skip: Text("Skipped")
                     case nil: Text("Drag the card, or use the buttons")
                     }
                 }
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
             }
             if model.unsaved > 0 {
                 TasteUnsavedLine()
@@ -262,7 +262,7 @@ struct TasteDeckStep: View {
     private func announce(_ verdict: TasteSetupModel.Verdict) {
         let text: String = switch verdict {
         case .seen: String(localized: "Marked as watched")
-        case .want: String(localized: "Added to your watchlist")
+        case .want: String(localized: "Added to your Watchlist")
         case .notInterested: String(localized: "Not for you. It can come back in a few months.")
         case .skip: String(localized: "Skipped")
         }
@@ -389,7 +389,7 @@ struct TasteCardView: View {
 
     private var kindBadge: some View {
         HStack(spacing: 4) {
-            Text(card.titleType == .movie ? "Movie" : "Series")
+            Text(card.titleType == .movie ? "Film" : "Series")
             if let year = card.releaseDate.map({ Calendar.current.component(.year, from: $0) }) {
                 Text(verbatim: "· \(year)")
             }
@@ -535,7 +535,7 @@ private struct TasteDetailsSheet: View {
 
     @ViewBuilder
     private var decisionButtons: some View {
-        Button("Not for me") { decide(.notInterested) }
+        Button("Not interested") { decide(.notInterested) }
             .buttonStyle(.bordered)
             .tint(Color.caution)
         Button("Watchlist") { decide(.want) }

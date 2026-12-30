@@ -758,9 +758,9 @@ class ImportParserTest {
         assertThat(listed.tmdbId()).isEqualTo(291805L);
 
         assertThat(parsed.notes()).anyMatch(n -> n.contains("2 viewings fall on 2 days"));
-        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 movie you had not watched"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("1 film you had not watched"));
         assertThat(parsed.notes()).anyMatch(n -> n.contains("Kino"));
-        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("2 movies appear twice"));
+        assertThat(parsed.notes()).anyMatch(n -> n.startsWith("2 films appear twice"));
     }
 
     @Test

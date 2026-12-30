@@ -95,14 +95,14 @@ struct ProfileView: View {
                             HistoryView()
                         } label: {
                             if let diary, !diary.isEmpty {
-                                Text("See your whole diary")
+                                Text("See your whole history")
                                     .foregroundStyle(Color.accentColor)
                             } else {
-                                SettingsLabel("Viewing history", systemImage: "clock.arrow.circlepath", tint: .purple)
+                                SettingsLabel("See your whole history", systemImage: "clock.arrow.circlepath", tint: .purple)
                             }
                         }
                     } header: {
-                        Text("Diary")
+                        Text("History")
                     }
                     Section {
                         Button {
@@ -219,12 +219,12 @@ struct ProfileView: View {
                 // How they signed in is what they would recognise instead.
                 Text(AccountIdentity.visibleEmail(user.email) ?? String(localized: "Signed in with Apple"))
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
             Spacer(minLength: 0)
             Image(systemName: "pencil")
                 .font(.body.weight(.semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(.tertiary) // a11y: glyph
                 .accessibilityHidden(true)
         }
         .padding(.vertical, 4)

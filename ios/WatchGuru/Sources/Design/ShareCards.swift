@@ -51,7 +51,7 @@ struct ShareCardCanvas<Content: View>: View {
                     .frame(height: 40)
                 Text(verbatim: ShareCardKind.appAddress)
                     .font(.system(size: 14))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
             }
@@ -90,7 +90,7 @@ struct ShareCardPoster: View {
                 } else {
                     Text(verbatim: PosterView.initials(of: title))
                         .font(.system(size: 26, weight: .bold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
@@ -175,7 +175,7 @@ struct ShareCardStars: View {
             ForEach(1...5, id: \.self) { star in
                 let value = rating - (star - 1) * 2
                 Image(systemName: value >= 2 ? "star.fill" : value == 1 ? "star.leadinghalf.filled" : "star")
-                    .foregroundStyle(value > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary))
+                    .foregroundStyle(value > 0 ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(.tertiary)) // a11y: glyph
             }
         }
         .font(.system(size: 28))

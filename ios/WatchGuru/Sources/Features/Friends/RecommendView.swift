@@ -59,24 +59,24 @@ struct RecommendView: View {
                 case .loading:
                     ProgressView().frame(maxWidth: .infinity)
                 case .failed(let failure):
-                    Text(failure.socialMessage).foregroundStyle(.secondary)
+                    Text(failure.socialMessage).foregroundStyle(Color.textSecondary)
                     Button("Retry") { Task { await load() } }
                 case .empty:
                     if trimmedQuery.isEmpty {
                         Text("Nobody follows you yet. Once people follow you, you can recommend titles to them.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     } else {
                         Text("None of your followers match “\(trimmedQuery)”.")
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 case .content(let people), .refreshing(let people):
                     if selected.count >= Self.recipientsMax {
                         Text("You can choose up to \(Self.recipientsMax) people.")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.textSecondary)
                     } else if !selected.isEmpty, !trimmedQuery.isEmpty {
                         // Chosen people stay chosen while the search hides them.
                         Text("\(selected.count) chosen")
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.textSecondary)
                     }
                     ForEach(Array(people.enumerated()), id: \.element.handle) { index, user in
                         Button { toggle(user.handle) } label: {

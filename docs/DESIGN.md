@@ -169,8 +169,11 @@ device. `screen` and `card` are violet-tinted neutrals of the same hue.
   `Negative` (danger), read as `Color.positive`, `.caution` and `.negative`.
   System green, orange and red measure 2.0 to 3.2:1 as text on the light
   screen, so they are not used as a foreground; the sets are darker in light
-  mode, lighter in dark, and stronger again with Increase Contrast. Everything
-  else stays a semantic system colour (`.primary`, `.secondary`).
+  mode, lighter in dark, and stronger again with Increase Contrast.
+  `TextSecondary` (muted words) and `ControlOutline` (the unticked ring, a
+  chip's edge, an empty star) replace the system's `.secondary`, which is only
+  3.3:1 on the light screen; widgets keep it. Everything else stays a semantic
+  system colour (`.primary`, the fills).
 - **Android:** `ui/theme/Theme.kt`, as Material 3 roles: `primary`,
   `tertiary` (success), `error` (danger), `onSurfaceVariant` (muted),
   `ColorScheme.positive` and `ColorScheme.caution` (the iOS sets' values,
@@ -195,7 +198,7 @@ edge read as a settings page, however nicely they are carded.
 | | iOS | Android |
 |---|---|---|
 | Up Next | "Continue watching": the 5 most recent series as 16:9 cards of the next episode's still (`StillView`, poster as fallback), swiped sideways, then "Your queue" as compact rows in one card; a full list (50 series) ends by saying that any others are in Library, with a button that opens it | The same: `Still`, a `LazyRow` of hero cards, then queue rows sharing one card |
-| Library, trending Search | A poster shelf at every width: 3 columns on a phone (2 at accessibility sizes), adaptive on iPad, a `ProgressStrip` along each poster's bottom edge | `LazyVerticalGrid` with 104dp minimum cells, the same strip |
+| Library, trending Search | A poster shelf at every width: 3 columns on a phone (2 at accessibility sizes), adaptive on iPad, a `ProgressStrip` along each poster's bottom edge | `LazyVerticalGrid` with 96dp minimum cells that grow with the text (two across on a phone with larger text), the same strip |
 | Filters | `FilterChip` row, always visible; no filter menu behind an icon | Material `FilterChip` row |
 | Search results for a query | Rows (`CardRow`): year, type and rating tell two matches apart | `RowCard`s |
 | Profile | Initials avatar; rows with a coloured `SettingsLabel` icon tile | `InitialsAvatar`; `IconTile` in each `NavRow` |
@@ -205,10 +208,12 @@ edge read as a settings page, however nicely they are carded.
 | Floating elements (undo banner, sync line, episode panel, add button on a poster) | Liquid Glass on iOS 26+ via `floatingGlass(in:)`, frosted material before; the tab bar shrinks while scrolling down | Material 3 surfaces with tonal elevation |
 
 **Text on artwork only over a scrim.** A hero card's title and episode sit on
-a gradient that reaches 85% black, so white text clears 4.5:1 whatever the
-still is; the episode code badge sits on its own 55% black chip. At iOS
-accessibility sizes the words move below the still. Nowhere else does text go
-on an image.
+a gradient that is about 70% black behind them and reaches 85%, so white
+text clears 4.5:1 whatever the still is; the episode code badge sits on its own
+55% black chip. At iOS accessibility sizes, and from 130% font scale on
+Android, the words move below the still. The small iOS widget has its words on
+the still at every size, over a layer that is 55% black or more. Nowhere else
+does text go on an image.
 
 **Mark watched stays a visible button** on every card and queue row: filled
 on artwork, outlined in a list, 44pt / 48dp.
@@ -225,9 +230,9 @@ Three rating sources appear in the product and they must never be confused.
 
 | Source | Scale | Shown as |
 |---|---|---|
-| TMDB | 0–10, one decimal | Plain number with the TMDB attribution nearby |
+| TMDB | 0–10, one decimal | "TMDB 7.8", the decimal sign as the language has it. On the taste cards, "★ 7.8" with the TMDB attribution nearby |
 | IMDb | 0–10, one decimal | Number badged as IMDb — only when non-null |
-| The user's own | 0–10 | Visually distinct from both; this is *their* opinion. In a row of the history or the diary: an accent-coloured star and "8 / 10", then the mood, with the private note under it on two lines at most |
+| The user's own | 0–10 | Visually distinct from both; this is *their* opinion. In a row of the history, on Profile too: an accent-coloured star and "8 / 10", then the mood, with the private note under it on two lines at most |
 
 A null rating is **omitted entirely**, never rendered as `0.0` or `—`. The
 `imdbRating` field is optional in the API precisely so the UI can tell "not
@@ -379,7 +384,10 @@ contradicting itself.
 | Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
 | The whole series, from its long press on iOS (#415) | Mark all episodes watched | Alle Folgen als gesehen markieren | Marcar todos los episodios como vistos | Marquer tous les épisodes comme vus | Marcar todos os episódios como assistidos |
 | Take a finished season back (#415), after a question | Mark season unwatched | Staffel als ungesehen markieren | Marcar temporada como no vista | Marquer la saison comme non vue | Marcar temporada como não assistida |
-| Save for later | Add to watchlist | Auf die Merkliste | Añadir a Pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
+| A film, also in the import and the taste setup (#459). Never "movie", nor "show" for a series | Film, Films | Film, Filme | Película, Películas | Film, Films | Filme, Filmes |
+| Turn a suggestion down (#459). Never "Not for me" | Not interested | Kein Interesse | No me interesa | Pas pour moi | Não tenho interesse |
+| What you have watched, by day (#459). Never "diary" | History | Verlauf | Historial | Historique | Histórico |
+| Save for later, on a title's screen and in Search too: that is where a plain add goes. "Watchlist" has its capital inside a sentence as well (#459) | Add to Watchlist | Auf die Merkliste | Añadir a Pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
 | Up Next | Up Next | Als Nächstes | A continuación | À suivre | A seguir |
 | Place in a series (#289, #347): every screen and widget, read in full by VoiceOver and TalkBack ("season 2, episode 5"); a range in one season is S2 E1–E8 | S2 E5 | S2 F5 | T2 E5 | S2 É5 | T2 E5 |
 | Streak | Day streak | Tage in Folge, the longest one Rekord (never "Strähne") | Racha | Jours d'affilée (never "série", which is a TV series) | Sequência |
@@ -682,11 +690,19 @@ Non-negotiable, and covered in full by issue #23.
   rejects system green, orange, yellow or red in any form on iOS (a
   decorative glyph or a fill opts out with `// a11y: glyph`). Under white
   text, such as a swipe action, use `Color.cautionFill` or `.negativeFill`.
+  It rejects the system's secondary and fainter styles in the iOS app too:
+  `Color.textSecondary` for words, `.controlOutline` for a control's edge.
+  On Android it also fails on a colour value outside `ui/theme/`; a colour on
+  artwork opts out with `// a11y: artwork`.
+- A banner that goes on its own (Undo, the catch-up offer) stays, with a button
+  to close it, for VoiceOver, Switch Control and AssistiveTouch, and at the
+  accessibility text sizes.
 - Right-to-left works: iOS uses `chevron.backward/forward`, never
   `left/right`, and Android uses `Icons.AutoMirrored`. The same check enforces
   both; a physical swipe direction opts out with `// a11y: physical`.
 - Text scales to the largest accessibility size without clipping. Poster grids
-  and episode rows break first.
+  and episode rows break first: on Android an episode's still moves above its
+  text from 150% font scale.
 
 ## Platform divergence, on purpose
 

@@ -144,12 +144,12 @@ struct QuizView: View {
                 Text(verbatim: summary.year.map { "\(summary.title) (\($0))" } ?? summary.title)
                     .font(.headline).lineLimit(2)
                 Text(verbatim: summary.byLine)
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(Color.textSecondary)
                 HStack(spacing: 6) {
                     DifficultyPill(level: summary.playerLevel ?? summary.level)
                     StarsSummary(average: summary.averageStars, count: summary.ratingCount)
                     if let scope = summary.seasonScope {
-                        Text(verbatim: scope).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: scope).font(.caption).foregroundStyle(Color.textSecondary)
                     }
                 }
             }
@@ -185,7 +185,7 @@ struct QuizView: View {
                     }
                 }
                 .multilineTextAlignment(.center)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
                 Button("Play anyway") { spoilersAccepted = true }
                     .prominentAction()
                 Button("Not now") { dismiss() }
@@ -220,7 +220,7 @@ struct QuizView: View {
                 }
                 if hiddenCount > 0 {
                     Text("Hidden questions are left out until you change them.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(Color.textSecondary)
                 }
                 Button("Edit quiz") { editing = .edit(quizId: quiz.quiz.id) }
                     .buttonStyle(.bordered)
@@ -244,7 +244,7 @@ struct QuizView: View {
                 authorNotice(quiz)
                 ProgressView(value: Double(index + 1), total: Double(count))
                 Text("Question \(index + 1) of \(count)")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(Color.textSecondary)
                 Text(verbatim: question.text)
                     .font(.title2.weight(.semibold))
                     .accessibilityAddTraits(.isHeader)
@@ -256,7 +256,7 @@ struct QuizView: View {
                         } label: {
                             HStack {
                                 Image(systemName: selected ? "largecircle.fill.circle" : "circle")
-                                    .foregroundStyle(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
+                                    .foregroundStyle(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.textSecondary))
                                 Text(verbatim: text).multilineTextAlignment(.leading)
                                 Spacer()
                             }
@@ -264,7 +264,7 @@ struct QuizView: View {
                             .frame(minHeight: 52)
                             .background(
                                 RoundedRectangle(cornerRadius: 12)
-                                    .strokeBorder(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary),
+                                    .strokeBorder(selected ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.controlOutline),
                                                   lineWidth: selected ? 2 : 1)
                             )
                             .contentShape(Rectangle())
@@ -316,7 +316,7 @@ struct QuizView: View {
                     Text(verdict(result)).font(.headline)
                     if !result.first {
                         Text("Only your first go counts: \(result.firstScore) of \(result.total).")
-                            .font(.subheadline).foregroundStyle(.secondary)
+                            .font(.subheadline).foregroundStyle(Color.textSecondary)
                             .multilineTextAlignment(.center)
                     }
                 }
@@ -345,7 +345,7 @@ struct QuizView: View {
                             Text(verbatim: question.text).font(.subheadline.weight(.semibold))
                             if !ok, let mine, question.options.indices.contains(mine) {
                                 Text("Your answer: \(question.options[mine])")
-                                    .font(.subheadline).foregroundStyle(.secondary)
+                                    .font(.subheadline).foregroundStyle(Color.textSecondary)
                             }
                             if let right, question.options.indices.contains(right) {
                                 Text("Right answer: \(question.options[right])").font(.subheadline)
@@ -359,7 +359,7 @@ struct QuizView: View {
                                 Image(systemName: "flag").frame(minWidth: 44, minHeight: 44)
                             }
                             .buttonStyle(.borderless)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .accessibilityLabel(Text("Flag question \(index + 1)"))
                         }
                     }

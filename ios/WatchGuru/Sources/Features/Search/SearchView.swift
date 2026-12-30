@@ -326,7 +326,7 @@ struct SearchView: View {
                     } else {
                         Text(hit.subtitle)
                             .font(.caption)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
                 }
                 // The add control on the poster's corner, beside the
@@ -373,7 +373,7 @@ struct SearchView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .foregroundStyle(.tint)
-                                .accessibilityLabel("Add \(hit.title) to your library")
+                                .accessibilityLabel("Add \(hit.title) to your Watchlist")
                             }
                         }
                         .frame(width: 44, height: 44)
@@ -442,12 +442,12 @@ struct SearchView: View {
 
     // MARK: - Quick status and selection (#159)
 
-    /// "Watched", "On your watchlist", or "In your library" for any other
+    /// "Watched", "On your Watchlist", or "In your library" for any other
     /// status.
     private func libraryCaption(_ status: QuickStatus?) -> LocalizedStringKey {
         switch status {
         case .watched: "Watched"
-        case .watchlist: "On your watchlist"
+        case .watchlist: "On your Watchlist"
         case nil: "In your library"
         }
     }
@@ -587,7 +587,7 @@ private struct SearchResultRow: View {
                     .lineLimit(typeSize.isAccessibilitySize ? 4 : 1)
                 Text(hit.subtitle)
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .monospacedDigit()
                     .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
                 // Words as well as the check, which on its own reads as
@@ -625,7 +625,7 @@ private struct SearchResultRow: View {
             // default-styled button.
             .buttonStyle(.borderless)
             .disabled(isAdding)
-            .accessibilityLabel("Add \(hit.title) to your library")
+            .accessibilityLabel("Add \(hit.title) to your Watchlist")
         }
     }
 }

@@ -41,7 +41,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.scale
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalResources
@@ -62,6 +61,7 @@ import dev.huelin.watchguru.api.models.FeedItemResponse
 import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.theme.LikeRed
 import dev.huelin.watchguru.ui.theme.card
 
 /**
@@ -215,7 +215,7 @@ internal fun recentPeople(items: List<FeedItemResponse>, limit: Int = 12): List<
  * then a way to keep it for later.
  *
  * Artwork leads, as on the other main screens. The person is their own button,
- * the title another, and "Add to watchlist" a third, so a tap always does what it
+ * the title another, and "Add to Watchlist" a third, so a tap always does what it
  * lands on.
  */
 @Composable
@@ -415,10 +415,6 @@ private fun LikeCount(count: Int) {
         )
     }
 }
-
-/** The heart's red, the same in light and dark. */
-private val LikeRed = Color(0xFFE5395B)
-
 
 @Composable
 internal fun DoneLine(text: String) {

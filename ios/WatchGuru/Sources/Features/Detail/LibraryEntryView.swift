@@ -71,13 +71,13 @@ struct LibraryEntryView: View {
                 if adding == .waiting {
                     Text("Saved. It will be sent when you are back online.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
             } else {
                 Text("You are not tracking this yet.")
                     .font(.footnote)
-                    .foregroundStyle(.secondary)
-                Button("Add to library", action: add)
+                    .foregroundStyle(Color.textSecondary)
+                Button("Add to Watchlist", action: add)
                     .prominentAction()
             }
         }

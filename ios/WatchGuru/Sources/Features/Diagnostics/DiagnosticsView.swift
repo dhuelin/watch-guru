@@ -53,7 +53,7 @@ struct DiagnosticsView: View {
             Section {
                 if requests.isEmpty {
                     Text("No requests yet")
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                 }
                 ForEach(Array(requests.enumerated()), id: \.offset) { _, entry in
                     RequestRow(entry: entry)
@@ -250,11 +250,11 @@ private struct RequestRow: View {
             HStack {
                 Text(verbatim: Diagnostics.time(entry.date))
                 Text(verbatim: entry.status.map(String.init) ?? "–")
-                    .foregroundStyle(entry.status.map { $0 < 400 } ?? false ? Color.secondary : Color.negative)
+                    .foregroundStyle(entry.status.map { $0 < 400 } ?? false ? Color.textSecondary : Color.negative)
                 Text(verbatim: Diagnostics.duration(entry.milliseconds))
             }
             .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.textSecondary)
         }
         .textSelection(.enabled)
         .accessibilityElement(children: .combine)

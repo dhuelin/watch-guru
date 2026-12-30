@@ -78,6 +78,7 @@ import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.share.ShareCard
 import dev.huelin.watchguru.ui.share.rememberShareCardSharer
+import dev.huelin.watchguru.ui.theme.TileColors
 
 /**
  * The signed-in user's profile.
@@ -208,14 +209,12 @@ fun ProfileScreen(
                     )
                 }
 
-                GroupHeader(stringResource(R.string.profile_diary))
+                GroupHeader(stringResource(R.string.title_history))
                 val entries = diary.orEmpty()
                 entries.forEach { DiaryRow(it, onOpenTitle = onOpenTitle) }
                 NavRow(
                     icon = Icons.Outlined.History,
-                    title = stringResource(
-                        if (entries.isEmpty()) R.string.action_view_history else R.string.profile_diary_all,
-                    ),
+                    title = stringResource(R.string.profile_history_all),
                     supporting = stringResource(R.string.profile_history_detail).takeIf { entries.isEmpty() },
                     onClick = onOpenHistory,
                     tint = TileColors.violet,
@@ -301,7 +300,7 @@ private fun AccountHeader(user: UserResponse, onClick: () -> Unit) {
             )
             Text(
                 text = if (AccountIdentity.isRelayAddress(user.email)) {
-                    stringResource(R.string.profile_signed_in_with_google)
+                    stringResource(R.string.profile_signed_in_with_apple)
                 } else {
                     user.email
                 },
@@ -505,23 +504,6 @@ internal fun NavRow(
         onClick = onClick,
         content = { Text(title) },
     )
-}
-
-/**
- * The icon tiles' colours: mid-tones that hold white icons at 3:1 or better in
- * both light and dark, fixed rather than themed so a row keeps its colour.
- */
-internal object TileColors {
-    val violet = Color(0xFF7A35E8)
-    val blue = Color(0xFF2F6FD0)
-    val green = Color(0xFF1F8A55)
-    val orange = Color(0xFFC25A12)
-    val amber = Color(0xFF9A6A00)
-    val indigo = Color(0xFF5546C8)
-    val red = Color(0xFFC62E44)
-    val teal = Color(0xFF117A80)
-    val pink = Color(0xFFB8336A)
-    val grey = Color(0xFF5F5A66)
 }
 
 @StringRes

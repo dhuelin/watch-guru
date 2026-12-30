@@ -315,7 +315,7 @@ private fun EpisodeRow(
         shape = rowShape,
     ) {
         Box {
-            Row(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
                     // Merged, so TalkBack has one node for the row to carry
@@ -353,82 +353,28 @@ private fun EpisodeRow(
                         },
                     )
                     .padding(8.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Box(
-                    modifier = Modifier
-                        .width(104.dp)
-                        .clip(RoundedCornerShape(9.dp)),
+                // Beside the still, large words would have a third of a phone.
+                val stacked = LocalDensity.current.fontScale >= 1.5f
+                if (stacked) EpisodeStill(episode, isNext, fallbackStillUrl, Modifier.width(160.dp))
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Still(
-                        url = episode.stillUrl,
-                        fallbackUrl = fallbackStillUrl,
-                        title = episode.name ?: place.short(LocalResources.current),
-                        modifier = Modifier.alpha(if (episode.watched) 0.55f else 1f),
-                    )
-                    if (isNext) {
-                        Text(
-                            text = stringResource(R.string.episode_up_next_badge)
-                                .uppercase(LocalConfiguration.current.locales[0]),
-                            style = MaterialTheme.typography.labelSmall,
-                            maxLines = 1,
-                            softWrap = false,
-                            overflow = TextOverflow.Ellipsis,
-                            fontWeight = FontWeight.ExtraBold,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                            modifier = Modifier
-                                .align(Alignment.BottomStart)
-                                .padding(5.dp)
-                                .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
-                                .padding(horizontal = 6.dp, vertical = 1.dp),
-                        )
-                    }
-                }
-
-                Column(modifier = Modifier.weight(1f)) {
-                    // Read short, heard in full (#381).
-                    val runtime = episode.runtimeMinutes?.takeIf { it > 0 }
-                        ?.let { stringResource(R.string.detail_runtime_minutes, it) }
-                    val heard = listOfNotNull(place.spoken(LocalResources.current), runtime).joinToString(" · ")
-                    Text(
-                        text = listOfNotNull(place.short(LocalResources.current), runtime).joinToString(" · "),
-                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
-                        style = MaterialTheme.typography.labelMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Text(
-                        text = episode.name ?: place.short(LocalResources.current),
-                        style = MaterialTheme.typography.bodyMedium,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        color = if (episode.watched || !episode.aired) {
-                            MaterialTheme.colorScheme.onSurfaceVariant
-                        } else {
-                            MaterialTheme.colorScheme.onSurface
+                    if (!stacked) EpisodeStill(episode, isNext, fallbackStillUrl, Modifier.width(104.dp))
+                    EpisodeWords(episode, place, maxLines = if (stacked) 4 else 2, modifier = Modifier.weight(1f))
+                    WatchedControl(
+                        watched = episode.watched,
+                        isNext = isNext,
+                        aired = episode.aired,
+                        label = toggleLabel,
+                        onClick = {
+                            if (!episode.watched) haptics.confirm()
+                            onToggle()
                         },
                     )
-                    episodeStatus(episode)?.let {
-                        Text(
-                            text = it,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
                 }
-
-                WatchedControl(
-                    watched = episode.watched,
-                    isNext = isNext,
-                    aired = episode.aired,
-                    label = toggleLabel,
-                    onClick = {
-                        if (!episode.watched) haptics.confirm()
-                        onToggle()
-                    },
-                )
             }
 
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -440,6 +386,77 @@ private fun EpisodeRow(
                     },
                 )
             }
+        }
+    }
+}
+
+/** The episode's still, faded once watched, with the badge of the next one. */
+@Composable
+private fun EpisodeStill(episode: EpisodeResponse, isNext: Boolean, fallbackStillUrl: String?, modifier: Modifier) {
+    val place = EpisodePlace(episode.seasonNumber, episode.episodeNumber)
+    Box(
+        modifier = modifier
+            .clip(RoundedCornerShape(9.dp)),
+    ) {
+        Still(
+            url = episode.stillUrl,
+            fallbackUrl = fallbackStillUrl,
+            title = episode.name ?: place.short(LocalResources.current),
+            modifier = Modifier.alpha(if (episode.watched) 0.55f else 1f),
+        )
+        if (isNext) {
+            Text(
+                text = stringResource(R.string.episode_up_next_badge)
+                    .uppercase(LocalConfiguration.current.locales[0]),
+                style = MaterialTheme.typography.labelSmall,
+                maxLines = 1,
+                softWrap = false,
+                overflow = TextOverflow.Ellipsis,
+                fontWeight = FontWeight.ExtraBold,
+                color = MaterialTheme.colorScheme.onPrimary,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(5.dp)
+                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(6.dp))
+                    .padding(horizontal = 6.dp, vertical = 1.dp),
+            )
+        }
+    }
+}
+
+/** Place, name and status of an episode. */
+@Composable
+private fun EpisodeWords(episode: EpisodeResponse, place: EpisodePlace, maxLines: Int, modifier: Modifier) {
+    Column(modifier) {
+        // Read short, heard in full (#381).
+        val runtime = episode.runtimeMinutes?.takeIf { it > 0 }
+            ?.let { stringResource(R.string.detail_runtime_minutes, it) }
+        val heard = listOfNotNull(place.spoken(LocalResources.current), runtime).joinToString(" · ")
+        Text(
+            text = listOfNotNull(place.short(LocalResources.current), runtime).joinToString(" · "),
+            modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
+            style = MaterialTheme.typography.labelMedium,
+            fontWeight = FontWeight.SemiBold,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        Text(
+            text = episode.name ?: place.short(LocalResources.current),
+            style = MaterialTheme.typography.bodyMedium,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = maxLines,
+            overflow = TextOverflow.Ellipsis,
+            color = if (episode.watched || !episode.aired) {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            } else {
+                MaterialTheme.colorScheme.onSurface
+            },
+        )
+        episodeStatus(episode)?.let {
+            Text(
+                text = it,
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }

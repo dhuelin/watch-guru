@@ -63,7 +63,7 @@ struct RecommendationsView: View {
                         }
                         .contextMenu {
                             if case .canAdd = libraryState(of: item) {
-                                Button("Add to watchlist", systemImage: "bookmark") {
+                                Button("Add to Watchlist", systemImage: "bookmark") {
                                     Task { await addToWatchlist(item) }
                                 }
                             }
@@ -223,7 +223,7 @@ private struct RecommendationRow: View {
                                 Text(verbatim: "“\(note)”").font(.callout).lineLimit(4)
                             }
                             Text(verbatim: item.createdAt.formatted(.relative(presentation: .named)))
-                                .font(.footnote).foregroundStyle(.secondary)
+                                .font(.footnote).foregroundStyle(Color.textSecondary)
                         }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)
@@ -257,18 +257,18 @@ private struct RecommendationRow: View {
             EmptyView()
         case .canAdd:
             Button(action: add) {
-                Label("Add to watchlist", systemImage: "bookmark")
+                Label("Add to Watchlist", systemImage: "bookmark")
                     .font(.footnote.weight(.semibold))
                     .frame(minHeight: 44)
             }
             .buttonStyle(.borderless)
-            .accessibilityLabel(Text("Add \(item.title) to your watchlist"))
+            .accessibilityLabel(Text("Add \(item.title) to your Watchlist"))
         case .adding:
             ProgressView().frame(minHeight: 44)
         case .inLibrary:
             Label("In your library", systemImage: "checkmark")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Color.textSecondary)
         }
     }
 

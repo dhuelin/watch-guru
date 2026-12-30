@@ -113,11 +113,11 @@ private struct LikeRow: View {
                         Text("\(item.person.name) liked \(item.title)").lineLimit(2)
                         if let shown = episode(), let heard = episode(EpisodePlace.spoken) {
                             Text(verbatim: shown)
-                                .font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
+                                .font(.subheadline).foregroundStyle(Color.textSecondary).lineLimit(1)
                                 .accessibilityLabel(heard)
                         }
                         Text(verbatim: item.likedAt.formatted(.relative(presentation: .named)))
-                            .font(.footnote).foregroundStyle(.secondary)
+                            .font(.footnote).foregroundStyle(Color.textSecondary)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     PosterView(url: item.posterUrl.flatMap(URL.init(string:)), title: item.title)

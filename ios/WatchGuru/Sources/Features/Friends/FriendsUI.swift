@@ -127,7 +127,7 @@ struct FeedRow: View {
                     if !showPerson { poster }
                     VStack(alignment: .leading, spacing: 2) {
                         headline.lineLimit(2)
-                        Text(verbatim: detail).font(.footnote).foregroundStyle(.secondary).lineLimit(1)
+                        Text(verbatim: detail).font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(1)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     // So the person liked sees it on their own list too.
@@ -137,7 +137,7 @@ struct FeedRow: View {
                             Text(verbatim: item.likes.formatted()).monospacedDigit()
                         }
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .accessibilityElement(children: .ignore)
                         .accessibilityLabel(Text("Likes: \(item.likes)"))
                     }
@@ -154,7 +154,7 @@ struct FeedRow: View {
                         Text(verbatim: item.likes.formatted()).monospacedDigit()
                     }
                     .font(.footnote.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
                 }
@@ -241,7 +241,7 @@ struct PersonRow: View {
         HStack(spacing: 12) {
             Avatar(name: user.name, handle: user.handle)
             VStack(alignment: .leading, spacing: 2) {
-                Text(user.name).font(.body).lineLimit(1)
+                Text(user.name).font(.body).roomyLineLimit()
                 HStack(spacing: 4) {
                     Text("@\(user.handle)")
                     if user.followsYou {
@@ -250,8 +250,8 @@ struct PersonRow: View {
                     }
                 }
                 .font(.subheadline)
-                .foregroundStyle(.secondary)
-                .lineLimit(1)
+                .foregroundStyle(Color.textSecondary)
+                .roomyLineLimit()
             }
         }
         .accessibilityElement(children: .combine)

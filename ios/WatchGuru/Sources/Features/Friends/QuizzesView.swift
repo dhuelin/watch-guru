@@ -182,16 +182,16 @@ struct QuizRow: View {
             VStack(alignment: .leading, spacing: 2) {
                 if showTitle {
                     Text(verbatim: item.year.map { "\(item.title) (\($0))" } ?? item.title).lineLimit(2)
-                    Text(verbatim: "\(byLine) · \(details)").font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text(verbatim: "\(byLine) · \(details)").font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(2)
                 } else {
                     Text(verbatim: byLine).lineLimit(1)
-                    Text(verbatim: details).font(.footnote).foregroundStyle(.secondary).lineLimit(2)
+                    Text(verbatim: details).font(.footnote).foregroundStyle(Color.textSecondary).lineLimit(2)
                 }
                 HStack(spacing: 6) {
                     DifficultyPill(level: item.playerLevel ?? item.level)
                     StarsSummary(average: item.averageStars, count: item.ratingCount)
                     if let scope = item.seasonScope {
-                        Text(verbatim: scope).font(.caption).foregroundStyle(.secondary)
+                        Text(verbatim: scope).font(.caption).foregroundStyle(Color.textSecondary)
                     }
                     if item.spoilerRisk {
                         Label("Spoilers", systemImage: "eye.trianglebadge.exclamationmark")
@@ -256,7 +256,7 @@ struct TitleQuizzesSection: View {
             Text("Quizzes").font(.headline).accessibilityAddTraits(.isHeader)
             if quizzes.isEmpty {
                 Text("No quizzes about this title yet.")
-                    .font(.subheadline).foregroundStyle(.secondary)
+                    .font(.subheadline).foregroundStyle(Color.textSecondary)
             }
             ForEach(quizzes.prefix(Self.shown), id: \.id) { quiz in
                 Button { open(.quiz(quiz.id)) } label: {

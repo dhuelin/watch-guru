@@ -37,7 +37,7 @@ struct FriendsView: View {
     @State private var openRecommendations = false
     /// The newest recommendation not yet looked at, shown as a card in the feed.
     @State private var newestRecommendation: RecommendationResponse?
-    /// "Add to watchlist" taps on feed cards, by title.
+    /// "Add to Watchlist" taps on feed cards, by title.
     @State private var wanted: [Int64: FeedCard.WantState] = [:]
     /// Likes as tapped, by feed entry, ahead of the feed itself.
     @State private var likes: [Int64: FeedCard.Likes] = [:]
@@ -176,8 +176,8 @@ struct FriendsView: View {
                             Avatar(name: own.name, handle: own.handle, size: 64)
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(own.name).font(.title3.weight(.semibold))
-                                Text("@\(own.handle)").foregroundStyle(.secondary)
-                                Text(own.visibility.label).font(.caption).foregroundStyle(.secondary)
+                                Text("@\(own.handle)").foregroundStyle(Color.textSecondary)
+                                Text(own.visibility.label).font(.caption).foregroundStyle(Color.textSecondary)
                             }
                         }
                         .accessibilityElement(children: .combine)
@@ -257,7 +257,7 @@ struct FriendsView: View {
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("Quizzes")
                                     Text("Test what you know about films and series")
-                                        .font(.footnote).foregroundStyle(.secondary)
+                                        .font(.footnote).foregroundStyle(Color.textSecondary)
                                 }
                             } icon: {
                                 Image(systemName: "questionmark.bubble")
@@ -342,7 +342,7 @@ struct FriendsView: View {
             }
         case .failed(let failure):
             Section("From people you follow") {
-                Text(failure.socialMessage).foregroundStyle(.secondary)
+                Text(failure.socialMessage).foregroundStyle(Color.textSecondary)
                 Button("Retry") {
                     feed = .loading
                     Task { await loadFeed() }
@@ -355,7 +355,7 @@ struct FriendsView: View {
         case .empty:
             Section("From people you follow") {
                 Text("Nothing yet. When people you follow share what they watch, it shows up here.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
                 // Says how to join in, to someone who has not.
                 if !own.shareWatching {
                     Button("Share what you watch") { editing = true }
@@ -436,14 +436,14 @@ struct FriendsView: View {
         Section {
             switch results {
             case .empty:
-                Text("Find friends by their name or @handle.").foregroundStyle(.secondary)
+                Text("Find friends by their name or @handle.").foregroundStyle(Color.textSecondary)
             case .loading:
                 ProgressView().frame(maxWidth: .infinity)
             case .failed(let failure):
-                Text(failure.socialMessage).foregroundStyle(.secondary)
+                Text(failure.socialMessage).foregroundStyle(Color.textSecondary)
             case .content(let people), .refreshing(let people):
                 if people.isEmpty {
-                    Text("Nobody found by that name.").foregroundStyle(.secondary)
+                    Text("Nobody found by that name.").foregroundStyle(Color.textSecondary)
                 } else {
                     ForEach(people, id: \.handle) { user in
                         NavigationLink {
@@ -574,7 +574,7 @@ struct CountLabel: View {
     var body: some View {
         VStack(spacing: 2) {
             Text(value, format: .number).font(.title3.weight(.semibold))
-            Text(label).font(.caption).foregroundStyle(.secondary)
+            Text(label).font(.caption).foregroundStyle(Color.textSecondary)
         }
         .frame(maxWidth: .infinity)
         .padding(.vertical, 4)

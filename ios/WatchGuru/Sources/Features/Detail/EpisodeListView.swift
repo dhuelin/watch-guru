@@ -159,7 +159,7 @@ private struct SeasonSummary: View {
     private var count: some View {
         Text(subtitle)
             .font(.subheadline)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(Color.textSecondary)
     }
 
     @ViewBuilder private var action: some View {
@@ -178,7 +178,7 @@ private struct SeasonSummary: View {
                     .frame(minHeight: 44)
             }
             .buttonStyle(.borderless)
-            .tint(Color.secondary)
+            .tint(Color.textSecondary)
         }
     }
 
@@ -239,16 +239,16 @@ private struct EpisodeRow: View {
                         }
                         Text(verbatim: caption(episode.place.short))
                             .font(.caption.weight(.semibold))
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                             .accessibilityLabel(caption(episode.place.spoken))
                         Text(verbatim: episode.name ?? episode.place.short)
                             .font(.subheadline.weight(.semibold))
                             .lineLimit(2)
-                            .foregroundStyle(episode.watched || !episode.aired ? .secondary : .primary)
+                            .foregroundStyle(episode.watched || !episode.aired ? Color.textSecondary : Color.primary)
                         if let status {
                             Text(verbatim: status)
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(Color.textSecondary)
                         }
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
@@ -363,22 +363,22 @@ private struct EpisodeRow: View {
     /// celebrates finishing and not unticking.
     private var watchedBounce: Int { episode.watched ? episode.watchCount : 0 }
 
-    /// Filled once watched; a strong ring on the next episode, a faint one
-    /// on the rest. An unaired episode cannot be watched, so the control is
+    /// Filled once watched; a strong ring on the next episode, a quieter
+    /// one on the rest. An unaired episode cannot be watched, so the control is
     /// disabled rather than offering an action the server would reject. A
     /// watched one toggles back, which is the common correction.
     private var watchedControl: some View {
         Button(action: markWatched) {
             Image(systemName: "checkmark")
                 .font(.system(size: 17, weight: .bold))
-                .foregroundStyle(episode.watched ? Color.onAccent : (isNext ? Color.accentColor : Color.secondary.opacity(0.6)))
+                .foregroundStyle(episode.watched ? Color.onAccent : (isNext ? Color.accentColor : Color.controlOutline))
                 .frame(width: 44, height: 44)
                 .background {
                     if episode.watched {
                         Circle().fill(Color.accentColor)
                     } else {
                         Circle().strokeBorder(
-                            isNext ? Color.accentColor : Color.secondary.opacity(0.4),
+                            isNext ? Color.accentColor : Color.controlOutline,
                             lineWidth: isNext ? 2 : 1.5)
                     }
                 }
@@ -423,8 +423,8 @@ private struct EpisodeRow: View {
 /// The offer, after an episode is ticked, to mark the unwatched ones before it.
 ///
 /// A banner rather than an alert: someone who skipped a recap on purpose
-/// should be able to ignore it, and it goes away on its own. Not while
-/// VoiceOver is on, though, where reaching it can take longer than that.
+/// should be able to ignore it, and it goes away on its own. Not for someone
+/// who may need longer to reach it, though (`staysUntilDismissed`).
 struct CatchUpBanner: View {
     let offer: TitleDetailModel.CatchUpOffer
     let accept: () -> Void
@@ -449,14 +449,16 @@ struct CatchUpBanner: View {
                 .accessibilityLabel(message(offer.episode.place.spoken))
 
             HStack(spacing: 4) {
-                Button("Mark", action: accept)
-                    .prominentAction()
-                    .controlSize(.small)
+                Button(action: accept) {
+                    // 44 pt with the button's own padding.
+                    Text("Mark").frame(minHeight: 30)
+                }
+                .prominentAction()
 
                 Button(action: dismiss) {
                     Image(systemName: "xmark")
                         .font(.footnote.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(Color.textSecondary)
                         .frame(width: 44, height: 44)
                 }
                 .buttonStyle(.plain)
@@ -475,7 +477,7 @@ struct CatchUpBanner: View {
         .task(id: TimerKey(offer: offer, voiceOver: voiceOver)) {
             // Said aloud, since VoiceOver would otherwise never find it.
             if voiceOver { AccessibilityNotification.Announcement(message(offer.episode.place.spoken)).post() }
-            guard !voiceOver else { return }
+            guard !UndoCenter.staysUntilDismissed else { return }
             try? await Task.sleep(for: .seconds(8))
             if !Task.isCancelled { dismiss() }
         }

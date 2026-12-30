@@ -81,8 +81,8 @@ to show you.
 
 **Your taste, if you use the taste setup.** When you swipe through titles to
 set up your library, the service stores your answer for each title (seen it,
-want it, not for me, or don't know), when you gave it, the title's genres, and
-how often you have said "not for me" to it, along with whether you prefer
+want it, not interested, or don't know), when you gave it, the title's genres, and
+how often you have said "not interested" to it, along with whether you prefer
 films, series or both and the genres you picked. It uses these only to choose
 which titles to show you next and to keep a title you turned down away for a
 while (never for good, and never from search). Nobody else sees them.

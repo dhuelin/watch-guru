@@ -131,7 +131,7 @@ struct ListSummaryRow: View {
                     .lineLimit(2)
                 Text("\(list.itemCount) titles")
                     .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(Color.textSecondary)
             }
         }
         .padding(.vertical, 4)
@@ -156,7 +156,7 @@ struct ListArtwork: View {
                     .overlay {
                         Image(systemName: "list.bullet.rectangle.portrait")
                             .font(.title3)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(Color.textSecondary)
                     }
             } else {
                 // Back to front, so the first title is on top.
