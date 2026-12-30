@@ -67,7 +67,7 @@ public final class TraktHistory {
         }
         return Optional.of(new ImportRow(
                 ref, movie.title().trim(), movie.year(), imdbId(movie.ids()), TitleType.MOVIE,
-                null, null, null, item.watchedAt().atZone(zone).toLocalDate(), null, tmdbId(movie.ids())));
+                null, null, null, item.watchedAt().atZone(zone).toLocalDate(), null));
     }
 
     private static Optional<ImportRow> episodeRow(TraktResponses.HistoryItem item, String ref, ZoneId zone) {
@@ -83,16 +83,7 @@ public final class TraktHistory {
         return Optional.of(new ImportRow(
                 ref, show.title().trim(), show.year(), imdbId(show.ids()), TitleType.TV_SERIES,
                 episode.season(), episode.number(), blankToNull(episode.title()),
-                item.watchedAt().atZone(zone).toLocalDate(), null, tmdbId(show.ids())));
-    }
-
-    /**
-     * The TMDB id, only where there is no IMDb id: then the entry was matched
-     * by name and year (#501). An IMDb id leads to the title even after TMDB
-     * has replaced its own, so that one goes first.
-     */
-    private static Long tmdbId(TraktResponses.Ids ids) {
-        return ids == null || imdbId(ids) != null || ids.tmdb() == null || ids.tmdb() <= 0 ? null : ids.tmdb();
+                item.watchedAt().atZone(zone).toLocalDate(), null));
     }
 
     private static String imdbId(TraktResponses.Ids ids) {

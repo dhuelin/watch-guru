@@ -68,11 +68,11 @@ public class PlexSyncService {
     private static final String EXPIRED = "sync.plex.expired";
 
     /**
-     * Beside the servers in the stored cursor: since when, in epoch seconds,
-     * the sync has been waiting for the catalogue provider. No server's
-     * identifier starts with a tilde.
+     * In the stored cursor, before a server's identifier: since when, in
+     * epoch seconds, its history has been waiting for the catalogue provider.
+     * No server's identifier starts with a tilde.
      */
-    private static final String WAITING = "~waiting";
+    private static final String WAITING = "~";
 
     private static final TypeReference<LinkedHashMap<String, Long>> CURSORS = new TypeReference<>() {
     };
@@ -314,7 +314,14 @@ public class PlexSyncService {
 
         SyncRun run = started != null ? started : syncRuns.save(new SyncRun(account));
         Map<String, Long> stored = cursorsOf(account);
-        Long waitingSince = stored.remove(WAITING);
+        Map<String, Long> waitingSince = new HashMap<>();
+        stored.entrySet().removeIf(entry -> {
+            if (!entry.getKey().startsWith(WAITING)) {
+                return false;
+            }
+            waitingSince.put(entry.getKey().substring(WAITING.length()), entry.getValue());
+            return true;
+        });
         Tally tally = new Tally(run, full, stored, waitingSince);
         // A full sync reads from nothing, but never stores a cursor older than
         // the one it found: a full sync cut short must not send the next
@@ -387,6 +394,9 @@ public class PlexSyncService {
                     // Read to its end, or waiting for the catalogue provider,
                     // which the next run asks again.
                     done.add(key);
+                    if (read == Read.DONE) {
+                        tally.readToTheEnd(key);
+                    }
                 }
             }
             boolean stillWanted = saveCursors(account.getId(), tally.keep(cursors));
@@ -405,10 +415,6 @@ public class PlexSyncService {
         run.setItemsImported(tally.imported);
         run.setItemsSkipped(tally.skipped);
         run.setItemsFailed(tally.failed);
-        if (!tally.more && unreachable.isEmpty() && !tally.metUnreachable) {
-            // Everything was read, and nothing had to wait.
-            tally.waitingSince = null;
-        }
         if (run.getItemsTotal() != null && !tally.more && tally.waitingFor == null) {
             run.setItemsProcessed(Math.max(run.getItemsProcessed(), run.getItemsTotal()));
         }
@@ -472,14 +478,16 @@ public class PlexSyncService {
         /** The cursors the run started from, which it never moves back. */
         final Map<String, Long> stored;
 
-        /** Since when the catalogue provider is waited for, or null when it is not. */
-        Long waitingSince;
+        /** Since when each server's history has been waiting for the catalogue provider, where it is. */
+        final Map<String, Long> waitingSince;
+        /** Servers where this run met a new viewing the provider could not be asked about. */
+        final Set<String> metUnreachable = new HashSet<>();
+        /** Those of them whose wait was over. */
+        final Set<String> gaveUp = new HashSet<>();
         /** The title a server's history stopped at in this run, by name, for the message. */
         String waitingFor;
-        /** Whether this run met a new viewing the provider could not be asked about. */
-        boolean metUnreachable;
 
-        Tally(SyncRun run, boolean full, Map<String, Long> stored, Long waitingSince) {
+        Tally(SyncRun run, boolean full, Map<String, Long> stored, Map<String, Long> waitingSince) {
             this.waitingSince = waitingSince;
             this.run = run;
             this.full = full;
@@ -490,9 +498,7 @@ public class PlexSyncService {
         Map<String, Long> keep(Map<String, Long> cursors) {
             Map<String, Long> kept = new LinkedHashMap<>(stored);
             cursors.forEach((key, value) -> kept.merge(key, value, Math::max));
-            if (waitingSince != null) {
-                kept.put(WAITING, waitingSince);
-            }
+            waitingSince.forEach((key, since) -> kept.put(WAITING + key, since));
             return kept;
         }
 
@@ -500,29 +506,40 @@ public class PlexSyncService {
          * Whether to stop at a viewing whose title the provider could not be
          * asked about, instead of passing over it for good (#501).
          *
-         * <p>For {@code catalogue-wait} from the first one met. After that
-         * they are given up as not matched until a run meets none, so that a
-         * title the provider always fails on holds a history up once, and an
-         * outage of days ends as it did before there was a wait.
+         * <p>For {@code catalogue-wait}, from when that server's history
+         * first stopped there. After that it is given up as not matched, and
+         * so is every other one in the same run: a series the provider
+         * always fails on holds the history up once, not once an episode.
+         * Anywhere else in the history the wait starts anew.
          *
          * <p>Not for a viewing an earlier run got past already, which a full
          * sync reads again: waiting there would keep the rest from it.
          */
         boolean waitAt(String serverKey, PlexResponses.HistoryItem item, String title) {
-            Long passed = stored.get(serverKey);
-            if (passed != null && item.viewedAt() < passed) {
+            Long reached = stored.get(serverKey);
+            if (reached != null && item.viewedAt() < reached) {
                 return false;
             }
-            metUnreachable = true;
+            metUnreachable.add(serverKey);
+            if (gaveUp.contains(serverKey)) {
+                return false;
+            }
             long now = clock.instant().getEpochSecond();
-            if (waitingSince == null) {
-                waitingSince = now;
-            }
-            if (now - waitingSince >= properties.catalogueWait().toSeconds()) {
+            Long since = item.viewedAt().equals(reached) ? waitingSince.get(serverKey) : null;
+            if (since != null && now - since >= properties.catalogueWait().toSeconds()) {
+                gaveUp.add(serverKey);
                 return false;
             }
+            waitingSince.put(serverKey, since == null ? now : since);
             waitingFor = title;
             return true;
+        }
+
+        /** A server read to its end without such a viewing has nothing to wait for any more. */
+        void readToTheEnd(String serverKey) {
+            if (!metUnreachable.contains(serverKey) || gaveUp.contains(serverKey)) {
+                waitingSince.remove(serverKey);
+            }
         }
 
         void countTotal(Integer more) {

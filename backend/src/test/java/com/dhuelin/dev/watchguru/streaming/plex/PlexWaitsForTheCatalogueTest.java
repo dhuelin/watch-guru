@@ -86,7 +86,9 @@ class PlexWaitsForTheCatalogueTest {
         when(plex.user("plex-token")).thenReturn(new PlexResponses.User(42L, "watcher", "Watcher"));
         when(plex.resources("plex-token")).thenAnswer(call -> List.of(
                 new PlexResponses.Resource("Living room", "server", serverId, true, "server-token",
-                        List.of(new PlexResponses.Connection("https://1-2-3-4.abc.plex.direct:32400", false, false)))));
+                        List.of(new PlexResponses.Connection("https://1-2-3-4.abc.plex.direct:32400", false, false))),
+                // Never to be reached from here, as a server without remote access.
+                new PlexResponses.Resource("Old NAS", "server", "server-2", true, "server-token", List.of())));
         when(plex.history(any(), any(), any(), anyInt())).thenAnswer(call -> {
             Long after = call.getArgument(2);
             int start = call.getArgument(3);
@@ -129,8 +131,8 @@ class PlexWaitsForTheCatalogueTest {
     private void waitedFor(LinkedStreamingAccount account, Duration waited) {
         LinkedStreamingAccount current = reload(account);
         long since = Instant.now().minus(waited).getEpochSecond();
-        assertThat(current.getLastSyncCursor()).contains("~waiting");
-        current.setLastSyncCursor(current.getLastSyncCursor().replaceAll("\"~waiting\":\\d+", "\"~waiting\":" + since));
+        assertThat(current.getLastSyncCursor()).contains("\"~");
+        current.setLastSyncCursor(current.getLastSyncCursor().replaceAll("\"~server-1\":\\d+", "\"~server-1\":" + since));
         accounts.save(current);
     }
 
@@ -150,7 +152,7 @@ class PlexWaitsForTheCatalogueTest {
         LinkedStreamingAccount waiting = reload(account);
         assertThat(waiting.getStatus()).isEqualTo(LinkStatus.CONNECTED);
         assertThat(waiting.getLastSyncError()).contains(missing).contains("carries on from there");
-        assertThat(waiting.getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 7_200)).contains("~waiting");
+        assertThat(waiting.getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 7_200)).contains("\"~");
 
         // Still down: nothing moves, and nothing is lost.
         assertThat(sync.sync(waiting).orElseThrow().imported()).isZero();
@@ -162,7 +164,7 @@ class PlexWaitsForTheCatalogueTest {
         assertThat(last.imported()).isEqualTo(2);
         assertThat(viewings()).isEqualTo(3);
         LinkedStreamingAccount done = reload(account);
-        assertThat(done.getLastSyncError()).isNull();
+        assertThat(done.getLastSyncError()).doesNotContain(missing);
         assertThat(done.getLastSyncCursor()).isEqualTo("{\"server-1\":" + (WATCHED + 90_000) + "}");
     }
 
@@ -183,9 +185,44 @@ class PlexWaitsForTheCatalogueTest {
         assertThat(result.imported()).isEqualTo(1);
         assertThat(result.problems()).containsExactly(missing);
 
-        // A run that meets none ends the wait: the next title gets a day of its own.
+        assertThat(reload(account).getLastSyncCursor()).doesNotContain("~");
+    }
+
+    @Test
+    @DisplayName("once a title was waited for and found, the next one gets a day of its own")
+    void eachPlaceItsOwnDay() {
+        watched("1", missing, WATCHED);
+        watched("2", missing + " Either", WATCHED + 7_200);
+        LinkedStreamingAccount account = connect();
+        down = true;
         sync.sync(account);
-        assertThat(reload(account).getLastSyncCursor()).doesNotContain("~waiting");
+        waitedFor(account, Duration.ofHours(25));
+        film(missing);
+
+        PlexSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(result.failed()).isZero();
+        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 7_200)).contains("\"~");
+    }
+
+    @Test
+    @DisplayName("a series the provider always fails on holds the history up once, not once an episode")
+    void aSeriesOnce() {
+        for (int number = 1; number <= 3; number++) {
+            onPlex.add(new PlexResponses.HistoryItem("e" + number, "e" + number, "episode", "Episode " + number,
+                    missing, 1, number, 2022, null, WATCHED + number * 3_600L, 1L));
+        }
+        watched("9", known.getPrimaryTitle(), WATCHED + 90_000);
+        LinkedStreamingAccount account = connect();
+        down = true;
+        sync.sync(account);
+        waitedFor(account, Duration.ofHours(25));
+
+        PlexSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.failed()).isEqualTo(3);
+        assertThat(result.imported()).isEqualTo(1);
     }
 
     @Test
@@ -214,6 +251,6 @@ class PlexWaitsForTheCatalogueTest {
         down = true;
 
         assertThat(sync.sync(account).orElseThrow().imported()).isZero();
-        assertThat(reload(account).getLastSyncCursor()).contains(serverId).contains("~waiting");
+        assertThat(reload(account).getLastSyncCursor()).contains(serverId).contains("\"~");
     }
 }
