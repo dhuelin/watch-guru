@@ -54,6 +54,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -70,6 +71,7 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
@@ -1109,6 +1111,45 @@ class TraktHistoryReadTest {
     }
 
     @Test
+    @DisplayName("the previous account's access ends only once the new connection is stored")
+    void revokesAfterTheCommit() {
+        when(trakt.account("access-token-1")).thenReturn(Optional.of("uuid:one"));
+        when(trakt.account("access-token-2")).thenReturn(Optional.of("uuid:two"));
+        LinkedStreamingAccount account = connect();
+        List<String> seenByOthers = new CopyOnWriteArrayList<>();
+        doAnswer(call -> {
+            // As a sync on another thread would find the link at that moment.
+            seenByOthers.add(CompletableFuture.supplyAsync(() -> reload(account).getCredentialRef()).join());
+            return null;
+        }).when(trakt).revoke("access-token-1");
+
+        connectAgain();
+
+        assertThat(seenByOthers).containsExactly(reload(account).getCredentialRef())
+                .doesNotContain(account.getCredentialRef());
+    }
+
+    @Test
+    @DisplayName("a run refused with its old token after the link was connected again, with no disconnect, says nothing on it")
+    void connectedAgainWithoutADisconnectWhileReading() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        beforeAnswer = call -> {
+            if (call == 3) {
+                connectAgain();
+                throw answered(HttpStatus.UNAUTHORIZED);
+            }
+        };
+
+        sync.sync(account);
+
+        LinkedStreamingAccount after = reload(account);
+        assertThat(after.getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(after.getLastSyncError()).isNull();
+        assertThat(after.getLastSyncCursor()).isNull();
+    }
+
+    @Test
     @DisplayName("when Trakt does not say who connected again, it is taken for somebody else, and no access is ended")
     void unknownAccountIsReadFromTheStart() {
         LinkedStreamingAccount account = connect();
@@ -1158,6 +1199,21 @@ class TraktHistoryReadTest {
         assertThat(result.failed()).isZero();
         assertThat(recorded()).isEqualTo(refs(1, 2));
         verify(provider, times(1)).fetchDetail(eq(TitleType.MOVIE), eq(gone), any());
+    }
+
+    @Test
+    @DisplayName("an id the provider no longer has, with no IMDb id beside it, gives way to name and year")
+    void anIdThatIsGoneAndNoOther() {
+        long gone = TestIds.next();
+        Title known = new Title(TestIds.next(), TitleType.MOVIE, "As Trakt Calls It " + seed);
+        known.setReleaseDate(java.time.LocalDate.of(1977, 5, 25));
+        titles.save(known);
+        when(provider.fetchDetail(eq(TitleType.MOVIE), eq(gone), any()))
+                .thenThrow(new MetadataProviderException("TMDB detail request failed: 404"));
+        LinkedStreamingAccount account = connect();
+        onTrakt.add(film(1, gone, null));
+
+        assertThat(sync.sync(account).orElseThrow().imported()).isEqualTo(1);
     }
 
     private void providerHolds(long id, String name) {

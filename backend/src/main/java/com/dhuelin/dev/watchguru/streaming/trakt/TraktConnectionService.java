@@ -16,6 +16,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.json.JsonMapper;
@@ -209,9 +211,23 @@ public class TraktConnectionService {
         if (traktAccount != null && before != null) {
             // Known to be somebody else's: nobody could end that access later.
             // Not when it may be the same account, whose new access could end with it.
-            trakt.revoke(previous.accessToken());
+            revokeOnceStored(previous.accessToken());
         }
         return saved;
+    }
+
+    /**
+     * Only after the commit: a sync under way that is refused with the old
+     * token until then writes that on the link, and this transaction would
+     * fail on it, with the old access gone and the new one not kept.
+     */
+    private void revokeOnceStored(String accessToken) {
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                trakt.revoke(accessToken);
+            }
+        });
     }
 
     /**

@@ -82,7 +82,7 @@ public class ImportMatcher {
         final Set<Long> unreachableSeries = new HashSet<>();
         /** Titles by type and provider id that could not be saved: not tried again for every row. */
         final Set<String> unsaved = new HashSet<>();
-        /** Titles by type and provider id that the provider no longer has: looked up by their other id. */
+        /** Titles by type and provider id that the provider no longer has: looked up by what else their rows say. */
         final Set<String> gone = new HashSet<>();
     }
 
@@ -339,9 +339,9 @@ public class ImportMatcher {
                         pass.byProviderId.put(row.titleType() + ":" + row.tmdbId(), Optional.of(local));
                     } catch (MetadataProviderException e) {
                         log.warn("Provider lookup by id failed for \"{}\": {}", row.titleText(), e.getMessage());
-                        if (!e.isTemporary() && originalRow.tmdbId() != null && externalKey(originalRow) != null) {
+                        if (!e.isTemporary() && hasAnotherWay(originalRow)) {
                             // The provider merged or removed that entry, which the
-                            // source has not noticed: the same row again, by its other id.
+                            // source has not noticed: the same row again, by what else it says.
                             learnt.gone.add(providerKey(originalRow));
                             next--;
                             continue;
@@ -646,8 +646,13 @@ public class ImportMatcher {
         return row.titleType() + ":" + row.tmdbId();
     }
 
+    /** Whether a row with a provider id can be placed without it: by another id, or by its name if the year is known. */
+    private static boolean hasAnotherWay(ImportRow row) {
+        return row.tmdbId() != null && (externalKey(row) != null || row.year() != null);
+    }
+
     private static ImportRow withoutGoneId(ImportRow row, Learnt learnt) {
-        return row.tmdbId() != null && externalKey(row) != null && learnt.gone.contains(providerKey(row))
+        return hasAnotherWay(row) && learnt.gone.contains(providerKey(row))
                 ? row.withIds(null, null) : row;
     }
 

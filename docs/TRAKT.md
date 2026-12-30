@@ -27,8 +27,9 @@ ever stored, so it is stored the way one should be:
 - **Kept with which Trakt account it is for**, sealed in the same place, as
   Trakt's own id for the account. It is only compared when you connect again:
   the same account is read on from where it was; another one, or one Trakt did
-  not name, has its history read from the start and its watchlist left alone
-  until you turn that on again (#501).
+  not name (as with a connection from before this was kept), has its history
+  read from the start and its watchlist left alone until you turn that on
+  again (#501).
 - **Revoked at Trakt when you disconnect**, before it is deleted here — the
   other order would leave a live token at Trakt that nobody can revoke.
 - **Authenticated as well as encrypted**, so a row somebody edited in the
@@ -91,7 +92,7 @@ How the history is read, for whoever changes it (#410):
   recognised and not written twice.
 - **Titles by the provider's own id.** Trakt sends the TMDB id with a film and
   with a series, so one new to the catalogue is fetched outright. An id TMDB
-  no longer has gives way to the IMDb id.
+  no longer has gives way to the IMDb id, or to name and year.
 - **Out of lookups** a round stops at the first title it could not look up,
   and the next round reads from there. One budget a round, not one a viewing.
 - **The catalogue provider down** is not "this title does not exist". The
