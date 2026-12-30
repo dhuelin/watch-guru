@@ -15,6 +15,7 @@ import dev.huelin.watchguru.data.offline.InMemoryFileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.SnapshotCache
 import dev.huelin.watchguru.di.NetworkModule
+import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,6 +23,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
@@ -49,6 +51,7 @@ class UpNextSetAsideTest {
     private val json = NetworkModule.json()
 
     private var refuses = false
+    private var online = true
     private val sent = mutableListOf<Pair<Long, UpdateWatchlistItem.Status?>>()
 
     /** The server's list: without what is on hold or dropped. */
@@ -60,6 +63,7 @@ class UpNextSetAsideTest {
 
     private val history = object : WatchHistoryControllerApi by unused<WatchHistoryControllerApi>() {
         override suspend fun getUpNext(limit: Int?): Response<List<UpNextResponse>> {
+            if (!online) throw IOException("offline")
             val now = listed()
             delay(1_000)
             return Response.success(now)
@@ -71,6 +75,7 @@ class UpNextSetAsideTest {
             itemId: Long,
             updateWatchlistItem: UpdateWatchlistItem,
         ): Response<WatchlistItemResponse> {
+            if (!online) throw IOException("offline")
             delay(1_000)
             if (refuses) return Response.error(422, "{}".toResponseBody("application/json".toMediaType()))
             sent += itemId to updateWatchlistItem.status
@@ -160,6 +165,58 @@ class UpNextSetAsideTest {
         home.refused.value?.retry?.invoke()
         advanceUntilIdle()
         assertEquals(listOf(1L, 3L), home.shown)
+    }
+
+    @Test
+    fun `Undo while the list is read again keeps the card, whatever that list says`() = runTest(main) {
+        val home = home()
+        home.setAside(card(2), UpdateWatchlistItem.Status.ON_HOLD)
+        advanceTimeBy(1_500)
+        home.undoSetAside()
+
+        repeat(20) {
+            assertEquals(listOf(1L, 2L, 3L), home.shown)
+            advanceTimeBy(250)
+        }
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 2L, 3L), home.shown)
+    }
+
+    @Test
+    fun `Undo without a connection keeps the card until it was sent, and then believes the server`() = runTest(main) {
+        val home = home()
+        home.setAside(card(2), UpdateWatchlistItem.Status.DROPPED)
+        advanceUntilIdle()
+
+        online = false
+        home.undoSetAside()
+        advanceUntilIdle()
+        home.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 2L, 3L), home.shown)
+        assertNull(home.failure.value)
+
+        online = true
+        repository.sync()
+        sent += 102L to UpdateWatchlistItem.Status.ON_HOLD // on another phone
+        home.refresh()
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 3L), home.shown)
+    }
+
+    @Test
+    fun `the last card leaves an empty Up Next, and two in a row stay away`() = runTest(main) {
+        val home = home()
+        home.setAside(card(1), UpdateWatchlistItem.Status.DROPPED)
+        home.setAside(card(2), UpdateWatchlistItem.Status.DROPPED)
+        repeat(20) {
+            assertEquals(listOf(3L), home.shown)
+            advanceTimeBy(250)
+        }
+        home.setAside(card(3), UpdateWatchlistItem.Status.DROPPED)
+        assertEquals(UiState.Empty, home.upNext.value)
+        advanceUntilIdle()
+        assertEquals(UiState.Empty, home.upNext.value)
     }
 
     private fun card(title: Long) = UpNextResponse(
