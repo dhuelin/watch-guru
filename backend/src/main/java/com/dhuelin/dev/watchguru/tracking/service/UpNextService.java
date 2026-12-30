@@ -68,14 +68,17 @@ public class UpNextService {
     @Transactional(readOnly = true)
     public List<UpNext> forUser(Long userId, int limit) {
         List<WatchlistItem> watching = items.findByUserIdAndStatus(userId, WatchStatus.WATCHING);
-        Map<Long, Long> returned = newEpisodesOfWatchedSeries(userId);
+        Map<Long, EpisodeRepository.NewEpisode> returned = newEpisodesOfWatchedSeries(userId);
         if (watching.isEmpty() && returned.isEmpty()) {
             return List.of();
         }
 
         List<Long> titleIds = new ArrayList<>(returned.keySet());
+        Map<Long, Long> itemIds = new HashMap<>();
+        returned.forEach((titleId, row) -> itemIds.put(titleId, row.getItemId()));
         for (WatchlistItem item : watching) {
             titleIds.add(item.getTitle().getId());
+            itemIds.put(item.getTitle().getId(), item.getId());
         }
 
         // The same few queries for the whole screen, whatever the number of
@@ -101,8 +104,8 @@ public class UpNextService {
                 next.put(titleId, episode);
             }
         }
-        returned.forEach((titleId, episodeId) -> aired.getOrDefault(titleId, List.of()).stream()
-                .filter(episode -> episode.id().equals(episodeId)).findFirst()
+        returned.forEach((titleId, row) -> aired.getOrDefault(titleId, List.of()).stream()
+                .filter(episode -> episode.id().equals(row.getEpisodeId())).findFirst()
                 .ifPresent(episode -> next.put(titleId, episode)));
         if (next.isEmpty()) {
             return List.of();
@@ -156,6 +159,7 @@ public class UpNextService {
             SeriesProgressCounts counts = progress.get(titleId);
             return new UpNext(
                     episode.getTitle(),
+                    itemIds.get(titleId),
                     episode,
                     following.get(titleId).stream().map(later -> loaded.get(later.id())).toList(),
                     counts == null ? 0 : (int) counts.watchedEpisodes(),
@@ -180,16 +184,17 @@ public class UpNextService {
      * id: see {@link EpisodeRepository#findNewEpisodesOfWatchedSeries}. Empty
      * for nearly everybody nearly always, at the cost of one query.
      */
-    private Map<Long, Long> newEpisodesOfWatchedSeries(Long userId) {
+    private Map<Long, EpisodeRepository.NewEpisode> newEpisodesOfWatchedSeries(Long userId) {
         // One row per series: its first new episode in broadcast order.
-        Map<Long, Long> firstByTitle = new LinkedHashMap<>();
+        Map<Long, EpisodeRepository.NewEpisode> firstByTitle = new LinkedHashMap<>();
         for (EpisodeRepository.NewEpisode row : episodes.findNewEpisodesOfWatchedSeries(userId)) {
-            firstByTitle.putIfAbsent(row.getTitleId(), row.getEpisodeId());
+            firstByTitle.putIfAbsent(row.getTitleId(), row);
         }
         return firstByTitle;
     }
 
     /**
+     * @param libraryItemId the series' entry in the caller's library
      * @param following     what comes after {@code nextEpisode} once that has
      *                      been watched, a few at most
      * @param lastWatchedAt null when the series has been added but never
@@ -198,6 +203,7 @@ public class UpNextService {
      */
     public record UpNext(
             Title title,
+            Long libraryItemId,
             Episode nextEpisode,
             List<Episode> following,
             int watchedEpisodes,

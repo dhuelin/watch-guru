@@ -275,11 +275,36 @@ actor OfflineClient {
     /// episode comes next only the server can say, so the card goes and comes
     /// back with the next episode once the mark has been sent.
     private func withoutWaiting(_ entries: [UpNextResponse]) -> [UpNextResponse] {
-        let waiting = queue.pending().compactMap(\.watched)
-        if waiting.isEmpty { return entries }
+        let pending = queue.pending()
+        let waiting = pending.compactMap(\.watched)
+        let gone = Self.offUpNext(pending)
+        if waiting.isEmpty, gone.isEmpty { return entries }
         return entries.filter { card in
             !waiting.contains { $0.covers(titleId: card.titleId, episodeId: card.nextEpisodeId) }
+                && !gone.contains(card.libraryItemId)
         }
+    }
+
+    /// The library entries these changes leave without a place on Up Next:
+    /// taken out, or with a status other than Watching (#458). The last
+    /// change to an entry counts, since an Undo puts it back.
+    private static func offUpNext(_ changes: [PendingMutation]) -> Set<Int64?> {
+        var gone: Set<Int64?> = []
+        for change in changes {
+            switch change {
+            case .updateLibraryItem(_, let itemId, let status?, _, _):
+                if status == UpdateWatchlistItem.Status.watching.rawValue {
+                    gone.remove(itemId)
+                } else {
+                    gone.insert(itemId)
+                }
+            case .removeFromLibrary(_, let itemId):
+                gone.insert(itemId)
+            default:
+                break
+            }
+        }
+        return gone
     }
 
     /// The server has taken a change, sent just now or from the queue.
@@ -295,6 +320,12 @@ actor OfflineClient {
             if libraryReads > 0 { libraryChanges.append(mutation) }
             cache.amend(SnapshotCache.Key.library, as: [WatchlistItemResponse].self) {
                 Self.changed($0, by: [mutation])
+            }
+            let gone = Self.offUpNext([mutation])
+            if !gone.isEmpty {
+                cache.amend(SnapshotCache.Key.upNext, as: [UpNextResponse].self) { cards in
+                    cards.filter { !gone.contains($0.libraryItemId) }
+                }
             }
         default:
             break
@@ -607,6 +638,14 @@ actor OfflineClient {
         if update.status == .watchlist, let mediaType, let source {
             counted(written, .watchlistAdded(mediaType, source: source))
         }
+        return written
+    }
+
+    /// A series put on hold or dropped from Up Next (#458). The widget loses
+    /// it too, also while the change waits for a connection.
+    func takeOffUpNext(itemId: Int64, titleId: Int64, _ status: UpdateWatchlistItem.Status) async -> Written {
+        let written = await updateLibraryItem(itemId: itemId, UpdateWatchlistItem(status: status))
+        leaveOutOfWidget(titleId, after: written)
         return written
     }
 

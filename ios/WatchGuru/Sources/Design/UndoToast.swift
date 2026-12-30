@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import WatchGuruAPI
 
 /// Undo for marking episodes watched (#224).
 ///
@@ -21,6 +22,8 @@ final class UndoCenter {
     struct Offer: Identifiable, Equatable {
         let id = UUID()
         let message: String
+        /// What was done, for the system's own Undo ("Undo Mark watched").
+        var action = ""
         /// False for a note: no button, nothing to take back.
         var undoable = true
         /// A note that something did not work, drawn as an error.
@@ -71,15 +74,17 @@ final class UndoCenter {
     ///
     /// - Parameters:
     ///   - message: what was done, already localised ("Marked S02E03 watched").
+    ///   - action: its name, for the system's Undo on shake.
     ///   - kept: run once the banner has gone by itself or was dismissed, so
     ///     what was done stands; not when another banner takes its place.
     ///   - undo: puts it back and says whether that worked. Runs at most once.
     func offer(
         _ message: String,
+        action: String = String(localized: "Mark watched"),
         kept: (@MainActor () -> Void)? = nil,
         undo: @escaping @MainActor () async -> Bool
     ) {
-        let offer = Offer(message: message, kept: kept)
+        let offer = Offer(message: message, action: action, kept: kept)
         actions[offer.id] = undo
 
         if let undoManager {
@@ -88,7 +93,7 @@ final class UndoCenter {
                 MainActor.assumeIsolated { center.perform(id) }
             }
             // Short, as the system alert puts "Undo" in front of it.
-            undoManager.setActionName(String(localized: "Mark watched"))
+            undoManager.setActionName(action)
             registered.append(id)
         }
         // Not over a refusal: in a run of ticks the next one to be accepted
@@ -207,7 +212,7 @@ final class UndoCenter {
         // would leave the episode marked.
         if registered.last == id, let undoManager, undoManager.canUndo,
            !undoManager.isUndoing, !undoManager.isRedoing,
-           undoManager.undoActionName == String(localized: "Mark watched") {
+           undoManager.undoActionName == current?.action {
             undoManager.undo()
         } else {
             perform(id)
@@ -442,6 +447,17 @@ enum UndoMessages {
         title.isEmpty
             ? String(localized: "Marked \(count) episodes watched")
             : String(localized: "Marked \(count) episodes of \(title) watched")
+    }
+
+    /// "Put Severance on hold", for a series taken off Up Next (#458).
+    static func setAside(_ title: String, as status: UpdateWatchlistItem.Status) -> String {
+        status == .dropped
+            ? String(localized: "Dropped \(title)")
+            : String(localized: "Put \(title) on hold")
+    }
+
+    static func setAsideAction(_ status: UpdateWatchlistItem.Status) -> String {
+        status == .dropped ? String(localized: "Drop") : String(localized: "Put on hold")
     }
 
     /// "Your change to S2 E3 could not be applied.", with the series on a

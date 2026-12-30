@@ -125,7 +125,7 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
      */
     @Query(value = """
             select distinct on (wi.title_id)
-                   wi.title_id as titleId, e.id as episodeId,
+                   wi.title_id as titleId, wi.id as itemId, e.id as episodeId,
                    e.season_number as seasonNumber, e.episode_number as episodeNumber
             from watchlist_item wi
             join title t on t.id = wi.title_id
@@ -152,6 +152,9 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
     /** One row of {@link #findNewEpisodesOfWatchedSeries}. */
     interface NewEpisode {
         Long getTitleId();
+
+        /** The library entry of the series. */
+        Long getItemId();
 
         Long getEpisodeId();
 
