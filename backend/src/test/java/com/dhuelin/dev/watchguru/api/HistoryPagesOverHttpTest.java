@@ -102,9 +102,19 @@ class HistoryPagesOverHttpTest {
     }
 
     @Test
-    @DisplayName("half a cursor is refused rather than read as the first page")
+    @DisplayName("goes on from a viewing at a full minute, whose seconds Android leaves out")
+    void aFullMinute() throws Exception {
+        assertThat(JsonPath.<List<Number>>read(ask("?beforeId=1&beforeAt=2026-01-01T20:01Z&size=1"), "$[*].id"))
+                .singleElement().extracting(Number::longValue).isNotEqualTo(newestFirst.getFirst());
+        assertThat(JsonPath.<List<Number>>read(ask("?beforeId=1&beforeAt=2030-01-01T12:00Z&size=1"), "$[*].id"))
+                .singleElement().extracting(Number::longValue).isEqualTo(newestFirst.getFirst());
+    }
+
+    @Test
+    @DisplayName("half a cursor, or a date nobody can have, is refused rather than read as the first page")
     void halfACursor() throws Exception {
-        for (String half : List.of("?beforeId=1", "?beforeAt=2026-01-01T20:00:00Z")) {
+        for (String half : List.of("?beforeId=1", "?beforeAt=2026-01-01T20:00:00Z",
+                "?beforeId=1&beforeAt=%2B999999999-12-31T00:00Z")) {
             mvc.perform(get("/api/v1/me/history" + half).header(HttpHeaders.AUTHORIZATION, bearer))
                     .andExpect(status().isBadRequest());
         }

@@ -68,8 +68,7 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
                    or lower(t.primaryTitle) like :query
                    or lower(ep.name) like :query)
               and (cast(:beforeAt as Instant) is null
-                   or e.watchedAt < :beforeAt
-                   or (e.watchedAt = :beforeAt and e.id < :beforeId))
+                   or (e.watchedAt <= :beforeAt and (e.watchedAt < :beforeAt or e.id < :beforeId)))
             order by e.watchedAt desc, e.id desc
             """)
     Slice<WatchEvent> search(@Param("userId") Long userId,
