@@ -225,6 +225,11 @@ when it holds a choice. A long-press context menu is different: it is a
 confirmation for a bulk action that is never visible as a button, such as
 Android's "Mark all up to here" on an episode row.
 
+**All five statuses from the list** (#458): on iOS a long press in the Library
+has "Mark watched" and a Status submenu, the current one ticked and named under
+"Status". Up Next's long press, and the swipe in the iPad's list, have "Put on
+hold" and "Drop"; there a full swipe is always "Mark watched".
+
 ## Ratings
 
 Three rating sources appear in the product and they must never be confused.
@@ -382,7 +387,7 @@ retired; what differs on purpose is listed in it with the reason (#459).
 | `COMPLETED` | Watched | Gesehen | Visto | Vu | Assistido |
 | `ON_HOLD` | On hold | Pausiert | En pausa | En pause | Pausado |
 | `DROPPED` | Dropped | Abgebrochen | Abandonado | Abandonné | Abandonado |
-| Give `ON_HOLD`, from a series' long press on Up Next (#458, #461) | Put on hold | Pausieren | Poner en pausa | Mettre en pause | Pausar |
+| Give `ON_HOLD`, from a series' long press or iPad swipe on Up Next (#458, #461) | Put on hold | Pausieren | Poner en pausa | Mettre en pause | Pausar |
 | Give `DROPPED`, in the same place. In German never "Abbrechen" alone: that is Cancel | Drop | Serie abbrechen | Abandonar | Abandonner | Abandonar |
 | Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
 | The whole series, from its long press on iOS (#415) | Mark all episodes watched | Alle Folgen als gesehen markieren | Marcar todos los episodios como vistos | Marquer tous les épisodes comme vus | Marcar todos os episódios como assistidos |

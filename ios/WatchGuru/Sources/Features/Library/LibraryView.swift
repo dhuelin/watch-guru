@@ -202,7 +202,7 @@ struct LibraryView: View {
             if selecting {
                 SelectionActionBar(
                     count: selection.count,
-                    set: { status in apply(status, to: selection, model: model) },
+                    set: { status in apply(status.updateStatus, to: selection, model: model) },
                     remove: { confirmingBulkRemoval = true }
                 )
             }
@@ -448,14 +448,14 @@ struct LibraryView: View {
 
     // MARK: - Quick status and selection (#159)
 
-    /// A long press on a title: its preview, the two quick statuses, Select,
-    /// and removal.
+    /// A long press on a title: its preview, its status, a list, Select, and
+    /// removal.
     private func itemMenu(
         _ item: WatchlistItemResponse, model: LibraryModel, cornerRadius: CGFloat = TitleContextMenuMetrics.cardCornerRadius
     ) -> some ViewModifier {
         TitleContextMenu(isEnabled: !selecting, cornerRadius: cornerRadius) {
-            let statuses = quickStatusMenuItems(
-                current: QuickStatus(raw: item.status.rawValue), isSeries: item.title.titleType == .tvSeries
+            let statuses = libraryStatusMenuItems(
+                current: item.status, isSeries: item.title.titleType == .tvSeries
             ) { status in
                 holdUsed()
                 apply(status, to: [item.id], model: model)
@@ -507,7 +507,9 @@ struct LibraryView: View {
             isSelected: selection.contains(item.id),
             isSeries: item.title.titleType == .tvSeries,
             current: QuickStatus(raw: item.status.rawValue),
-            set: { apply($0, to: [item.id], model: model) },
+            set: { apply($0.updateStatus, to: [item.id], model: model) },
+            others: [.watching, .onHold, .dropped].filter { $0.rawValue != item.status.rawValue },
+            setOther: { apply($0, to: [item.id], model: model) },
             remove: offersRemoval ? { pendingRemoval = item } : nil,
             select: {
                 selection = [item.id]
@@ -529,11 +531,11 @@ struct LibraryView: View {
         selection = []
     }
 
-    /// Sets a quick status on one title or a selection, asking first where a
+    /// Sets a status on one title or a selection, asking first where a
     /// series would lose its place (#415). A selection stays until answered.
-    private func apply(_ status: QuickStatus, to ids: Set<Int64>, model: LibraryModel) {
+    private func apply(_ status: UpdateWatchlistItem.Status, to ids: Set<Int64>, model: LibraryModel) {
         let items = (model.state.value ?? []).filter { ids.contains($0.id) }
-        guard status == .watched, let question = WatchedQuestion.about(items) else {
+        guard status == .completed, let question = WatchedQuestion.about(items) else {
             set(status, on: ids, model: model)
             return
         }
@@ -542,7 +544,7 @@ struct LibraryView: View {
 
     /// Leaves selection mode with it, so the rows show their new status at
     /// once.
-    private func set(_ status: QuickStatus, on ids: Set<Int64>, model: LibraryModel) {
+    private func set(_ status: UpdateWatchlistItem.Status, on ids: Set<Int64>, model: LibraryModel) {
         // Only what is still on screen: a filter change may have taken a
         // ticked title out of view, and acting on what cannot be seen
         // surprises.

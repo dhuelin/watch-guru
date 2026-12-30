@@ -180,7 +180,7 @@ final class LibraryModel {
         }
     }
 
-    /// Gives several titles one of the quick statuses at once (#159).
+    /// Gives one title, or several at once (#159), a status.
     ///
     /// Optimistic, like removal: the rows change at once, and a title the
     /// filter no longer covers leaves the list. Sent one by one through the
@@ -189,9 +189,12 @@ final class LibraryModel {
     ///
     /// - Returns: whether every change was sent or queued, for the haptic.
     @discardableResult
-    func setStatus(_ status: QuickStatus, itemIds: Set<Int64>) async -> Bool {
-        guard let before = state.value, !itemIds.isEmpty else { return false }
-        let changing = before.filter { itemIds.contains($0.id) && $0.status != status.itemStatus }
+    func setStatus(_ status: UpdateWatchlistItem.Status, itemIds: Set<Int64>) async -> Bool {
+        // The generated client has one status enum per model, all with the
+        // same raw values.
+        guard let before = state.value, !itemIds.isEmpty,
+              let shown = WatchlistItemResponse.Status(rawValue: status.rawValue) else { return false }
+        let changing = before.filter { itemIds.contains($0.id) && $0.status != shown }
         guard !changing.isEmpty else { return false }
         dropLoadInFlight()
         defer { changeMade() }
@@ -200,7 +203,7 @@ final class LibraryModel {
             guard itemIds.contains(item.id) else { return item }
             if let filter, filter.rawValue != status.rawValue { return nil }
             var changed = item
-            changed.status = status.itemStatus
+            changed.status = shown
             return changed
         }
         state = after.isEmpty ? .empty : .content(after)
@@ -208,7 +211,7 @@ final class LibraryModel {
         var refused = false
         for item in changing {
             let written = await offline.updateLibraryItem(
-                itemId: item.id, UpdateWatchlistItem(status: status.updateStatus),
+                itemId: item.id, UpdateWatchlistItem(status: status),
                 mediaType: UsageAnalytics.MediaType(raw: item.title.titleType.rawValue), source: .library)
             if case .failed(let failure) = written {
                 if !refused { actionFailure = failure }

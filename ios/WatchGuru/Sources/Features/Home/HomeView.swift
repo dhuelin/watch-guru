@@ -380,7 +380,9 @@ struct HomeView: View {
                 // someone who was not shown it. From the trailing edge, as
                 // on the title screen's episodes, where the leading one
                 // belongs to going back: one direction to learn for marking.
-                .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+                // No full swipe while a mark runs: the mark is not offered
+                // then, and a second quick swipe would set the series aside.
+                .swipeActions(edge: .trailing, allowsFullSwipe: !model.marking.contains(entry.nextEpisodeId)) {
                     if !model.marking.contains(entry.nextEpisodeId) {
                         Button {
                             Task { await model.markWatched(entry, source: .swipe) }
@@ -388,6 +390,22 @@ struct HomeView: View {
                             Label("Mark watched", systemImage: "checkmark.circle")
                         }
                         .tint(.accentColor)
+                    }
+                    // In their statuses' colours: these take the series off
+                    // the list (#458). A full swipe is always the mark.
+                    if entry.libraryItemId != nil {
+                        Button {
+                            Task { await model.setAside(entry, as: .onHold) }
+                        } label: {
+                            Label("Put on hold", systemImage: "pause.circle")
+                        }
+                        .tint(Color.cautionFill)
+                        Button {
+                            Task { await model.setAside(entry, as: .dropped) }
+                        } label: {
+                            Label("Drop", systemImage: "xmark.circle")
+                        }
+                        .tint(Color.negativeFill)
                     }
                 }
                 // The swipe's action in a long-press menu too, where it can
