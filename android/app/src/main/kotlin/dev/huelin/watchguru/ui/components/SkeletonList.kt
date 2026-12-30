@@ -64,7 +64,7 @@ fun PeopleSkeleton(modifier: Modifier = Modifier, rows: Int = 6) {
     SkeletonColumn(modifier = modifier.fillMaxSize()) {
         repeat(rows) {
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Block(Modifier.size(40.dp), radius = 20.dp)

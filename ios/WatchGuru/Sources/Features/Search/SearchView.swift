@@ -260,7 +260,7 @@ struct SearchView: View {
             if let hits = model.visible.value {
                 posters(hits, model: model)
             } else if case .loading = model.visible {
-                SkeletonPosterGrid(columns: columns, spacing: sizeClass == .regular ? PosterGrid.spacing : 16)
+                SkeletonPosterGrid(columns: columns, spacing: sizeClass == .regular ? PosterGrid.spacing : 16, top: 16)
             } else {
                 placeholder(model)
             }

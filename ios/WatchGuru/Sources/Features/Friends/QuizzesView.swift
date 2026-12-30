@@ -57,7 +57,7 @@ struct QuizListView: View {
         Group {
             switch state {
             case .loading:
-                SkeletonList(showsPoster: false, style: .insetGrouped)
+                SkeletonList(style: .insetGrouped)
             case .failed(let failure):
                 SocialFailureView(failure: failure) { Task { await load() } }
             case .empty:

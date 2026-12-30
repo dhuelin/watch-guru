@@ -169,7 +169,7 @@ private fun QuizListContent(
     modifier: Modifier,
 ) {
     when (val state = items) {
-        is UiState.Loading -> SkeletonList(modifier, posterWidth = null)
+        is UiState.Loading -> SkeletonList(modifier, posterWidth = 40.dp)
         is UiState.Error -> PullScrollable { SocialErrorView(state.failure, onRetry = onRetry, modifier = modifier) }
         is UiState.Content -> LazyColumn(modifier) {
             itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->

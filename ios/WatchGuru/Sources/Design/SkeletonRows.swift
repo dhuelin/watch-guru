@@ -96,6 +96,7 @@ struct FormSkeleton: View {
                     Block(width: 200, height: 12)
                 }
                 .padding(.vertical, 4)
+                .skeletonPulse()
             }
             Section {
                 ForEach(0..<4, id: \.self) { _ in
@@ -104,13 +105,13 @@ struct FormSkeleton: View {
                         Spacer()
                         RoundedRectangle(cornerRadius: 14).frame(width: 48, height: 28)
                     }
+                    .skeletonPulse()
                 }
             }
         }
         .listStyle(.insetGrouped)
         .scrollDisabled(true)
         .foregroundStyle(.quaternary) // a11y: glyph
-        .skeletonPulse()
         .skeletonAccessibility()
     }
 }
@@ -119,6 +120,8 @@ struct FormSkeleton: View {
 struct SkeletonPosterGrid: View {
     let columns: [GridItem]
     let spacing: CGFloat
+    /// As the shelf it stands in for, or the posters would jump.
+    var top: CGFloat = 4
 
     var body: some View {
         LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
@@ -133,7 +136,7 @@ struct SkeletonPosterGrid: View {
             }
         }
         .padding([.horizontal, .bottom])
-        .padding(.top, 4)
+        .padding(.top, top)
         .foregroundStyle(.quaternary) // a11y: glyph
         .skeletonPulse()
         .skeletonAccessibility()

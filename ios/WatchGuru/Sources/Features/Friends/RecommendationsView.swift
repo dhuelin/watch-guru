@@ -31,7 +31,7 @@ struct RecommendationsView: View {
         Group {
             switch state {
             case .loading:
-                SkeletonList(style: .insetGrouped)
+                SkeletonList(people: true, style: .insetGrouped)
             case .failed(let failure):
                 SocialFailureView(failure: failure) { Task { await load() } }
             case .empty:
