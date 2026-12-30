@@ -17,7 +17,7 @@ actor SessionClient {
     init(baseURL: URL, requests: RequestBuilderFactory? = nil) {
         // Its own configuration, with no Authorization header ever set on it.
         let configuration = WatchGuruAPIAPIConfiguration(basePath: baseURL.absoluteString)
-        if let requests { configuration.requestBuilderFactory = requests }
+        configuration.requestBuilderFactory = requests ?? PatientRequests()
         self.configuration = configuration
     }
 

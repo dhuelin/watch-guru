@@ -1,6 +1,7 @@
 package dev.huelin.watchguru.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import java.time.LocalDate
 import javax.inject.Inject
@@ -11,9 +12,11 @@ import javax.inject.Singleton
  * was hidden, kept on this device.
  */
 @Singleton
-class WrapStore @Inject constructor(@ApplicationContext context: Context) {
+class WrapStore(private val prefs: SharedPreferences) {
 
-    private val prefs = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+    @Inject
+    constructor(@ApplicationContext context: Context) :
+        this(context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE))
 
     /** The month whose card was hidden ("2026-11"), or null. */
     val dismissed: String? get() = prefs.getString(KEY_DISMISSED, null)
