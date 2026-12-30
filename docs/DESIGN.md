@@ -224,7 +224,7 @@ Three rating sources appear in the product and they must never be confused.
 |---|---|---|
 | TMDB | 0–10, one decimal | Plain number with the TMDB attribution nearby |
 | IMDb | 0–10, one decimal | Number badged as IMDb — only when non-null |
-| The user's own | 0–10 | Visually distinct from both; this is *their* opinion |
+| The user's own | 0–10 | Visually distinct from both; this is *their* opinion. In a row of the history or the diary: an accent-coloured star and "8 / 10", then the mood, with the private note under it on two lines at most |
 
 A null rating is **omitted entirely**, never rendered as `0.0` or `—`. The
 `imdbRating` field is optional in the API precisely so the UI can tell "not

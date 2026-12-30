@@ -493,3 +493,54 @@ private struct MoodChips: View {
         }
     }
 }
+
+/// What was said about one viewing on the sheet above, read back in the
+/// history and the diary (#456): the rating and the mood on one line, the
+/// note under them. Nothing where nothing was said.
+struct ViewingReview: View {
+    let event: WatchEventResponse
+
+    var body: some View {
+        if event.rating != nil || event.moodText != nil {
+            HStack(spacing: 6) {
+                if let rating = event.rating {
+                    HStack(spacing: 3) {
+                        Image(systemName: "star.fill").imageScale(.small)
+                        Text("\(rating) / 10").monospacedDigit()
+                    }
+                    // Accent, as on the sheet: their own opinion, not TMDB's.
+                    .foregroundStyle(Color.accentColor)
+                }
+                if let mood = event.moodText {
+                    Text(verbatim: "\(mood.emoji) \(mood.label)").foregroundStyle(.secondary)
+                }
+            }
+            .font(.caption.weight(.semibold))
+            .lineLimit(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: event.reviewHeard.joined(separator: ", ")))
+        }
+        if let note = event.note {
+            Text(verbatim: note)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+        }
+    }
+}
+
+extension WatchEventResponse {
+    /// The mood as the sheet offers it; nil for none, and for one that a
+    /// newer server knows and this app does not.
+    var moodText: (emoji: String, label: String)? {
+        guard let mood, mood != .unknownDefaultOpenApi,
+              let known = ReviewWatch.Mood(rawValue: mood.rawValue)
+        else { return nil }
+        return (MoodChips.emoji(known), MoodChips.label(known))
+    }
+
+    /// The rating and the mood as VoiceOver says them.
+    var reviewHeard: [String] {
+        [rating.map { String(localized: "\($0) out of 10") }, moodText?.label].compactMap { $0 }
+    }
+}

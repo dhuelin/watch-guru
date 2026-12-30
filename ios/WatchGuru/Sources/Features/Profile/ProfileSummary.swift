@@ -95,11 +95,20 @@ struct DiaryRow: View {
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
+                ViewingReview(event: event)
             }
             Spacer(minLength: 0)
         }
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(Text(verbatim: [event.primaryTitle, detail(separator: ", ", place: EpisodePlace.spoken), event.watchedAt.formatted(date: .long, time: .omitted)].joined(separator: ", ")))
+        .accessibilityLabel(Text(verbatim: heard.joined(separator: ", ")))
+    }
+
+    private var heard: [String] {
+        [
+            event.primaryTitle,
+            detail(separator: ", ", place: EpisodePlace.spoken),
+            event.watchedAt.formatted(date: .long, time: .omitted),
+        ] + event.reviewHeard + [event.note].compactMap { $0 }
     }
 
     /// The episode's place is read short and heard in full.
