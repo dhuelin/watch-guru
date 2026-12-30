@@ -334,6 +334,22 @@ class ImportParserTest {
     }
 
     @Test
+    @DisplayName("a date before there were films, or one still to come, is reported too (#520)")
+    void impossibleDateIsReported() {
+        String tomorrow = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(1).toString();
+        String later = java.time.LocalDate.now(java.time.ZoneOffset.UTC).plusDays(3).toString();
+        ImportParser.Parsed parsed = ImportParser.parse("title,watched_at\nFargo,0204-05-01\nHeat," + later
+                + "\nAlien,1895-01-01\nSeven," + tomorrow + "\nTenet,\n");
+
+        assertThat(parsed.rows()).extracting(ImportRow::titleText).containsExactly("Alien", "Seven", "Tenet");
+        assertThat(parsed.problems()).containsExactly(
+                "Line 2: impossible date \"0204-05-01\"", "Line 3: impossible date \"" + later + "\"");
+
+        assertThat(ImportParser.parse("Title,Date\n\"Heat\",\"1/2/80\"\n").problems())
+                .singleElement().asString().contains("impossible date \"1/2/80\"");
+    }
+
+    @Test
     @DisplayName("an IMDb episode row is reported rather than matched against the wrong thing")
     void imdbEpisodeRowIsReported() {
         // It names the episode and nothing else. Left untyped it would match a

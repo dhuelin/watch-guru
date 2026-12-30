@@ -165,7 +165,7 @@ Breaking Bad,2008,series,tt0903747,5,14,2024-05-01,9.5
 | `type` | `movie` or `series` |
 | `imdb_id` | `tt…`. Worth more than title and year together, because it is exact |
 | `season`, `episode` | Both, to record one episode |
-| `watched_at` | `YYYY-MM-DD`. Missing means today, where you are. A date that cannot be read is reported rather than treated as missing — a typo must not become a viewing that never happened |
+| `watched_at` | `YYYY-MM-DD`. Missing means today, where you are. A date that cannot be read is reported rather than treated as missing — a typo must not become a viewing that never happened. So is a date before 1895 or one still to come, here and in the CSV files of IMDb, Letterboxd and Netflix |
 | `rating` | 0–10, decimals allowed. Applied to the library entry, but never over a rating you gave in this app — that one was typed deliberately |
 
 **Settings → Export my data** writes `history.csv` in this format (plus

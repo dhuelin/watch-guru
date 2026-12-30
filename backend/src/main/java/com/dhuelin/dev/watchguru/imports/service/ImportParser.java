@@ -7,6 +7,7 @@ import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -707,11 +708,31 @@ public final class ImportParser {
         if (trimmed == null) {
             return null;
         }
+        LocalDate date;
         try {
-            return LocalDate.parse(trimmed.length() > 10 ? trimmed.substring(0, 10) : trimmed);
+            date = LocalDate.parse(trimmed.length() > 10 ? trimmed.substring(0, 10) : trimmed);
         } catch (RuntimeException e) {
             throw new IllegalArgumentException(Words.say("import.unreadable_date", trimmed));
         }
+        return possible(date, trimmed);
+    }
+
+    /** Nobody saw a film before there were any. */
+    private static final LocalDate FIRST_FILMS = LocalDate.of(1895, 1, 1);
+
+    /**
+     * A date somebody can have watched something on. One long before film, or
+     * one still to come, is a slip in the file ("0204", "2204"), and is told
+     * like a date that cannot be read rather than imported as it stands.
+     *
+     * @param wrote what the file has, for the line about it
+     */
+    private static LocalDate possible(LocalDate date, String wrote) {
+        // Tomorrow as well: east of Greenwich it may have begun.
+        if (date.isBefore(FIRST_FILMS) || date.isAfter(LocalDate.now(ZoneOffset.UTC).plusDays(1))) {
+            throw new IllegalArgumentException(Words.say("import.impossible_date", wrote));
+        }
+        return date;
     }
 
     private static LocalDate netflixDate(String value) {
@@ -719,13 +740,15 @@ public final class ImportParser {
         if (trimmed == null) {
             return null;
         }
+        LocalDate date;
         try {
-            return LocalDate.parse(trimmed, NETFLIX_DATE);
+            date = LocalDate.parse(trimmed, NETFLIX_DATE);
         } catch (RuntimeException notTheirFormat) {
             // Some exports come back ISO; anything else is reported, not
             // quietly turned into "watched today".
             return isoDate(trimmed);
         }
+        return possible(date, trimmed);
     }
 
     private static TitleType titleType(String value) {
