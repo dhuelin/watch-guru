@@ -682,14 +682,29 @@ private fun HeroEpisode(entry: UpNextResponse, done: Boolean) {
     Column(Modifier.background(MaterialTheme.colorScheme.card)) {
         HeroStill(entry, done, words = !below)
         if (below) {
-            HeroWords(
-                entry,
-                title = MaterialTheme.colorScheme.onSurface,
-                episode = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+            Column(
                 // Clear of the round button in the card's corner.
                 modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 72.dp, bottom = 14.dp).heightIn(min = 48.dp),
-            )
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                HeroWords(
+                    entry,
+                    title = MaterialTheme.colorScheme.onSurface,
+                    episode = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+                val left = entry.leftWith(done)
+                if (left > 0) {
+                    Text(
+                        text = pluralStringResource(R.plurals.episodes_left, left, left),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // The progress strip says as much.
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
+                if (entry.isNew()) TagLabel(stringResource(R.string.badge_new))
+            }
         }
     }
 }
@@ -732,7 +747,8 @@ private fun HeroStill(entry: UpNextResponse, done: Boolean, words: Boolean) {
             val spoken = EpisodePlace.spoken(entry.nextEpisodeCode, resources)
             val left = entry.leftWith(done)
             Text(
-                text = if (left > 0) "$place · ${pluralStringResource(R.plurals.episodes_left, left, left)}" else place,
+                // Large words go under the still, with the rest.
+                text = if (left > 0 && words) "$place · ${pluralStringResource(R.plurals.episodes_left, left, left)}" else place,
                 style = MaterialTheme.typography.labelMedium,
                 fontWeight = FontWeight.Bold,
                 color = Color.White,
@@ -746,7 +762,7 @@ private fun HeroStill(entry: UpNextResponse, done: Boolean, words: Boolean) {
                     .background(Color.Black.copy(alpha = 0.55f))
                     .padding(horizontal = 8.dp, vertical = 4.dp),
             )
-            if (entry.isNew()) {
+            if (entry.isNew() && words) {
                 TagLabel(stringResource(R.string.badge_new), color = Color.Black, background = Color.White)
             }
         }
@@ -839,17 +855,23 @@ private fun UpNextQueueRow(
                 Poster(url = entry.posterUrl, title = entry.primaryTitle, modifier = Modifier.width(48.dp))
 
                 Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                    // With large text the tag goes under the name, which it
+                    // would leave no room for.
+                    val large = LocalDensity.current.fontScale >= 1.3f
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             text = entry.primaryTitle,
                             style = MaterialTheme.typography.titleMedium,
-                            maxLines = 1,
+                            maxLines = TitleRowMetrics.titleMaxLines(),
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false),
                         )
-                        if (entry.isNew()) {
+                        if (entry.isNew() && !large) {
                             TagLabel(stringResource(R.string.badge_new), Modifier.padding(start = 8.dp))
                         }
+                    }
+                    if (entry.isNew() && large) {
+                        TagLabel(stringResource(R.string.badge_new), Modifier.padding(vertical = 4.dp))
                     }
                     // Read short, heard in full (#381).
                     val heard = queueEpisodeLine(entry, LocalResources.current, spoken = true)

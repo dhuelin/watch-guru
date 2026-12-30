@@ -743,13 +743,15 @@ private struct UpNextHeroCard: View {
                         }
                         .overlay(alignment: .topLeading) {
                             HStack(spacing: 6) {
-                                badge
+                                // Large words go under the still: beside the
+                                // tag they would not fit on it.
+                                (textBelow ? place : badge)
                                     .font(.caption.weight(.bold))
                                     .foregroundStyle(.white)
                                     .padding(.horizontal, 8)
                                     .padding(.vertical, 4)
                                     .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
-                                if entry.isNew() {
+                                if entry.isNew(), !textBelow {
                                     TagLabel(text: String(localized: "New"), colour: .black, background: .white).fixedSize()
                                 }
                             }
@@ -784,18 +786,29 @@ private struct UpNextHeroCard: View {
             }
 
             if textBelow {
-                labels
-                    .padding(14)
-                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
+                    labels
+                    if entry.left(with: done) > 0 {
+                        Text("\(entry.left(with: done)) left")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    if entry.isNew() {
+                        TagLabel(text: String(localized: "New"))
+                    }
+                }
+                .padding(14)
+                .accessibilityHidden(true)
             }
         }
         .background(Color.cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
+    private var place: Text { Text(verbatim: EpisodePlace.short(entry.nextEpisodeCode)) }
+
     /// The episode's place and how many are left.
     private var badge: Text {
-        let place = Text(verbatim: EpisodePlace.short(entry.nextEpisodeCode))
         let left = entry.left(with: done)
         return left > 0 ? place + Text(verbatim: " · ") + Text("\(left) left") : place
     }
@@ -925,7 +938,9 @@ private struct UpNextName: View {
 
     var body: some View {
         let large = typeSize.isAccessibilitySize
-        let layout = large
+        // Under the name before the largest sizes too: a narrow phone would
+        // cut the name to a few letters.
+        let layout = typeSize >= .xxLarge
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 8))
 

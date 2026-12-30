@@ -210,9 +210,10 @@ edge read as a settings page, however nicely they are carded.
 
 **Text on artwork only over a scrim.** A hero card's title and episode sit on
 a gradient that is about 70% black behind them and reaches 85%, so white
-text clears 4.5:1 whatever the still is; the episode code badge sits on its own
-55% black chip. At iOS accessibility sizes, and from 130% font scale on
-Android, the words move below the still. The small iOS widget has its words on
+text clears 4.5:1 whatever the still is; the episode code badge, with how
+many are left, sits on its own 55% black chip, and "New" beside it is black on
+white. At iOS accessibility sizes, and from 130% font scale on Android, all but
+the episode code moves below the still. The small iOS widget has its words on
 the still at every size, over a layer that is 55% black or more. Nowhere else
 does text go on an image.
 
