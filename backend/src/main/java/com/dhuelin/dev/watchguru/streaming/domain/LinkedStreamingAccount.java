@@ -127,8 +127,8 @@ public class LinkedStreamingAccount {
     }
 
     /** Whether what the last sync has to say is this sentence, whoever asks. */
-    public boolean lastSyncSaid(String key) {
-        return Words.sayIn("en", key).equals(lastSyncError);
+    public boolean lastSyncSaid(String key, Object... values) {
+        return Words.sayIn("en", key, values).equals(lastSyncError);
     }
 
     /** True when this account is in a state where an import should be attempted. */

@@ -25,8 +25,8 @@ the old.
 | Server | Where to paste it | Notes |
 |---|---|---|
 | **Plex** | Settings → Webhooks → Add Webhook | Needs Plex Pass; webhooks are a Plex Pass feature |
-| **Jellyfin** | Dashboard → Plugins → Webhook → Add Generic Destination | Install the Webhook plugin first, and tick **Playback Stop** |
-| **Emby** | Settings → Notifications → Add Notification → Webhooks | Choose the playback events |
+| **Jellyfin** | Dashboard → Plugins → Webhook → Add Generic Destination | Install the Webhook plugin first, and tick **Playback Stop** and **Send All Properties**: without the second the plugin sends an empty message |
+| **Emby** | Settings → Notifications → Add Notification → Webhooks | Needs Emby Premiere. Choose the playback events; either content type it offers works |
 
 Then watch something. The app's connection screen shows when your server last
 called and what came of it — an integration that silently stops is worse than

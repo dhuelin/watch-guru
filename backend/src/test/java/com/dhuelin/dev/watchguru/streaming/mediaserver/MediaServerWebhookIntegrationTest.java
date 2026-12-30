@@ -321,6 +321,67 @@ class MediaServerWebhookIntegrationTest {
     }
 
     @Test
+    @DisplayName("an empty message says on the link what to change, until one arrives that can be read")
+    void saysThatAMessageWasEmpty() {
+        String token = connect("jellyfin");
+
+        assertThat(webhooks.receive("jellyfin", token, "\n"))
+                .isEqualTo(MediaServerWebhookService.Outcome.IGNORED);
+        assertThat(link("jellyfin").getLastSyncError()).isEqualTo("Jellyfin called, but its message was empty. "
+                + "In its webhook settings, tick \"Send All Properties\".");
+        assertThat(link("jellyfin").getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(runs("jellyfin")).isEmpty();
+
+        // The setting was put right and tried with two minutes of something.
+        webhooks.receive("jellyfin", token, unfinishedPayloads("jellyfin").getLast());
+        assertThat(link("jellyfin").getLastSyncError()).isNull();
+    }
+
+    @Test
+    @DisplayName("a finished episode right after an empty message is recorded and clears the note")
+    void viewingAfterAnEmptyMessage() {
+        String token = connect("jellyfin");
+        webhooks.receive("jellyfin", token, "");
+        assertThat(webhooks.receive("jellyfin", token, episodePayload("jellyfin", "denis")))
+                .isEqualTo(MediaServerWebhookService.Outcome.RECORDED);
+        assertThat(link("jellyfin").getLastSyncError()).isNull();
+    }
+
+    @Test
+    @DisplayName("a housemate's episode shows that messages arrive filled")
+    void housemateAfterAnEmptyMessage() {
+        String token = connect("jellyfin");
+        webhooks.receive("jellyfin", token, "");
+        assertThat(webhooks.receive("jellyfin", token, episodePayload("jellyfin", "somebody")))
+                .isEqualTo(MediaServerWebhookService.Outcome.IGNORED);
+        assertThat(link("jellyfin").getLastSyncError()).isNull();
+    }
+
+    @Test
+    @DisplayName("an empty message changes nothing on a connection that has heard more than that")
+    void emptyMessagesOnAWorkingLink() {
+        String token = connect("jellyfin");
+        webhooks.receive("jellyfin", token, episodePayload("jellyfin", "denis"));
+        webhooks.receive("jellyfin", token, "");
+        assertThat(link("jellyfin").getLastSyncError()).isNull();
+
+        webhooks.receive("jellyfin", token, moviePayload("jellyfin", "denis", "Nowhere " + seriesName));
+        String unmatched = link("jellyfin").getLastSyncError();
+        assertThat(unmatched).contains("could not match");
+        webhooks.receive("jellyfin", token, "");
+        assertThat(link("jellyfin").getLastSyncError()).isEqualTo(unmatched);
+    }
+
+    @Test
+    @DisplayName("Emby is not told about a setting of Jellyfin's plugin")
+    void emptyMessagesOfOthers() {
+        String token = connect("emby");
+        assertThat(webhooks.receive("emby", token, "")).isEqualTo(MediaServerWebhookService.Outcome.IGNORED);
+        assertThat(link("emby").getLastSyncError()).isNull();
+        assertThat(link("emby").getStatus()).isEqualTo(LinkStatus.PENDING);
+    }
+
+    @Test
     @DisplayName("a server this build has no adapter for is not found, rather than a 500")
     void unknownServiceIsNotFound() {
         assertThatThrownBy(() -> webhooks.receive("kodi", "1.secret", "{}"))

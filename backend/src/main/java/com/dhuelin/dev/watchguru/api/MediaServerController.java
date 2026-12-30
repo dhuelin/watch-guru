@@ -125,10 +125,11 @@ public class MediaServerController {
             case "plex" -> "In Plex: Settings, Webhooks, Add Webhook, and paste this URL. It is "
                     + "shown once, so copy it now. Plex Pass is required for webhooks.";
             case "jellyfin" -> "In Jellyfin: Dashboard, Plugins, Webhook, Add Generic Destination, "
-                    + "and paste this URL. Tick Playback Stop as the notification type. It is shown "
-                    + "once, so copy it now.";
+                    + "and paste this URL. Tick Playback Stop as the notification type, and Send All "
+                    + "Properties. It is shown once, so copy it now.";
             case "emby" -> "In Emby: Settings, Notifications, Add Notification, Webhooks, and paste "
-                    + "this URL. It is shown once, so copy it now.";
+                    + "this URL. Choose the playback events. It is shown once, so copy it now. Emby "
+                    + "Premiere is required for webhooks.";
             default -> "Paste this URL into your server's webhook settings. It is shown once, so "
                     + "copy it now.";
         };
