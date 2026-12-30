@@ -155,7 +155,7 @@ final class Notifications {
         }
         if registration != .done { registration = .underWay }
         guard let settings = try? await client.notificationSettings() else {
-            if round == self.round { registration = .failed }
+            if round == self.round, registration != .done { registration = .failed }
             return
         }
         guard round == self.round else { return }

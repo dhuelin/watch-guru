@@ -125,7 +125,19 @@ struct NotificationsTests {
         async let first: Void = notifications.received("one")
         await gate.reached()
         async let second: Void = notifications.received("two")
+        // Until the second has joined the queue: signed out before that, it
+        // would not wait at all.
+        try? await Task.sleep(for: .milliseconds(50))
+        // Opens the gate should sign-out wait for it after all, or the run
+        // would hang here.
+        let rescue = Task { @MainActor in
+            guard (try? await Task.sleep(for: .seconds(5))) != nil else { return false }
+            gate.open()
+            return true
+        }
         await notifications.unregister(patience: .milliseconds(20))
+        rescue.cancel()
+        #expect(await rescue.value == false)
         #expect(server.changes == [Self.register, Self.forget("one")])
         gate.open()
         await first
@@ -141,6 +153,8 @@ struct NotificationsTests {
         }
         async let launch: Void = notifications.bringInLine()
         await gate.reached()
+        // From the start, so that no screen says there is no address yet.
+        #expect(notifications.registration == .underWay)
         notifications.silence()
         gate.open()
         await launch
