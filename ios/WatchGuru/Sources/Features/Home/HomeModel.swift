@@ -263,10 +263,13 @@ final class HomeModel {
                 cards.insert(entry, at: min(place, cards.count))
                 state = shown(cards)
             }
+            let offline = offline
+            let made = offline.statusChoices.count(of: itemId)
             undo?.refused(nil) { [weak self] in
-                // Only while it is still listed: its status may have been
-                // changed elsewhere by now.
-                guard let self, self.state.value?.contains(where: { $0.titleId == titleId }) == true else { return }
+                // Only while it is still listed, and not over a status chosen
+                // since on another screen, which this list may not show yet.
+                guard let self, offline.statusChoices.count(of: itemId) == made,
+                      self.state.value?.contains(where: { $0.titleId == titleId }) == true else { return }
                 await self.setAside(entry, as: status)
             }
             await load()

@@ -967,6 +967,29 @@ struct MarksAtOnceTests {
         #expect(home.state.value?.map(\.titleId) == [8])
     }
 
+    @Test("nor does the Retry of a refused change go over a status chosen since")
+    func statusChosenAfterRefusal() async throws {
+        server.answers {
+            switch $0.line {
+            case StubServer.Path.upNext: .json([Self.listed(2, title: 8)])
+            case Self.patch(8): .status(422)
+            default: StubServer.usual($0)
+            }
+        }
+        let home = HomeModel(client: client, offline: offline)
+        home.undo = undo
+        await home.load()
+        await home.setAside(Self.listed(2, title: 8), as: .dropped)
+        let retry = try #require(undo.current?.retry)
+        await retry()
+        #expect(server.changes.count == 2)
+
+        let again = try #require(undo.current?.retry)
+        _ = await offline.updateLibraryItem(itemId: 80, UpdateWatchlistItem(status: .onHold))
+        await again()
+        #expect(server.changes.count == 3)
+    }
+
     @Test("an Undo does not go over a status chosen since")
     func statusChosenSince() async throws {
         server.answers {
