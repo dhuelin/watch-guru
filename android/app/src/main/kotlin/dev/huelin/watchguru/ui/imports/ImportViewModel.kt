@@ -156,6 +156,10 @@ class ImportViewModel @Inject constructor(
                 if (result is ApiResult.Failure) return@launch matchingStopped()
             }
             if (result is ApiResult.Success) {
+                if (result.value.continuation != null) {
+                    val total = result.value.totalRows ?: result.value.rows.size
+                    _stage.value = ImportStage.Matching(done = total, total = total)
+                }
                 result = repository.withAllRows(result.value)
                 if (result is ApiResult.Failure) return@launch matchingStopped()
             }

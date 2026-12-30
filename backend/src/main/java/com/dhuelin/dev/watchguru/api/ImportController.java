@@ -147,7 +147,7 @@ public class ImportController {
     /**
      * More rows of a preview that asked for pages, from the row at
      * {@code from} on. Takes no slot: they are matched already. 404 once the
-     * last page has been fetched or the file has expired.
+     * file has expired, which is soon after its last page went out.
      */
     @GetMapping("/preview/{continuation}/rows")
     @Operation(operationId = "getImportPreviewRows")

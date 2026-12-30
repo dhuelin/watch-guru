@@ -921,6 +921,47 @@ class ImportLimitsTest {
     }
 
     @Test
+    @DisplayName("a file whose rows all went out stays five minutes, for an answer that got lost, and makes room first")
+    void fetchedFiles() {
+        ImportJobs.Job waiting = job(2, 1_000, 60);
+        ImportJobs.Job fetched = job(1, 1_000, 60);
+        jobs.keep(waiting);
+        jobs.keep(fetched);
+        jobs.fetched(fetched);
+
+        clock.move(Duration.ofMinutes(5).minusSeconds(1));
+        jobs.dropIdle();
+        assertThat(jobs.size()).isEqualTo(2);
+        clock.move(Duration.ofSeconds(1));
+        jobs.dropIdle();
+        assertThat(jobs.size()).isEqualTo(1);
+        assertThat(kept(fetched)).isFalse();
+        assertThat(kept(waiting)).isTrue();
+
+        // Asked about earlier than the other, and yet it is the other that goes.
+        ImportJobs.Job again = job(3, 1_000, 60);
+        jobs.keep(again);
+        jobs.fetched(again);
+        jobs.keep(job(4, 149_200, 200));
+        assertThat(kept(again)).isFalse();
+        assertThat(kept(waiting)).isTrue();
+
+        // First in line, and yet the one behind it has been idle for longer.
+        ImportJobs.Job late = job(5, 1_000, 60);
+        clock.move(ImportJobs.IDLE_LIFETIME.minusMinutes(1));
+        jobs.keep(late);
+        jobs.fetched(late);
+        clock.move(Duration.ofMinutes(1));
+        jobs.dropIdle();
+        assertThat(kept(waiting)).isFalse();
+        assertThat(kept(late)).isTrue();
+
+        // One that is gone does not come back.
+        jobs.fetched(fetched);
+        assertThat(kept(fetched)).isFalse();
+    }
+
+    @Test
     @DisplayName("the sweep comes by every five minutes")
     void theSweepIsScheduled() throws NoSuchMethodException {
         Scheduled sweep = ImportJobs.class.getMethod("dropIdle").getAnnotation(Scheduled.class);

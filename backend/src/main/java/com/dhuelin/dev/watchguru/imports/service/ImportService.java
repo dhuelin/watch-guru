@@ -50,7 +50,7 @@ public class ImportService {
     private static final int COMMIT_LOOKUPS = 20;
     private static final Duration COMMIT_LOOKUP_TIME = Duration.ofSeconds(20);
 
-    /** Rows in one page of a preview: well under a megabyte. */
+    /** Rows in one page of a preview: well under a megabyte for ordinary rows. */
     public static final int PAGE_ROWS = 2_000;
 
     private final ImportMatcher matcher;
@@ -163,7 +163,8 @@ public class ImportService {
 
     /**
      * A page of the rows of a file whose matching is done, from the row at
-     * {@code from} on. With the last one the file is forgotten.
+     * {@code from} on. A page can be asked for again, the last one for a
+     * few minutes.
      */
     public List<MatchedRow> rows(AppUser user, String continuation, int from) {
         ImportJobs.Job job = jobs.find(user.getId(), continuation)
@@ -177,7 +178,7 @@ public class ImportService {
             int start = Math.min(from, total);
             int end = Math.min(start + PAGE_ROWS, total);
             if (end == total) {
-                jobs.forget(job);
+                jobs.fetched(job);
             }
             return List.of(java.util.Arrays.copyOfRange(job.results(), start, end));
         }

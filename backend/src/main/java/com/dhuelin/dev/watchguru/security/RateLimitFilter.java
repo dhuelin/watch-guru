@@ -81,6 +81,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             // a second, and a long history takes many; the two turns there
             // are for everybody bound it as well.
             new Rule("import-continue", HttpMethod.POST, "/api/v1/me/imports/preview/", 20),
+            // The pages of a preview, up to a megabyte or so each: the longest
+            // history has 75.
+            new Rule("import-rows", HttpMethod.GET, "/api/v1/me/imports/preview/", 150),
             new Rule("import-preview", HttpMethod.POST, "/api/v1/me/imports/preview", 5),
             new Rule("search", HttpMethod.GET, "/api/v1/titles/search", 60),
             new Rule("trending", HttpMethod.GET, "/api/v1/titles/trending", 60),

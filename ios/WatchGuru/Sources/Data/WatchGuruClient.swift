@@ -872,19 +872,34 @@ actor WatchGuruClient {
         guard let continuation = preview.continuation, let total = preview.totalRows else { return preview }
         var whole = preview
         while whole.rows.count < total {
-            let from = whole.rows.count
-            let page = try await run { configuration in
-                try await RetryAfter.whenNotBusy {
-                    try await ImportControllerAPI.getImportPreviewRows(
-                        continuation: continuation, from: from, apiConfiguration: configuration)
-                }
-            }
+            let page = try await self.page(of: continuation, from: whole.rows.count)
             // Never the same question for ever.
             guard !page.rows.isEmpty else { throw .unexpected(status: nil, message: "a page without rows") } // not copy
             whole.rows += page.rows
         }
         whole.continuation = nil
         return whole
+    }
+
+    /// One page, asked for up to three times: a lost answer must not cost the
+    /// whole file.
+    private func page(of continuation: String, from: Int) async throws(APIFailure) -> ImportRowsResponse {
+        var lost = 0
+        while true {
+            do {
+                return try await run { configuration in
+                    try await RetryAfter.whenNotBusy {
+                        try await ImportControllerAPI.getImportPreviewRows(
+                            continuation: continuation, from: from, apiConfiguration: configuration)
+                    }
+                }
+            } catch {
+                lost += 1
+                guard error.unanswered, lost < 3 else { throw error }
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { throw error }
+            }
+        }
     }
 
     /// Writes the rows the user accepted, and nothing else.

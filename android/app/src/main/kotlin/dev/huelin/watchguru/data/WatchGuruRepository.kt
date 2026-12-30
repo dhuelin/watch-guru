@@ -10,6 +10,7 @@ import dev.huelin.watchguru.api.apis.TraktControllerApi
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.ImportRowsResponse
 import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.BulkMarkResponse
@@ -54,6 +55,7 @@ import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import java.time.LocalDate
 import java.time.OffsetDateTime
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import retrofit2.Response
 import java.io.IOException
@@ -484,7 +486,7 @@ class WatchGuruRepository(
         val total = preview.totalRows ?: return ApiResult.Success(preview)
         val rows = preview.rows.toMutableList()
         while (rows.size < total) {
-            when (val page = call { whenNotBusy { imports.getImportPreviewRows(continuation, rows.size) } }) {
+            when (val page = page(continuation, rows.size)) {
                 is ApiResult.Success -> {
                     // Never the same question for ever.
                     if (page.value.rows.isEmpty()) return ApiResult.Failure.Unexpected(null, "a page without rows")
@@ -494,6 +496,16 @@ class WatchGuruRepository(
             }
         }
         return ApiResult.Success(preview.copy(rows = rows, continuation = null))
+    }
+
+    /** One page, asked for up to three times: a lost answer must not cost the whole file. */
+    private suspend fun page(continuation: String, from: Int): ApiResult<ImportRowsResponse> {
+        repeat(2) {
+            val page = call { whenNotBusy { imports.getImportPreviewRows(continuation, from) } }
+            if (page !is ApiResult.Failure.Offline) return page
+            delay(1_000)
+        }
+        return call { whenNotBusy { imports.getImportPreviewRows(continuation, from) } }
     }
 
     /** Writes the rows the user accepted, and nothing else. */

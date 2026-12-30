@@ -313,8 +313,8 @@ lookup budget (`watch-guru.imports.provider-lookups-per-import`) or the time
 limit (`lookup-time-per-request`, 15 s) runs out, the answer carries
 `pendingRows`, `totalRows` and a `continuation` instead of rows. The app then
 calls `POST /api/v1/me/imports/preview/{continuation}` until nothing is
-pending, showing "Matching titles… X of Y", and gets the full preview with the
-last batch. A batch stops at the first row that waits for a lookup and leaves
+pending, showing "Matching titles… X of Y", and gets the preview with the last
+batch. A batch stops at the first row that waits for a lookup and leaves
 the rest to the next one; only when nothing before that row could be settled
 does it go through the others, for what needs no lookup, until the batch's
 time is up or for five seconds, whichever is later. The file is uploaded once:
@@ -338,8 +338,10 @@ A finished preview of a long history is several megabytes. The app sends
 2,000 rows only, with everything else a preview has. While the app has fewer
 than `totalRows` it asks `GET /api/v1/me/imports/preview/{continuation}/rows`
 with `from` set to how many it has. Rows are matched already, so a page takes
-no turn; the last one ends the file. A client that does not send `paged` gets
-all rows at once.
+no turn, and an app that got no answer asks for it again, twice at most. After
+the last page the file stays five minutes for that. If it is gone before (a
+restart, or its place needed), the app says that matching stopped and asks for
+the file again. A client that does not send `paged` gets all rows at once.
 
 The commit is sent in slices of 250 rows. Every row is written on its own and
 a repeat writes nothing, so an import interrupted half-way is finished by

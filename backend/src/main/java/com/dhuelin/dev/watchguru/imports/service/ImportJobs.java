@@ -17,10 +17,11 @@ import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
- * Files part-way through being matched, held in memory between batches.
+ * Files part-way through being matched, or whose rows are being fetched page
+ * by page, held in memory between requests.
  *
  * <p>One per user: starting a second file drops the first. Gone after half an
- * hour without a request, and on a restart -- the client then gets a 404, and
+ * hour without a request, soon after its last page, and on a restart -- the client then gets a 404, and
  * the person chooses the file again. Never written anywhere: it is the user's
  * own file, and only for as long as the preview takes.
  *
@@ -32,6 +33,11 @@ import java.util.stream.IntStream;
 public class ImportJobs {
 
     static final Duration IDLE_LIFETIME = Duration.ofMinutes(30);
+    /**
+     * How long a file stays whose last page went out. The answer may get lost,
+     * and the iPhone notices after a minute, twice before its last try.
+     */
+    static final Duration FETCHED_LIFETIME = Duration.ofMinutes(5);
 
     /**
      * What a kept row is taken to weigh beside its text, in bytes: the row,
@@ -89,6 +95,14 @@ public class ImportJobs {
         return Optional.of(job);
     }
 
+    /** Every row of it went out: it has a short while left, and is the first to make room. */
+    synchronized void fetched(Job job) {
+        if (byUser.get(job.userId()) == job) {
+            job.asked = clock.instant().minus(IDLE_LIFETIME).plus(FETCHED_LIFETIME);
+            byUser.putFirst(job.userId(), job);
+        }
+    }
+
     synchronized void forget(Job job) {
         if (byUser.remove(job.userId(), job)) {
             weight -= job.weight();
@@ -115,8 +129,7 @@ public class ImportJobs {
         while (longestAgo.hasNext()) {
             Job job = longestAgo.next();
             if (job.asked.plus(IDLE_LIFETIME).isAfter(now)) {
-                // The rest were asked about later.
-                return;
+                continue;
             }
             longestAgo.remove();
             weight -= job.weight();

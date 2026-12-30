@@ -271,6 +271,23 @@ class WatchGuruRepositoryTest {
     }
 
     @Test
+    fun `a page whose answer got lost is asked for again, twice at most`() = runTest {
+        val asked = mutableListOf<Int>()
+        val result = repositoryWith(rowsFrom = { from ->
+            asked += from
+            if (asked.size < 3) throw IOException("lost")
+            Response.success(ImportRowsResponse(rows(from..4)))
+        }).withAllRows(firstOfFive())
+        assertEquals(rows(0..4), (result as ApiResult.Success).value.rows)
+        assertEquals(listOf(2, 2, 2), asked)
+
+        asked.clear()
+        val offline = repositoryWith(rowsFrom = { asked += it; throw IOException("lost") }).withAllRows(firstOfFive())
+        assertEquals(ApiResult.Failure.Offline, offline)
+        assertEquals(3, asked.size)
+    }
+
+    @Test
     fun `a preview that is whole asks for nothing more`() = runTest {
         val whole = firstOfFive().copy(rows = rows(0..4), continuation = null)
         assertEquals(ApiResult.Success(whole), repositoryWith().withAllRows(whole))
