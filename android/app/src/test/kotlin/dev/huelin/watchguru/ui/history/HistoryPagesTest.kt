@@ -20,13 +20,13 @@ class HistoryPagesTest {
     /** Two rows a page, so a reload's wide page is eight. */
     private val pages = HistoryPages(pageSize = 2)
 
-    /** What was asked for, in order: page and size. */
-    private val asked = mutableListOf<Pair<Int, Int>>()
+    /** What was asked for, in order: the row to go on from (0: none) and how many. */
+    private val asked = mutableListOf<Pair<Long, Int>>()
 
-    /** A history of these viewings, newest first, handed out by position. */
-    private fun history(vararg ids: Long): HistoryFetch = { page, size ->
-        asked += page to size
-        ApiResult.Success(ids.drop(page * size).take(size).map(::event))
+    /** A history of these viewings, newest first, handed out from the row after the last one seen. */
+    private fun history(vararg ids: Long): HistoryFetch = { after, size ->
+        asked += (after?.id ?: 0L) to size
+        ApiResult.Success(ids.drop(if (after == null) 0 else ids.indexOf(after.id) + 1).take(size).map(::event))
     }
 
     private fun ids() = pages.rows.map { it.id }
@@ -46,7 +46,7 @@ class HistoryPagesTest {
         assertTrue(pages.more())
         assertEquals(listOf(1L, 2L, 3L, 4L, 5L), ids())
         assertEquals(HistoryEnd.COMPLETE, pages.end.value)
-        assertEquals(listOf(0 to 2, 1 to 2, 2 to 2), asked)
+        assertEquals(listOf(0L to 2, 2L to 2, 4L to 2), asked)
     }
 
     @Test
@@ -57,7 +57,7 @@ class HistoryPagesTest {
         assertFalse(pages.more())
         assertFalse(pages.more(retry = true))
 
-        assertEquals(listOf(0 to 2), asked)
+        assertEquals(listOf(0L to 2), asked)
     }
 
     @Test
@@ -74,10 +74,10 @@ class HistoryPagesTest {
 
     @Test
     fun `a row on two pages is kept once`() = runTest {
-        // A viewing synced between two requests moves every row down by
-        // one, so the second page starts with the row the first ended on.
-        val moved: HistoryFetch = { page, _ ->
-            ApiResult.Success((if (page == 0) listOf(1L, 2L) else listOf(2L, 3L)).map(::event))
+        // Row 2 has a new date since: the server starts again a moment
+        // before the old one.
+        val moved: HistoryFetch = { after, _ ->
+            ApiResult.Success((if (after == null) listOf(1L, 2L) else listOf(2L, 3L)).map(::event))
         }
         pages.first(moved)
 
@@ -90,7 +90,7 @@ class HistoryPagesTest {
     fun `a page that fails keeps the rows and waits for the button`() = runTest {
         var offline = false
         val source = history(1, 2, 3, 4, 5)
-        pages.first { page, size -> if (offline) ApiResult.Failure.Offline else source(page, size) }
+        pages.first { after, size -> if (offline) ApiResult.Failure.Offline else source(after, size) }
 
         offline = true
         assertFalse(pages.more())
@@ -100,12 +100,12 @@ class HistoryPagesTest {
         // Scrolling does not ask again; the rows near the end are still on screen.
         offline = false
         assertFalse(pages.more())
-        assertEquals(listOf(0 to 2), asked)
+        assertEquals(listOf(0L to 2), asked)
 
         assertTrue(pages.more(retry = true))
         assertEquals(listOf(1L, 2L, 3L, 4L), ids())
         assertEquals(HistoryEnd.MORE, pages.end.value)
-        assertEquals(listOf(0 to 2, 1 to 2), asked)
+        assertEquals(listOf(0L to 2, 2L to 2), asked)
     }
 
     @Test
@@ -121,7 +121,7 @@ class HistoryPagesTest {
         pages.more()
 
         assertEquals(listOf(11L, 12L, 13L), ids())
-        assertEquals(listOf(1 to 2), asked)
+        assertEquals(listOf(12L to 2), asked)
         assertEquals(HistoryEnd.COMPLETE, pages.end.value)
     }
 
@@ -136,21 +136,21 @@ class HistoryPagesTest {
         assertEquals(HistoryPages.Loaded.Done, pages.again())
 
         // Six pages of two were loaded: two wide pages of eight cover them.
-        assertEquals(listOf(0 to 8, 1 to 8), asked)
+        assertEquals(listOf(0L to 8, 8L to 8), asked)
         assertEquals(all.take(16), ids())
         assertEquals(HistoryEnd.MORE, pages.end.value)
 
         // And the next page is the one after those sixteen rows.
         asked.clear()
         pages.more()
-        assertEquals(listOf(8 to 2), asked)
+        assertEquals(listOf(16L to 2), asked)
         assertEquals(all.take(18), ids())
     }
 
     @Test
     fun `a reload that reaches the end is complete`() = runTest {
         var source = history(1, 2, 3, 4, 5)
-        pages.first { page, size -> source(page, size) }
+        pages.first { after, size -> source(after, size) }
         pages.more()
         pages.more()
 
@@ -159,7 +159,7 @@ class HistoryPagesTest {
         asked.clear()
         pages.again()
 
-        assertEquals(listOf(0 to 8), asked)
+        assertEquals(listOf(0L to 8), asked)
         assertEquals(listOf(1L, 2L, 4L, 5L), ids())
         assertEquals(HistoryEnd.COMPLETE, pages.end.value)
         assertFalse(pages.more())
@@ -172,7 +172,7 @@ class HistoryPagesTest {
         asked.clear()
         pages.again()
 
-        assertEquals(listOf(0 to 2), asked)
+        assertEquals(listOf(0L to 2), asked)
         assertEquals(listOf(1L, 2L), ids())
     }
 
@@ -191,7 +191,7 @@ class HistoryPagesTest {
     fun `a reload that fails keeps what was loaded, and the next page follows it`() = runTest {
         var offline = false
         val source = history(1, 2, 3, 4, 5)
-        pages.first { page, size -> if (offline) ApiResult.Failure.Offline else source(page, size) }
+        pages.first { after, size -> if (offline) ApiResult.Failure.Offline else source(after, size) }
         pages.more()
 
         offline = true
@@ -202,7 +202,7 @@ class HistoryPagesTest {
         offline = false
         asked.clear()
         assertTrue(pages.more())
-        assertEquals(listOf(2 to 2), asked)
+        assertEquals(listOf(4L to 2), asked)
         assertEquals(listOf(1L, 2L, 3L, 4L, 5L), ids())
     }
 
@@ -210,7 +210,7 @@ class HistoryPagesTest {
     fun `a reload of a single page that fails keeps that page`() = runTest {
         var offline = false
         val source = history(1, 2, 3)
-        pages.first { page, size -> if (offline) ApiResult.Failure.Offline else source(page, size) }
+        pages.first { after, size -> if (offline) ApiResult.Failure.Offline else source(after, size) }
 
         offline = true
         assertEquals(HistoryPages.Loaded.Failed(ApiResult.Failure.Offline), pages.again())
@@ -225,13 +225,13 @@ class HistoryPagesTest {
         var online = false
         val series = history(11, 12, 13)
         // A filter was changed, and its first page failed.
-        pages.first { page, size -> if (online) series(page, size) else ApiResult.Failure.Offline }
+        pages.first { after, size -> if (online) series(after, size) else ApiResult.Failure.Offline }
 
         online = true
         asked.clear()
         assertEquals(HistoryPages.Loaded.Done, pages.again())
 
-        assertEquals(listOf(0 to 2), asked)
+        assertEquals(listOf(0L to 2), asked)
         assertEquals(listOf(11L, 12L), ids())
     }
 
@@ -239,12 +239,11 @@ class HistoryPagesTest {
     fun `a row on two wide pages of a reload is kept once`() = runTest {
         var moved = false
         val before = history(*LongArray(30) { it + 1L })
-        pages.first { page, size ->
+        pages.first { after, size ->
             when {
-                !moved -> before(page, size)
-                // A viewing arrived between the two wide pages: the second
-                // starts with row 8 again.
-                page == 0 -> ApiResult.Success((1L..8L).map(::event))
+                !moved -> before(after, size)
+                // The second wide page starts with row 8 again.
+                after == null -> ApiResult.Success((1L..8L).map(::event))
                 else -> ApiResult.Success((8L..15L).map(::event))
             }
         }
@@ -260,9 +259,10 @@ class HistoryPagesTest {
     fun `a reload stops at its cap`() = runTest {
         // One row a page, and a history that never ends.
         val one = HistoryPages(pageSize = 1)
-        one.first { page, size ->
-            asked += page to size
-            ApiResult.Success((1..size).map { event(page.toLong() * size + it) })
+        one.first { after, size ->
+            val from = after?.id ?: 0L
+            asked += from to size
+            ApiResult.Success((1..size).map { event(from + it) })
         }
         repeat(120) { one.more() }
         assertEquals(121, one.rows.size)
@@ -277,7 +277,7 @@ class HistoryPagesTest {
 
         asked.clear()
         one.more()
-        assertEquals(listOf(100 to 1), asked)
+        assertEquals(listOf(100L to 1), asked)
     }
 
     @Test
@@ -286,9 +286,9 @@ class HistoryPagesTest {
         val films = history(1, 2, 3)
         var overtaken: HistoryPages.Loaded? = null
         val old = launch {
-            overtaken = pages.first { page, size ->
+            overtaken = pages.first { after, size ->
                 slow.await()
-                films(page, size)
+                films(after, size)
             }
         }
         runCurrent()
@@ -329,9 +329,9 @@ class HistoryPagesTest {
         val slow = CompletableDeferred<Unit>()
         var hold = false
         val source = history(*LongArray(30) { it + 1L })
-        pages.first { page, size ->
-            if (hold && page == 1) slow.await()
-            source(page, size)
+        pages.first { after, size ->
+            if (hold && after != null) slow.await()
+            source(after, size)
         }
         repeat(5) { pages.more() }
         hold = true
@@ -352,12 +352,12 @@ class HistoryPagesTest {
         val slow = CompletableDeferred<Unit>()
         var hold = false
         val source = history(1, 2, 3, 4, 5)
-        pages.first { page, size ->
+        pages.first { after, size ->
             if (hold) {
                 slow.await()
                 ApiResult.Failure.Offline
             } else {
-                source(page, size)
+                source(after, size)
             }
         }
         pages.more()
@@ -385,10 +385,10 @@ class HistoryPagesTest {
         val films = history(11, 12, 13, 14, 15)
         var calls = 0
         val first = launch {
-            pages.first { page, size ->
+            pages.first { after, size ->
                 if (calls++ == 0) {
                     slow.await()
-                    films(page, size)
+                    films(after, size)
                 } else {
                     ApiResult.Failure.Offline
                 }
@@ -421,7 +421,7 @@ class HistoryPagesTest {
         asked.clear()
         assertTrue(pages.more())
 
-        assertEquals(listOf(1 to 2), asked)
+        assertEquals(listOf(2L to 2), asked)
         assertEquals(listOf(1L, 2L, 3L, 4L), ids())
     }
 
@@ -430,14 +430,14 @@ class HistoryPagesTest {
         val slow = CompletableDeferred<Unit>()
         var offline = false
         val source = history(1, 2, 3, 4, 5)
-        pages.first { page, size ->
+        pages.first { after, size ->
             when {
                 offline -> ApiResult.Failure.Offline
-                page > 0 -> {
+                after != null -> {
                     slow.await()
-                    source(page, size)
+                    source(after, size)
                 }
-                else -> source(page, size)
+                else -> source(after, size)
             }
         }
         val more = launch { pages.more() }
@@ -459,9 +459,10 @@ class HistoryPagesTest {
     @Test
     fun `a page that arrives after a new first page is dropped`() = runTest {
         val slow = CompletableDeferred<Unit>()
-        val old: HistoryFetch = { page, _ ->
-            if (page > 0) slow.await()
-            ApiResult.Success(listOf(page * 2 + 1L, page * 2 + 2L).map(::event))
+        val old: HistoryFetch = { after, _ ->
+            if (after != null) slow.await()
+            val from = after?.id ?: 0L
+            ApiResult.Success(listOf(from + 1, from + 2).map(::event))
         }
         pages.first(old)
         val more = launch { pages.more() }
@@ -482,16 +483,16 @@ class HistoryPagesTest {
         pages.first(history(1, 2, 3, 4, 5))
         val second = history(11, 12, 13)
         val replacing = launch {
-            pages.first { page, size ->
+            pages.first { after, size ->
                 slow.await()
-                second(page, size)
+                second(after, size)
             }
         }
         runCurrent()
 
         asked.clear()
         assertFalse(pages.more())
-        assertEquals(emptyList<Pair<Int, Int>>(), asked)
+        assertEquals(emptyList<Pair<Long, Int>>(), asked)
 
         slow.complete(Unit)
         replacing.join()
@@ -504,10 +505,10 @@ class HistoryPagesTest {
         val slow = CompletableDeferred<Unit>()
         var hold = false
         val source = history(1, 2, 3, 4, 5)
-        pages.first { page, size ->
+        pages.first { after, size ->
             // Only the reload's own request waits.
-            if (hold && page == 0) slow.await()
-            source(page, size)
+            if (hold && after == null) slow.await()
+            source(after, size)
         }
         hold = true
         val reload = launch { pages.again() }
@@ -515,7 +516,7 @@ class HistoryPagesTest {
 
         asked.clear()
         assertFalse(pages.more())
-        assertEquals(emptyList<Pair<Int, Int>>(), asked)
+        assertEquals(emptyList<Pair<Long, Int>>(), asked)
 
         slow.complete(Unit)
         reload.join()
@@ -528,14 +529,14 @@ class HistoryPagesTest {
         var offline = true
         val films = history(11, 12, 13)
         // A filter was changed, and its first page failed: the error page is up.
-        pages.first { page, size -> if (offline) ApiResult.Failure.Offline else films(page, size) }
+        pages.first { after, size -> if (offline) ApiResult.Failure.Offline else films(after, size) }
 
         offline = false
         asked.clear()
         assertFalse(pages.more())
         assertFalse(pages.more(retry = true))
 
-        assertEquals(emptyList<Pair<Int, Int>>(), asked)
+        assertEquals(emptyList<Pair<Long, Int>>(), asked)
         assertEquals(emptyList<Long>(), ids())
     }
 
@@ -544,9 +545,9 @@ class HistoryPagesTest {
         val never = CompletableDeferred<Unit>()
         val source = history(1, 2, 3, 4, 5)
         var hang = false
-        pages.first { page, size ->
+        pages.first { after, size ->
             if (hang) never.await()
-            source(page, size)
+            source(after, size)
         }
         hang = true
         val more = launch { pages.more() }
@@ -564,9 +565,9 @@ class HistoryPagesTest {
 
     @Test
     fun `full pages of rows already here end at the button, not in a loop`() = runTest {
-        // Whatever page is asked, the same two rows come back.
-        val stuck: HistoryFetch = { page, size ->
-            asked += page to size
+        // Whatever is asked, the same two rows come back.
+        val stuck: HistoryFetch = { after, size ->
+            asked += (after?.id ?: 0L) to size
             ApiResult.Success(listOf(1L, 2L).map(::event))
         }
         pages.first(stuck)
@@ -581,12 +582,13 @@ class HistoryPagesTest {
 
     @Test
     fun `a full page of rows already here asks for the one after it at once`() = runTest {
-        // Two viewings arrived on top while the first page was on screen.
-        val shifted: HistoryFetch = { page, _ ->
+        // Row 2 was deleted, and shared its moment with the others: the
+        // server starts at the first of that moment.
+        val shifted: HistoryFetch = { after, _ ->
             ApiResult.Success(
-                when (page) {
-                    0 -> listOf(1L, 2L)
-                    1 -> listOf(1L, 2L)
+                when (after?.id) {
+                    null -> listOf(1L, 2L)
+                    2L -> listOf(2L, 1L)
                     else -> listOf(3L)
                 }.map(::event),
             )
@@ -601,19 +603,18 @@ class HistoryPagesTest {
 
     @Test
     fun `the button after repeated pages carries on where they stopped`() = runTest {
-        // Ten viewings arrived on top: pages 1 to 5 hold rows that are here.
-        val shifted: HistoryFetch = { page, size ->
-            asked += page to size
-            ApiResult.Success((if (page < 6) listOf(1L, 2L) else listOf(3L, 4L)).map(::event))
+        val shifted: HistoryFetch = { after, size ->
+            asked += (after?.id ?: 0L) to size
+            ApiResult.Success((if (asked.size <= 6) listOf(1L, 2L) else listOf(3L, 4L)).map(::event))
         }
         pages.first(shifted)
         assertFalse(pages.more())
         assertEquals(HistoryEnd.FAILED, pages.end.value)
 
-        asked.clear()
+        val before = asked.size
         assertTrue(pages.more(retry = true))
 
-        assertEquals(listOf(6 to 2), asked)
+        assertEquals(listOf(2L to 2), asked.drop(before))
         assertEquals(listOf(1L, 2L, 3L, 4L), ids())
     }
 

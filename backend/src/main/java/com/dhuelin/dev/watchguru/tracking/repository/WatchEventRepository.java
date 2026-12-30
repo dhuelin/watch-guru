@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -46,6 +47,12 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
      * implicit join through {@code e.episode} in a where clause becomes an
      * inner join, which would drop every film from a search the moment a term
      * was typed.
+     *
+     * <p>A slice, not a page: nothing shows the total, and counting a long
+     * history for every fifty rows of it is a scan each time (#514).
+     *
+     * @param beforeAt the date of the row to go on from, or null to start at
+     *                 the newest; {@code beforeId} is that row
      */
     @Query(value = """
             select e from WatchEvent e
@@ -60,30 +67,22 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
               and (cast(:query as String) is null
                    or lower(t.primaryTitle) like :query
                    or lower(ep.name) like :query)
+              and (cast(:beforeAt as Instant) is null
+                   or e.watchedAt < :beforeAt
+                   or (e.watchedAt = :beforeAt and e.id < :beforeId))
             order by e.watchedAt desc, e.id desc
-            """,
-            countQuery = """
-            select count(e) from WatchEvent e
-            left join e.title t
-            left join e.episode ep
-            where e.user.id = :userId
-              and (cast(:from as Instant) is null or e.watchedAt >= :from)
-              and (cast(:to as Instant) is null or e.watchedAt < :to)
-              and (:episodesOnly = false or e.episode is not null)
-              and (:moviesOnly = false or e.episode is null)
-              and (cast(:serviceId as Long) is null or e.streamingService.id = :serviceId)
-              and (cast(:query as String) is null
-                   or lower(t.primaryTitle) like :query
-                   or lower(ep.name) like :query)
             """)
-    Page<WatchEvent> search(@Param("userId") Long userId,
-                            @Param("from") Instant from,
-                            @Param("to") Instant to,
-                            @Param("episodesOnly") boolean episodesOnly,
-                            @Param("moviesOnly") boolean moviesOnly,
-                            @Param("serviceId") Long serviceId,
-                            @Param("query") String query,
-                            Pageable pageable);
+    Slice<WatchEvent> search(@Param("userId") Long userId,
+                             @Param("from") Instant from,
+                             @Param("to") Instant to,
+                             @Param("episodesOnly") boolean episodesOnly,
+                             @Param("moviesOnly") boolean moviesOnly,
+                             @Param("serviceId") Long serviceId,
+                             @Param("query") String query,
+                             @Param("beforeAt") Instant beforeAt,
+                             @Param("beforeId") Long beforeId,
+                             Pageable pageable);
+
     boolean existsByUserIdAndTitleIdAndEpisodeIsNull(Long userId, Long titleId);
 
     boolean existsByUserIdAndTitleId(Long userId, Long titleId);

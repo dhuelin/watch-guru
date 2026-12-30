@@ -18,10 +18,11 @@ enum HistoryEnd: Equatable {
 /// The part of the timeline that is loaded, and where its next page starts
 /// (#408).
 ///
-/// The server hands the history out by position, newest first. Each row is
-/// kept once: a viewing that arrives while the pages are being read (a sync,
-/// an import) moves every later row down, so the next page starts with rows
-/// the last one ended on.
+/// Newest first, and each page goes on from the last row of the one before
+/// (#514): a viewing that arrives while the pages are being read (a sync, an
+/// import) moves every later row down, and by number the next page would
+/// start with rows that are here already. Each row is still kept once: where
+/// that last row was deleted since, the server starts a moment before it.
 ///
 /// Every page follows the first: it is asked with the filters the first page
 /// was asked with, whatever the filter row says by then. A query still being
@@ -34,8 +35,10 @@ enum HistoryEnd: Equatable {
 @Observable
 final class HistoryPages {
 
-    /// One page of the history, by position, for one set of filters.
-    typealias Fetch = @MainActor (_ page: Int, _ size: Int) async -> Result<[WatchEventResponse], APIFailure>
+    /// The rows after one row (nil: the newest ones), for one set of filters.
+    typealias Fetch = @MainActor (
+        _ after: WatchEventResponse?, _ size: Int
+    ) async -> Result<[WatchEventResponse], APIFailure>
 
     /// How a first page or a reload ended.
     enum Loaded: Equatable {
@@ -88,8 +91,8 @@ final class HistoryPages {
     private let pageSize: Int
     /// What the rows were asked with, and every later page is.
     @ObservationIgnored private var fetch: Fetch?
-    /// How many pages the rows stand for, which is the next one to ask for.
-    @ObservationIgnored private var nextPage = 0
+    /// The last row of the last page read, which the next one goes on from.
+    @ObservationIgnored private var last: WatchEventResponse?
     /// Counts first pages and reloads; an answer to an older one is dropped.
     @ObservationIgnored private var generation = 0
     /// Whether a first page or a reload is on its way.
@@ -104,9 +107,9 @@ final class HistoryPages {
         let mine = begin()
         self.fetch = fetch
         isLoaded = false
-        switch await fetch(0, pageSize) {
+        switch await fetch(nil, pageSize) {
         case .success(let page):
-            return settle(mine, page, pages: 1, full: page.count >= pageSize)
+            return settle(mine, page, last: page.last, full: page.count >= pageSize)
         case .failure(let failure):
             return failed(mine, failure)
         }
@@ -126,23 +129,25 @@ final class HistoryPages {
         // this fetch to read again, and nothing to keep if it fails.
         guard isLoaded else { return await first(fetch) }
         let mine = begin()
-        let one = nextPage <= 1
+        let one = rows.count <= pageSize
         let size = one ? pageSize : pageSize * Self.wide
-        let wanted = one ? 1 : min((nextPage + Self.wide - 1) / Self.wide, Self.maxWidePages)
+        let wanted = one ? 1 : min((rows.count + size - 1) / size, Self.maxWidePages)
         var read = PagedRows<WatchEventResponse>(pageSize: size)
+        var last: WatchEventResponse?
         var page = 0
         var full = true
         while full, page < wanted {
-            switch await fetch(page, size) {
+            switch await fetch(last, size) {
             case .success(let batch):
                 guard mine == generation else { return .replaced }
                 full = read.add(batch, id: { $0.id })
+                last = batch.last ?? last
                 page += 1
             case .failure(let failure):
                 return kept(mine, failure)
             }
         }
-        return settle(mine, read.rows, pages: one ? 1 : page * Self.wide, full: full)
+        return settle(mine, read.rows, last: last, full: full)
     }
 
     /// The next page, added under the rows.
@@ -164,7 +169,7 @@ final class HistoryPages {
         asks += 1
         var repeats = 0
         while true {
-            let result = await fetch(nextPage, pageSize)
+            let result = await fetch(last, pageSize)
             guard mine == generation else { return false }
             guard case .success(let page) = result else {
                 end = .failed
@@ -173,7 +178,7 @@ final class HistoryPages {
             var seen = Set(rows.map(\.id))
             let fresh = page.filter { seen.insert($0.id).inserted }
             rows += fresh
-            nextPage += 1
+            last = page.last ?? last
             if page.count < pageSize {
                 end = .complete
                 break
@@ -182,11 +187,11 @@ final class HistoryPages {
                 end = .more
                 break
             }
-            // A full page of rows that are all here already: a sync is
-            // adding viewings faster than the pages are read. The next page
-            // is asked at once, because nothing new on screen means nothing
-            // would ask for it; after a few of those the button takes over
-            // rather than a loop. Paging by cursor (#514) ends this.
+            // A full page of rows that are all here already: the row to go
+            // on from was deleted since, and shared its moment with many
+            // others. The next page is asked at once, because nothing new on
+            // screen means nothing would ask for it; after a few of those
+            // the button takes over rather than a loop.
             repeats += 1
             if repeats >= Self.maxRepeats {
                 end = .failed
@@ -214,12 +219,14 @@ final class HistoryPages {
         return generation
     }
 
-    private func settle(_ mine: Int, _ read: [WatchEventResponse], pages: Int, full: Bool) -> Loaded {
+    private func settle(
+        _ mine: Int, _ read: [WatchEventResponse], last: WatchEventResponse?, full: Bool
+    ) -> Loaded {
         guard mine == generation else { return .replaced }
         replacing = false
         isLoaded = true
         rows = read
-        nextPage = pages
+        self.last = last
         end = full ? .more : .complete
         return .done
     }
@@ -238,7 +245,7 @@ final class HistoryPages {
         guard mine == generation else { return .replaced }
         replacing = false
         rows = []
-        nextPage = 0
+        last = nil
         end = .more
         return .failed(failure)
     }

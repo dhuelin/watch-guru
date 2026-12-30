@@ -582,7 +582,7 @@ actor WatchGuruClient {
     ///   arrives is the day the user tapped rather than the one their local
     ///   midnight happens to fall on in UTC.
     func history(
-        page: Int = 0,
+        after: WatchEventResponse? = nil,
         size: Int = 50,
         from: Date? = nil,
         to: Date? = nil,
@@ -593,13 +593,14 @@ actor WatchGuruClient {
         let trimmed = query?.trimmingCharacters(in: .whitespacesAndNewlines)
         return try await run {
             try await WatchHistoryControllerAPI.getHistory(
-                page: page,
                 size: size,
                 from: from.map { Self.asDayInUTC($0) },
                 to: to.map { Self.asDayInUTC($0) },
                 type: type,
                 serviceId: serviceId,
                 query: (trimmed?.isEmpty ?? true) ? nil : trimmed,
+                beforeId: after?.id,
+                beforeAt: after?.watchedAt,
                 apiConfiguration: $0)
         }
     }

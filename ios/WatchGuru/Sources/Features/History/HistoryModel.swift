@@ -227,11 +227,11 @@ final class HistoryModel {
         let kind = type.api
         let serviceId = serviceId
         let query = query
-        return { page, size in
+        return { after, size in
             // Typed, as a plain `do` inside a closure catches `any Error`.
             do throws(APIFailure) {
                 return .success(try await client.history(
-                    page: page, size: size,
+                    after: after, size: size,
                     from: range.from, to: range.to,
                     type: kind, serviceId: serviceId, query: query))
             } catch {

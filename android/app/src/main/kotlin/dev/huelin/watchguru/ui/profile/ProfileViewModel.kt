@@ -120,7 +120,7 @@ class ProfileViewModel @Inject constructor(
         viewModelScope.launch {
             coroutineScope {
                 val stats = async { repository.stats(1, WatchHistoryControllerApi.PeriodGetStats.ALL_TIME).valueOrNull() }
-                val diary = async { repository.history(page = 0, size = 5).valueOrNull() }
+                val diary = async { repository.history(size = 5).valueOrNull() }
                 val favourites = async { favouritesRepository.favourites().valueOrNull() }
                 stats.await()?.let { _stats.value = it }
                 diary.await()?.let { _diary.value = it }

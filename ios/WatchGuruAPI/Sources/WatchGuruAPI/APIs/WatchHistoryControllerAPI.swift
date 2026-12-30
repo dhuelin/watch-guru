@@ -109,11 +109,13 @@ open class WatchHistoryControllerAPI {
      - parameter type: (query)  (optional)
      - parameter serviceId: (query)  (optional)
      - parameter query: (query)  (optional)
+     - parameter beforeId: (query)  (optional)
+     - parameter beforeAt: (query)  (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: [WatchEventResponse]
      */
-    open class func getHistory(page: Int? = nil, size: Int? = nil, from: Date? = nil, to: Date? = nil, type: ModelType_getHistory? = nil, serviceId: Int64? = nil, query: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [WatchEventResponse] {
-        return try await getHistoryWithRequestBuilder(page: page, size: size, from: from, to: to, type: type, serviceId: serviceId, query: query, apiConfiguration: apiConfiguration).execute().body
+    open class func getHistory(page: Int? = nil, size: Int? = nil, from: Date? = nil, to: Date? = nil, type: ModelType_getHistory? = nil, serviceId: Int64? = nil, query: String? = nil, beforeId: Int64? = nil, beforeAt: Date? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> [WatchEventResponse] {
+        return try await getHistoryWithRequestBuilder(page: page, size: size, from: from, to: to, type: type, serviceId: serviceId, query: query, beforeId: beforeId, beforeAt: beforeAt, apiConfiguration: apiConfiguration).execute().body
     }
 
     /**
@@ -128,10 +130,12 @@ open class WatchHistoryControllerAPI {
      - parameter type: (query)  (optional)
      - parameter serviceId: (query)  (optional)
      - parameter query: (query)  (optional)
+     - parameter beforeId: (query)  (optional)
+     - parameter beforeAt: (query)  (optional)
      - parameter apiConfiguration: The configuration for the http request.
      - returns: RequestBuilder<[WatchEventResponse]> 
      */
-    open class func getHistoryWithRequestBuilder(page: Int? = nil, size: Int? = nil, from: Date? = nil, to: Date? = nil, type: ModelType_getHistory? = nil, serviceId: Int64? = nil, query: String? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[WatchEventResponse]> {
+    open class func getHistoryWithRequestBuilder(page: Int? = nil, size: Int? = nil, from: Date? = nil, to: Date? = nil, type: ModelType_getHistory? = nil, serviceId: Int64? = nil, query: String? = nil, beforeId: Int64? = nil, beforeAt: Date? = nil, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<[WatchEventResponse]> {
         let localVariablePath = "/api/v1/me/history"
         let localVariableURLString = apiConfiguration.basePath + localVariablePath
         let localVariableParameters: [String: any Sendable]? = nil
@@ -145,6 +149,8 @@ open class WatchHistoryControllerAPI {
             "type": (wrappedValue: type?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "serviceId": (wrappedValue: serviceId?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
             "query": (wrappedValue: query?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "beforeId": (wrappedValue: beforeId?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+            "beforeAt": (wrappedValue: beforeAt?.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
         ])
 
         let localVariableNillableHeaders: [String: (any Sendable)?] = [
