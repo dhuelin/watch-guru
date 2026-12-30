@@ -189,7 +189,7 @@ struct HomeView: View {
                 async let wrap: Void = created.loadWrap(dismissed: dismissed)
                 await created.load()
                 await wrap
-            } else if let model, case .loading = model.state {
+            } else if let model, model.wantsAnswer {
                 // A first load cut short (the screen went away, or the app
                 // went inactive for a launch prompt) is tried again (#298).
                 await model.load()

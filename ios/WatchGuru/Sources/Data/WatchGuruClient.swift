@@ -57,7 +57,7 @@ actor WatchGuruClient {
         self.configuration.customHeaders[ContentLanguage.header] = ContentLanguage.current()
         // Method, path, status and time of the last calls, for Diagnostics (#323).
         self.configuration.interceptor = APILogInterceptor(log: .shared)
-        if let requests { self.configuration.requestBuilderFactory = requests }
+        self.configuration.requestBuilderFactory = requests ?? PatientRequests()
     }
 
     func setOnSessionLost(_ handler: @escaping @Sendable () -> Void) {

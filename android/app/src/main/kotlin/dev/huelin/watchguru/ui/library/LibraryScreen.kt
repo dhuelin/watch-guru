@@ -76,6 +76,7 @@ import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.QuickStatus
+import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SelectionMark
@@ -105,6 +106,8 @@ fun LibraryScreen(
     val layout = viewModel.layout.collectAsStateWithLifecycle().value ?: CollectionLayout.GRID
     // Ticked items while selecting (#159), else null.
     val selection by viewModel.selection.collectAsStateWithLifecycle()
+
+    ReloadOnReturn(viewModel::returned)
 
     // A refused removal or status change (#367), as on Search.
     val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()

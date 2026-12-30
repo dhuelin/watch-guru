@@ -33,9 +33,14 @@ final class HomeModel {
     /// Where a mark offers its undo (#224). Nil in previews.
     var undo: UndoCenter?
 
-    init(client: WatchGuruClient, offline: OfflineClient) {
+    private let patience: Duration
+
+    /// - Parameter patience: how long a first load may take before Up Next
+    ///   shows as it was last seen.
+    init(client: WatchGuruClient, offline: OfflineClient, patience: Duration = FirstLoad.keptCopyAfter) {
         self.client = client
         self.offline = offline
+        self.patience = patience
     }
 
     /// Counts loads, so only the newest one may change what is shown. Up
@@ -54,6 +59,17 @@ final class HomeModel {
     var isReading: Bool {
         if case .refreshing = state { return true }
         return false
+    }
+
+    /// The cards are the copy from last time, shown while a load is slow or
+    /// for want of a connection, and no answer has replaced them yet (#439).
+    private var isKeptCopy = false
+
+    /// Nothing is known yet, or only what was known last time: the screen
+    /// asks when it is back.
+    var wantsAnswer: Bool {
+        if case .loading = state { return true }
+        return isKeptCopy
     }
 
     /// - Parameter quiet: leaves an empty Up Next as it is until the answer
@@ -79,17 +95,24 @@ final class HomeModel {
             state = .refreshing(previous)
         } else {
             state = .loading
+            isKeptCopy = false
         }
+        let meanwhile = previous == nil ? Task { await showKeptCopy(for: generation) } : nil
+        defer { meanwhile?.cancel() }
 
         do {
             let offline = offline
-            let entries = previous == nil
-                ? try await FirstLoad.retrying { () async throws(APIFailure) in try await offline.upNext() }
-                : try await offline.upNext()
+            let read = previous == nil
+                ? try await FirstLoad.retrying { () async throws(APIFailure) in try await offline.upNextRead() }
+                : try await offline.upNextRead()
             guard generation == loadGeneration else { return }
-            state = entries.isEmpty ? .empty : .content(entries)
+            state = read.rows.isEmpty ? .empty : .content(read.rows)
+            isKeptCopy = read.isKeptCopy
         } catch {
             guard generation == loadGeneration else { return }
+            // What was there before, or the copy that came up meanwhile, also
+            // when its last card has been dealt with since.
+            let cards = previous ?? (isKeptCopy ? state.value ?? [] : nil)
             // Cut short, not failed (#298): the task that asked went away
             // (the screen left, or the app went inactive for a moment at
             // launch). The request ends as "cancelled", which is nothing to
@@ -98,8 +121,8 @@ final class HomeModel {
             if Task.isCancelled {
                 // What was there before: cards, the empty message or the
                 // error. Never refreshing, which would leave a spinner on.
-                if let previous {
-                    state = Self.shown(previous, without: known)
+                if let cards {
+                    state = Self.shown(cards, without: known)
                 } else {
                     // After the taste setup what was there is not true any
                     // more: still to be read, which it is when the screen
@@ -112,12 +135,22 @@ final class HomeModel {
             // quietly every few minutes, and a blip on the network must not
             // swap Up Next for an error page. Without those marked since: a
             // card that was live again on one of them would be tapped again.
-            if let previous {
-                state = Self.shown(previous, without: known)
+            if let cards {
+                state = Self.shown(cards, without: known)
             } else {
                 state = .failed(error)
             }
         }
+    }
+
+    /// Up Next as it was last seen, once a first load has taken too long.
+    private func showKeptCopy(for generation: Int) async {
+        try? await Task.sleep(for: patience)
+        guard !Task.isCancelled, let kept = await offline.keptUpNext(), !kept.isEmpty else { return }
+        // The answer, or another load, may have come meanwhile.
+        guard !Task.isCancelled, generation == loadGeneration, case .loading = state else { return }
+        state = .refreshing(kept)
+        isKeptCopy = true
     }
 
     private static func shown(_ entries: [UpNextResponse], without marked: Set<Int64>) -> ViewState<[UpNextResponse]> {

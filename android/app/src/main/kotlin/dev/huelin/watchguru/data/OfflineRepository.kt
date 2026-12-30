@@ -110,7 +110,12 @@ class OfflineRepository(
         val result = if (generation == running) patient { replay(mutation) } else ApiResult.Failure.Offline
         when {
             generation != running -> ApiResult.Failure.Offline
-            else -> result.also { if (it.arrived) accepted(mutation) }
+            else -> result.also {
+                if (it.arrived) {
+                    accepted(mutation)
+                    keptLibraryChanged(mutation)
+                }
+            }
         }
     }
 
@@ -163,7 +168,38 @@ class OfflineRepository(
      */
     suspend fun library(
         status: WatchlistControllerApi.StatusListWatchlist? = null,
-    ): ApiResult<List<WatchlistItemResponse>> {
+    ): ApiResult<List<WatchlistItemResponse>> = libraryRead(status).map { it.items }
+
+    /**
+     * The library as a screen shows it.
+     *
+     * @property keptCopy the server could not be reached, so this is the list
+     *   as last seen (#439): good to show, and still to be asked for
+     */
+    data class LibraryRead(val items: List<WatchlistItemResponse>, val keptCopy: Boolean)
+
+    /** [library], and whether it is only the copy from last time. */
+    suspend fun libraryRead(
+        status: WatchlistControllerApi.StatusListWatchlist? = null,
+    ): ApiResult<LibraryRead> {
+        val known = synchronized(snapshots) {
+            libraryReads += 1
+            libraryChanges.size
+        }
+        try {
+            return libraryRead(status, known)
+        } finally {
+            synchronized(snapshots) {
+                libraryReads -= 1
+                if (libraryReads == 0) libraryChanges.clear()
+            }
+        }
+    }
+
+    private suspend fun libraryRead(
+        status: WatchlistControllerApi.StatusListWatchlist?,
+        known: Int,
+    ): ApiResult<LibraryRead> {
         val started = generation
         // Read before the list as well: a change sent while the pages were on
         // their way is in the queue no more, and perhaps not in the list.
@@ -175,19 +211,38 @@ class OfflineRepository(
             // Only the unfiltered list is worth caching: it is what the app
             // opens on, and caching every filter would store several
             // overlapping copies of the same rows.
-            if (status == null) {
-                withContext(io) {
-                    keep(started, SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()), result.value)
+            // A change the server took while the pages were on their way may
+            // not be in them. Looked up and kept in one step with
+            // [keptLibraryChanged], as for Up Next.
+            val items = withContext(io) {
+                synchronized(snapshots) {
+                    val items = changed(result.value, libraryChanges.drop(known))
+                    if (status == null) {
+                        keep(started, SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()), items)
+                    }
+                    items
                 }
             }
-            return ApiResult.Success(withWaiting(result.value, waiting, status))
+            return ApiResult.Success(LibraryRead(withWaiting(items, waiting, status), keptCopy = false))
         }
         if (result is ApiResult.Failure.Offline && status == null) {
-            withContext(io) { cached(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) }
-                ?.let { return ApiResult.Success(withWaiting(it, waiting, status)) }
+            keptLibrary(waiting)?.let { return ApiResult.Success(LibraryRead(it, keptCopy = true)) }
         }
-        return result
+        return result as ApiResult.Failure
     }
+
+    /**
+     * How many reads of the library are under way, and the changes to it the
+     * server has taken since the first of them began (#439). Under the lock
+     * of [snapshots].
+     */
+    private var libraryReads = 0
+    private val libraryChanges = mutableListOf<PendingMutation>()
+
+    /** The whole library as it was last seen, with the changes that wait in it; null when there is no copy. */
+    suspend fun keptLibrary(waiting: List<PendingMutation> = queue.pending()): List<WatchlistItemResponse>? =
+        withContext(io) { cached(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) }
+            ?.let { withWaiting(it, waiting, null) }
 
     /**
      * The library with the changes that wait already in it (#413): without
@@ -203,11 +258,19 @@ class OfflineRepository(
         filter: WatchlistControllerApi.StatusListWatchlist?,
     ): List<WatchlistItemResponse> {
         val waiting = (before + queue.pending()).distinct()
-        if (waiting.isEmpty()) return items
-        val removed = waiting.filterIsInstance<PendingMutation.RemoveFromLibrary>().mapTo(HashSet()) { it.itemId }
-        val updates = waiting.filterIsInstance<PendingMutation.UpdateLibraryItem>().groupBy { it.itemId }
-        return items.filterNot { it.id in removed }.mapNotNull { item ->
-            val changed = updates[item.id].orEmpty().fold(item) { entry, update ->
+        return changed(items, waiting).filter { filter == null || filter.value == it.status.value }
+    }
+
+    /** The library with these [changes] made to it. */
+    private fun changed(
+        items: List<WatchlistItemResponse>,
+        changes: List<PendingMutation>,
+    ): List<WatchlistItemResponse> {
+        if (changes.isEmpty()) return items
+        val removed = changes.filterIsInstance<PendingMutation.RemoveFromLibrary>().mapTo(HashSet()) { it.itemId }
+        val updates = changes.filterIsInstance<PendingMutation.UpdateLibraryItem>().groupBy { it.itemId }
+        return items.filterNot { it.id in removed }.map { item ->
+            updates[item.id].orEmpty().fold(item) { entry, update ->
                 entry.copy(
                     status = update.status
                         ?.let { name -> WatchlistItemResponse.Status.entries.firstOrNull { it.name == name } }
@@ -215,7 +278,23 @@ class OfflineRepository(
                     userRating = if (update.clearRating == true) null else update.rating?.toBigDecimal() ?: entry.userRating,
                 )
             }
-            changed.takeIf { filter == null || filter.value == it.status.value }
+        }
+    }
+
+    /**
+     * The server has taken a change to the library: made in the kept copy
+     * too, or a title taken out would be back the next time that is shown
+     * (#439). Off the main thread, since the copy is all of the library.
+     */
+    private suspend fun keptLibraryChanged(change: PendingMutation) {
+        if (change !is PendingMutation.RemoveFromLibrary && change !is PendingMutation.UpdateLibraryItem) return
+        withContext(io) {
+            synchronized(snapshots) {
+                if (libraryReads > 0) libraryChanges += change
+                cache.amend(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) {
+                    changed(it, listOf(change))
+                }
+            }
         }
     }
 
@@ -233,6 +312,9 @@ class OfflineRepository(
      */
     fun keptUpNext(): List<UpNextResponse>? =
         cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))?.let { withoutWaiting(it) }
+
+    /** [keptUpNext] for a screen: read off the main thread. */
+    suspend fun lastUpNext(): List<UpNextResponse>? = withContext(io) { keptUpNext() }
 
     /** Up Next from the server, or the failure to get it. */
     suspend fun upNextNow(limit: Int = UP_NEXT_LIMIT): ApiResult<List<UpNextResponse>> {
@@ -795,6 +877,7 @@ class OfflineRepository(
                 // Done, also when this version of the app cannot read what
                 // the server said about it.
                 result.arrived -> {
+                    keptLibraryChanged(build(0))
                     onWrite()
                     usage.forEach(onUsage)
                     Written.Sent
