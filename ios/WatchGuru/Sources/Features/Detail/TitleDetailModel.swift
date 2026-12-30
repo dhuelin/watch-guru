@@ -213,12 +213,15 @@ final class TitleDetailModel {
         guard await take(TitlePage(title: title), waiting: waiting, made: 0) else { return false }
         // A film has neither episodes nor a next one to be told about.
         guard title.titleType == .tvSeries else { return true }
+        // All three at once: none needs another's answer.
+        async let bell: Void = refreshNotification()
+        async let readingSeasons = try? client.seasons(titleId: titleId)
         let progress = try? await client.progress(titleId: titleId)
         guard await take(TitlePage(title: title, progress: progress), waiting: waiting, made: 0) else { return false }
-        let seasons = try? await client.seasons(titleId: titleId)
+        let seasons = await readingSeasons
         guard await take(TitlePage(title: title, progress: progress, seasons: seasons), waiting: waiting, made: 0)
         else { return false }
-        await refreshNotification()
+        await bell
         return progress != nil && seasons != nil
     }
 
@@ -247,8 +250,9 @@ final class TitleDetailModel {
         guard title.titleType == .tvSeries else {
             return await take(TitlePage(title: title), waiting: waiting, made: made)
         }
+        async let readingSeasons = try? client.seasons(titleId: titleId)
         guard let progress = try? await client.progress(titleId: titleId),
-              let seasons = try? await client.seasons(titleId: titleId) else { return false }
+              let seasons = await readingSeasons else { return false }
         if !everything, Self.entryMayHaveMoved(status: title.library?.status, progress: progress),
            let fresh = try? await client.title(titleId) {
             title = fresh

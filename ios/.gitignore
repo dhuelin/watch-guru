@@ -14,13 +14,10 @@ xcuserdata/
 *.xccheckout
 *.xcscmblueprint
 
-### Xcode Patch ###
-*.xcodeproj/*
-!*.xcodeproj/project.pbxproj
-!*.xcodeproj/xcshareddata/
-!*.xcodeproj/project.xcworkspace/
-!*.xcworkspace/contents.xcworkspacedata
-**/xcshareddata/WorkspaceSettings.xcsettings
+### XcodeGen ###
+# Written from project.yml, never committed: a copy went in by accident once
+# and was soon missing half the files (#481).
+*.xcodeproj/
 
 ### Swift Package Manager ###
 .build/

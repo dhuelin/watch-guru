@@ -24,6 +24,12 @@ final class MutationQueue: @unchecked Sendable {
         self.store = store
     }
 
+    /// Everything here reads, changes and writes a file. The app has several
+    /// callers of its own, and the widget is one in another process.
+    private func locked<T>(_ body: () -> T) -> T {
+        lock.withLock { store.exclusively(body) }
+    }
+
     /// Appends a mutation and returns it with its assigned id.
     ///
     /// Collapsing happens here rather than at replay time so the queue never
@@ -32,7 +38,7 @@ final class MutationQueue: @unchecked Sendable {
     /// than relative — "unmark episode 5" does not depend on what preceded it.
     @discardableResult
     func enqueue(_ build: (Int64) -> PendingMutation) -> PendingMutation {
-        lock.withLock { add(build, to: load()) }
+        locked { add(build, to: load()) }
     }
 
     /// Queues a change only if others already wait, behind them.
@@ -47,7 +53,7 @@ final class MutationQueue: @unchecked Sendable {
     ///   change may be sent.
     @discardableResult
     func enqueueBehindWaiting(_ build: (Int64) -> PendingMutation) -> PendingMutation? {
-        lock.withLock {
+        locked {
             let current = load()
             return current.isEmpty ? nil : add(build, to: current)
         }
@@ -92,15 +98,15 @@ final class MutationQueue: @unchecked Sendable {
     }
 
     func pending() -> [PendingMutation] {
-        lock.withLock { load().sorted { $0.id < $1.id } }
+        locked { load().sorted { $0.id < $1.id } }
     }
 
     func remove(id: Int64) {
-        lock.withLock { save(load().filter { $0.id != id }) }
+        locked { save(load().filter { $0.id != id }) }
     }
 
     func clear() {
-        lock.withLock {
+        locked {
             store.delete(Self.fileName)
             store.delete(Self.attemptsFileName)
             store.delete(Self.lostFileName)
@@ -116,13 +122,13 @@ final class MutationQueue: @unchecked Sendable {
     /// cut short by the app being closed, and a notice that only the next
     /// launch can show must still be there at the next launch.
     func lost() -> Int {
-        lock.withLock { readLost() }
+        locked { readLost() }
     }
 
     /// Adds to ``lost()`` and returns the new count.
     @discardableResult
     func addLost(_ more: Int) -> Int {
-        lock.withLock {
+        locked {
             let count = readLost() + max(0, more)
             if count > 0 {
                 store.write(Self.lostFileName, Data(String(count).utf8))
@@ -135,7 +141,7 @@ final class MutationQueue: @unchecked Sendable {
 
     /// The user has been told.
     func lostShown() {
-        lock.withLock { store.delete(Self.lostFileName) }
+        locked { store.delete(Self.lostFileName) }
     }
 
     private func readLost() -> Int {
@@ -161,7 +167,7 @@ final class MutationQueue: @unchecked Sendable {
     /// Notes that the server failed on this change once more, and says how
     /// often and since when.
     func failed(id: Int64, at now: Date) -> Attempts {
-        lock.withLock {
+        locked {
             let all = attempts()
             let before = all.first { $0.id == id }
             let noted = Attempts(
@@ -176,7 +182,7 @@ final class MutationQueue: @unchecked Sendable {
 
     /// How often the server has failed on this change so far.
     func attempts(of id: Int64) -> Attempts? {
-        lock.withLock { attempts().first { $0.id == id } }
+        locked { attempts().first { $0.id == id } }
     }
 
     private func attempts() -> [Attempts] {

@@ -4,6 +4,7 @@ import GoogleSignIn
 import Observation
 import UIKit
 import WatchGuruAPI
+import WidgetKit
 
 /// Where the app stands with respect to having a usable token.
 enum AuthState: Equatable {
@@ -319,6 +320,9 @@ final class SignInModel {
             // usable token in the Keychain of a phone just handed over.
             await onSigningOut?()
             tokens.clear()
+            // Drawn before this, when the kept data went, the widgets found a
+            // session with nothing in it; now they ask to sign in (#481).
+            WidgetCenter.shared.reloadAllTimelines()
 
             // Revoking server-side is best-effort and deliberately last: a
             // user who taps sign out on a plane must still be signed out. The

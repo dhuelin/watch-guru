@@ -92,11 +92,13 @@ struct HelpSection: View {
 
     /// Seven taps on the version, as Android's developer options.
     private func tappedVersion() {
-        guard !showsDiagnostics else { return }
+        guard !diagnosticsUnlocked else { return }
         versionTaps += 1
         if versionTaps >= Diagnostics.tapsToUnlock {
             diagnosticsUnlocked = true
-            justUnlocked = true
+            // A TestFlight build had it all along; there the taps only add
+            // the button that tests a crash.
+            justUnlocked = !Diagnostics.alwaysAvailable
         }
     }
 
