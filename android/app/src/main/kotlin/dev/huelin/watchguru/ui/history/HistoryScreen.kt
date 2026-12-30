@@ -44,6 +44,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -70,6 +71,7 @@ import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.ViewingReview
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
+import dev.huelin.watchguru.ui.components.leavingTopBar
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -148,11 +150,14 @@ fun HistoryScreen(
     }
 
     val editing = events.contentOrNull()?.firstOrNull { it.id == editingId }
+    val bar = leavingTopBar(showing = events.contentOrNull().isNullOrEmpty())
     Scaffold(
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         // An open sheet carries the message instead: this one is under it.
         snackbarHost = { if (editing == null) RoomySnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
+                scrollBehavior = bar,
                 title = { Text(stringResource(R.string.title_history)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {

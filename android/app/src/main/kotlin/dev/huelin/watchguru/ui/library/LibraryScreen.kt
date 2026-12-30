@@ -56,6 +56,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
@@ -70,6 +71,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -112,6 +114,7 @@ import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.WatchedDialog
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
+import dev.huelin.watchguru.ui.components.leavingTopBar
 import dev.huelin.watchguru.ui.components.posterCellWidth
 import dev.huelin.watchguru.ui.components.rememberGestureTip
 import dev.huelin.watchguru.ui.imports.BringHistoryDialog
@@ -191,7 +194,12 @@ fun LibraryScreen(
         if (selection != null) viewModel.toggleSelection(item.id) else viewModel.startSelection(item.id)
     }
 
+    val bar = leavingTopBar(
+        showing = listOf(layout, sort, filter, animeOnly, items.contentOrNull().isNullOrEmpty()),
+        pinned = selection != null || query != null,
+    )
     Scaffold(
+        modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
         topBar = {
             val ticked = selection
@@ -203,6 +211,9 @@ fun LibraryScreen(
                 )
             } else {
                 TopAppBar(
+                    scrollBehavior = bar,
+                    // The colour of the chips' row under it, which stays.
+                    colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                     title = {
                         val text = query
                         if (text == null) {
