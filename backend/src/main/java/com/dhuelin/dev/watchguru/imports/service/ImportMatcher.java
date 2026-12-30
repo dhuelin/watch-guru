@@ -69,10 +69,16 @@ public class ImportMatcher {
         final Map<String, Long> external = new HashMap<>();
         /** Names the provider has no single title for: not asked about again. */
         final Map<String, ProviderMatch> withoutTitle = new HashMap<>();
+        /** Series whose episode list was already asked for again: once per file, whatever came of it. */
+        final Set<Long> refreshed = new HashSet<>();
+        /** Those of them whose list could not be fetched, because the provider could not be reached. */
+        final Set<Long> unreachableSeries = new HashSet<>();
+        /** Titles by type and provider id that could not be saved: not tried again for every row. */
+        final Set<String> unsaved = new HashSet<>();
     }
 
     /**
-     * What one {@link #matchCounting} call keeps to itself.
+     * What one {@link #matchBatch} call keeps to itself.
      *
      * <p>Per call and never on the bean: this is a singleton, and a sync and
      * an import matching at the same moment used to share one plain map.
@@ -80,13 +86,11 @@ public class ImportMatcher {
      * @param searches  catalogue searches already made for the rows in hand.
      *                  Within a file the catalogue does not move, and across
      *                  files it might
-     * @param refreshed series whose episode list was already asked for again
      */
     private static final class Pass {
         final Map<String, List<Title>> searches = new HashMap<>();
         /** The note of a row that waits for a lookup, by its title. */
         final Map<String, String> waiting = new HashMap<>();
-        final Set<Long> refreshed = new HashSet<>();
         Learnt learnt = new Learnt();
         /** What the provider answered about a name in this pass. */
         final Map<String, ProviderMatch> byName = new HashMap<>();
@@ -100,10 +104,6 @@ public class ImportMatcher {
         boolean refused;
         /** Set while a row is settled, when the provider could not be reached for it. */
         boolean unreachable;
-        /** Series whose episode list could not be fetched in this pass for that reason. */
-        final Set<Long> unreachableSeries = new HashSet<>();
-        /** Titles by type and provider id that could not be saved: not tried again for every row. */
-        final Set<String> unsaved = new HashSet<>();
 
         boolean canLookUp() {
             return budget > 0 && !pastDeadline();
@@ -205,17 +205,21 @@ public class ImportMatcher {
         }
         int firstRefused = -1;
         boolean stops = moreCalls;
+        boolean throughWithoutLookups = false;
 
         for (ImportRow originalRow : rows) {
-            if (stops && firstRefused >= 0) {
-                if (matched.size() > refusedRows.size()) {
+            if (stops && !matched.isEmpty() && (firstRefused >= 0 || pass.pastDeadline())) {
+                if (firstRefused >= 0 && matched.size() > refusedRows.size()) {
                     break;
                 }
-                stops = false;
+                if (matched.size() == refusedRows.size()) {
+                    stops = false;
+                    throughWithoutLookups = true;
+                }
             }
             // Out of time, the rest waits for the next call untouched. At
             // least one row is always settled, so every call gets somewhere.
-            if (!matched.isEmpty() && pass.pastDeadline()) {
+            if (!throughWithoutLookups && !matched.isEmpty() && pass.pastDeadline()) {
                 if (firstRefused < 0) {
                     firstRefused = matched.size();
                 }
@@ -288,7 +292,7 @@ public class ImportMatcher {
                 local = pass.byProviderId.computeIfAbsent(row.titleType() + ":" + row.tmdbId(),
                         k -> titles.findByTmdbIdAndTitleType(lookup.tmdbId(), lookup.titleType())).orElse(null);
                 if (local == null) {
-                    if (pass.unsaved.contains(row.titleType() + ":" + row.tmdbId())) {
+                    if (pass.learnt.unsaved.contains(row.titleType() + ":" + row.tmdbId())) {
                         matched.add(MatchedRow.unmatched(row, Words.say("import.match.not_saved", said(row))));
                         continue;
                     }
@@ -444,7 +448,7 @@ public class ImportMatcher {
         }
 
         Episode episode = findEpisode(row, title, pass);
-        if (episode == null && staleEpisodeList(title) && !pass.refreshed.contains(title.getId())) {
+        if (episode == null && staleEpisodeList(title) && !pass.learnt.refreshed.contains(title.getId())) {
             // The series is known and this episode is not. Usually that is a
             // series saved from a search result whose episodes were never
             // fetched, or a season that started since. Ask once per series.
@@ -454,13 +458,13 @@ public class ImportMatcher {
                         Words.say("import.match.episodes_not_fetched", title.getPrimaryTitle()));
             }
             pass.budget--;
-            pass.refreshed.add(title.getId());
+            pass.learnt.refreshed.add(title.getId());
             try {
                 fetched(title.getTitleType(), title.getTmdbId(), EPISODE_LIST_MAX_AGE);
             } catch (MetadataProviderException e) {
                 log.warn("Could not refresh the episodes of \"{}\": {}", title.getPrimaryTitle(), e.getMessage());
                 if (e.isTemporary()) {
-                    pass.unreachableSeries.add(title.getId());
+                    pass.learnt.unreachableSeries.add(title.getId());
                 }
             } catch (RuntimeException e) {
                 notSaved(title.getTitleType(), title.getTmdbId(), pass, e);
@@ -470,7 +474,7 @@ public class ImportMatcher {
             pass.episodesByTitle.remove(title.getId());
             episode = findEpisode(row, title, pass);
         }
-        if (episode == null && pass.unreachableSeries.contains(title.getId())) {
+        if (episode == null && pass.learnt.unreachableSeries.contains(title.getId())) {
             // Whether the series has this episode is not known: its list
             // could not be fetched. Said so, and told to the caller, rather
             // than "it has no such episode".
@@ -478,7 +482,7 @@ public class ImportMatcher {
             return MatchedRow.unmatched(row,
                     Words.say("import.match.episodes_unreachable", title.getPrimaryTitle()));
         }
-        if (episode == null && pass.unsaved.contains(title.getTitleType() + ":" + title.getTmdbId())) {
+        if (episode == null && pass.learnt.unsaved.contains(title.getTitleType() + ":" + title.getTmdbId())) {
             return MatchedRow.unmatched(row, Words.say("import.match.not_saved", said(row)));
         }
         if (episode == null && row.episodeNumber() == null && row.episodeName() != null
@@ -513,11 +517,11 @@ public class ImportMatcher {
      * in this pass.
      *
      * @return null when the database will not take a new title, whoever asks
-     *         ({@link Pass#unsaved}): the rows after it are matched all the same
+     *         ({@link Learnt#unsaved}): the rows after it are matched all the same
      * @throws MetadataProviderException when there is no title to return
      */
     private Title importWhole(TitleType titleType, long providerId, Pass pass) {
-        if (pass.unsaved.contains(titleType + ":" + providerId)) {
+        if (pass.learnt.unsaved.contains(titleType + ":" + providerId)) {
             return held(titleType, providerId);
         }
         try {
@@ -528,8 +532,8 @@ public class ImportMatcher {
                 throw e;
             }
             log.warn("\"{}\" was imported without all of its episodes: {}", partial.getPrimaryTitle(), e.getMessage());
-            pass.refreshed.add(partial.getId());
-            pass.unreachableSeries.add(partial.getId());
+            pass.learnt.refreshed.add(partial.getId());
+            pass.learnt.unreachableSeries.add(partial.getId());
             return partial;
         } catch (RuntimeException e) {
             notSaved(titleType, providerId, pass, e);
@@ -577,7 +581,7 @@ public class ImportMatcher {
             throw e;
         }
         log.error("Title {} {} cannot be saved; its rows are left out", titleType, providerId, e);
-        pass.unsaved.add(titleType + ":" + providerId);
+        pass.learnt.unsaved.add(titleType + ":" + providerId);
     }
 
     private static boolean staleEpisodeList(Title title) {
