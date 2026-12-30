@@ -318,7 +318,7 @@ nothing reflows when it arrives), loaded, and failed or absent (a placeholder
 carrying the title's initials — a large grey rectangle is indistinguishable
 from a bug). On iOS every remote image goes through `RemoteImage`, which keeps
 pictures on disk for the offline library, decodes them at the size they are
-drawn at, and tries a failed one again when the connection comes back; never
+drawn at, and tries a failed one again when the connection or the app comes back; never
 `AsyncImage`, which spins for ever when a load fails.
 
 TMDB does not have artwork for everything. A title with no poster is normal,

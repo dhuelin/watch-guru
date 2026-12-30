@@ -19,20 +19,19 @@ final class ImageLoader {
 
     static let shared = ImageLoader()
 
-    /// Rises each time the connection comes back, which is when a picture
-    /// that could not be loaded is tried again.
-    private(set) var returns = 0
+    /// Rises when a picture that could not be loaded is worth another try.
+    private(set) var tries = 0
 
     @ObservationIgnored private let memory = NSCache<NSString, UIImage>()
-    private let disk: URLCache
+    private let disk: ImageStore
     private let session: URLSession
 
     init(directory: URL = .cachesDirectory.appending(path: "images"), session: URLSession? = nil) {
-        disk = URLCache(memoryCapacity: 8 << 20, diskCapacity: 250 << 20, directory: directory)
+        disk = ImageStore(directory: directory)
         memory.totalCostLimit = 64 << 20
         self.session = session ?? {
             let configuration = URLSessionConfiguration.default
-            // Read and written by hand in `data(for:)`.
+            // They are kept in `disk`.
             configuration.urlCache = nil
             configuration.httpShouldSetCookies = false
             configuration.timeoutIntervalForRequest = 30
@@ -40,14 +39,16 @@ final class ImageLoader {
         }()
     }
 
-    func connectionReturned() {
-        returns += 1
+    /// The connection came back, or the app did: tries again what failed.
+    func tryAgain() {
+        tries += 1
     }
 
-    /// Forgets every picture: they show what somebody watches.
+    /// Forgets every picture, also those on their way: they show what somebody
+    /// watches.
     func clear() {
         memory.removeAllObjects()
-        disk.removeAllCachedResponses()
+        disk.clear()
     }
 
     /// The picture if it is in memory at this size, at once: a row that
@@ -59,7 +60,9 @@ final class ImageLoader {
     /// The picture, large enough to fill `size` and no larger.
     func image(at url: URL, filling size: PixelSize) async throws -> UIImage {
         if let image = inMemory(url, filling: size) { return image }
-        let image = try await Self.load(url, filling: size, session: session, disk: disk)
+        let generation = disk.generation
+        let image = try await Self.load(url, filling: size, session: session, disk: disk, generation: generation)
+        guard generation == disk.generation else { return image }
         let cost = Int(image.size.width * image.scale * image.size.height * image.scale) * 4
         memory.setObject(image, forKey: Self.key(url, size), cost: cost)
         return image
@@ -72,19 +75,18 @@ final class ImageLoader {
     // MARK: - Off the main thread
 
     private nonisolated static func load(
-        _ url: URL, filling size: PixelSize, session: URLSession, disk: URLCache
+        _ url: URL, filling size: PixelSize, session: URLSession, disk: ImageStore, generation: Int
     ) async throws -> UIImage {
-        let request = URLRequest(url: url)
-        // However old: a new poster has a new address.
-        if let kept = disk.cachedResponse(for: request), let image = decode(kept.data, filling: size) {
+        // Never out of date: a new poster has a new address.
+        if let kept = disk.data(for: url), let image = decode(kept, filling: size) {
             return image
         }
-        let (data, response) = try await session.data(for: request)
+        let (data, response) = try await session.data(from: url)
         try Task.checkCancellation()
         guard (response as? HTTPURLResponse)?.statusCode == 200, let image = decode(data, filling: size) else {
             throw URLError(.cannotDecodeContentData)
         }
-        disk.storeCachedResponse(CachedURLResponse(response: response, data: data), for: request)
+        disk.store(data, for: url, since: generation)
         return image
     }
 
@@ -137,7 +139,8 @@ struct PixelSize: Hashable, Sendable {
 ///
 /// Three states, as docs/DESIGN.md asks: `placeholder` while it loads,
 /// `fallback` when it could not be loaded, and the picture. One that failed
-/// is tried again when the connection comes back, and when it is next shown.
+/// is tried again when the connection or the app comes back, and when it is
+/// next shown.
 ///
 /// The caller clips: a picture filling its space is larger than it.
 struct RemoteImage<Placeholder: View, Fallback: View>: View {
@@ -184,9 +187,12 @@ struct RemoteImage<Placeholder: View, Fallback: View>: View {
                 }
             }
             .frame(width: space.size.width, height: space.size.height)
-            .task(id: Load(url: url, size: size, returns: ImageLoader.shared.returns)) {
+            .task(id: Load(url: url, size: size, tries: ImageLoader.shared.tries)) {
                 await load(size)
             }
+            // A grid keeps the state of rows that scrolled away; their pictures
+            // stay in the memory cache, which has a limit.
+            .onDisappear { loaded = nil }
         }
     }
 
@@ -220,6 +226,6 @@ struct RemoteImage<Placeholder: View, Fallback: View>: View {
     private struct Load: Hashable {
         let url: URL
         let size: PixelSize
-        let returns: Int
+        let tries: Int
     }
 }

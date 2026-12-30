@@ -26,6 +26,7 @@ struct RootView: View {
         // signal is most likely to have come back.
         .task(id: scenePhase) {
             guard scenePhase == .active else { return }
+            ImageLoader.shared.tryAgain()
             await session.offline.sync()
             session.pendingChanges = await session.offline.pendingCount()
             await session.refreshFriendsBadge()
@@ -33,7 +34,7 @@ struct RootView: View {
         // And when the connection comes back with the app still open (#412).
         .task {
             for await _ in Reachability.returns() {
-                ImageLoader.shared.connectionReturned()
+                ImageLoader.shared.tryAgain()
                 await session.offline.sync()
             }
         }
