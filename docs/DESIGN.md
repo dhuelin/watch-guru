@@ -127,7 +127,8 @@ the icon alone says which part of the app you are in (#337).
 | View options (layout and order of the Library, one menu) | `ellipsis.circle` | `Outlined.MoreVert` |
 
 Layout switches are not concepts: `list.bullet` / `AutoMirrored.Outlined.ViewList`
-means "show as a list", never Lists; `square.grid.2x2` / `Outlined.GridView` a
+means "show as a list", never Lists (which Android names on a chip above the
+titles, so that no two list glyphs stand side by side); `square.grid.2x2` / `Outlined.GridView` a
 grid; `calendar` / `Outlined.CalendarMonth` a month or a span of dates, and
 `calendar.day.timeline.left` / `Outlined.CalendarViewWeek` a week in Coming up. Filled forms appear on iOS
 settings tiles, where a white glyph sits on a coloured square as in Settings

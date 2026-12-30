@@ -393,6 +393,7 @@ private fun NavGraphBuilder.profileGraph(
             onOpenTitle = { navController.openTitle(TopLevelDestination.PROFILE, TitleId(it)) },
             onOpenTaste = onOpenTaste,
             onOpenLibrary = onOpenLibrary,
+            onEditFriendsProfile = { navController.navigate(Routes.SOCIAL_EDIT) },
         )
     }
     composable(Routes.SETTINGS) { entry ->

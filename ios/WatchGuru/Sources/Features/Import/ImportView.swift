@@ -2,6 +2,14 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WatchGuruAPI
 
+/// Where a file comes from, for the steps that lead to it. Only words: the
+/// format is worked out from the file, whatever was tapped on the way here.
+enum ImportSource {
+    case tvTime, letterboxd
+    /// IMDb, Netflix, TodoMovies or Watch Guru's own file.
+    case other
+}
+
 /// Bringing an existing history in from a file.
 ///
 /// The screen is built around one refusal: it will not write anything the user
@@ -16,6 +24,8 @@ struct ImportView: View {
     /// elsewhere this screen steps back first, so that its own tab does not
     /// come back to a finished import.
     var inSheet = false
+    /// The app somebody said they come from; nil shows every source.
+    var source: ImportSource?
 
     @Environment(Session.self) private var session
     @Environment(\.openLibrary) private var openLibrary
@@ -103,11 +113,65 @@ struct ImportView: View {
                 Text("Bring in what you have already watched. Nothing is added to your library until you have seen what the file contains and said yes.")
                 Button("Choose a file") { picking = true }
             }
-            Section("Files this reads") {
-                Text("IMDb (Ratings, Watchlist or a list → Export), Letterboxd (Settings → Import & Export, the ZIP as it is), Netflix (Viewing activity → Download all), TV Time (the tvtime-movies and tvtime-series files from TV Time Out), TodoMovies (the .todomovieslist backup file), and Watch Guru's own CSV. The format is worked out from the file, so there is nothing to pick.")
-                    .font(.footnote)
-                    .foregroundStyle(Color.textSecondary)
+            switch source {
+            case .tvTime:
+                Section("How to get the file") {
+                    step(1, "TV Time has closed. Look for the file you saved before: the ZIP from TV Time, or the two files from TV Time Out.")
+                    step(2, "Choose the ZIP as it is; films and series are both in it.")
+                    step(3, "With TV Time Out, import tvtime-movies first, then tvtime-series.")
+                }
+            case .letterboxd:
+                Section("How to get the file") {
+                    step(1, "Sign in on letterboxd.com in a browser and open Settings.")
+                    step(2, "Choose “Export your data” and save the ZIP.")
+                    step(3, "Come back here and choose the ZIP as it is.")
+                    site("letterboxd.com", "https://letterboxd.com/settings/")
+                }
+            case .other, nil:
+                Section {
+                    if source == nil {
+                        origin("TV Time", "The ZIP that TV Time gave out, or tvtime-movies and tvtime-series from TV Time Out.")
+                        origin("Letterboxd", "Settings on letterboxd.com, “Export your data”. The ZIP as it is.")
+                    }
+                    origin("IMDb", "Open your ratings, the Watchlist or a list on imdb.com and choose “Export”.") // not copy: the name
+                    origin("Netflix", "Account on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom.") // not copy: the name
+                    origin("TodoMovies", "The backup file, which ends in .todomovieslist.")
+                    origin("Watch Guru", "A CSV file in Watch Guru's own format.")
+                } header: {
+                    Text("Files this reads")
+                } footer: {
+                    Text("The format is worked out from the file, so there is nothing to pick.")
+                }
             }
+        }
+    }
+
+    private func step(_ number: Int, _ text: LocalizedStringKey) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+            Text(verbatim: "\(number).")
+                .monospacedDigit()
+                .foregroundStyle(Color.textSecondary)
+            Text(text)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    /// One source with where its file comes from. The names are the services'
+    /// own and stay as they are in every language.
+    private func origin(_ name: String, _ text: LocalizedStringKey) -> some View {
+        VStack(alignment: .leading, spacing: 2) {
+            Text(verbatim: name)
+            Text(text)
+                .font(.subheadline)
+                .foregroundStyle(Color.textSecondary)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder
+    private func site(_ name: String, _ address: String) -> some View {
+        if let url = URL(string: address) {
+            Link("Open \(name)", destination: url)
         }
     }
 

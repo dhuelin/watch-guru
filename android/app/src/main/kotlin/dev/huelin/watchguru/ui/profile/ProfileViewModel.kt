@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.models.FavouriteTitleResponse
+import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.api.models.UpdateProfile
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchStats
@@ -16,6 +17,7 @@ import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.data.AppearanceStore
 import dev.huelin.watchguru.data.FavouritesRepository
 import dev.huelin.watchguru.data.ProfileEvents
+import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.reachesAndroid
 import dev.huelin.watchguru.data.valueOrNull
@@ -35,6 +37,7 @@ class ProfileViewModel @Inject constructor(
     private val profileEvents: ProfileEvents,
     private val appearanceStore: AppearanceStore,
     private val favouritesRepository: FavouritesRepository,
+    private val social: SocialRepository,
 ) : ViewModel() {
 
     val appearance: StateFlow<Appearance> = appearanceStore.appearance
@@ -86,6 +89,10 @@ class ProfileViewModel @Inject constructor(
     private val _favourites = MutableStateFlow<List<FavouriteTitleResponse>?>(null)
     val favourites: StateFlow<List<FavouriteTitleResponse>?> = _favourites.asStateFlow()
 
+    /** The Friends profile, whose web page can be shared (#455); null until read, and without one. */
+    private val _friendsProfile = MutableStateFlow<OwnSocialProfileResponse?>(null)
+    val friendsProfile: StateFlow<OwnSocialProfileResponse?> = _friendsProfile.asStateFlow()
+
     /**
      * The favourites editor, while it is open. Kept here rather than in the
      * dialog so a rotation or a trip to the background keeps the picks.
@@ -122,9 +129,11 @@ class ProfileViewModel @Inject constructor(
                 val stats = async { repository.stats(1, WatchHistoryControllerApi.PeriodGetStats.ALL_TIME).valueOrNull() }
                 val diary = async { repository.history(page = 0, size = 5).valueOrNull() }
                 val favourites = async { favouritesRepository.favourites().valueOrNull() }
+                val friends = async { social.recentStatus().valueOrNull() }
                 stats.await()?.let { _stats.value = it }
                 diary.await()?.let { _diary.value = it }
                 favourites.await()?.let { _favourites.value = it }
+                friends.await()?.let { status -> _friendsProfile.value = status.profile.takeIf { status.enabled } }
             }
         }
     }
