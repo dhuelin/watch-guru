@@ -370,6 +370,9 @@ is read from them has an end too (`ImportLimits`, #518):
 | Lines of what could not be read | 50, each of 600 characters, and a last one that says how many more there are |
 | Notes above the rows | 20, each of 600 characters |
 
+Past either number of rows the message names 150,000: files with more lines
+than are read have more than that too, and the import has one limit to tell.
+
 The longest history anybody has described is a TV Time export of about 12 MB
 with roughly 50,000 lines of 28 columns: six times its lines are read (an
 export says a thing in more than one file), its cells if every one of them
