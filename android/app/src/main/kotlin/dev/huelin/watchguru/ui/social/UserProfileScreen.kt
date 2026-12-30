@@ -84,6 +84,7 @@ fun UserProfileScreen(
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val watching by viewModel.watching.collectAsStateWithLifecycle()
     val busy by viewModel.busy.collectAsStateWithLifecycle()
+    val banned by viewModel.banned.collectAsStateWithLifecycle()
     val event by viewModel.event.collectAsStateWithLifecycle()
     ReloadOnReturn(viewModel::returned)
     var menuOpen by remember { mutableStateOf(false) }
@@ -190,9 +191,9 @@ fun UserProfileScreen(
             is UiState.Error -> if (state.failure.socialCode == SocialCodes.PROFILE_REQUIRED) {
                 FullScreenMessage(
                     icon = Icons.Outlined.Groups,
-                    message = stringResource(R.string.social_intro_body),
+                    message = stringResource(if (banned) R.string.social_banned_body else R.string.social_intro_body),
                     modifier = modifier,
-                    actionLabel = stringResource(R.string.social_create_profile),
+                    actionLabel = stringResource(R.string.social_create_profile).takeUnless { banned },
                     onAction = onEditOwn,
                 )
             } else {

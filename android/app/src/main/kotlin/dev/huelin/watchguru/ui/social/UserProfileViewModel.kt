@@ -42,6 +42,14 @@ class UserProfileViewModel @Inject constructor(
     private val _watching = MutableStateFlow<List<FeedItemResponse>?>(null)
     val watching: StateFlow<List<FeedItemResponse>?> = _watching.asStateFlow()
 
+    /**
+     * A moderator has barred the caller from Friends: an invite to create a
+     * profile could only fail (#572). Set before [profile] says that one is
+     * needed; while unknown, what was known before stands.
+     */
+    private val _banned = MutableStateFlow(false)
+    val banned: StateFlow<Boolean> = _banned.asStateFlow()
+
     private val _busy = MutableStateFlow(false)
     val busy: StateFlow<Boolean> = _busy.asStateFlow()
 
@@ -67,7 +75,12 @@ class UserProfileViewModel @Inject constructor(
         viewModelScope.launch {
             _profile.value = when (val result = social.profile(handle)) {
                 is ApiResult.Success -> UiState.Content(result.value)
-                is ApiResult.Failure -> UiState.Error(result)
+                is ApiResult.Failure -> {
+                    if (result.socialCode == SocialCodes.PROFILE_REQUIRED) {
+                        (social.status() as? ApiResult.Success)?.let { _banned.value = it.value.banned == true }
+                    }
+                    UiState.Error(result)
+                }
             }
             loadWatching()
         }
