@@ -990,6 +990,31 @@ struct MarksAtOnceTests {
         #expect(server.changes.count == 3)
     }
 
+    @Test("nor over one chosen while the refused change was on its way")
+    func statusChosenMeanwhile() async throws {
+        let gate = Gate()
+        server.answers { request in
+            if request.line == StubServer.Path.upNext { return .json([Self.listed(2, title: 8)]) }
+            if request.method == "PATCH" { await gate.pass() }
+            return .status(422)
+        }
+        let home = HomeModel(client: client, offline: offline)
+        home.undo = undo
+        await home.load()
+        let drop = Task { await home.setAside(Self.listed(2, title: 8), as: .dropped) }
+        await gate.reached()
+        let hold = Task { await offline.updateLibraryItem(itemId: 80, UpdateWatchlistItem(status: .onHold)) }
+        while await offline.waitingForTurn() == 0 { try await Task.sleep(for: .milliseconds(5)) }
+        gate.open()
+        await drop.value
+        _ = await hold.value
+
+        let refused = try #require(undo.current)
+        undo.hide(refused.id)
+        await refused.retry?()
+        #expect(server.changes.count == 2)
+    }
+
     @Test("an Undo does not go over a status chosen since")
     func statusChosenSince() async throws {
         server.answers {
