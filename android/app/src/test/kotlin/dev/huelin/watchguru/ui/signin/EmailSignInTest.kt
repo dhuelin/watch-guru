@@ -396,22 +396,33 @@ class EmailSignInTest {
 
     @Test
     fun `after three wrong codes none is said to work still`() = runTest {
-        val auth = Auth().apply { verifyAnswer = Response.error(400, problem("invalid_code")) }
+        val auth = Auth()
         val flow = flow(auth, this)
+        // Fresh answers each time: a body can be read only once.
+        fun wrong(code: String) {
+            auth.verifyAnswer = Response.error(400, problem("invalid_code"))
+            flow.onCode(code)
+            flow.submit()
+            assertEquals(R.string.email_signin_error_invalid_code, flow.state.value.error?.text)
+        }
+        fun askAgain() {
+            auth.signUpAnswer = Response.error(429, problem("too_many_codes"))
+            flow.resendCode()
+            assertEquals(R.string.email_signin_error_too_many_codes, flow.state.value.error?.text)
+        }
         flow.show(EmailSignIn.Step.SIGN_UP)
         flow.onEmail("someone@example.com")
         flow.onPassword("a long password")
         flow.submit()
-        auth.signUpAnswer = Response.error(429, problem("too_many_codes"))
-        listOf("111111", "222222").forEach { flow.onCode(it); flow.submit() }
-        flow.resendCode()
+        wrong("111111")
+        wrong("222222")
+        askAgain()
         assertEquals(R.string.email_signin_code_still_works, flow.state.value.error?.more)
 
         // The third wrong one uses the codes up, though the server says so only at the fourth.
-        flow.onCode("333333")
-        flow.submit()
-        flow.resendCode()
-        assertEquals(EmailSignIn.Message(R.string.email_signin_error_too_many_codes), flow.state.value.error)
+        wrong("333333")
+        askAgain()
+        assertEquals(null, flow.state.value.error?.more)
     }
 
     @Test
