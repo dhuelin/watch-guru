@@ -288,6 +288,22 @@ class PlexWaitsForTheCatalogueTest {
     }
 
     @Test
+    @DisplayName("a server that answers with nothing for once does not end the wait")
+    void emptyAnswer() {
+        watched("1", missing, WATCHED);
+        LinkedStreamingAccount account = connect();
+        down = true;
+        sync.sync(account);
+        List<PlexResponses.HistoryItem> history = List.copyOf(onPlex);
+        onPlex.clear();
+        sync.sync(account);
+        onPlex.addAll(history);
+
+        assertThat(sync.sync(account).orElseThrow().failed()).isZero();
+        assertThat(reload(account).getLastSyncError()).contains(missing).contains("carries on from there");
+    }
+
+    @Test
     @DisplayName("a known title in the same second does not start the wait again")
     void sameSecond() {
         watched("1", known.getPrimaryTitle(), WATCHED);

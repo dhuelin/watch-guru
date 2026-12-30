@@ -610,7 +610,8 @@ public class PlexSyncService {
             try {
                 Page read = readFrom(account, key, address, serverToken, after, tally, counting);
                 answered = true;
-                if (read.end() == Read.DONE) {
+                // An empty answer has settled nothing.
+                if (read.end() == Read.DONE && read.newest() != null) {
                     tally.waitOver(key);
                 }
                 if (read.newest() != null && (cursor == null || read.newest() > cursor)) {
