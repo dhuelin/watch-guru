@@ -121,7 +121,11 @@ struct HistoryDeleteTests {
         model.delete(events[0])
         model.delete(events[1])
         try await until { server.changes == [Self.delete(1)] }
+        // A note waits: it would end the chance to undo.
         undo.notify("Something else")
+        #expect(undo.current?.held == true)
+        #expect(server.changes == [Self.delete(1)])
+        undo.offer("Marked S1 E1 watched") { true }
         try await until { server.changes == [Self.delete(1), Self.delete(2)] }
         #expect(shown == [3])
     }
