@@ -456,9 +456,9 @@ spinner over a blank screen is not a loading state; it is the absence of one.
 - **Refresh** — the main lists can be pulled to refresh on both platforms,
   including their empty and error states: Up Next, Coming up, Library,
   Lists, History and the Friends feed, and also list details, shared lists,
-  recommendations, likes, quizzes and people lists (Android since #343). The indicator
-  shows only for a pull; quiet refreshes (return to the tab, after a sync)
-  never show one.
+  recommendations, likes, quizzes and people lists (Android since #343). The
+  indicator shows only for a pull; quiet refreshes (return to the tab, after a
+  sync) never show one. A refresh that fails keeps what is on screen.
 - **Slow** — Up Next and Library show the list as last seen when a first
   load has taken five seconds, and swap in the answer when it comes (#439).
   Until it has come, the screen asks again on return and after a change.

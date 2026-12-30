@@ -139,9 +139,17 @@ final class HistoryModel {
         self.client = client
     }
 
-    /// The words the rows were last asked for with, nil when that failed: the
-    /// same words are then worth asking for again.
-    @ObservationIgnored private var askedQuery: String?
+    /// What the rows were last asked for with, nil when that failed: the same
+    /// words are then worth asking for again.
+    @ObservationIgnored private var askedFor: Filters?
+
+    private struct Filters: Equatable {
+        var words: String
+        var type: HistoryType
+        var serviceId: Int64?
+        var range: DateRange
+    }
+
     /// What is searched for, as the client sends it: a space typed after a
     /// word is no other search.
     private var words: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -149,17 +157,20 @@ final class HistoryModel {
     /// Asks again when the words in the search box are not the ones the rows
     /// were asked for with.
     func search() async {
-        guard words != askedQuery else { return }
+        guard words != askedFor?.words else { return }
         await load()
     }
 
     /// The first page, as the filters stand now: opening, a pull, a filter.
+    /// A pull that fails keeps the list.
     func load() async {
-        askedQuery = words
+        let filters = Filters(words: words, type: type, serviceId: serviceId, range: range)
+        let sameFilters = filters == askedFor
+        askedFor = filters
         isNarrowed = !words.isEmpty || type != .all || serviceId != nil || !range.isAnyTime
         if isNarrowed { hasBeenNarrowed = true }
         refreshing()
-        show(await pages.first(asked()))
+        show(sameFilters ? await pages.refresh(asked()) : await pages.first(asked()))
     }
 
     /// The rows were asked for with a filter on: then an empty list says
@@ -212,11 +223,11 @@ final class HistoryModel {
     private func show(_ loaded: HistoryPages.Loaded) {
         switch loaded {
         case .done: publish()
-        // A reload that failed left its list, which stays. A first page
-        // that failed left none, whatever the rows before it.
+        // A refresh or a reload that failed left its list, which stays. The
+        // first page of other filters left none.
         case .failed(let failure):
             if pages.isLoaded { publish() } else {
-                askedQuery = nil
+                askedFor = nil
                 state = .failed(failure)
             }
         // A newer load owns the screen.
@@ -270,10 +281,10 @@ final class HistoryModel {
 
     /// Corrects one entry.
     ///
-    /// Reloads rather than patching the row in place: moving a date can move
-    /// the entry into a different day and change which viewing counts as the
-    /// rewatch. Both are the server's arithmetic, and guessing at them here
-    /// would show something that disagrees with the next refresh.
+    /// The server's answer goes into the row at once, and the list is read
+    /// again after it: moving a date can change which viewing counts as the
+    /// rewatch. That is the server's arithmetic, and guessing at it here would
+    /// show something that disagrees with the next refresh.
     ///
     /// Only what changed is handed in; `review` replaces rating, mood and note
     /// together. A refusal says so and can be tried again: a note that was
@@ -289,15 +300,17 @@ final class HistoryModel {
         var failure: APIFailure?
         if watchedAt != nil || serviceId != nil {
             do {
-                _ = try await client.updateWatchEvent(
-                    eventId: event.id, watchedAt: watchedAt, serviceId: serviceId)
+                pages.correct(try await client.updateWatchEvent(
+                    eventId: event.id, watchedAt: watchedAt, serviceId: serviceId))
+                republish()
             } catch {
                 failure = error
             }
         }
         if failure == nil, let review {
             do {
-                _ = try await client.reviewWatchEvent(eventId: event.id, review)
+                pages.correct(try await client.reviewWatchEvent(eventId: event.id, review))
+                republish()
             } catch {
                 failure = error
             }
