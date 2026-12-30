@@ -43,6 +43,9 @@ struct LogSheetView: View {
     private var content: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 22) {
+                if let milestone = logged.milestone {
+                    MilestoneCard(milestone: milestone, titleName: logged.titleName, posterUrl: posterUrl)
+                }
                 header
                 if let streak = logged.streak, streak.current >= 2 {
                     StreakLine(streak: streak)
@@ -214,21 +217,32 @@ struct LogSheetView: View {
 
 /// One viewing as a story-sized card (#257): the poster, the episode, the
 /// stars and the mood. The note stays private, as the sheet promises.
-private struct LogShareCard: View {
+struct LogShareCard: View {
     /// What the card shows, taken from the sheet; never the note.
     struct Content: Sendable {
-        let code: String?
+        /// The episode's place as it is shown, or the season's name.
+        let place: String?
         let name: String?
         let titleName: String
         let rating: Int?
         let mood: ReviewWatch.Mood?
 
         init(logged: TitleDetailModel.LoggedEpisode, review: TitleDetailModel.LoggedEpisode.Review) {
-            code = logged.code
+            place = logged.code.map { EpisodePlace.short($0) }
             name = logged.name
             titleName = logged.titleName
             rating = review.rating
             mood = review.mood
+        }
+
+        /// A whole season, or the series without one (#482). No rating or
+        /// mood: those are of an episode.
+        init(watching season: String?, of titleName: String) {
+            place = season
+            name = nil
+            self.titleName = titleName
+            rating = nil
+            mood = nil
         }
     }
 
@@ -254,8 +268,8 @@ private struct LogShareCard: View {
                     .frame(maxWidth: .infinity)
                     .padding(.bottom, 8)
                 Group {
-                    if let code = content.code {
-                        Text("Watched · \(EpisodePlace.short(code))")
+                    if let place = content.place {
+                        Text("Watched · \(place)")
                     } else {
                         Text("Watched")
                     }

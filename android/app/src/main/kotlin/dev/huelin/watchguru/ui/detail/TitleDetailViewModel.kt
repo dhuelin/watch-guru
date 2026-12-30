@@ -367,8 +367,13 @@ class TitleDetailViewModel @Inject constructor(
         show()
         // The sheet offers the episode after its own; the server decides
         // which one that is.
-        _loggedEpisode.update { it?.copy(next = nextOnSheet()) }
+        _loggedEpisode.update { it?.copy(next = nextOnSheet(), milestone = milestoneAfter(it.episodeId)) }
     }
+
+    private fun milestoneAfter(episodeId: Long): Milestone? =
+        _seasons.value?.let {
+            Milestone.after(episodeId, it.seasons, _title.value.contentOrNull()?.productionStatus, LocalDate.now())
+        }
 
     private fun nextOnSheet(): LoggedEpisode.Next? =
         _progress.value?.let { after -> after.nextEpisodeCode?.let { LoggedEpisode.Next(it, after.nextEpisodeName) } }
@@ -931,6 +936,7 @@ class TitleDetailViewModel @Inject constructor(
                 watchedAt = LocalTime.now(),
                 queued = written == OfflineRepository.Written.Queued,
                 next = nextOnSheet(),
+                milestone = milestoneAfter(next),
                 // Kept until the new figure arrives, so the line does not blink.
                 streak = previous?.streak,
             )
@@ -1151,6 +1157,8 @@ class TitleDetailViewModel @Inject constructor(
         val queued: Boolean,
         /** The episode after this one, or null when there is none. */
         val next: Next? = null,
+        /** The season or series this episode completed (#482). */
+        val milestone: Milestone? = null,
         val streak: Streak? = null,
         /** What the sheet shows, and what the server last accepted. */
         val review: Review = Review(),

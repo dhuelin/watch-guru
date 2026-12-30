@@ -461,6 +461,12 @@ enum UndoMessages {
             : String(localized: "Marked \(code) of \(title) watched")
     }
 
+    /// The same for the last aired episode of a series, whose card then
+    /// leaves Up Next: it says why (#482).
+    static func caughtUp(_ code: String, of title: String) -> String {
+        String(localized: "Marked \(EpisodePlace.short(code)) watched. You're all caught up on \(title).")
+    }
+
     /// "Marked 8 episodes of Severance watched".
     static func marked(count: Int, of title: String) -> String {
         title.isEmpty

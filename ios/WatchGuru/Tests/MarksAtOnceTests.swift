@@ -389,6 +389,24 @@ struct MarksAtOnceTests {
         #expect(model.loggedEpisode?.next?.code == "S01E03")
     }
 
+    @Test func theSheetSaysWhenAnEpisodeWasTheLastOfItsSeason() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        server.answers { series.answer($0) }
+
+        await model.markNextEpisodeWatched()
+        await model.settled()
+        #expect(model.loggedEpisode?.milestone == nil)
+
+        await model.markNextEpisodeWatched()
+        await model.settled()
+        #expect(model.loggedEpisode?.milestone == Milestone(kind: .season(1)))
+
+        await model.markNextEpisodeWatched()
+        await model.settled()
+        #expect(model.loggedEpisode?.milestone == nil)
+    }
+
     // MARK: What the log sheet holds when it closes (#439)
 
     private nonisolated static let review = "PUT /api/v1/me/watch-events/episodes/102/review"

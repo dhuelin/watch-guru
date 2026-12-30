@@ -47,12 +47,13 @@ data class NextAiring(
          * day. Not the server's `aired`, which turns at the server's midnight
          * (UTC): west of it, tomorrow's episode would already count as aired
          * tonight. Specials are left out: they are not part of the run anyone
-         * waits for.
+         * waits for. So is one already watched.
          */
         fun find(seasons: List<SeasonResponse>, today: LocalDate): NextAiring? =
             seasons.asSequence()
                 .filter { it.seasonNumber > 0 }
                 .flatMap { it.episodes.asSequence() }
+                .filterNot { it.watched }
                 .mapNotNull { episode ->
                     val day = episode.airDate ?: return@mapNotNull null
                     if (day.isBefore(today)) null else episode to day

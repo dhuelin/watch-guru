@@ -189,7 +189,11 @@ fun HomeScreen(
     }
 
     val markedText = lastMarked?.let {
-        stringResource(R.string.snackbar_marked_watched, EpisodePlace.short(it.episodeCode, LocalResources.current), it.title)
+        stringResource(
+            if (it.finished) R.string.snackbar_marked_caught_up else R.string.snackbar_marked_watched,
+            EpisodePlace.short(it.episodeCode, LocalResources.current),
+            it.title,
+        )
     }
     val undoLabel = stringResource(R.string.action_undo)
     val context = LocalContext.current

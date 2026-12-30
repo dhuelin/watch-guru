@@ -472,6 +472,21 @@ class TitleDetailViewModelTest {
         assertEquals("S01E03", screen.loggedEpisode.value?.next?.code)
     }
 
+    @Test
+    fun `the sheet says when an episode was the last of its season, and stops when Next moves on`() = test { screen ->
+        screen.markNextEpisodeWatched()
+        advanceUntilIdle()
+        assertNull(screen.loggedEpisode.value?.milestone)
+
+        screen.markNextEpisodeWatched()
+        advanceUntilIdle()
+        assertEquals(Milestone(Milestone.Kind.Season(1)), screen.loggedEpisode.value?.milestone)
+
+        screen.markNextEpisodeWatched()
+        advanceUntilIdle()
+        assertNull(screen.loggedEpisode.value?.milestone)
+    }
+
     // MARK: - What the log sheet holds when it closes (#439)
 
     private suspend fun TestScope.closeWithANote(screen: TitleDetailViewModel) {

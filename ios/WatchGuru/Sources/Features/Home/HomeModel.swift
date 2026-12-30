@@ -218,7 +218,10 @@ final class HomeModel {
         let offline = offline
         // Not while it waits for a connection, where nothing could be shown.
         let finished = written == .sent && entry.watchedEpisodes + 1 == entry.airedEpisodes
-        undo?.offer(UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle), kept: { [weak self] in
+        let message = finished
+            ? UndoMessages.caughtUp(entry.nextEpisodeCode, of: entry.primaryTitle)
+            : UndoMessages.marked(entry.nextEpisodeCode, of: entry.primaryTitle)
+        undo?.offer(message, kept: { [weak self] in
             if finished { self?.seriesFinished += 1 }
         }) {
             await offline.unmark([episodeId])

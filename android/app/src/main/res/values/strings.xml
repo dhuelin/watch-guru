@@ -473,6 +473,7 @@
     <string name="change_refused">Your change could not be applied.</string>
     <string name="change_refused_episode">Your change to %1$s could not be applied.</string>
     <string name="snackbar_marked_watched">Marked %1$s of %2$s watched</string>
+    <string name="snackbar_marked_caught_up">Marked %1$s watched. You\'re all caught up on %2$s.</string>
     <string name="up_next_menu">More actions</string>
     <string name="action_mark_episode_watched">Mark %1$s watched</string>
     <string name="action_put_on_hold">Put on hold</string>
@@ -947,6 +948,8 @@
     <string name="taste_keep_swiping">Keep swiping</string>
     <!-- Log sheet after marking an episode -->
     <string name="log_watched_code">Watched · %1$s</string>
+    <string name="log_season_watched">You\'ve watched all of season %1$d</string>
+    <string name="log_series_watched">You\'ve watched the whole series</string>
     <string name="log_watched">Watched</string>
     <string name="log_when">%1$s · Today, %2$s</string>
     <string name="log_queued">Saved. It will be sent when you are back online.</string>
