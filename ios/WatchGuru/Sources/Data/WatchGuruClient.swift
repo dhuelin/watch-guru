@@ -630,10 +630,13 @@ actor WatchGuruClient {
     /// found"; then every service it knows is the answer, as it was before,
     /// so a build from `dev` still works against the live server until the
     /// backend is deployed.
-    func streamingServices() async throws(APIFailure) -> [StreamingServiceResponse] {
+    ///
+    /// `withHistory` adds every service the user's own viewings have.
+    func streamingServices(withHistory: Bool = false) async throws(APIFailure) -> [StreamingServiceResponse] {
         do {
             return try await run {
-                try await StreamingControllerAPI.listMyStreamingServices(apiConfiguration: $0)
+                try await StreamingControllerAPI.listMyStreamingServices(
+                    withHistory: withHistory, apiConfiguration: $0)
             }
         } catch .notFound {
             return try await everyStreamingService()

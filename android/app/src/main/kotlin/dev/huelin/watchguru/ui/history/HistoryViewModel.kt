@@ -107,7 +107,10 @@ class HistoryViewModel @Inject constructor(
     private val _narrowed = MutableStateFlow(false)
     val narrowed: StateFlow<Boolean> = _narrowed.asStateFlow()
 
-    /** For the filter row and the edit sheet's picker. */
+    /**
+     * For the filter row and the edit sheet's picker: with every service that
+     * is in the history itself, wherever it is sold (#550).
+     */
     private val _services = MutableStateFlow<List<StreamingServiceResponse>>(emptyList())
     val services: StateFlow<List<StreamingServiceResponse>> = _services.asStateFlow()
 
@@ -170,9 +173,14 @@ class HistoryViewModel @Inject constructor(
         loadServices()
         watchTheSearchBox()
         // An import or a sync has ended, maybe after its screen was closed:
-        // this one may no longer be empty.
+        // this one may no longer be empty, and may hold other services.
         viewModelScope.launch {
-            profileEvents.watches.drop(1).collect { if (_events.value is UiState.Empty) refresh() }
+            profileEvents.watches.drop(1).collect {
+                if (_events.value is UiState.Empty) {
+                    refresh()
+                    loadServices()
+                }
+            }
         }
     }
 
@@ -452,7 +460,7 @@ class HistoryViewModel @Inject constructor(
 
     private fun loadServices() {
         viewModelScope.launch {
-            val result = repository.streamingServices()
+            val result = repository.streamingServices(withHistory = true)
             if (result is ApiResult.Success) {
                 // A to Z: both pickers search, and a name is what is looked for.
                 _services.value = alphabeticalServices(result.value)

@@ -24,6 +24,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -87,6 +88,20 @@ class StreamingControllerSecurityTest {
         mvc.perform(get("/api/v1/me/streaming-services").with(jwt())).andExpect(status().isOk());
 
         verify(picker).forRegion("DE");
+    }
+
+    @Test
+    @DisplayName("the history asks for the services of the user's own viewings too")
+    void theHistoryGetsItsOwnServicesToo() throws Exception {
+        AppUser user = mock(AppUser.class);
+        when(user.getId()).thenReturn(7L);
+        when(user.getRegion()).thenReturn("DE");
+        when(currentUser.require()).thenReturn(user);
+
+        mvc.perform(get("/api/v1/me/streaming-services").param("withHistory", "true").with(jwt()))
+                .andExpect(status().isOk());
+
+        verify(picker).forHistory("DE", 7L);
     }
 
     @Test
