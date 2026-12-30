@@ -1,6 +1,8 @@
 services:
   postgres:
-    image: 'postgres:17-alpine'
+    # The major version production runs (watch-guru-db), as in the workflows,
+    # the tests (PostgresTestConfig) and ops/backup/Dockerfile.
+    image: 'postgres:18-alpine'
     environment:
       - 'POSTGRES_DB=watchguru'
       - 'POSTGRES_USER=watchguru'
@@ -10,7 +12,11 @@ services:
       # mapped port and configures the datasource accordingly.
       - '5432'
     volumes:
-      - 'watchguru-pgdata:/var/lib/postgresql/data'
+      # The 18 images keep their data one level up, in a folder per version.
+      # Another volume than before, since 18 cannot open the files of 17: a
+      # local database starts empty once. `docker volume rm` the old one
+      # (watchguru-pgdata) when nothing in it is missed.
+      - 'watchguru-pgdata-18:/var/lib/postgresql'
     healthcheck:
       test: [ 'CMD-SHELL', 'pg_isready -U watchguru -d watchguru' ]
       interval: 5s
@@ -18,4 +24,4 @@ services:
       retries: 10
 
 volumes:
-  watchguru-pgdata:
+  watchguru-pgdata-18:

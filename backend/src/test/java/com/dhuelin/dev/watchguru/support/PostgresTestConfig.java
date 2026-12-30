@@ -38,6 +38,6 @@ public class PostgresTestConfig {
     @ConditionalOnProperty(name = "watch-guru.test.use-testcontainers",
             havingValue = "true", matchIfMissing = true)
     PostgreSQLContainer postgresContainer() {
-        return new PostgreSQLContainer("postgres:17-alpine");
+        return new PostgreSQLContainer("postgres:18-alpine");
     }
 }
