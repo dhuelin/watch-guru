@@ -30,7 +30,10 @@ struct Tokens: Codable, Equatable, Sendable {
     /// Whose session this is, as the server wrote it into the access token, or
     /// nil when it cannot be read. Not checked: it only decides what stays on
     /// this phone, never what the server allows.
-    var accountId: String? {
+    var accountId: String? { Self.accountId(in: accessToken) }
+
+    /// ``accountId`` of an access token on its own.
+    static func accountId(in accessToken: String) -> String? {
         let parts = accessToken.split(separator: ".", omittingEmptySubsequences: false)
         guard parts.count == 3 else { return nil }
         var claims = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")

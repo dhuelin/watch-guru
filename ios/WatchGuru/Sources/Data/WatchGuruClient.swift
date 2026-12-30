@@ -156,13 +156,24 @@ actor WatchGuruClient {
     /// went out before another call's renewal finished) retries with the new
     /// one rather than spending the refresh token again.
     ///
+    /// Only as the account that sent it (#682): a call of one person that is
+    /// refused after another signed in is over, or it would change, or delete,
+    /// something of theirs.
+    ///
     /// Not private, so a test can drive a renewal without a server.
     /// - Parameter sent: the access token the refused call carried.
     func recover(from failure: APIFailure, sent: String?) async -> APIFailure? {
         guard case .unauthorised = failure, let current = tokens.tokens() else { return failure }
-        if let sent, current.accessToken != sent { return nil }
+        if let sent, current.accessToken != sent { return isAccount(of: sent) ? nil : failure }
         let outcome = await renewSession(presented: current.refreshToken)
+        // Asked again: the renewal took a while.
+        if case .renewed = outcome, let sent, !isAccount(of: sent) { return failure }
         return WatchGuruClient.failure(after: outcome, of: failure)
+    }
+
+    /// Whether the session now is one of the account this access token is of.
+    private func isAccount(of sent: String) -> Bool {
+        tokens.tokens()?.accountId == Tokens.accountId(in: sent)
     }
 
     /// What a refused call reports once its renewal has answered; nil when it
