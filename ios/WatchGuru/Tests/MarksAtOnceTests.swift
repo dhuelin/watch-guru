@@ -426,9 +426,15 @@ struct MarksAtOnceTests {
         #expect(model.state.value?.library?.status == .watching)
         #expect(undo.current?.message == UndoMessages.adding(UndoMessages.marked("S01E01", of: name)))
 
+        // The next banner comes before that one could be read.
         await model.toggleEpisode(try row(102, on: model))
         await model.settled()
-        #expect(undo.current?.message == UndoMessages.marked("S01E02", of: name))
+        #expect(undo.current?.message == UndoMessages.adding(UndoMessages.marked("S01E02", of: name)))
+
+        undo.hide(try #require(undo.current).id)
+        await model.toggleEpisode(try row(103, on: model))
+        await model.settled()
+        #expect(undo.current?.message == UndoMessages.marked("S01E03", of: name))
     }
 
     @Test("so do the big button, a season and all up to here")

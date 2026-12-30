@@ -597,6 +597,9 @@ final class TitleDetailModel {
         return last?.ticks == true ? .watching : shown
     }
 
+    /// The banner that says the series is in the library now.
+    private var addingOffer: UUID?
+
     /// Whether the next mark is what puts the series in the library: the
     /// server adds one that is not there with its first episode (#407), and
     /// the screen says so (#491). Not again for a second tick made before the
@@ -634,6 +637,13 @@ final class TitleDetailModel {
         then: (@MainActor () -> Void)? = nil
     ) {
         guard !ids.isEmpty else { return }
+        // The next of several quick ticks takes the banner's place before it
+        // could be read, so it says so too. Not where the banner waits to be
+        // closed: VoiceOver would hear it with every tick.
+        let current = undo?.current
+        let unread = current != nil && current?.id == addingOffer && current?.stays == false
+        let adding = adding || unread
+        defer { if adding { addingOffer = undo?.current?.id } }
         undo?.offer(adding ? UndoMessages.adding(message) : message) { [self] in
             // Not Watched, for a series that had new episodes: the server
             // takes that for all of them and would tick them again.

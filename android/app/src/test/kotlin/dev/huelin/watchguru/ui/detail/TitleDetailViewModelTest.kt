@@ -777,9 +777,12 @@ class TitleDetailViewModelTest {
         status = null
         watched.clear()
         test { screen ->
+            val told = mutableListOf<TitleDetailViewModel.Added>()
+            backgroundScope.launch { screen.added.collect { if (it != null) told += it } }
             screen.toggleEpisode(101, currentlyWatched = false)
             screen.toggleEpisode(102, currentlyWatched = false)
             advanceUntilIdle()
+            assertEquals(1, told.size)
             assertEquals(LibraryEntry.Status.WATCHING, screen.entry?.status)
             val added = checkNotNull(screen.added.value)
             assertEquals("Severance", added.title)

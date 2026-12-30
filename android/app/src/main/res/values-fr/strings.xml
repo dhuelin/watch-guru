@@ -481,7 +481,7 @@
     <string name="change_refused_episode">Votre modification concernant %1$s n\'a pas pu être appliquée.</string>
     <string name="snackbar_marked_watched">%1$s de %2$s marqué comme vu</string>
     <string name="snackbar_added_to_library">%1$s ajouté à votre bibliothèque</string>
-    <string name="snackbar_marked_and_added">%1$s. Ajouté à votre bibliothèque.</string>
+    <string name="snackbar_marked_and_added">%1$s. Série ajoutée à votre bibliothèque.</string>
     <string name="snackbar_marked_caught_up">%1$s marqué comme vu. Vous êtes à jour dans %2$s.</string>
     <string name="up_next_menu">Plus d\'actions</string>
     <string name="action_mark_episode_watched">Marquer %1$s comme vu</string>
