@@ -549,12 +549,23 @@ class EmailSignInTest {
         assertEquals(EmailSignIn.Step.VERIFY, PendingEmailCode(handle.restored()).load(1)?.step)
         assertEquals(null, PendingEmailCode(handle.restored()).load(EmailSignIn.CODE_LIFETIME_MS))
 
-        auth.verifyAnswer = Response.error(400, problem("invalid_code"))
-        repeat(3) {
+        // A time before the code was asked for: the phone was restarted.
+        assertEquals(null, PendingEmailCode(handle.restored()).load(-1))
+
+        fun wrongCode(flow: EmailSignIn) {
+            auth.verifyAnswer = Response.error(400, problem("invalid_code"))
             flow.onCode("123456")
             flow.submit()
         }
-        assertEquals(null, PendingEmailCode(handle.restored()).load(1))
+        wrongCode(flow)
+        wrongCode(flow)
+        // The tries go on being counted where they were.
+        val saved = PendingEmailCode(handle.restored())
+        val resumed = flow(auth, this, saved = saved, waiting = saved.load(1))
+        assertEquals(2, resumed.state.value.wrongCodes)
+        resumed.onPassword("a long password")
+        wrongCode(resumed)
+        assertEquals(null, saved.load(1))
     }
 
     private companion object {
