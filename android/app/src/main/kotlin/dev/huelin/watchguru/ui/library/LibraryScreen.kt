@@ -26,13 +26,23 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FilterAlt
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material.icons.outlined.Search
 import androidx.compose.material.icons.outlined.VideoLibrary
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -41,6 +51,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,13 +64,18 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -69,11 +86,11 @@ import dev.huelin.watchguru.api.models.SeriesProgress
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.CollectionLayout
+import dev.huelin.watchguru.data.LibrarySort
 import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.GestureTipCard
-import dev.huelin.watchguru.ui.components.LayoutToggle
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ProgressStrip
 import dev.huelin.watchguru.ui.components.PullScrollable
@@ -108,6 +125,8 @@ fun LibraryScreen(
     val animeOnly by viewModel.animeOnly.collectAsStateWithLifecycle()
     // Posters unless rows were chosen: the shelf is the library's own look.
     val layout = viewModel.layout.collectAsStateWithLifecycle().value ?: CollectionLayout.GRID
+    val sort by viewModel.sort.collectAsStateWithLifecycle()
+    val query by viewModel.query.collectAsStateWithLifecycle()
     // Ticked items while selecting (#159), else null.
     val selection by viewModel.selection.collectAsStateWithLifecycle()
 
@@ -141,7 +160,9 @@ fun LibraryScreen(
         )
     }
 
-    // Back leaves selection before it leaves the screen.
+    // Back closes the search box before it leaves the screen.
+    BackHandler(enabled = query != null) { viewModel.search(null) }
+    // Back leaves selection before that.
     BackHandler(enabled = selection != null) { viewModel.clearSelection() }
 
     // A tap opens, or ticks while selecting; a long press starts selecting.
@@ -151,7 +172,7 @@ fun LibraryScreen(
     // Shown once someone has a library to hold a title in (#336).
     val tip = rememberGestureTip(
         UsageEvent.Tip.LIBRARY,
-        ready = !items.contentOrNull().isNullOrEmpty() && selection == null,
+        ready = !items.contentOrNull().isNullOrEmpty() && selection == null && query == null,
     )
     fun longPressOn(item: WatchlistItemResponse) {
         tip.used()
@@ -170,13 +191,38 @@ fun LibraryScreen(
                 )
             } else {
                 TopAppBar(
-                    title = { Text(stringResource(R.string.tab_library)) },
+                    title = {
+                        val text = query
+                        if (text == null) {
+                            Text(stringResource(R.string.tab_library))
+                        } else {
+                            LibrarySearchField(text, onChange = viewModel::search)
+                        }
+                    },
+                    navigationIcon = {
+                        if (query != null) {
+                            IconButton(onClick = { viewModel.search(null) }) {
+                                Icon(
+                                    Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = stringResource(R.string.action_back),
+                                )
+                            }
+                        }
+                    },
                     actions = {
+                        // The box takes the bar's width; the rest comes back
+                        // with the title.
+                        if (query != null) return@TopAppBar
+                        if (!items.contentOrNull().isNullOrEmpty()) {
+                            IconButton(onClick = { viewModel.search("") }) {
+                                Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.favourites_search))
+                            }
+                        }
                         // The user's own lists (#256).
                         IconButton(onClick = onOpenLists) {
                             Icon(Icons.AutoMirrored.Outlined.ListAlt, contentDescription = stringResource(R.string.lists_title))
                         }
-                        LayoutToggle(layout = layout, onChange = viewModel::setLayout)
+                        ViewOptions(layout, viewModel::setLayout, sort, viewModel::setSort)
                     },
                 )
             }
@@ -211,8 +257,8 @@ fun LibraryScreen(
                 )
             }
 
-            // Only over titles to hold: not over a filter with none.
-            if (!items.contentOrNull().isNullOrEmpty()) {
+            // Only over titles to hold: not over a filter with none, nor a search.
+            if (!items.contentOrNull().isNullOrEmpty() && query == null) {
                 GestureTipCard(
                     state = tip,
                     title = stringResource(R.string.tip_library_title),
@@ -226,9 +272,12 @@ fun LibraryScreen(
                 onRefresh = viewModel::refresh,
                 modifier = Modifier.fillMaxSize(),
             ) {
-                val content = items.contentOrNull()
-                    ?.let { all -> if (animeOnly) all.filter { it.title.anime == true } else all }
-                    ?.takeUnless { animeOnly && it.isEmpty() }
+                val all = items.contentOrNull()
+                val searched = query.orEmpty().trim()
+                val shown = remember(all, sort, searched, animeOnly) {
+                    all?.arranged(sort, searched, animeOnly)
+                }
+                val content = shown?.takeUnless { it.isEmpty() }
                 when {
                     content != null && layout == CollectionLayout.LIST -> LazyColumn(
                         // A readable width on a tablet, centred, rather than rows
@@ -277,7 +326,14 @@ fun LibraryScreen(
 
                     else -> PullScrollable {
                         val status = filter
-                        if (animeOnly) {
+                        if (!all.isNullOrEmpty() && searched.isNotEmpty()) {
+                            FullScreenMessage(
+                                icon = Icons.Outlined.Search,
+                                message = stringResource(R.string.empty_search, searched),
+                                actionLabel = stringResource(R.string.action_clear_search),
+                                onAction = { viewModel.search("") },
+                            )
+                        } else if (animeOnly) {
                             // The library has titles, just no anime among them.
                             FullScreenMessage(
                                 icon = Icons.Outlined.FilterAlt,
@@ -309,6 +365,106 @@ fun LibraryScreen(
             }
         }
     }
+}
+
+/** The search box in the bar's place, ready to type into (#461). */
+@Composable
+private fun LibrarySearchField(text: String, onChange: (String) -> Unit) {
+    val focus = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    // Once, when it opens: not again after a rotation with results on screen.
+    var opened by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!opened) focus.requestFocus()
+        opened = true
+    }
+    TextField(
+        value = text,
+        onValueChange = onChange,
+        placeholder = { Text(stringResource(R.string.favourites_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+        singleLine = true,
+        trailingIcon = {
+            if (text.isNotEmpty()) {
+                IconButton(onClick = { onChange("") }) {
+                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_clear_search))
+                }
+            }
+        },
+        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+        // The list narrows as one types; Search only puts the keyboard away.
+        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
+        colors = TextFieldDefaults.colors(
+            focusedContainerColor = Color.Transparent,
+            unfocusedContainerColor = Color.Transparent,
+            focusedIndicatorColor = Color.Transparent,
+            unfocusedIndicatorColor = Color.Transparent,
+        ),
+        modifier = Modifier.fillMaxWidth().focusRequester(focus),
+    )
+}
+
+/** Layout and order in one menu, as on iOS, so the bar keeps its few buttons. */
+@Composable
+private fun ViewOptions(
+    layout: CollectionLayout,
+    onLayout: (CollectionLayout) -> Unit,
+    sort: LibrarySort,
+    onSort: (LibrarySort) -> Unit,
+) {
+    var open by remember { mutableStateOf(false) }
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.library_view_options))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            MenuHeading(stringResource(R.string.library_show_as))
+            Choice(stringResource(R.string.library_layout_grid), layout == CollectionLayout.GRID) {
+                open = false
+                onLayout(CollectionLayout.GRID)
+            }
+            Choice(stringResource(R.string.library_layout_list), layout == CollectionLayout.LIST) {
+                open = false
+                onLayout(CollectionLayout.LIST)
+            }
+            HorizontalDivider()
+            MenuHeading(stringResource(R.string.library_sort_by))
+            LibrarySort.entries.forEach { option ->
+                Choice(stringResource(option.label()), sort == option) {
+                    open = false
+                    onSort(option)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MenuHeading(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp).semantics { heading() },
+    )
+}
+
+/** One of several, with a check on the one that holds. */
+@Composable
+private fun Choice(text: String, chosen: Boolean, onClick: () -> Unit) {
+    DropdownMenuItem(
+        text = { Text(text) },
+        trailingIcon = { if (chosen) Icon(Icons.Filled.Check, contentDescription = null) },
+        onClick = onClick,
+        modifier = Modifier.semantics { selected = chosen },
+    )
+}
+
+@StringRes
+private fun LibrarySort.label(): Int = when (this) {
+    LibrarySort.RECENTLY_ADDED -> R.string.library_sort_added
+    LibrarySort.TITLE -> R.string.library_sort_title
+    LibrarySort.RATING -> R.string.library_your_rating
+    LibrarySort.RELEASE_DATE -> R.string.library_sort_released
 }
 
 /**

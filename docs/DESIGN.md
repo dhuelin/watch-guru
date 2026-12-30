@@ -124,6 +124,7 @@ the icon alone says which part of the app you are in (#337).
 | Diagnostics | `stethoscope` | `Outlined.MedicalServices` |
 | Notifications (a series' bell: off / on) | `bell` / `bell.fill` (`bell.badge.fill` on a settings tile) | `Outlined.NotificationsNone` / `Filled.Notifications` (`Outlined.Notifications` in Settings) |
 | Streak | `flame.fill` | `Filled.LocalFireDepartment` |
+| View options (layout and order of the Library, one menu) | `ellipsis.circle` | `Outlined.MoreVert` |
 
 Layout switches are not concepts: `list.bullet` / `AutoMirrored.Outlined.ViewList`
 means "show as a list", never Lists; `square.grid.2x2` / `Outlined.GridView` a
