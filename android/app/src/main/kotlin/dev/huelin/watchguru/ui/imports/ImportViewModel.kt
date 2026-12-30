@@ -153,13 +153,11 @@ class ImportViewModel @Inject constructor(
                 val total = result.value.totalRows ?: pending
                 _stage.value = ImportStage.Matching(done = total - pending, total = total)
                 result = repository.continueImportPreview(continuation)
-                if (result is ApiResult.Failure) {
-                    // Usually a server restart, which loses the kept file.
-                    _error.value = ImportError.MATCHING_STOPPED
-                    _stage.value = ImportStage.Choosing
-                    analytics.log(UsageEvent.errorShown(UsageEvent.ErrorArea.IMPORT))
-                    return@launch
-                }
+                if (result is ApiResult.Failure) return@launch matchingStopped()
+            }
+            if (result is ApiResult.Success) {
+                result = repository.withAllRows(result.value)
+                if (result is ApiResult.Failure) return@launch matchingStopped()
             }
             when (result) {
                 is ApiResult.Success -> {
@@ -176,6 +174,13 @@ class ImportViewModel @Inject constructor(
                 }
             }
         }
+    }
+
+    /** Usually a server restart, which loses the kept file. */
+    private fun matchingStopped() {
+        _error.value = ImportError.MATCHING_STOPPED
+        _stage.value = ImportStage.Choosing
+        analytics.log(UsageEvent.errorShown(UsageEvent.ErrorArea.IMPORT))
     }
 
     /** Turns a resolved row off, or back on against the title it resolved to. */

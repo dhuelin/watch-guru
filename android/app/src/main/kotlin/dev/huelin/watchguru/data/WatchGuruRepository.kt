@@ -450,11 +450,17 @@ class WatchGuruRepository(
         stepwise: Boolean = false,
     ): ApiResult<ImportPreviewResponse> {
         val request = when (file) {
-            is ImportFile.Text -> PreviewImport(content = file.text, fileName = fileName, stepwise = stepwise)
+            is ImportFile.Text -> PreviewImport(
+                content = file.text,
+                fileName = fileName,
+                stepwise = stepwise,
+                paged = stepwise,
+            )
             is ImportFile.Zip -> PreviewImport(
                 contentBase64 = java.util.Base64.getEncoder().encodeToString(file.bytes),
                 fileName = fileName,
                 stepwise = stepwise,
+                paged = stepwise,
             )
         }
         return call { imports.previewImport(request) }
@@ -467,6 +473,28 @@ class WatchGuruRepository(
      */
     suspend fun continueImportPreview(continuation: String): ApiResult<ImportPreviewResponse> =
         call { whenNotBusy { imports.continueImportPreview(continuation) } }
+
+    /**
+     * A finished preview with every row of the file. A long one comes with its
+     * first rows only, and the server hands out the rest a page at a time: in
+     * one answer they would be several megabytes (#520).
+     */
+    suspend fun withAllRows(preview: ImportPreviewResponse): ApiResult<ImportPreviewResponse> {
+        val continuation = preview.continuation ?: return ApiResult.Success(preview)
+        val total = preview.totalRows ?: return ApiResult.Success(preview)
+        val rows = preview.rows.toMutableList()
+        while (rows.size < total) {
+            when (val page = call { whenNotBusy { imports.getImportPreviewRows(continuation, rows.size) } }) {
+                is ApiResult.Success -> {
+                    // Never the same question for ever.
+                    if (page.value.rows.isEmpty()) return ApiResult.Failure.Unexpected(null, "a page without rows")
+                    rows += page.value.rows
+                }
+                is ApiResult.Failure -> return page
+            }
+        }
+        return ApiResult.Success(preview.copy(rows = rows, continuation = null))
+    }
 
     /** Writes the rows the user accepted, and nothing else. */
     suspend fun commitImport(request: CommitImport): ApiResult<ImportResultResponse> =

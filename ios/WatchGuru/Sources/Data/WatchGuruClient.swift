@@ -840,9 +840,10 @@ actor WatchGuruClient {
         let request: PreviewImport
         switch file {
         case .text(let text):
-            request = PreviewImport(content: text, fileName: fileName, stepwise: stepwise)
+            request = PreviewImport(content: text, fileName: fileName, paged: stepwise, stepwise: stepwise)
         case .zip(let data):
-            request = PreviewImport(contentBase64: data.base64EncodedString(), fileName: fileName, stepwise: stepwise)
+            request = PreviewImport(
+                contentBase64: data.base64EncodedString(), fileName: fileName, paged: stepwise, stepwise: stepwise)
         }
         return try await run {
             try await ImportControllerAPI.previewImport(previewImport: request, apiConfiguration: $0)
@@ -860,6 +861,30 @@ actor WatchGuruClient {
                     continuation: continuation, apiConfiguration: configuration)
             }
         }
+    }
+
+    /// A finished preview with every row of the file.
+    ///
+    /// A long one comes with its first rows only, and the server hands out the
+    /// rest a page at a time: in one answer they would be several megabytes
+    /// (#520).
+    func withAllRows(_ preview: ImportPreviewResponse) async throws(APIFailure) -> ImportPreviewResponse {
+        guard let continuation = preview.continuation, let total = preview.totalRows else { return preview }
+        var whole = preview
+        while whole.rows.count < total {
+            let from = whole.rows.count
+            let page = try await run { configuration in
+                try await RetryAfter.whenNotBusy {
+                    try await ImportControllerAPI.getImportPreviewRows(
+                        continuation: continuation, from: from, apiConfiguration: configuration)
+                }
+            }
+            // Never the same question for ever.
+            guard !page.rows.isEmpty else { throw .unexpected(status: nil, message: "a page without rows") }
+            whole.rows += page.rows
+        }
+        whole.continuation = nil
+        return whole
     }
 
     /// Writes the rows the user accepted, and nothing else.

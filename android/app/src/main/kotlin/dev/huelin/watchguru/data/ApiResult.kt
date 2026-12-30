@@ -95,6 +95,9 @@ suspend fun <T> apiCall(block: suspend () -> retrofit2.Response<T>): ApiResult<T
         ApiResult.Failure.Unexpected(null, e.message, unreadable = true)
     } catch (e: java.io.IOException) {
         failureOf(e)
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        // Whoever asked has gone: no failure, and nobody to tell.
+        throw e
     } catch (e: Exception) {
         ApiResult.Failure.Unexpected(null, e.message)
     }

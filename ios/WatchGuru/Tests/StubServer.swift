@@ -20,6 +20,8 @@ final class StubServer: @unchecked Sendable {
         let method: String
         let path: String
         let body: Data
+        /// The question after the path, as it was sent.
+        var query: String?
 
         /// Method and path, as a request line reads.
         var line: String { "\(method) \(path)" }
@@ -281,7 +283,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
             return
         }
         let asked = StubServer.Request(
-            method: request.httpMethod ?? "GET", path: url.path, body: Self.body(of: request))
+            method: request.httpMethod ?? "GET", path: url.path, body: Self.body(of: request), query: url.query)
         // Not `[self]`, nor a plain copy of it: URLProtocol is not Sendable,
         // and the compiler will not send this one to the task whatever the
         // class says. In a Sendable box it goes. URLSession lets a protocol

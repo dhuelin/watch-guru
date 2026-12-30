@@ -88,26 +88,30 @@ final class ImportModel {
             var batches = 0
             while let continuation = preview.continuation,
                   let pending = preview.pendingRows, pending > 0, batches < Self.maximumBatches {
+                guard !Task.isCancelled else { return }
                 batches += 1
                 let total = preview.totalRows ?? pending
                 stage = .matching(done: total - pending, total: total)
                 do {
                     preview = try await client.continueImportPreview(continuation: continuation)
                 } catch {
-                    guard !Task.isCancelled else { return }
-                    // Usually a server restart, which loses the kept file.
-                    failureMessage = String(localized: "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.")
-                    stage = .choosing
-                    UsageAnalytics.log(.errorShown(.import))
-                    return
+                    return matchingStopped()
                 }
             }
+            do {
+                preview = try await client.withAllRows(preview)
+            } catch {
+                return matchingStopped()
+            }
             guard !Task.isCancelled else { return }
+            // The server sends no reference twice (#593). An app must not end
+            // on it all the same.
             chosen = Dictionary(
-                uniqueKeysWithValues: preview.rows.compactMap { row -> (String, Int64)? in
+                preview.rows.compactMap { row -> (String, Int64)? in
                     guard row.status == .matched, let titleId = row.titleId else { return nil }
                     return (row.sourceRef, titleId)
-                }
+                },
+                uniquingKeysWith: { first, _ in first }
             )
             stage = .previewing(preview)
             UsageAnalytics.log(.importStarted(UsageAnalytics.ImportSource(preview.source)))
@@ -117,6 +121,14 @@ final class ImportModel {
             stage = .choosing
             UsageAnalytics.log(.errorShown(.import))
         }
+    }
+
+    /// Usually a server restart, which loses the kept file.
+    private func matchingStopped() {
+        guard !Task.isCancelled else { return }
+        failureMessage = String(localized: "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.")
+        stage = .choosing
+        UsageAnalytics.log(.errorShown(.import))
     }
 
     /// What the selected rows add up to, for the summary in place of a list.
