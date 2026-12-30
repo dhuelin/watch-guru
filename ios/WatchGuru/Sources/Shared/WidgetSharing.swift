@@ -194,7 +194,8 @@ extension WidgetFeedStore {
     /// anything refetches Up Next. Neither side works out what the *next*
     /// episode of that series is: the server said so with the list, a few
     /// episodes ahead (#440). Past those the row goes and the one below moves
-    /// up, until the app has a new list.
+    /// up, until the app has a new list. An episode marked further along, on
+    /// the title screen say, is left out of what the row goes on to.
     ///
     /// `storedAt` is deliberately unchanged: the feed is no fresher than it was,
     /// and claiming otherwise would suppress the "as of" note that tells the
@@ -203,7 +204,11 @@ extension WidgetFeedStore {
         guard let current = read() else { return }
         write(
             WidgetFeed(
-                entries: current.entries.compactMap { $0.episodeId == episodeId ? $0.watched : $0 },
+                entries: current.entries.compactMap { row in
+                    var row = row
+                    row.following?.removeAll { $0.episodeId == episodeId }
+                    return row.episodeId == episodeId ? row.watched : row
+                },
                 storedAt: current.storedAt
             )
         )
@@ -278,7 +283,8 @@ enum WidgetMarkOutcome: Equatable {
     case sent
     /// Stored locally; the app will send it.
     case queued
-    /// The server refused it. The episode really is still next.
+    /// Nothing was recorded: the server refused it and the episode really is
+    /// still next, or the row had already moved past it.
     case refused
 
     /// What an HTTP status means for a mark.

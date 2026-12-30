@@ -613,11 +613,11 @@ next time the app is opened.
 
 ## Marking on the iOS widget
 
-The row moves on to the next episode of the same series with the tap (#440;
-`WidgetFeedStore.advance`). Up Next brings up to three episodes that follow, so
-that works without a connection too. After those the row goes, until the app has
-a new list. A tap on a button whose episode the row has already left does
-nothing: it would be a second viewing.
+Once its mark is sent or queued, the row moves on to the next episode of the
+same series (#440; `WidgetFeedStore.advance`). Up Next brings up to three
+episodes that follow, so that works without a connection too. After those the
+row goes, until the app has a new list. A tap on a button whose episode the row
+has already left does nothing: it would be a second viewing.
 
 ## Marking on the Android widget
 

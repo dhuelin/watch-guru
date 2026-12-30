@@ -127,6 +127,23 @@ struct WidgetFeedTests {
         #expect(store.read()?.entries.map(\.episodeId) == [2])
     }
 
+    @Test("an episode marked further along is not gone on to")
+    func skipsWhatWasMarkedAhead() {
+        let store = temporaryStore()
+        var row = episode(id: 1)
+        row.following = [
+            .init(episodeId: 11, code: "S2E5", name: nil), .init(episodeId: 12, code: "S2E6", name: nil),
+        ]
+        store.write(WidgetFeed(entries: [row], storedAt: .now))
+
+        // On the title screen, ahead of the row.
+        store.advance(past: 11)
+        #expect(store.read()?.entries.map(\.episodeId) == [1])
+
+        store.advance(past: 1)
+        #expect(store.read()?.entries.map(\.episodeId) == [12])
+    }
+
     @Test("a feed from before the following episodes still reads")
     func olderFeedReads() throws {
         let old = #"{"storedAt":0,"entries":[{"titleId":9,"episodeId":1,"title":"Severance","episodeCode":"S2E4","watchedEpisodes":13,"airedEpisodes":19}]}"#
