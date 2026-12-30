@@ -442,33 +442,40 @@ struct RatingBlock: View {
             }
         }
         .contentShape(Rectangle())
-        // A slide is a deliberate choice, so only a tap takes the rating back.
-        .onTapGesture { point in
-            guard !isBusy else { return }
-            taps += 1
-            commit(value(at: point.x, cell: cell))
-        }
         // Beside the scrolling it stands in, not instead of it: a drag of its
         // own would stop the screen from scrolling with a finger that starts
         // here.
-        .simultaneousGesture(
-            DragGesture(minimumDistance: 10)
-                .updating($slide) { drag, state, _ in
-                    var now = state ?? Slide(drag)
-                    now.value = now.isSideways && !isBusy ? value(at: drag.location.x, cell: cell) : nil
-                    state = now
+        .simultaneousGesture(sliding(cell: cell).exclusively(before: tapping(cell: cell)))
+    }
+
+    /// Only a tap takes the rating back. It counts only when no slide began,
+    /// for a tap on iOS may move further than a short slide.
+    private func tapping(cell: CGFloat) -> some Gesture {
+        SpatialTapGesture()
+            .onEnded { tap in
+                guard !isBusy else { return }
+                taps += 1
+                commit(value(at: tap.location.x, cell: cell))
+            }
+    }
+
+    private func sliding(cell: CGFloat) -> some Gesture {
+        DragGesture(minimumDistance: 10)
+            .updating($slide) { drag, state, _ in
+                var now = state ?? Slide(drag)
+                now.value = now.isSideways && !isBusy ? value(at: drag.location.x, cell: cell) : nil
+                state = now
+            }
+            .onChanged { drag in
+                if begun?.start != drag.startLocation { begun = Slide(drag) }
+            }
+            .onEnded { drag in
+                let slide = begun?.start == drag.startLocation ? begun : nil
+                begun = nil
+                if (slide ?? Slide(drag)).isSideways {
+                    commit(value(at: drag.location.x, cell: cell), toggles: false)
                 }
-                .onChanged { drag in
-                    if begun?.start != drag.startLocation { begun = Slide(drag) }
-                }
-                .onEnded { drag in
-                    let slide = begun?.start == drag.startLocation ? begun : nil
-                    begun = nil
-                    if (slide ?? Slide(drag)).isSideways {
-                        commit(value(at: drag.location.x, cell: cell), toggles: false)
-                    }
-                }
-        )
+            }
     }
 
     /// One drag. Which way it goes is settled once, as it begins, as Android
@@ -482,7 +489,7 @@ struct RatingBlock: View {
 
         init(_ drag: DragGesture.Value) {
             start = drag.startLocation
-            isSideways = abs(drag.translation.width) > abs(drag.translation.height)
+            isSideways = abs(drag.translation.width) > abs(drag.translation.height) * 1.5
         }
     }
 
