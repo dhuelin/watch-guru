@@ -228,6 +228,48 @@ class CommunityQuizzesOverHttpTest {
     }
 
     @Test
+    @DisplayName("a quiz is in the language of its author's app, and a list starts with the player's own (#551)")
+    void ownLanguageFirst() throws Exception {
+        long film = title("MOVIE");
+        long german = quizIn("de-CH", film);
+        long english = quizIn("en", film);
+        long french = quizIn("fr", film);
+        assertThat(jdbc.queryForObject("SELECT language FROM quiz WHERE id = ?", String.class, german))
+                .isEqualTo("de");
+        // Loved by its one player, and still not what a German reads first.
+        json(players.get(0), post("/api/v1/social/quizzes/" + french + "/attempts"), "{\"answers\":[0,0,0]}")
+                .andExpect(status().isOk());
+        rate(players.get(0), french, "{\"stars\":5}").andExpect(status().isOk());
+
+        assertThat(listedIn("de", film, "TOP")).containsExactly(german, english, french);
+        assertThat(listedIn("de", film, "NEW")).containsExactly(german, english, french);
+        assertThat(listedIn("fr", film, "NEW")).containsExactly(french, english, german);
+        // No quiz in Spanish: English, then the best rated of the others.
+        assertThat(listedIn("es", film, "TOP")).containsExactly(english, french, german);
+        assertThat(listedIn("en", film, "POPULAR")).containsExactly(english, french, german);
+        // An app that does not say gets English.
+        assertThat(listedIn(null, film, "TOP")).containsExactly(english, french, german);
+    }
+
+    private long quizIn(String language, long titleId) throws Exception {
+        String body = json(author, post("/api/v1/social/quizzes").header(HttpHeaders.ACCEPT_LANGUAGE, language),
+                "{\"titleId\":" + titleId + ",\"questions\":" + THREE + "}")
+                .andExpect(status().isCreated()).andReturn().getResponse().getContentAsString();
+        return ((Number) JsonPath.read(body, "$.quiz.id")).longValue();
+    }
+
+    private List<Long> listedIn(String language, long titleId, String sort) throws Exception {
+        MockHttpServletRequestBuilder request = get("/api/v1/social/quizzes")
+                .param("titleId", Long.toString(titleId)).param("sort", sort);
+        if (language != null) {
+            request.header(HttpHeaders.ACCEPT_LANGUAGE, language);
+        }
+        String body = as(players.get(3), request).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        return JsonPath.<List<Number>>read(body, "$[*].id").stream().map(Number::longValue).toList();
+    }
+
+    @Test
     @DisplayName("three players' flags hide a question; the author sees why, and an edit brings it back")
     void questionFlags() throws Exception {
         long film = title("MOVIE");
