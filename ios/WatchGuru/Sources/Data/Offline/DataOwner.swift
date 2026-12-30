@@ -29,7 +29,9 @@ struct DataOwner: Sendable {
         if let accountId, store.read(Self.fileName) == Data(accountId.utf8) { return }
         forget()
         await clear()
-        claim(accountId)
+        // Not claim(): a name that could not be deleted must not stay on what
+        // is now somebody else's.
+        if let accountId { store.write(Self.fileName, Data(accountId.utf8)) }
     }
 
     /// Signed out: nothing is left that could be anybody's.

@@ -122,6 +122,8 @@ class SignInViewModel @Inject constructor(
         // (#417). Said now, and acknowledged: left standing, it would be
         // reported over the next session.
         if (_state.value == AuthState.SignedOut && sessionEvents.expired.value) {
+            // As below, for a session that ends with the screen open.
+            analytics.signedOut()
             localData.forgetSession()
             _state.value = AuthState.Failed(R.string.signin_session_expired)
             sessionEvents.acknowledge()

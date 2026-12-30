@@ -5,6 +5,7 @@ import coil.annotation.ExperimentalCoilApi
 import coil.imageLoader
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import java.io.IOException
 
 /**
  * Clears Coil's image caches.
@@ -26,7 +27,13 @@ class CoilDataCleaner(private val context: Context) : LocalDataCleaner {
         withContext(Dispatchers.IO) {
             val loader = context.imageLoader
             loader.memoryCache?.clear()
-            loader.diskCache?.clear()
+            // Signing in clears too, so a cache folder that cannot be emptied
+            // must not keep anybody out for good.
+            try {
+                loader.diskCache?.clear()
+            } catch (e: IOException) {
+                ApiFailureReporter.report("artwork.uncleared", 0)
+            }
         }
     }
 }

@@ -29,7 +29,9 @@ class DataOwner(private val files: FileStore) {
         if (accountId != null && files.read(FILE_NAME) == accountId) return
         forget()
         clear()
-        claim(accountId)
+        // Not claim(): a name that could not be deleted must not stay on
+        // what is now somebody else's.
+        if (accountId != null) files.write(FILE_NAME, accountId)
     }
 
     /** Signed out: nothing is left that could be anybody's. */

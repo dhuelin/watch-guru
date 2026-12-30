@@ -26,5 +26,9 @@ class SessionStart(
     }
 
     /** At a start with a session from earlier: see [DataOwner.claim]. */
-    fun resume() = owner.claim(tokens.tokens()?.accountId)
+    fun resume() {
+        // While one is being ended its tokens are still there, and its data
+        // is going.
+        if (!lastSession.underWay) owner.claim(tokens.tokens()?.accountId)
+    }
 }

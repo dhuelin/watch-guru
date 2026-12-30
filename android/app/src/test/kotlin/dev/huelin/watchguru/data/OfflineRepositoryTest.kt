@@ -13,6 +13,7 @@ import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.OfflineRepository.Written
 import dev.huelin.watchguru.data.offline.DataOwner
+import dev.huelin.watchguru.data.offline.FileStore
 import dev.huelin.watchguru.data.offline.InMemoryFileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.PendingMutation
@@ -901,6 +902,20 @@ class OfflineRepositoryTest {
         mark(6)
         signIn(tokens).begin(Tokens("unreadable", "refresh", Instant.MAX))
         assertTrue(queue.pending().isEmpty())
+    }
+
+    @Test
+    fun `a name that cannot be deleted does not stay on somebody else's marks`() = test {
+        val stuck = InMemoryFileStore()
+        val owner = DataOwner(object : FileStore by stuck {
+            override fun delete(name: String) = Unit
+        })
+        owner.handOver("anna") {}
+        owner.handOver("ben") {}
+
+        var cleared = false
+        owner.handOver("anna") { cleared = true }
+        assertTrue(cleared)
     }
 
     @Test
