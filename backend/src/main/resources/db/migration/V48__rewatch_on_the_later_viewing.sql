@@ -1,4 +1,4 @@
--- Waits at most 5 s for a row somebody is changing, so that it never holds the others up for long.
+-- Gives up when it has waited 5 s for a row somebody is changing; the deploy can then be run again.
 SET LOCAL lock_timeout = '5s';
 
 -- "Rewatch" stands on every viewing of a film or an episode but the first by

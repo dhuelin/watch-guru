@@ -140,6 +140,13 @@ public class WatchHistoryService {
      */
     @Transactional
     public WatchEvent update(Long userId, Long eventId, Instant watchedAt, Long serviceId) {
+        if (watchedAt != null) {
+            // In turn with a sync of the same title, which looks for the
+            // first viewing by date as well. Before the entry is read: a mark
+            // set while this waited would otherwise be missed.
+            items.lockPlace(userId, events.findOwnTitleId(userId, eventId)
+                    .orElseThrow(() -> NotFoundException.of("Watch event", eventId)));
+        }
         WatchEvent event = own(userId, eventId);
 
         if (serviceId != null) {
@@ -148,9 +155,6 @@ public class WatchHistoryService {
             event.setStreamingService(service);
         }
         if (watchedAt != null) {
-            // In turn with a sync of the same title, which looks for the
-            // first viewing by date as well.
-            items.lockPlace(userId, event.getTitle().getId());
             event.setWatchedAt(watchedAt);
         }
         events.save(event);

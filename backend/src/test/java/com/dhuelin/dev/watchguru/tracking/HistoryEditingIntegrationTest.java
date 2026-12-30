@@ -17,17 +17,21 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.WatchHistoryService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
 import org.springframework.core.io.ClassPathResource;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.nio.charset.StandardCharsets;
@@ -35,6 +39,11 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
@@ -67,6 +76,10 @@ class HistoryEditingIntegrationTest {
     private WatchEventRepository events;
     @Autowired
     private JdbcTemplate jdbc;
+    @Autowired
+    private TransactionTemplate transactions;
+    @Autowired
+    private WatchlistItemRepository items;
     @Autowired
     private SeasonRepository seasons;
     @Autowired
@@ -198,6 +211,41 @@ class HistoryEditingIntegrationTest {
                     .extracting(e -> e.getWatchedAt().toString().substring(0, 4), WatchEvent::isRewatch)
                     .containsExactly(tuple("2024", true), tuple("2023", true), tuple("2022", true),
                             tuple("2021", false));
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    @DisplayName("a date corrected while a sync files an older viewing leaves the marks in order")
+    void correctedBesideASync(boolean withService) throws Exception {
+        WatchEvent event = watchlist.logMovieWatched(
+                user.getId(), film.getId(), Instant.parse("2023-05-01T19:00:00Z"), null);
+        CountDownLatch locked = new CountDownLatch(1);
+        try (ExecutorService sync = Executors.newSingleThreadExecutor()) {
+            Future<?> filed = sync.submit(() -> transactions.executeWithoutResult(status -> {
+                items.lockPlace(user.getId(), film.getId());
+                locked.countDown();
+                untilSomebodyWaits();
+                watchlist.logMovieWatched(user.getId(), film.getId(), Instant.parse("2021-05-01T19:00:00Z"), null);
+            }));
+            assertThat(locked.await(10, TimeUnit.SECONDS)).isTrue();
+
+            history.update(user.getId(), event.getId(), Instant.parse("2020-05-01T19:00:00Z"),
+                    withService ? netflix.getId() : null);
+            filed.get(10, TimeUnit.SECONDS);
+        }
+
+        assertThat(list(filter(TitleType.MOVIE)))
+                .extracting(e -> e.getWatchedAt().toString().substring(0, 4), WatchEvent::isRewatch)
+                .containsExactly(tuple("2021", true), tuple("2020", false));
+    }
+
+    private void untilSomebodyWaits() {
+        long giveUp = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (jdbc.queryForObject(
+                "SELECT count(*) FROM pg_locks WHERE locktype = 'advisory' AND NOT granted", Long.class) == 0) {
+            assertThat(System.nanoTime()).as("nobody came to wait").isLessThan(giveUp);
+            Thread.onSpinWait();
         }
     }
 
