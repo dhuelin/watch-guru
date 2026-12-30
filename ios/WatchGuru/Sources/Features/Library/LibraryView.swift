@@ -324,10 +324,10 @@ struct LibraryView: View {
             ForEach(0..<9, id: \.self) { _ in
                 VStack(alignment: .leading, spacing: 6) {
                     RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.secondary.opacity(0.15))
+                        .fill(Color.secondary.opacity(0.15)) // a11y: glyph
                         .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
                     RoundedRectangle(cornerRadius: 3)
-                        .fill(Color.secondary.opacity(0.15))
+                        .fill(Color.secondary.opacity(0.15)) // a11y: glyph
                         .frame(height: 12)
                         .padding(.trailing, 16)
                 }

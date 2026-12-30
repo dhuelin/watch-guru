@@ -210,7 +210,8 @@ edge read as a settings page, however nicely they are carded.
 **Text on artwork only over a scrim.** A hero card's title and episode sit on
 a gradient that reaches 85% black, so white text clears 4.5:1 whatever the
 still is; the episode code badge sits on its own 55% black chip. At iOS
-accessibility sizes the words move below the still. Nowhere else does text go
+accessibility sizes the words move below the still. The small iOS widget has
+its words on the still at every size, over a layer that is 55% black or more. Nowhere else does text go
 on an image.
 
 **Mark watched stays a visible button** on every card and queue row: filled
@@ -685,6 +686,11 @@ Non-negotiable, and covered in full by issue #23.
   rejects system green, orange, yellow or red in any form on iOS (a
   decorative glyph or a fill opts out with `// a11y: glyph`). Under white
   text, such as a swipe action, use `Color.cautionFill` or `.negativeFill`.
+  It rejects the system's secondary and fainter styles in the iOS app too:
+  `Color.textSecondary` for words, `.controlOutline` for a control's edge.
+- A banner that goes on its own (Undo, the catch-up offer) stays, with a button
+  to close it, for VoiceOver, Switch Control and AssistiveTouch, and at the
+  accessibility text sizes.
 - Right-to-left works: iOS uses `chevron.backward/forward`, never
   `left/right`, and Android uses `Icons.AutoMirrored`. The same check enforces
   both; a physical swipe direction opts out with `// a11y: physical`.

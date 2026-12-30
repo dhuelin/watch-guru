@@ -60,14 +60,14 @@ struct UpNextBackground: View {
            let image = WidgetArtworkImage.load(entry.first?.backdrop) {
             WidgetArtworkImage.picture(image)
                 .overlay {
-                    // Dark enough for white text on any still, under the
-                    // heading and from where a two-line title starts.
+                    // Never under 55%, so white text clears 4.5:1 on any
+                    // still, wherever a long title or large text starts.
                     LinearGradient(
                         stops: [
                             .init(color: .black.opacity(0.6), location: 0),
                             .init(color: .black.opacity(0.55), location: 0.2),
-                            .init(color: .black.opacity(0.35), location: 0.3),
-                            .init(color: .black.opacity(0.65), location: 0.42),
+                            .init(color: .black.opacity(0.55), location: 0.35),
+                            .init(color: .black.opacity(0.65), location: 0.45),
                             .init(color: .black.opacity(0.85), location: 1),
                         ],
                         startPoint: .top,

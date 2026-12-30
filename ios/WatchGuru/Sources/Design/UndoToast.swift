@@ -416,7 +416,9 @@ private struct UndoBanner: View {
     }
 
     @ViewBuilder private var dismiss: some View {
-        if !offer.undoable {
+        // Also beside Undo when the banner does not go on its own: a swipe
+        // is no way out for everyone who needs it to stay.
+        if !offer.undoable || UndoCenter.staysUntilDismissed {
             Button {
                 center.hide(offer.id)
             } label: {
