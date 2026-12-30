@@ -78,7 +78,10 @@ final class ImportLimits {
     /** One more row that is read, of whichever file of the import. */
     void row() {
         if (++rows > maxRows) {
-            throw new TooLarge(Words.say("import.limit.rows", maxRows));
+            // The number an import may come to, which is the smaller: files
+            // with more lines than are read have more than that as well, and
+            // one import is not told two different limits (#520).
+            throw new TooLarge(Words.say("import.limit.rows", Math.min(maxRows, MAX_ROWS_KEPT)));
         }
     }
 
@@ -106,7 +109,7 @@ final class ImportLimits {
             return;
         }
         if (++kept > maxRows) {
-            throw new TooLarge(Words.say("import.limit.rows", maxRows));
+            throw new TooLarge(Words.say("import.limit.rows", Math.min(maxRows, MAX_ROWS_KEPT)));
         }
         if ((text += carried(row)) > maxText) {
             throw new TooLarge(Words.say("import.limit.text", maxText));

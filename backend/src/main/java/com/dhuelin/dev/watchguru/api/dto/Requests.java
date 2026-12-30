@@ -376,6 +376,12 @@ public final class Requests {
             @JsonDeserialize(using = LenientLocalDateDeserializer.class) LocalDate watchedAt,
             @DecimalMin("0.0") @DecimalMax("10.0") BigDecimal rating
     ) {
+        /** Only a list row's reference is longer than what a viewing is kept under. No preview gives another. */
+        @JsonIgnore
+        @AssertTrue(message = "is too long for a row that is not of a list")
+        public boolean isSourceRefOfItsLength() {
+            return sourceRef == null || ImportRow.isRefThatIsKept(sourceRef);
+        }
     }
 
     /**

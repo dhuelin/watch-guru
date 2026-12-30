@@ -91,7 +91,7 @@ class ImportLimitsTest {
 
         assertThatThrownBy(() -> CsvReader.parse("a\n".repeat(300_001)))
                 .isInstanceOf(ImportLimits.TooLarge.class)
-                .hasMessage("more than 300,000 rows");
+                .hasMessage("more than 150,000 rows");
     }
 
     @Test
@@ -327,7 +327,7 @@ class ImportLimitsTest {
         ImportParser.Parsed said = ImportParser.parseZip(zip(
                 "diary.csv", diary, "watched.csv", LETTERBOXD + row.repeat(199_999)));
         assertThat(said.rows()).isEmpty();
-        assertThat(said.problems()).containsExactly(ROWS_OF_A_ZIP.formatted("300,000"));
+        assertThat(said.problems()).containsExactly(ROWS_OF_A_ZIP.formatted("150,000"));
     }
 
     @Test
@@ -362,7 +362,7 @@ class ImportLimitsTest {
         ImportParser.Parsed said = ImportParser.parseZip(zip(
                 "tracking-prod-records-v2.csv", series, "seen_episode_source.csv", seen + "1,3,Final Space\n"));
         assertThat(said.rows()).isEmpty();
-        assertThat(said.problems()).containsExactly(ROWS_OF_A_ZIP.formatted("300,000"));
+        assertThat(said.problems()).containsExactly(ROWS_OF_A_ZIP.formatted("150,000"));
     }
 
     @Test
