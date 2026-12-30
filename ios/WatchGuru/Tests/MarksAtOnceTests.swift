@@ -267,14 +267,27 @@ struct MarksAtOnceTests {
         #expect(undo.current?.message == UndoMessages.refused(nil, of: name))
     }
 
-    @Test("a note waits for its turn behind a refusal")
-    func noteAfterRefusal() async throws {
+    @Test("two refusals about one title become one that names it, about two titles one that names neither")
+    func refusalsMerged() {
+        undo.refused("S01E01", of: "Severance") {}
+        undo.refused("S01E02", of: "Severance") {}
+        #expect(undo.current?.message == UndoMessages.refused(nil, of: "Severance"))
+        undo.refused("S01E02", of: "Dark") {}
+        #expect(undo.current?.message == UndoMessages.refused(nil))
+    }
+
+    @Test("notes wait for their turn behind a refusal")
+    func notesAfterRefusal() throws {
         undo.refused("S01E02") {}
         let refusal = try #require(undo.current)
         undo.notify("Recommended to 3 people")
+        undo.notify("Recommended to 1 person")
         #expect(undo.current == refusal)
         undo.hide(refusal.id)
-        #expect(undo.current?.message == "Recommended to 3 people")
+        let first = try #require(undo.current)
+        #expect(first.message == "Recommended to 3 people")
+        undo.hide(first.id)
+        #expect(undo.current?.message == "Recommended to 1 person")
     }
 
     @Test("an undo that failed leaves the refusal and its Retry on screen")

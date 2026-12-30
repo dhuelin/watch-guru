@@ -505,8 +505,10 @@ stays on screen (#413). The rules, the same in both apps (`TitlePage` and
   its word replaces the guess.
 - **A refusal takes back only itself** and is said, with Retry: "Your change
   to S1 E3 could not be applied." Several while one is still shown become one
-  message and one Retry. It is not pushed aside by the next Undo, it is shown
-  on an open sheet as well, and it is never cut short, at any text size.
+  message and one Retry. It is not pushed aside by the next Undo or by a note
+  ("Couldn't undo that" comes after it), it is shown on an open sheet as well,
+  and it is never cut short, at any text size. Once the title screen was left
+  it says which title it was: "Your change to Severance · S1 E3 …".
 - **Retry makes the change that was refused**, and only if it is still to be
   made: a server that failed half-way may have taken it.
 - **A reload that fails changes nothing on screen**, and never puts an error

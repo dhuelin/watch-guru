@@ -37,6 +37,8 @@ final class UndoCenter {
         var held = false
         /// What was refused, to tell a second refusal of it from another.
         var about: String?
+        /// The title it was about, if it says so.
+        var title = ""
         /// Whether it waits to be closed, as it was when it came up.
         var stays = false
 
@@ -60,9 +62,11 @@ final class UndoCenter {
     /// manager's stack never holds a step that does nothing.
     @ObservationIgnored private var registered: [UUID] = []
     @ObservationIgnored private var hideTask: Task<Void, Never>?
-    /// What to tell once the banner on screen has gone: it holds something
-    /// back, or tells of a refusal that has not been answered.
-    @ObservationIgnored private var waiting: [@MainActor () -> Void] = []
+    /// Refusals to tell once the banner that holds something back has gone.
+    @ObservationIgnored private var afterHeld: [@MainActor () -> Void] = []
+    /// Notes to show, one after the other, once the banner on screen has gone:
+    /// it holds something back, or tells of a refusal.
+    @ObservationIgnored private var waitingNotes: [Offer] = []
 
     /// Whether a banner waits to be dismissed or replaced instead of going on
     /// its own: a timed control is one that a person who uses VoiceOver,
@@ -171,7 +175,7 @@ final class UndoCenter {
     /// over a deletion the chance to undo it.
     private func note(_ offer: Offer) {
         guard let current, current.held || current.retry != nil else { return show(offer) }
-        waiting.append { [weak self] in self?.note(offer) }
+        waitingNotes.append(offer)
     }
 
     /// Says that the server would not take a change (#414), and offers to
@@ -191,7 +195,7 @@ final class UndoCenter {
         // Taking its place would do what the banner on screen holds back, and
         // end the chance to undo it.
         if let current, current.held {
-            waiting.append { [weak self] in self?.refused(code, of: title, retry: retry) }
+            afterHeld.append { [weak self] in self?.refused(code, of: title, retry: retry) }
             return
         }
         var code = code
@@ -200,7 +204,7 @@ final class UndoCenter {
         if let earlier = current, let first = earlier.retry {
             if earlier.about != UndoMessages.refused(code, of: title) {
                 code = nil
-                title = ""
+                if earlier.title != title { title = "" }
             }
             again = {
                 // Both now, in the order they were made; neither waits for
@@ -218,7 +222,7 @@ final class UndoCenter {
         AccessibilityNotification.Announcement(spoken).post()
         UINotificationFeedbackGenerator().notificationOccurred(.error)
         let message = UndoMessages.refused(code, of: title)
-        show(Offer(message: message, undoable: false, isError: true, retry: again, about: message))
+        show(Offer(message: message, undoable: false, isError: true, retry: again, about: message, title: title))
     }
 
     /// The banner's Retry.
@@ -272,9 +276,10 @@ final class UndoCenter {
             // An undo takes its action before it hides the banner.
             gone.kept?()
         }
-        let next = waiting
-        waiting = []
-        for tell in next { tell() }
+        let refusals = afterHeld
+        afterHeld = []
+        for tell in refusals { tell() }
+        if current == nil, !waitingNotes.isEmpty { show(waitingNotes.removeFirst()) }
     }
 
     /// Forgets every offer: on sign-out, so the next person on a shared
@@ -283,7 +288,8 @@ final class UndoCenter {
         undoManager?.removeAllActions(withTarget: self)
         actions = [:]
         registered = []
-        waiting = []
+        afterHeld = []
+        waitingNotes = []
         hideTask?.cancel()
         current = nil
     }
