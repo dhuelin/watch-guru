@@ -72,10 +72,12 @@ interface WatchHistoryControllerApi {
      * @param type  (optional)
      * @param serviceId  (optional)
      * @param query  (optional)
+     * @param beforeId  (optional)
+     * @param beforeAt  (optional)
      * @return [kotlin.collections.List<WatchEventResponse>]
      */
     @GET("api/v1/me/history")
-    suspend fun getHistory(@Query("page") page: kotlin.Int? = 0, @Query("size") size: kotlin.Int? = 50, @Query("from") from: java.time.LocalDate? = null, @Query("to") to: java.time.LocalDate? = null, @Query("type") type: TypeGetHistory? = null, @Query("serviceId") serviceId: kotlin.Long? = null, @Query("query") query: kotlin.String? = null): Response<kotlin.collections.List<WatchEventResponse>>
+    suspend fun getHistory(@Query("page") page: kotlin.Int? = 0, @Query("size") size: kotlin.Int? = 50, @Query("from") from: java.time.LocalDate? = null, @Query("to") to: java.time.LocalDate? = null, @Query("type") type: TypeGetHistory? = null, @Query("serviceId") serviceId: kotlin.Long? = null, @Query("query") query: kotlin.String? = null, @Query("beforeId") beforeId: kotlin.Long? = null, @Query("beforeAt") beforeAt: java.time.OffsetDateTime? = null): Response<kotlin.collections.List<WatchEventResponse>>
 
     /**
      * GET api/v1/me/stats/wrap

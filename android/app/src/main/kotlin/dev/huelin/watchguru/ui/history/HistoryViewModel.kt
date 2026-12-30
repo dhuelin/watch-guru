@@ -211,9 +211,9 @@ class HistoryViewModel @Inject constructor(
         val type = _type.value.api
         val serviceId = _serviceId.value
         val query = _query.value
-        return { page, size ->
+        return { after, size ->
             repository.history(
-                page = page,
+                after = after,
                 size = size,
                 from = range.from,
                 to = range.to,

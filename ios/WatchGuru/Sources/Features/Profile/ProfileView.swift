@@ -268,7 +268,7 @@ struct ProfileView: View {
         // Side by side: neither waits on the other.
         let client = session.client
         async let freshStats = try? await client.stats(months: 1, period: .allTime)
-        async let freshDiary = try? await client.history(page: 0, size: 5)
+        async let freshDiary = try? await client.history(size: 5)
         async let freshFavourites = try? await client.favourites()
         if let fresh = await freshStats { stats = fresh }
         if let fresh = await freshDiary { diary = fresh }

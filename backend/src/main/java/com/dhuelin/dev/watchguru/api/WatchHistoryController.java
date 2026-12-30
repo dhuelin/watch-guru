@@ -44,6 +44,7 @@ import java.util.List;
 @RequestMapping("/api/v1/me")
 public class WatchHistoryController {
 
+    /** The apps read a list again in pages of this size: a smaller one would read as its end. */
     private static final int MAX_PAGE_SIZE = 200;
 
     private final WatchlistService watchlist;
@@ -225,6 +226,11 @@ public class WatchHistoryController {
      * the kind of bug nobody reports, because it looks like having watched
      * nothing.
      *
+     * <p>The next page is asked for by the last row the app has,
+     * {@code beforeId} and {@code beforeAt} together, with {@code page} left
+     * at 0. {@code page} alone is for the app versions from before that; it
+     * repeats or skips rows when the list moves while it is read (#514).
+     *
      * @param type      {@code MOVIE} or {@code TV_SERIES}; omitted for both
      * @param serviceId one streaming service; omitted for all
      * @param query     a substring of the title or the episode name
@@ -238,8 +244,13 @@ public class WatchHistoryController {
             @RequestParam(required = false) LocalDate to,
             @RequestParam(required = false) TitleType type,
             @RequestParam(required = false) Long serviceId,
-            @RequestParam(required = false) String query) {
+            @RequestParam(required = false) String query,
+            @RequestParam(required = false) Long beforeId,
+            @RequestParam(required = false) Instant beforeAt) {
 
+        if ((beforeId == null) != (beforeAt == null)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "beforeId and beforeAt go together");
+        }
         AppUser user = currentUser.require();
         ZoneId zone = user.zone();
         WatchHistoryService.Filter filter = new WatchHistoryService.Filter(
@@ -250,6 +261,7 @@ public class WatchHistoryController {
                 query);
 
         List<WatchEvent> events = history.list(user.getId(), filter,
+                        beforeId == null ? null : new WatchHistoryService.Cursor(beforeAt, beforeId),
                         PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAX_PAGE_SIZE)))
                 .getContent();
         mapper.prefetchEvents(events);

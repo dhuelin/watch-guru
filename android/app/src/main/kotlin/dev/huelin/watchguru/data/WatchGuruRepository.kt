@@ -257,7 +257,7 @@ class WatchGuruRepository(
      * bound into the end of that day in their own zone.
      */
     suspend fun history(
-        page: Int = 0,
+        after: WatchEventResponse? = null,
         size: Int = 50,
         from: LocalDate? = null,
         to: LocalDate? = null,
@@ -266,13 +266,14 @@ class WatchGuruRepository(
         query: String? = null,
     ): ApiResult<List<WatchEventResponse>> = call {
         history.getHistory(
-            page = page,
             size = size,
             from = from,
             to = to,
             type = type,
             serviceId = serviceId,
             query = query?.trim()?.ifBlank { null },
+            beforeId = after?.id,
+            beforeAt = after?.watchedAt,
         )
     }
 

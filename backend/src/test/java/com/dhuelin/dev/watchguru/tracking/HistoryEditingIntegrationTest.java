@@ -16,6 +16,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.service.WatchHistoryService;
 import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.junit.jupiter.api.BeforeEach;
@@ -58,6 +59,8 @@ class HistoryEditingIntegrationTest {
     private AppUserRepository users;
     @Autowired
     private TitleRepository titles;
+    @Autowired
+    private WatchEventRepository events;
     @Autowired
     private SeasonRepository seasons;
     @Autowired
@@ -253,8 +256,77 @@ class HistoryEditingIntegrationTest {
                 .isInstanceOf(NotFoundException.class);
     }
 
+    private List<Long> page(WatchEvent after, Instant sentAs) {
+        return history.list(user.getId(), WatchHistoryService.Filter.none(),
+                        after == null ? null : new WatchHistoryService.Cursor(sentAs, after.getId()),
+                        PageRequest.of(0, 2))
+                .getContent().stream().map(WatchEvent::getId).toList();
+    }
+
+    @Test
+    @DisplayName("a page goes on from the last row, whatever arrived or went meanwhile")
+    void cursorGoesOnFromTheLastRow() {
+        Instant noon = Instant.parse("2026-09-14T12:00:00Z");
+        WatchEvent oldest = events.save(new WatchEvent(user, film, noon));
+        WatchEvent older = events.save(new WatchEvent(user, film, noon.plusSeconds(60)));
+        // Marked together: the same instant, told apart by their ids.
+        WatchEvent first = events.save(new WatchEvent(user, film, noon.plusSeconds(120)));
+        WatchEvent second = events.save(new WatchEvent(user, film, noon.plusSeconds(120)));
+
+        assertThat(page(null, null)).containsExactly(second.getId(), first.getId());
+        assertThat(page(second, second.getWatchedAt())).containsExactly(first.getId(), older.getId());
+
+        // A sync adds a newer viewing: by position this would repeat a row.
+        events.save(new WatchEvent(user, film, noon.plusSeconds(600)));
+        assertThat(page(first, first.getWatchedAt())).containsExactly(older.getId(), oldest.getId());
+
+        // The row to go on from was deleted: its date still says where.
+        events.delete(first);
+        events.flush();
+        assertThat(page(first, first.getWatchedAt())).contains(older.getId());
+        assertThat(page(oldest, oldest.getWatchedAt())).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a date sent back in milliseconds skips no row of the same millisecond")
+    void cursorInMilliseconds() {
+        Instant milli = Instant.parse("2026-09-14T12:00:00.123Z");
+        WatchEvent early = events.save(new WatchEvent(user, film, milli.plusNanos(100_000)));
+        WatchEvent middle = events.save(new WatchEvent(user, film, milli.plusNanos(600_000)));
+        WatchEvent late = events.save(new WatchEvent(user, film, milli.plusNanos(700_000)));
+
+        // Cut and rounded, as iPhones and Android phones may do.
+        for (Instant sent : List.of(milli, milli.plusMillis(1))) {
+            assertThat(page(late, sent)).containsExactly(middle.getId(), early.getId());
+        }
+    }
+
+    @Test
+    @DisplayName("a row whose date was corrected meanwhile does not carry the reader along")
+    void cursorOfAMovedRow() {
+        Instant noon = Instant.parse("2026-09-14T12:00:00Z");
+        WatchEvent older = events.save(new WatchEvent(user, film, noon));
+        WatchEvent row = events.save(new WatchEvent(user, film, noon.plusSeconds(60)));
+        Instant asRead = row.getWatchedAt();
+        row.setWatchedAt(noon.minusSeconds(86_400));
+        events.saveAndFlush(row);
+
+        assertThat(page(row, asRead)).containsExactly(older.getId(), row.getId());
+    }
+
+    @Test
+    @DisplayName("somebody else's row gives nothing away: the date sent with it is what counts")
+    void cursorOfSomebodyElse() {
+        Instant noon = Instant.parse("2026-09-14T12:00:00Z");
+        AppUser other = users.save(new AppUser("other-" + System.nanoTime() + "@example.com", "Other"));
+        WatchEvent theirs = events.save(new WatchEvent(other, film, noon));
+        WatchEvent mine = events.save(new WatchEvent(user, film, noon.minusSeconds(60)));
+
+        assertThat(page(theirs, noon)).containsExactly(mine.getId());
+    }
+
     private List<WatchEvent> list(WatchHistoryService.Filter filter) {
-        return history.list(user.getId(), filter, PageRequest.of(0, 50)).getContent();
+        return history.list(user.getId(), filter, null, PageRequest.of(0, 50)).getContent();
     }
 
     private WatchHistoryService.Filter filter(TitleType type) {
