@@ -6466,7 +6466,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : abandonné"
+            "value" : "%@ : abandonné"
           }
         },
         "pt-BR" : {
@@ -6536,7 +6536,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : en pause"
+            "value" : "%@ : en pause"
           }
         },
         "pt-BR" : {
