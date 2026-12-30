@@ -17,8 +17,17 @@ struct DiagnosticsView: View {
     @State private var copied = false
     @State private var noMailApp = false
     @State private var confirmingCrash = false
+    @AppStorage(Diagnostics.unlockedKey) private var unlocked = false
     @State private var cleared = false
     @State private var reset = false
+
+    private var offersCrash: Bool {
+        switch Diagnostics.Channel.current {
+        case .debug: true
+        case .testFlight: unlocked
+        case .appStore: false
+        }
+    }
 
     var body: some View {
         List {
@@ -82,7 +91,9 @@ struct DiagnosticsView: View {
                     Diagnostics.resetTipsAndPrompts()
                     reset = true
                 }
-                if Diagnostics.Channel.current != .appStore {
+                // On TestFlight only after the seven taps: App Review looks at
+                // an install that cannot be told from one (#481).
+                if offersCrash {
                     Button("Test a crash", role: .destructive) { confirmingCrash = true }
                 }
             }

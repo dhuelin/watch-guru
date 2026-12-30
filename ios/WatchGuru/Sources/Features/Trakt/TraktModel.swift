@@ -168,7 +168,7 @@ final class TraktModel {
                     return
                 }
             }
-            failureMessage = "That sync did not work. Try again."
+            failureMessage = String(localized: "That sync did not work. Try again.")
             UsageAnalytics.log(.errorShown(.sync))
         }
     }
@@ -237,7 +237,7 @@ final class TraktModel {
             lastSync = nil
             await load()
         } catch {
-            failureMessage = "That did not work. Try again."
+            failureMessage = String(localized: "That did not work. Try again.")
         }
     }
 }

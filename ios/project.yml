@@ -134,6 +134,9 @@ targets:
     info:
       path: WatchGuru/Info.plist
       properties:
+        # The name under the icon, in Settings and on notifications. Without
+        # it they use the target's name, "WatchGuru".
+        CFBundleDisplayName: Watch Guru
         UILaunchScreen: {}
         UISupportedInterfaceOrientations:
           - UIInterfaceOrientationPortrait

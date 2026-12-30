@@ -259,6 +259,30 @@ def string_producing_bodies(text: str) -> list[tuple[int, str]]:
     return bodies
 
 
+# A model's message, `failureMessage = "That did not work."`: the view shows the
+# String as it is. The third pass is content if the key happens to exist, which
+# is how two of Trakt's stayed English while Plex had the same texts (#481).
+STRING_VARIABLE = re.compile(r"\bvar\s+(\w+)\s*:\s*String\b")
+
+
+def unlocalised_messages(bundle: Bundle) -> list[str]:
+    found: list[str] = []
+    for path in swift_files(bundle):
+        real = path.read_text()
+        lines = real.splitlines()
+        text = without_comments(real)
+        for name in sorted(set(STRING_VARIABLE.findall(text))):
+            for match in re.finditer(rf'\b{name}\s*=\s*"((?:[^"\\]|\\.)*)"', text):
+                line = text.count("\n", 0, match.start()) + 1
+                if NOT_COPY_MARKER in lines[line - 1] or not looks_like_copy(match.group(1)):
+                    continue
+                found.append(
+                    f"{path.relative_to(ROOT)}:{line}: {match.group(1)!r} is assigned to a "
+                    f"String, so no view will localise it — wrap it in String(localized:)"
+                )
+    return found
+
+
 def unlocalised_copy(bundle: Bundle) -> list[str]:
     found: list[str] = []
     for path in swift_files(bundle):
@@ -428,6 +452,7 @@ def main() -> int:
         found, said, keys, files = check(bundle)
         problems += found
         problems += unlocalised_copy(bundle)
+        problems += unlocalised_messages(bundle)
         if bundle.catalogue.exists():
             problems += copy_without_entry(bundle, set(entries_in(bundle.catalogue)[0]))
         notes += said

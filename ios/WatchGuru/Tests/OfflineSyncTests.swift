@@ -20,6 +20,29 @@ struct OfflineSyncTests {
         return queue
     }
 
+    /// The app and its widget: two queues that know nothing of each other's
+    /// lock, over the same files (#481).
+    @Test("changes made on both sides at once are all kept, each with its own id")
+    func twoProcesses() async {
+        let directory = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: directory) }
+
+        await withTaskGroup(of: Void.self) { group in
+            for side in 0..<2 {
+                group.addTask {
+                    let queue = MutationQueue(store: FileOfflineStore(directory: directory))
+                    for step in 0..<30 {
+                        queue.enqueue { id in .unmarkEpisode(id: id, episodeId: Int64(side * 100 + step)) }
+                    }
+                }
+            }
+        }
+
+        let kept = MutationQueue(store: FileOfflineStore(directory: directory)).pending()
+        #expect(kept.count == 60)
+        #expect(Set(kept.map(\.id)).count == 60)
+    }
+
     @Test("a successful drain empties the queue")
     func drained() async {
         let queue = queued(3)
