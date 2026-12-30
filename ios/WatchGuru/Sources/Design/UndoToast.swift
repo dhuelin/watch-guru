@@ -341,14 +341,12 @@ private struct UndoBanner: View {
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 0) {
-                    words(lines: nil)
-                        .padding(.top, 10)
-                        .padding(.trailing, 8)
-                    HStack(spacing: 12) {
-                        action
-                        Spacer(minLength: 0)
+                    HStack(alignment: .top, spacing: 8) {
+                        words(lines: nil).padding(.top, 10)
                         dismiss
                     }
+                    // A row of its own: a word this large needs all of it.
+                    action
                 }
             } else if offer.isError || (offer.undoable && offer.stays) {
                 // Undo and a button to close leave the words too little of
@@ -388,7 +386,7 @@ private struct UndoBanner: View {
         // VoiceOver's scrub gesture and a named action, since the swipe
         // below is not something VoiceOver can perform.
         .accessibilityAction(.escape) { center.hide(offer.id) }
-        .accessibilityAction(named: Text("Dismiss")) { center.hide(offer.id) }
+        .accessibilityAction(named: Text("Close")) { center.hide(offer.id) }
         // Swiping the banner down dismisses it, like a notification.
         .gesture(
             DragGesture(minimumDistance: 12).onEnded { value in
@@ -414,6 +412,11 @@ private struct UndoBanner: View {
     @ViewBuilder private var action: some View {
         if offer.undoable {
             Button("Undo") { center.undoFromBanner(offer.id) }
+                // One word: never broken in the middle, neither for want of
+                // room beside the message nor on a row of its own.
+                .lineLimit(1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 0.7 : 1)
+                .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                 .modifier(BannerAction())
         } else if offer.retry != nil {
             Button("Retry") { center.retryFromBanner(offer) }
@@ -439,14 +442,9 @@ private struct UndoBanner: View {
 }
 
 private struct BannerAction: ViewModifier {
-    @Environment(\.dynamicTypeSize) private var typeSize
-
     func body(content: Content) -> some View {
         content
             .font(.subheadline.weight(.semibold))
-            // Never broken inside the word for want of room beside the
-            // message; at the accessibility sizes it has a row of its own.
-            .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
     }
