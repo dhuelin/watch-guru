@@ -44,8 +44,6 @@ jobs:
   build:
     uses: dhuelin/app-ci/.github/workflows/android-ci.yml@v1
     with:
-      # TEMPORARY, for one run of this pull request: R8 with the rules.
-      gradle-tasks: ':app:assembleDebug :app:testDebugUnitTest :app:minifyReleaseWithR8'
       # Seconds, before the eight-minute build: duplicate resources or "--"
       # in comments, Kotlin function imports, version agreement, each language
       # folder's content_language, contrast and RTL, strings that never became
