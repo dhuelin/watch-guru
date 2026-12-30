@@ -446,6 +446,7 @@ private struct HistoryRow: View {
                     .lineLimit(1)
                     .accessibilityLabel(subtitle(EpisodePlace.spoken))
             }
+            ViewingReview(event: event)
         }
     }
 

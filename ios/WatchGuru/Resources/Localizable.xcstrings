@@ -2932,13 +2932,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Teilnahme"
+                  "value" : "%lld Spieler"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld Teilnahmen"
+                  "value" : "%lld Spieler"
                 }
               }
             }
@@ -4442,7 +4442,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Uma vantagem para seus primeiros cards. Opcional."
+            "value" : "Uma vantagem para seus primeiros cartões. Opcional."
           }
         }
       }
@@ -4564,7 +4564,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine neue URL setzt die alte außer Kraft — der Ausweg, falls deine irgendwo öffentlich gelandet ist."
+            "value" : "Eine neue URL setzt die alte außer Kraft – der Ausweg, falls deine irgendwo öffentlich gelandet ist."
           }
         },
         "es" : {
@@ -4670,7 +4670,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Strähne reißt also nicht, bevor der Tag vorbei ist."
+            "value" : "Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Reihe reißt also nicht, bevor der Tag vorbei ist."
           }
         },
         "es" : {
@@ -5024,25 +5024,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aus Serien"
+            "value" : "Serien"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En todas las series"
+            "value" : "Series"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toutes séries confondues"
+            "value" : "Séries"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Em todas as séries"
+            "value" : "Séries"
           }
         }
       }
@@ -5107,7 +5107,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Confidentialité des pubs"
+            "value" : "Confidentialité des publicités"
           }
         },
         "pt-BR" : {
@@ -5207,7 +5207,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir %@ a pendientes"
+            "value" : "Añadir %@ a Pendientes"
           }
         },
         "fr" : {
@@ -5489,7 +5489,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadir a pendientes"
+            "value" : "Añadir a Pendientes"
           }
         },
         "fr" : {
@@ -5968,7 +5968,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añadido a pendientes"
+            "value" : "Añadido a Pendientes"
           }
         },
         "fr" : {
@@ -6039,7 +6039,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Añade %@ a pendientes"
+            "value" : "Añade %@ a Pendientes"
           }
         },
         "fr" : {
@@ -6396,7 +6396,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Abandonner ce code ?"
+            "value" : "Abandonner ce code ?"
           }
         },
         "pt-BR" : {
@@ -6466,7 +6466,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : abandonné"
+            "value" : "%@ : abandonné"
           }
         },
         "pt-BR" : {
@@ -6536,7 +6536,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%@ : en pause"
+            "value" : "%@ : en pause"
           }
         },
         "pt-BR" : {
@@ -7684,7 +7684,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Jederzeit"
+            "value" : "Gesamter Zeitraum"
           }
         },
         "es" : {
@@ -8191,7 +8191,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Voltar para entrar"
+            "value" : "Voltar ao login"
           }
         }
       }
@@ -8958,7 +8958,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Modifiez ce que vous avez accepté pour les pubs."
+            "value" : "Modifiez ce que vous avez accepté pour les publicités."
           }
         },
         "pt-BR" : {
@@ -9268,19 +9268,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige Añadir a una lista en la página de un título, o mantén pulsado un título en tu biblioteca."
+            "value" : "Elige «Añadir a una lista» en la página de un título, o mantén pulsado un título en tu biblioteca."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez Ajouter à une liste sur la page d'un titre, ou maintenez le doigt sur un titre de votre bibliothèque."
+            "value" : "Choisissez « Ajouter à une liste » sur la page d'un titre, ou maintenez le doigt sur un titre de votre bibliothèque."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha Adicionar a uma lista na página de um título, ou toque e segure um título na sua biblioteca."
+            "value" : "Escolha “Adicionar a uma lista” na página de um título, ou toque e segure um título na sua biblioteca."
           }
         }
       }
@@ -9438,7 +9438,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Daten zurücksetzen"
+            "value" : "Zeitraum zurücksetzen"
           }
         },
         "es" : {
@@ -10434,7 +10434,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Impossible de modifier « Synchroniser À voir ». Réessayez."
+            "value" : "Impossible de modifier « Synchroniser “À voir” ». Réessayez."
           }
         },
         "pt-BR" : {
@@ -11102,7 +11102,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Faire planter Watch Guru maintenant ?"
+            "value" : "Faire planter Watch Guru maintenant ?"
           }
         },
         "pt-BR" : {
@@ -12256,7 +12256,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Quieres denunciarlo también? Las denuncias van a nuestros moderadores, que las revisan en 24 horas."
+            "value" : "¿Quieres denunciarlo también? Las denuncias van a nuestros moderadores, que las revisan en un plazo de 24 horas."
           }
         },
         "fr" : {
@@ -12326,19 +12326,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No sé"
+            "value" : "No la conozco"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Je ne sais pas"
+            "value" : "Je ne connais pas"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Não sei"
+            "value" : "Não conheço"
           }
         }
       }
@@ -12444,7 +12444,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Arraste o card ou use os botões"
+            "value" : "Arraste o cartão ou use os botões"
           }
         }
       }
@@ -13209,7 +13209,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Exporter mes données : un fichier ZIP avec votre historique, votre bibliothèque, vos listes et vos notes, que Watch Guru et d'autres apps peuvent importer."
+            "value" : "Exporter mes données : un fichier ZIP avec votre historique, votre bibliothèque, vos listes et vos notes, que Watch Guru et d'autres apps peuvent importer."
           }
         },
         "pt-BR" : {
@@ -13302,7 +13302,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meine Top 4"
+            "value" : "Deine Top 4"
           }
         },
         "es" : {
@@ -13758,7 +13758,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Follow-Anfragen"
+            "value" : "Follower-Anfragen"
           }
         },
         "es" : {
@@ -13851,6 +13851,42 @@
         }
       }
     },
+    "Following (state)" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Following"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Gefolgt"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Siguiendo"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Suivi(e)"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seguindo"
+          }
+        }
+      },
+      "comment" : "The state on the follow button and beside a person, not the heading of a list of people."
+    },
     "Follows you" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -13939,7 +13975,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Para pendientes"
+            "value" : "Para Pendientes"
           }
         },
         "fr" : {
@@ -14084,7 +14120,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gratuit avec pubs"
+            "value" : "Gratuit avec publicité"
           }
         },
         "pt-BR" : {
@@ -14534,19 +14570,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ir a A continuación"
+            "value" : "Ir a «A continuación»"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aller à À suivre"
+            "value" : "Voir « À suivre »"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ir para A seguir"
+            "value" : "Ir para “A seguir”"
           }
         }
       }
@@ -14569,7 +14605,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Va a pendientes"
+            "value" : "Va a Pendientes"
           }
         },
         "fr" : {
@@ -15096,19 +15132,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Enganchado"
+            "value" : "Adictivo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Accro"
+            "value" : "Captivant"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Viciado"
+            "value" : "Viciante"
           }
         }
       }
@@ -15458,7 +15494,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se %@ tiver uma conta, enviamos um código de 6 dígitos para ele."
+            "value" : "Se houver uma conta com %@, enviamos um código de 6 dígitos para esse e-mail."
           }
         }
       }
@@ -17029,7 +17065,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Längste Strähne"
+            "value" : "Rekord"
           }
         },
         "es" : {
@@ -17080,13 +17116,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Längste Strähne: %lld Tag"
+                  "value" : "Rekord: %lld Tag in Folge"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Längste Strähne: %lld Tage"
+                  "value" : "Rekord: %lld Tage in Folge"
                 }
               }
             }
@@ -17122,19 +17158,19 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Record : %lld jour d'affilée"
+                  "value" : "Record : %lld jour d'affilée"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Record : %lld jours d'affilée"
+                  "value" : "Record : %lld jours d'affilée"
                 }
               },
               "many" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "Record : %lld de jours d'affilée"
+                  "value" : "Record : %lld de jours d'affilée"
                 }
               }
             }
@@ -18785,7 +18821,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meh"
+            "value" : "Regular"
           }
         },
         "fr" : {
@@ -18855,13 +18891,13 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Alucinado"
+            "value" : "Alucinante"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Bluffé"
+            "value" : "Bluffant"
           }
         },
         "pt-BR" : {
@@ -19205,19 +19241,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Emocionado"
+            "value" : "Emotivo"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ému"
+            "value" : "Émouvant"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Emocionado"
+            "value" : "Emocionante"
           }
         }
       }
@@ -19694,19 +19730,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Eres nuevo? Crea una cuenta"
+            "value" : "¿Primera vez aquí? Crea una cuenta"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nouveau ? Créer un compte"
+            "value" : "Première visite ? Créer un compte"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Novo por aqui? Crie uma conta"
+            "value" : "Primeira vez aqui? Crie uma conta"
           }
         }
       }
@@ -20495,7 +20531,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Keine Quizze mit dieser Schwierigkeit."
+            "value" : "Keine Quiz mit dieser Schwierigkeit."
           }
         },
         "es" : {
@@ -20958,7 +20994,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ninguno de tus seguidores coincide con “%@”."
+            "value" : "Ninguno de tus seguidores coincide con «%@»."
           }
         },
         "fr" : {
@@ -21351,7 +21387,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Pas intéressé"
+            "value" : "Pas pour moi"
           }
         },
         "pt-BR" : {
@@ -21941,7 +21977,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Nada en pendientes"
+            "value" : "Nada en Pendientes"
           }
         },
         "fr" : {
@@ -22708,7 +22744,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Offline — Änderungen werden synchronisiert, sobald du wieder verbunden bist."
+            "value" : "Offline – Änderungen werden synchronisiert, sobald du wieder verbunden bist."
           }
         },
         "es" : {
@@ -22854,7 +22890,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En pendientes"
+            "value" : "En Pendientes"
           }
         },
         "fr" : {
@@ -23935,7 +23971,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Einstellungen"
+            "value" : "Allgemein"
           }
         },
         "es" : {
@@ -28694,7 +28730,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Meine Top 4 teilen"
+            "value" : "Deine Top 4 teilen"
           }
         },
         "es" : {
@@ -29828,7 +29864,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Se déconnecter ?"
+            "value" : "Se déconnecter ?"
           }
         },
         "pt-BR" : {
@@ -30874,19 +30910,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Todavía la ves? Mantenla en A continuación"
+            "value" : "¿Todavía la ves? Mantenla en «A continuación»"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vous le regardez encore ? Gardez-le dans À suivre"
+            "value" : "Vous le regardez encore ? Gardez-le dans « À suivre »"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ainda assistindo? Mantenha em A seguir"
+            "value" : "Ainda assistindo? Mantenha em “A seguir”"
           }
         }
       }
@@ -31827,7 +31863,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Tendu"
+            "value" : "Haletant"
           }
         },
         "pt-BR" : {
@@ -31921,7 +31957,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Danke für die Meldung. Sie hilft, Quizze richtig zu halten."
+            "value" : "Danke für die Meldung. Sie hilft, Quiz richtig zu halten."
           }
         },
         "es" : {
@@ -31962,7 +31998,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gracias. Lo revisaremos en 24 horas."
+            "value" : "Gracias. Lo revisaremos en un plazo de 24 horas."
           }
         },
         "fr" : {
@@ -33519,7 +33555,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Les 50 dernières requêtes de cet appareil au serveur : méthode, chemin, réponse et durée. Conservées jusqu'à la fermeture de l'app."
+            "value" : "Les 50 dernières requêtes de cet appareil au serveur : méthode, chemin, réponse et durée. Conservées jusqu'à la fermeture de l'app."
           }
         },
         "pt-BR" : {
@@ -35888,19 +35924,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A continuación muestra hasta %lld series. Si tienes más, están en Biblioteca."
+            "value" : "«A continuación» muestra hasta %lld series. Si tienes más, están en Biblioteca."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À suivre affiche jusqu’à %lld séries. S’il y en a d’autres, elles sont dans votre bibliothèque."
+            "value" : "« À suivre » affiche jusqu’à %lld séries. S’il y en a d’autres, elles sont dans votre bibliothèque."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "A seguir mostra até %lld séries. Se houver mais, elas estão na Biblioteca."
+            "value" : "“A seguir” mostra até %lld séries. Se houver mais, elas estão na Biblioteca."
           }
         }
       }
@@ -35964,7 +36000,7 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "À suivre : saison %1$lld, épisode %2$lld"
+            "value" : "À suivre : saison %1$lld, épisode %2$lld"
           }
         },
         "pt-BR" : {
@@ -36622,7 +36658,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Watch Guru Diagnose"
+            "value" : "Watch-Guru-Diagnose"
           }
         },
         "es" : {
@@ -37016,25 +37052,25 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Gesehen wo"
+            "value" : "Gesehen bei"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Visto dónde"
+            "value" : "Dónde lo viste"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Vu où"
+            "value" : "Vu sur"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Assistido onde"
+            "value" : "Onde assistiu"
           }
         }
       }
@@ -37413,13 +37449,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Qu'en avez-vous retenu ? Vous seul le voyez."
+            "value" : "Qu'en avez-vous retenu ? Visible uniquement par vous."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O que ficou com você? Só você vê isto."
+            "value" : "O que te marcou? Só você vê isto."
           }
         }
       }
@@ -38339,7 +38375,7 @@
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Você classificou todos os cards que tínhamos. Mais chegam conforme novos títulos são lançados."
+            "value" : "Você classificou todos os cartões que tínhamos. Mais chegam conforme novos títulos são lançados."
           }
         }
       }
@@ -38468,7 +38504,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Lo pagas"
+            "value" : "Con tu suscripción"
           }
         },
         "fr" : {
@@ -39310,7 +39346,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine längste Strähne bisher."
+            "value" : "Dein Rekord bisher."
           }
         },
         "es" : {
@@ -39520,7 +39556,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Bewertung hilft anderen, die besten Quizze zu finden. Wie schwer war es für dich?"
+            "value" : "Deine Bewertung hilft anderen, die besten Quiz zu finden. Wie schwer war es für dich?"
           }
         },
         "es" : {
@@ -39555,7 +39591,7 @@
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deine Bewertung von zehn"
+            "value" : "Deine Bewertung, von eins bis zehn"
           }
         },
         "es" : {
@@ -39981,7 +40017,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”"
+            "value" : "«%@»"
           }
         },
         "fr" : {
@@ -40164,7 +40200,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empieza algo de tus pendientes"
+            "value" : "Empieza algo de tus Pendientes"
           }
         },
         "fr" : {
@@ -40234,19 +40270,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toca las que tienes a medias y pasarán a A continuación. Ábrelas allí para marcar por dónde vas."
+            "value" : "Toca las que tienes a medias y pasarán a «A continuación». Ábrelas allí para marcar por dónde vas."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Touchez celles que vous avez en cours et elles passent dans À suivre. Ouvrez-les là-bas pour indiquer où vous en êtes."
+            "value" : "Touchez celles que vous avez en cours et elles passent dans « À suivre ». Ouvrez-les là-bas pour indiquer où vous en êtes."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Toque nas que você ainda está assistindo e elas vão para A seguir. Abra uma lá para marcar até onde você viu."
+            "value" : "Toque nas que você ainda está assistindo e elas vão para “A seguir”. Abra uma lá para marcar até onde você viu."
           }
         }
       }

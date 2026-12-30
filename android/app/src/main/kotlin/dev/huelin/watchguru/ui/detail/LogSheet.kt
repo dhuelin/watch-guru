@@ -470,7 +470,7 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
 }
 
 /** The moods on offer, each with an emoji and its label. */
-private val MOODS = listOf(
+internal val MOODS = listOf(
     ReviewWatch.Mood.HOOKED to ("🍿" to R.string.mood_hooked),
     ReviewWatch.Mood.MIND_BLOWN to ("🤯" to R.string.mood_mind_blown),
     ReviewWatch.Mood.LAUGHED to ("😂" to R.string.mood_laughed),
