@@ -522,13 +522,6 @@ private fun LibraryPosterCell(
     ) {
         Box {
             Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.fillMaxWidth())
-            if (selected != null) {
-                SelectionMark(
-                    selected = selected,
-                    onArtwork = true,
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-                )
-            }
             val progress = item.openProgress()
             // Not while a new episode waits (#401): then the tag, the strip and
             // the episode under the poster say where it stands.
@@ -558,6 +551,14 @@ private fun LibraryPosterCell(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)),
+                )
+            }
+            // Last, over a wide tag in a narrow cell.
+            if (selected != null) {
+                SelectionMark(
+                    selected = selected,
+                    onArtwork = true,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
                 )
             }
         }

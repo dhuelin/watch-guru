@@ -649,7 +649,8 @@ private struct LibraryPosterCell: View {
                 // strip and the episode under the poster say where it stands.
                 if item.hasNewEpisode {
                     TagLabel(text: String(localized: "New"), colour: .black, background: .white)
-                        .fixedSize()
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.5)
                         .padding(6)
                 } else if item.status == .completed {
                     Image(systemName: "checkmark.circle.fill")
