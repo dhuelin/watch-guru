@@ -43,6 +43,8 @@ struct NotificationSettingsView: View {
             // revoked in the Settings app while this screen is in the
             // background.
             await model?.load()
+            // And another try, if registering came to nothing.
+            await session.notifications.cameBack()
         }
         // This phone has just been registered, or forgotten.
         .onChange(of: session.notifications.registration) { _, registration in

@@ -100,12 +100,15 @@ struct NotificationsTests {
         async let registering: Void = notifications.received("one")
         await gate.reached()
         async let off: Void = notifications.changed(Self.answer(enabled: false))
-        while phone.stopped == 0 { await Task.yield() }
+        while phone.stopped == 0, !Task.isCancelled { await Task.yield() }
+        // Long enough for a request that did not wait its turn.
+        try? await Task.sleep(for: .milliseconds(50))
         #expect(server.changes == [Self.register])
         gate.open()
         await registering
         await off
         #expect(server.changes == [Self.register, Self.forget("one")])
+        #expect(server.mostAtOnce == 1)
         #expect(notifications.registeredToken == nil)
         #expect(notifications.registration == .idle)
     }
@@ -118,12 +121,15 @@ struct NotificationsTests {
             return Self.usual(request)
         }
         await notifications.bringInLine()
-        async let registering: Void = notifications.received("one")
+        // Two of them, one waiting for the other.
+        async let first: Void = notifications.received("one")
         await gate.reached()
+        async let second: Void = notifications.received("two")
         await notifications.unregister(patience: .milliseconds(20))
         #expect(server.changes == [Self.register, Self.forget("one")])
         gate.open()
-        await registering
+        await first
+        await second
     }
 
     @Test("settings answered after the session ended register nothing", .timeLimit(.minutes(1)))

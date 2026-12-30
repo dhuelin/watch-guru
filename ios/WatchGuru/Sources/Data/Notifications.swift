@@ -132,6 +132,7 @@ final class Notifications {
     /// The user has answered iOS, on whichever screen it asked.
     func answered(_ granted: Bool) {
         isOffered = false
+        lastPermission = granted ? .allowed : .denied
         if granted { register() }
     }
 
@@ -152,6 +153,7 @@ final class Notifications {
             await forget()
             return
         }
+        if registration != .done { registration = .underWay }
         guard let settings = try? await client.notificationSettings() else {
             if round == self.round { registration = .failed }
             return
@@ -188,8 +190,14 @@ final class Notifications {
             registration = .idle
             return
         }
+        if registration != .done { registration = .underWay }
         let round = round
-        guard await push.permission() == .allowed, round == self.round else { return }
+        let permission = await push.permission()
+        guard round == self.round else { return }
+        guard permission == .allowed else {
+            registration = .idle
+            return
+        }
         register()
     }
 
@@ -268,7 +276,8 @@ final class Notifications {
                         if (try? await Task.sleep(for: patience)) != nil { before.cancel() }
                     }
                 }
-                await before.value
+                // Given up, this gives up what it waits for as well.
+                await withTaskCancellationHandler { await before.value } onCancel: { before.cancel() }
                 clock?.cancel()
             }
             await work()
