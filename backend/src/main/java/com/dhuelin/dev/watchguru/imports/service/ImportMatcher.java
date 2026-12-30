@@ -56,6 +56,13 @@ public class ImportMatcher {
     private static final Duration EPISODE_LIST_MAX_AGE = Duration.ofHours(1);
 
     /**
+     * The most time {@link #matchBatch} goes through rows for once its
+     * lookups are gone. With the lookups before it, it stays inside what the
+     * apps wait for an answer, 30 seconds on Android.
+     */
+    private static final Duration WITHOUT_LOOKUPS = Duration.ofSeconds(5);
+
+    /**
      * What is learnt about one file and holds for the whole of it, over the
      * several calls it may take ({@link #matchBatch}). Not for use by two
      * calls at once.
@@ -101,6 +108,8 @@ public class ImportMatcher {
         int budget;
         /** When lookups stop, as {@link System#nanoTime()}; 0 for never. */
         long deadline;
+        /** When going through the rest without lookups stops, the same way; 0 while that is not under way. */
+        long endOfRest;
         boolean refused;
         /** Set while a row is settled, when the provider could not be reached for it. */
         boolean unreachable;
@@ -111,6 +120,11 @@ public class ImportMatcher {
 
         boolean pastDeadline() {
             return deadline != 0 && System.nanoTime() - deadline >= 0;
+        }
+
+        /** Whether no further row is looked at in this call. */
+        boolean isOver() {
+            return endOfRest == 0 ? pastDeadline() : System.nanoTime() - endOfRest >= 0;
         }
     }
 
@@ -181,9 +195,10 @@ public class ImportMatcher {
      *                  one then stops at the first row that needs a lookup it
      *                  no longer has, and answers the rows up to there: the
      *                  next call reads the rest anyway. Unless nothing was
-     *                  settled before that row, when all the others are gone
-     *                  through for what needs no lookup: a provider that
-     *                  fails on the first rows must not cost those
+     *                  settled before that row, when the others are gone
+     *                  through for what needs no lookup, for a few seconds
+     *                  at most: a provider that fails on the first rows must
+     *                  not cost those
      */
     Counted matchBatch(List<ImportRow> rows, int providerLookups, Duration timeLimit, Learnt learnt,
                        boolean moreCalls) {
@@ -205,7 +220,6 @@ public class ImportMatcher {
         }
         int firstRefused = -1;
         boolean stops = moreCalls;
-        boolean throughWithoutLookups = false;
 
         for (ImportRow originalRow : rows) {
             if (stops && !matched.isEmpty() && (firstRefused >= 0 || pass.pastDeadline())) {
@@ -214,12 +228,14 @@ public class ImportMatcher {
                 }
                 if (matched.size() == refusedRows.size()) {
                     stops = false;
-                    throughWithoutLookups = true;
+                    Duration rest = timeLimit == null || timeLimit.compareTo(WITHOUT_LOOKUPS) > 0
+                            ? WITHOUT_LOOKUPS : timeLimit;
+                    pass.endOfRest = Math.max(System.nanoTime() + rest.toNanos(), 1);
                 }
             }
             // Out of time, the rest waits for the next call untouched. At
             // least one row is always settled, so every call gets somewhere.
-            if (!throughWithoutLookups && !matched.isEmpty() && pass.pastDeadline()) {
+            if (!matched.isEmpty() && pass.isOver()) {
                 if (firstRefused < 0) {
                     firstRefused = matched.size();
                 }

@@ -424,6 +424,24 @@ class TvTimeImportIntegrationTest {
     }
 
     @Test
+    @DisplayName("going through the rest without lookups has a time limit too")
+    void restIsTimed() {
+        when(provider.findByExternalId(any(), any(), anyString()))
+                .thenThrow(new MetadataProviderException("down", null, true));
+        // A query for each, several seconds for all of them.
+        List<ImportRow> rows = java.util.stream.IntStream.range(0, 20_000)
+                .mapToObj(i -> film("r" + i, "Film " + i, "tt8" + (10_000_000 + i))).toList();
+
+        long start = System.nanoTime();
+        ImportService.Preview preview = imports.start(user,
+                new com.dhuelin.dev.watchguru.imports.service.ImportParser.Parsed(ImportSource.IMDB, rows, List.of()),
+                1, Duration.ofMillis(200), true);
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
+        assertThat(preview.rows()).hasSize(20_000).doesNotContainNull();
+    }
+
+    @Test
     @DisplayName("a series whose episodes cannot be fetched is asked for once per file, not once per batch")
     void failingRefreshIsNotRepeated() {
         when(provider.fetchDetail(any(), anyLong(), any()))

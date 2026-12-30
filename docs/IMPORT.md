@@ -316,7 +316,8 @@ calls `POST /api/v1/me/imports/preview/{continuation}` until nothing is
 pending, showing "Matching titles… X of Y", and gets the full preview with the
 last batch. A batch stops at the first row that waits for a lookup and leaves
 the rest to the next one; only when nothing before that row could be settled
-does it go through the others for what needs no lookup. The file is uploaded once: the server keeps it in memory, one per
+does it go through the others, for five seconds at most, for what needs no
+lookup. The file is uploaded once: the server keeps it in memory, one per
 user, for 30 minutes after the last request, and never writes it anywhere. A
 restart loses it, and the app gets a 404 and asks for the file again.
 
