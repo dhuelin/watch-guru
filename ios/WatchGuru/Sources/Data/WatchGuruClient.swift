@@ -895,7 +895,7 @@ actor WatchGuruClient {
                 }
             } catch {
                 lost += 1
-                guard error == .offline, lost < 3 else { throw error }
+                guard error.unanswered, lost < 3 else { throw error }
                 try? await Task.sleep(for: .seconds(1))
                 guard !Task.isCancelled else { throw error }
             }

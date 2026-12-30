@@ -21,7 +21,7 @@ import java.util.stream.IntStream;
  * by page, held in memory between requests.
  *
  * <p>One per user: starting a second file drops the first. Gone after half an
- * hour without a request, and on a restart -- the client then gets a 404, and
+ * hour without a request, soon after its last page, and on a restart -- the client then gets a 404, and
  * the person chooses the file again. Never written anywhere: it is the user's
  * own file, and only for as long as the preview takes.
  *
@@ -33,8 +33,11 @@ import java.util.stream.IntStream;
 public class ImportJobs {
 
     static final Duration IDLE_LIFETIME = Duration.ofMinutes(30);
-    /** How long a file stays whose last page went out: the answer may get lost, and is then asked for again. */
-    static final Duration FETCHED_LIFETIME = Duration.ofMinutes(2);
+    /**
+     * How long a file stays whose last page went out. The answer may get lost,
+     * and the iPhone notices after a minute, twice before its last try.
+     */
+    static final Duration FETCHED_LIFETIME = Duration.ofMinutes(5);
 
     /**
      * What a kept row is taken to weigh beside its text, in bytes: the row,

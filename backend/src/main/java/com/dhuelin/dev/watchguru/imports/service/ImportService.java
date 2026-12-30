@@ -164,7 +164,7 @@ public class ImportService {
     /**
      * A page of the rows of a file whose matching is done, from the row at
      * {@code from} on. A page can be asked for again, the last one for a
-     * couple of minutes.
+     * few minutes.
      */
     public List<MatchedRow> rows(AppUser user, String continuation, int from) {
         ImportJobs.Job job = jobs.find(user.getId(), continuation)
@@ -177,7 +177,7 @@ public class ImportService {
             int total = job.results().length;
             int start = Math.min(from, total);
             int end = Math.min(start + PAGE_ROWS, total);
-            if (start < total && end == total) {
+            if (end == total) {
                 jobs.fetched(job);
             }
             return List.of(java.util.Arrays.copyOfRange(job.results(), start, end));

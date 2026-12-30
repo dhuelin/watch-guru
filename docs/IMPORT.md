@@ -339,7 +339,7 @@ A finished preview of a long history is several megabytes. The app sends
 than `totalRows` it asks `GET /api/v1/me/imports/preview/{continuation}/rows`
 with `from` set to how many it has. Rows are matched already, so a page takes
 no turn, and an app that got no answer asks for it again, twice at most. After
-the last page the file stays two minutes for that. If it is gone before (a
+the last page the file stays five minutes for that. If it is gone before (a
 restart, or its place needed), the app says that matching stopped and asks for
 the file again. A client that does not send `paged` gets all rows at once.
 
