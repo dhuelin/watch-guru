@@ -301,6 +301,10 @@ class ImportLimitsTest {
         assertThat(read.rows()).hasSize(150_000);
         assertThat(read.problems()).isEmpty();
 
+        // One of them there twice counts once.
+        assertThat(ImportParser.parse("Title,Date\n" + lines("Film %d,1/2/20\n", 150_000) + "Film 7,1/2/20\n").rows())
+                .isEqualTo(read.rows());
+
         ImportParser.Parsed said = ImportParser.parse("Title,Date\n" + lines("Film %d,1/2/20\n", 150_001));
         assertThat(said.source()).isEqualTo(ImportSource.UNKNOWN);
         assertThat(said.rows()).isEmpty();

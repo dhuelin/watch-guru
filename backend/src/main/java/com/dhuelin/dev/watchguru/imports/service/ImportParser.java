@@ -10,11 +10,9 @@ import java.time.LocalDate;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Turns somebody's export into rows this codebase can act on.
@@ -154,13 +152,25 @@ public final class ImportParser {
         ImportLimits whole = new ImportLimits(ImportLimits.MAX_ROWS_KEPT, ImportLimits.MAX_CELLS,
                 ImportLimits.MAX_FILLED_CELLS, ImportLimits.MAX_TEXT);
         List<ImportRow> rows = new ArrayList<>(Math.min(parsed.rows().size(), ImportLimits.MAX_ROWS_KEPT));
-        // A line that is there twice is one viewing, and a repeat would write
-        // nothing: Netflix has a line for each time an episode was started.
-        // The apps tell rows apart by their reference.
-        Set<String> seen = new HashSet<>();
+        // The apps tell rows apart by their reference, so no two have the
+        // same. Netflix has a line for each time an episode was started.
+        Map<String, Integer> places = new HashMap<>();
         for (ImportRow row : parsed.rows()) {
-            if (seen.add(row.sourceRef())) {
-                whole.keep(rows, row);
+            Integer place = places.get(row.sourceRef());
+            if (place != null && !rows.get(place).agreesWith(row)) {
+                // Our own CSV's reference does not hold the id or the type:
+                // two films of one name and year are two rows.
+                row = row.toldApart();
+                place = places.get(row.sourceRef());
+            }
+            if (place != null) {
+                rows.set(place, rows.get(place).filledFrom(row));
+                continue;
+            }
+            int before = rows.size();
+            whole.keep(rows, row);
+            if (rows.size() > before) {
+                places.put(row.sourceRef(), before);
             }
         }
         List<String> problems = new ArrayList<>();

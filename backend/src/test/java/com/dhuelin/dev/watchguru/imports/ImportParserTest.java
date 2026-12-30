@@ -88,6 +88,47 @@ class ImportParserTest {
     }
 
     @Test
+    @DisplayName("lines of one film are one row that knows what any of them says")
+    void linesFillEachOther() {
+        ImportParser.Parsed parsed = ImportParser.parse("""
+                title,year,imdb_id,type,rating
+                Heat,1995,,,
+                Heat,1995,tt0113277,movie,
+                Heat,1995,,,9
+                Heat,1995,tt0113277,,8
+                """);
+
+        assertThat(parsed.rows()).hasSize(1);
+        ImportRow heat = parsed.rows().getFirst();
+        assertThat(heat.imdbId()).isEqualTo("tt0113277");
+        assertThat(heat.titleType()).isEqualTo(TitleType.MOVIE);
+        assertThat(heat.rating()).isEqualByComparingTo("9");
+    }
+
+    @Test
+    @DisplayName("two titles of one name and year stay two rows, under references of their own")
+    void sameNameTwoTitles() {
+        String csv = """
+                title,year,imdb_id,type
+                Fargo,2014,tt1,movie
+                Fargo,2014,tt2,movie
+                Fargo,2014,tt2,series
+                Fargo,2014,tt2,movie
+                """;
+        ImportParser.Parsed parsed = ImportParser.parse(csv);
+
+        assertThat(parsed.rows()).extracting(ImportRow::imdbId).containsExactly("tt1", "tt2", "tt2");
+        assertThat(parsed.rows()).extracting(ImportRow::titleType)
+                .containsExactly(TitleType.MOVIE, TitleType.MOVIE, TitleType.TV_SERIES);
+        assertThat(parsed.rows()).extracting(ImportRow::sourceRef).doesNotHaveDuplicates()
+                .allSatisfy(ref -> assertThat(ref).startsWith("wg:"));
+        // The first keeps the reference it always had; read again, all are the same.
+        assertThat(parsed.rows().getFirst().sourceRef())
+                .isEqualTo(ImportParser.parse("title,year\nFargo,2014\n").rows().getFirst().sourceRef());
+        assertThat(ImportParser.parse(csv).rows()).isEqualTo(parsed.rows());
+    }
+
+    @Test
     @DisplayName("Netflix viewing activity splits into series, season and episode name")
     void netflixEpisode() {
         String csv = """
