@@ -40,6 +40,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.EpisodePlace
+import dev.huelin.watchguru.ui.components.DatesUntil
 import dev.huelin.watchguru.ui.services.ServicePickerContent
 import dev.huelin.watchguru.ui.services.ServicePickerSheet
 import java.time.Instant
@@ -323,7 +324,8 @@ fun EditEventSheet(
                             // server-side, so an untouched service is not resent
                             // and cannot be got wrong on the way.
                             val movedTo = if (date == originalDate) null
-                            else date.atTime(originalTime).atZone(zone).toInstant()
+                            // Today at a time still to come is the future too.
+                            else date.atTime(originalTime).atZone(zone).toInstant().coerceAtMost(Instant.now())
                             val movedService = if (service == event.streamingServiceId) null else service
                             onSave(movedTo, movedService)
                         },
@@ -342,6 +344,7 @@ fun EditEventSheet(
     if (pickingDate) {
         val state = rememberDatePickerState(
             initialSelectedDateMillis = date.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli(),
+            selectableDates = DatesUntil(LocalDate.now(zone)),
         )
         DatePickerDialog(
             onDismissRequest = { pickingDate = false },

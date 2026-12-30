@@ -9,7 +9,6 @@ import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SelectableDates
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberDatePickerState
@@ -22,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.ui.components.DatesUntil
 import dev.huelin.watchguru.ui.components.failureMessage
 import java.time.Instant
 import java.time.LocalDate
@@ -101,15 +101,7 @@ fun LogFilmWatched(
         val today = LocalDate.now(zone)
         val state = rememberDatePickerState(
             initialSelectedDateMillis = today.atStartOfDay(ZoneId.of("UTC")).toInstant().toEpochMilli(),
-            selectableDates = object : SelectableDates {
-                // Nobody has watched anything tomorrow. Refusing the future
-                // here is kinder than a server error after the fact, and it is
-                // the only bound worth having: films can be rewatched decades
-                // after they came out.
-                override fun isSelectableDate(utcTimeMillis: Long): Boolean =
-                    !Instant.ofEpochMilli(utcTimeMillis).atZone(ZoneId.of("UTC")).toLocalDate()
-                        .isAfter(today)
-            },
+            selectableDates = DatesUntil(today),
         )
         DatePickerDialog(
             onDismissRequest = { pickingDate = false },
