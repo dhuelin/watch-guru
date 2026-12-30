@@ -955,7 +955,8 @@ class TitleDetailViewModel @Inject constructor(
      * goes out, and the loop goes round again until the server has the
      * latest, so a quick change and change back cannot leave the first on
      * the server. A sheet that has closed is sent from its last snapshot,
-     * and kept when there is no connection (#439). Writes go one at a time, in order; repeating one is harmless.
+     * and kept when there is no connection (#439). Writes go one at a time, in
+     * order; repeating one is harmless.
      */
     private fun saveReview(logged: LoggedEpisode) {
         if (_loggedEpisode.value?.sameViewing(logged) != true) closedReviews.addLast(logged)
@@ -998,7 +999,9 @@ class TitleDetailViewModel @Inject constructor(
                 _loggedEpisode.update { it?.copy(savedReview = review, reviewFailed = false) }
             } else {
                 _loggedEpisode.update { it?.copy(reviewFailed = true) }
-                return
+                // The sheet offers to try again; one that closed meanwhile
+                // has nobody to.
+                if (closedReviews.isEmpty()) return
             }
         }
     }

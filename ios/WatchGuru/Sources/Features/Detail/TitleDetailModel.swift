@@ -1000,7 +1000,8 @@ final class TitleDetailModel {
     /// goes out, and the loop goes round again until the server has the
     /// latest, so a quick change and change back cannot leave the first on
     /// the server. A sheet that has closed is sent from its last snapshot, and
-    /// kept when there is no connection (#439). Writes go one at a time, in order; repeating a write is harmless.
+    /// kept when there is no connection (#439). Writes go one at a time, in
+    /// order; repeating a write is harmless.
     func saveReview(_ logged: LoggedEpisode) {
         if loggedEpisode?.isSameViewing(as: logged) != true {
             closedReviews.append(logged)
@@ -1063,7 +1064,9 @@ final class TitleDetailModel {
                     loggedEpisode?.reviewFailed = false
                 } else {
                     loggedEpisode?.reviewFailed = true
-                    return
+                    // The sheet offers to try again; one that closed meanwhile
+                    // has nobody to.
+                    if closedReviews.isEmpty { return }
                 }
             } else if saved {
                 // The sheet moved on while this was in flight; its snapshot in
