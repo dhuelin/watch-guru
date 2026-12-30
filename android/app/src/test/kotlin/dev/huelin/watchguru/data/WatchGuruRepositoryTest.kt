@@ -4,6 +4,7 @@ import dev.huelin.watchguru.api.apis.MeControllerApi
 import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.ImportPreviewResponse
 import dev.huelin.watchguru.api.models.SearchResponse
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.UserResponse
@@ -87,6 +88,7 @@ class WatchGuruRepositoryTest {
             override suspend fun reconcileStreamingServices(region: String?) = fail()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
+        nextBatch: suspend () -> Response<ImportPreviewResponse> = { throw UnsupportedOperationException() },
     ) = WatchGuruRepository(
         titles = titles,
         watchlist = watchlist,
@@ -176,7 +178,7 @@ class WatchGuruRepositoryTest {
             override suspend fun commitImport(
                 commitImport: dev.huelin.watchguru.api.models.CommitImport,
             ) = fail()
-            override suspend fun continueImportPreview(continuation: String) = fail()
+            override suspend fun continueImportPreview(continuation: String) = nextBatch()
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
         notifications = object : dev.huelin.watchguru.api.apis.NotificationControllerApi {
@@ -208,6 +210,35 @@ class WatchGuruRepositoryTest {
 
     private fun <T> errorResponse(code: Int): Response<T> =
         Response.error(code, "".toResponseBody("application/problem+json".toMediaType()))
+
+    /** A long import must not start over because others run at the same time (#520). */
+    @Test
+    fun `the next batch of an import is asked for again when the server is busy`() = runTest {
+        var asked = 0
+        val preview = ImportPreviewResponse(
+            alreadyImported = 0, problems = emptyList(), rows = emptyList(),
+            source = ImportPreviewResponse.Source.IMDB, warnings = emptyList(),
+        )
+        val result = repositoryWith(nextBatch = {
+            if (++asked == 1) {
+                Response.error(
+                    "".toResponseBody(),
+                    okhttp3.Response.Builder()
+                        .request(okhttp3.Request.Builder().url("https://example.invalid/").build())
+                        .protocol(okhttp3.Protocol.HTTP_1_1)
+                        .code(429)
+                        .message("busy")
+                        .header("Retry-After", "1")
+                        .build(),
+                )
+            } else {
+                Response.success(preview)
+            }
+        }).continueImportPreview("the-file")
+
+        assertEquals(ApiResult.Success(preview), result)
+        assertEquals(2, asked)
+    }
 
     @Test
     fun `a successful call returns its body`() = runTest {

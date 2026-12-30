@@ -23,7 +23,7 @@ enum RetryAfter {
     /// Runs where the caller does, so the request needs not be `Sendable`.
     ///
     /// - Parameter pause: how it waits, so a test need not. It throws when the
-    ///   user has left meanwhile, which ends the tries.
+    ///   task is cancelled meanwhile, which ends the tries.
     static func whenNotBusy<T: Sendable>(
         tries: Int = 8,
         longest: Int = 60,

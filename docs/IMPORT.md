@@ -328,8 +328,8 @@ answered 429 with `Retry-After: 15`. A next batch waits up to ten seconds for
 its turn, and whoever waits comes before a new file; past that it gets the
 same 429. An account may start 5 files and ask for 20 next batches a minute;
 one more is answered 429 too, with the seconds until the next minute. For a
-next batch the apps wait that long and ask again, up to eight times, and keep
-showing how far the matching is. Only then, or when the server answers
+next batch the apps wait that long, if it is no more than a minute, and ask
+again, up to eight times in all, and keep showing how far the matching is. Only then, or when the server answers
 something else, do they say that matching stopped and ask for the file again.
 
 The commit is sent in slices of 250 rows. Every row is written on its own and
