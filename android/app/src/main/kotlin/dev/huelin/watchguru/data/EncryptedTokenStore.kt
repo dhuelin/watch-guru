@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
+import java.io.IOException
+import java.security.GeneralSecurityException
 import java.time.Instant
 
 /**
@@ -13,27 +15,53 @@ import java.time.Instant
  * readable, and these values are the user's whole account -- the refresh token
  * especially, which is good for thirty days rather than fifteen minutes.
  */
-class EncryptedTokenStore(context: Context) : TokenStore {
+class EncryptedTokenStore(private val context: Context) : TokenStore {
 
-    private val prefs: SharedPreferences by lazy {
-        try {
+    /** Guards the file and [held], so that a read never keeps what a save has just replaced. */
+    private val lock = Any()
+
+    private var opened: SharedPreferences? = null
+
+    /**
+     * The session as last read or written, null before the first read. Every
+     * request asks for it, and each answer from the file is three values
+     * decrypted.
+     */
+    @Volatile
+    private var held: Held? = null
+
+    private class Held(val tokens: Tokens?)
+
+    /** Only with [lock] held. */
+    private fun prefs(): SharedPreferences {
+        opened?.let { return it }
+        val prefs = try {
             open(context)
-        } catch (e: java.security.GeneralSecurityException) {
-            recover(context)
-        } catch (e: java.io.IOException) {
-            recover(context)
+        } catch (e: GeneralSecurityException) {
+            recover()
+        } catch (e: IOException) {
+            recover()
         }
+        opened = prefs
+        return prefs
     }
 
     /**
      * A file this device's Keystore cannot open -- restored from another
      * device before backups were turned off, or left behind by a reset key --
      * would otherwise crash every launch. Nothing in it is recoverable, so it
-     * is deleted and the user signs in again.
+     * is deleted and the user signs in again. The same for one that opens and
+     * then holds a value that cannot be decrypted.
      */
-    private fun recover(context: Context): SharedPreferences {
+    private fun recover(): SharedPreferences {
         context.deleteSharedPreferences(FILE_NAME)
-        return open(context)
+        return open(context).also { opened = it }
+    }
+
+    private fun <T> read(of: (SharedPreferences) -> T): T = try {
+        of(prefs())
+    } catch (e: SecurityException) {
+        of(recover())
     }
 
     private fun open(context: Context): SharedPreferences {
@@ -59,6 +87,15 @@ class EncryptedTokenStore(context: Context) : TokenStore {
      * otherwise try to rotate at an endpoint that has never issued it.
      */
     override fun tokens(): Tokens? {
+        held?.let { return it.tokens }
+        return synchronized(lock) {
+            val now = held ?: Held(read(::stored))
+            held = now
+            now.tokens
+        }
+    }
+
+    private fun stored(prefs: SharedPreferences): Tokens? {
         val access = prefs.getString(KEY_ACCESS, null) ?: return null
         val refresh = prefs.getString(KEY_REFRESH, null) ?: return null
         val expiresAt = prefs.getLong(KEY_EXPIRES_AT, 0L)
@@ -69,32 +106,37 @@ class EncryptedTokenStore(context: Context) : TokenStore {
         return Tokens(access, refresh, Instant.ofEpochSecond(expiresAt))
     }
 
-    override fun save(tokens: Tokens) {
+    override fun save(tokens: Tokens) = synchronized(lock) {
+        held = null
         // commit(), not apply(): the authenticator writes this from an OkHttp
         // thread and the retried request reads it immediately afterwards.
-        prefs.edit()
+        prefs().edit()
             .putString(KEY_ACCESS, tokens.accessToken)
             .putString(KEY_REFRESH, tokens.refreshToken)
             .putLong(KEY_EXPIRES_AT, tokens.accessTokenExpiresAt.epochSecond)
             .commit()
+        held = Held(tokens)
     }
 
-    override fun clear() {
+    override fun clear() = synchronized(lock) {
+        held = null
         // commit(), not apply(): sign-out must have taken effect before the
         // caller clears the rest of the local data and navigates away.
-        prefs.edit()
+        prefs().edit()
             .remove(KEY_ACCESS)
             .remove(KEY_REFRESH)
             .remove(KEY_EXPIRES_AT)
             .commit()
+        held = Held(null)
     }
 
     override var signingOut: Boolean
-        get() = prefs.getBoolean(KEY_SIGNING_OUT, false)
-        set(value) {
+        get() = synchronized(lock) { read { it.getBoolean(KEY_SIGNING_OUT, false) } }
+        set(value) = synchronized(lock) {
             // commit(), not apply(): it is there for an app that is closed in
             // the next moment.
-            prefs.edit().putBoolean(KEY_SIGNING_OUT, value).commit()
+            prefs().edit().putBoolean(KEY_SIGNING_OUT, value).commit()
+            Unit
         }
 
     private companion object {

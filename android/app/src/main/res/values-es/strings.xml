@@ -115,6 +115,7 @@
     <string name="region_picker_title">Elige tu región</string>
     <string name="region_search_hint">Buscar países</string>
     <string name="region_explainer">Las ofertas de streaming se muestran para este país.</string>
+    <string name="error_account_delete">No se pudo eliminar tu cuenta. Inténtalo de nuevo.</string>
     <string name="error_region_update">No se pudo cambiar tu región. Inténtalo de nuevo.</string>
 
     <!-- Where to watch. The provider gives one link per region listing every

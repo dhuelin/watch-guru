@@ -58,11 +58,8 @@ sealed interface AuthState {
  * Scoped to the activity rather than to a screen, because the navigation host
  * and the profile screen both need to act on the same state.
  *
- * Known limitation: the provider ID token is used directly as the bearer
- * token, and those expire in about an hour. There is no refresh yet, so a long
- * session ends in 401s rather than a silent renewal. Fixing that means either
- * a token exchange endpoint on the backend, tracked as #26, rather than a
- * retry here that cannot succeed.
+ * What a provider hands over is exchanged for a session of our own
+ * ([SessionRepository]), which [dev.huelin.watchguru.data.SessionAuthenticator] renews.
  */
 @HiltViewModel
 class SignInViewModel @Inject constructor(
@@ -97,8 +94,9 @@ class SignInViewModel @Inject constructor(
      * [AuthState.Failed] -- that would drop them onto the sign-in screen while
      * their account still exists.
      */
-    private val _accountError = MutableStateFlow<String?>(null)
-    val accountError: StateFlow<String?> = _accountError.asStateFlow()
+    private val _accountError = MutableStateFlow<Int?>(null)
+    /** A string resource. */
+    val accountError: StateFlow<Int?> = _accountError.asStateFlow()
 
     /** Whether the sign-in under way is Apple's, so its button shows the spinner. */
     private val _appleSigningIn = MutableStateFlow(false)
@@ -343,8 +341,7 @@ class SignInViewModel @Inject constructor(
         viewModelScope.launch {
             when (repository.deleteAccount()) {
                 is ApiResult.Success -> signOut()
-                is ApiResult.Failure ->
-                    _accountError.value = "Couldn't delete your account. Please try again."
+                is ApiResult.Failure -> _accountError.value = R.string.error_account_delete
             }
         }
     }

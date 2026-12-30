@@ -24,6 +24,8 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.io.ByteArrayOutputStream
+import java.io.InputStream
 import javax.inject.Inject
 
 /**
@@ -304,7 +306,14 @@ class ImportViewModel @Inject constructor(
      */
     private suspend fun read(uri: Uri): ImportFile? = withContext(Dispatchers.IO) {
         try {
-            val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+            val stream = context.contentResolver.openInputStream(uri)
+            if (stream == null) {
+                _error.value = ImportError.UNREADABLE
+                return@withContext null
+            }
+            // Not a byte more than could still be within the limit: a video
+            // picked by mistake must not fill the memory first.
+            val bytes = stream.use { it.readAtMost(MAX_BYTES) }
             // "PK\u0003\u0004": a ZIP (Letterboxd's export) whatever its name
             // says. It goes up as base64, a third bigger, which is what the
             // server's limit counts.
@@ -312,7 +321,7 @@ class ImportViewModel @Inject constructor(
                 bytes[1] == 0x4B.toByte() && bytes[2] == 0x03.toByte() && bytes[3] == 0x04.toByte()
             when {
                 bytes == null -> {
-                    _error.value = ImportError.UNREADABLE
+                    _error.value = ImportError.TOO_LARGE
                     null
                 }
                 zip && (bytes.size + 2) / 3 * 4 > MAX_CONTENT -> {
@@ -356,6 +365,9 @@ class ImportViewModel @Inject constructor(
         /** Matches the server's own cap on a preview body. */
         const val MAX_CONTENT = 10_000_000
 
+        /** The most bytes that many characters can take: three each in UTF-8. */
+        const val MAX_BYTES = 3 * MAX_CONTENT
+
         /**
          * Rows per commit request. Small enough that one finishes well inside
          * the 30-second read timeout on the server's single shared CPU.
@@ -364,5 +376,17 @@ class ImportViewModel @Inject constructor(
 
         /** A backstop on preview batches; the server normally ends them first. */
         const val MAX_BATCHES = 200
+    }
+}
+
+/** All of this stream, or null when it holds more than [limit] bytes. */
+internal fun InputStream.readAtMost(limit: Int): ByteArray? {
+    val out = ByteArrayOutputStream()
+    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+    while (true) {
+        val count = read(buffer)
+        if (count < 0) return out.toByteArray()
+        if (out.size() + count > limit) return null
+        out.write(buffer, 0, count)
     }
 }

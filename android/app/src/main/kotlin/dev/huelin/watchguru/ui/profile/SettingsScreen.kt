@@ -52,6 +52,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -106,6 +107,7 @@ fun SettingsScreen(
     var confirmingSignOut by rememberSaveable { mutableStateOf(false) }
     val adsState by ads.state.collectAsStateWithLifecycle()
     val context = LocalContext.current
+    val resources = LocalResources.current
     val profile by viewModel.profile.collectAsStateWithLifecycle()
     val connections by viewModel.connections.collectAsStateWithLifecycle()
     val notificationsReachable by viewModel.notificationsReachable.collectAsStateWithLifecycle()
@@ -124,7 +126,7 @@ fun SettingsScreen(
 
     LaunchedEffect(accountError) {
         accountError?.let {
-            snackbarHostState.showSnackbar(it)
+            snackbarHostState.showSnackbar(resources.getString(it))
             signIn.dismissAccountError()
         }
     }

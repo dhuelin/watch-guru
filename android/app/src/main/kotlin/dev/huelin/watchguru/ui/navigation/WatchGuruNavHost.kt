@@ -14,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.compose.ui.Modifier
 import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
@@ -132,9 +133,9 @@ fun WatchGuruNavHost(
                     navDeepLink { uriPattern = Routes.TITLE_WEB_LINK },
                     navDeepLink { uriPattern = Routes.TITLE_WEB_LINK_SLASH },
                 ),
-            ) {
+            ) { entry ->
                 LinkedTitleScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.closeScreen(entry) },
                     // In its place, so Back does not come through here again.
                     onOpenTitle = { title ->
                         navController.navigate(Routes.titleDetail(TopLevelDestination.SEARCH, title)) {
@@ -157,18 +158,18 @@ fun WatchGuruNavHost(
                     onOpenSearch = openSearch,
                 )
             }
-            composable(Routes.LISTS) {
+            composable(Routes.LISTS) { entry ->
                 ListsScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.closeScreen(entry) },
                     onOpenList = { navController.navigate(Routes.listDetail(it)) },
                 )
             }
             composable(
                 route = Routes.LIST_DETAIL,
                 arguments = listOf(navArgument(Routes.ARG_LIST_ID) { type = NavType.LongType }),
-            ) {
+            ) { entry ->
                 ListDetailScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.closeScreen(entry) },
                     onOpenSearch = openSearch,
                     onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, TitleId(it)) },
                 )
@@ -181,9 +182,9 @@ fun WatchGuruNavHost(
                     navDeepLink { uriPattern = Routes.SHARED_LIST_WEB_LINK },
                     navDeepLink { uriPattern = Routes.SHARED_LIST_WEB_LINK_SLASH },
                 ),
-            ) {
+            ) { entry ->
                 SharedListScreen(
-                    onBack = { navController.popBackStack() },
+                    onBack = { navController.closeScreen(entry) },
                     onOpenTitle = { navController.openTitle(TopLevelDestination.LIBRARY, TitleId(it)) },
                 )
             }
@@ -218,6 +219,18 @@ fun NavHostController.openTab(tab: TopLevelDestination) {
     }
 }
 
+/**
+ * Back from [entry], if it is still the screen in front.
+ *
+ * A second tap on the arrow while the screen slides away would otherwise
+ * close the one below it too, and from one opened on Home that leaves nothing
+ * at all (#480). Asked of the entry rather than of its lifecycle, so that a
+ * screen that closes itself when something is saved also does so while the app
+ * is in the background.
+ */
+internal fun NavController.closeScreen(entry: NavBackStackEntry): Boolean =
+    currentBackStackEntry?.id == entry.id && popBackStack()
+
 private fun NavHostController.openTitle(tab: TopLevelDestination, titleId: TitleId) {
     navigate(Routes.titleDetail(tab, titleId))
 }
@@ -245,9 +258,9 @@ private fun NavGraphBuilder.titleDetail(
             },
         ),
         deepLinks = deepLinks.map { pattern -> navDeepLink { uriPattern = pattern } },
-    ) {
+    ) { entry ->
         TitleDetailScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             onOpenQuiz = openQuiz,
             onOpenQuizzes = { navController.navigate(Routes.quizList(tab, it)) },
             onWriteQuiz = writeQuiz,
@@ -260,9 +273,9 @@ private fun NavGraphBuilder.titleDetail(
         composable(
             route = Routes.titlePersonPattern(tab),
             arguments = listOf(navArgument(Routes.ARG_HANDLE) { type = NavType.StringType }),
-        ) {
+        ) { entry ->
             UserProfileScreen(
-                onBack = { navController.popBackStack() },
+                onBack = { navController.closeScreen(entry) },
                 // Only reachable for one's own profile through a followers
                 // list; editing it belongs to Friends.
                 onEditOwn = { navController.navigate(Routes.SOCIAL_EDIT) },
@@ -281,8 +294,8 @@ private fun NavGraphBuilder.titleDetail(
                     defaultValue = null
                 },
             ),
-        ) {
-            PeopleListScreen(onBack = { navController.popBackStack() }, onOpenUser = openUser)
+        ) { entry ->
+            PeopleListScreen(onBack = { navController.closeScreen(entry) }, onOpenUser = openUser)
         }
     }
     composable(
@@ -291,15 +304,15 @@ private fun NavGraphBuilder.titleDetail(
             type = NavType.LongType
             defaultValue = -1L
         }),
-    ) {
-        QuizListScreen(onBack = { navController.popBackStack() }, onOpenQuiz = openQuiz, onWriteQuiz = writeQuiz)
+    ) { entry ->
+        QuizListScreen(onBack = { navController.closeScreen(entry) }, onOpenQuiz = openQuiz, onWriteQuiz = writeQuiz)
     }
     composable(
         route = Routes.quizPattern(tab),
         arguments = listOf(navArgument(Routes.ARG_QUIZ_ID) { type = NavType.LongType }),
-    ) {
+    ) { entry ->
         QuizScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             onOpenTitle = { navController.openTitle(tab, TitleId(it)) },
             onEdit = { navController.navigate(Routes.editQuiz(tab, it)) },
         )
@@ -307,16 +320,16 @@ private fun NavGraphBuilder.titleDetail(
     composable(
         route = Routes.editQuizPattern(tab),
         arguments = listOf(navArgument(Routes.ARG_QUIZ_ID) { type = NavType.LongType }),
-    ) {
+    ) { entry ->
         // Back to the quiz it came from, which loads it again.
-        WriteQuizScreen(onBack = { navController.popBackStack() }, onSaved = { navController.popBackStack() })
+        WriteQuizScreen(onBack = { navController.closeScreen(entry) }, onSaved = { navController.closeScreen(entry) })
     }
     composable(
         route = Routes.writeQuizPattern(tab),
         arguments = listOf(navArgument(Routes.ARG_TITLE_ID) { type = NavType.LongType }),
-    ) {
+    ) { entry ->
         WriteQuizScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             // The quiz in place of the editor, so Back from it does not
             // return to a form that has already been sent.
             onSaved = { id ->
@@ -348,16 +361,16 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
             onOpenQuizzes = { navController.navigate(Routes.quizList(TopLevelDestination.FRIENDS)) },
         )
     }
-    composable(Routes.SOCIAL_RECOMMENDATIONS) {
+    composable(Routes.SOCIAL_RECOMMENDATIONS) { entry ->
         RecommendationsScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             onOpenTitle = openTitle,
             onOpenUser = openUser,
         )
     }
-    composable(Routes.SOCIAL_LIKES) {
+    composable(Routes.SOCIAL_LIKES) { entry ->
         LikesScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             onOpenTitle = openTitle,
             onOpenUser = openUser,
         )
@@ -365,19 +378,19 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
     composable(
         route = Routes.SOCIAL_LIKERS,
         arguments = listOf(navArgument(Routes.ARG_VIEWING_ID) { type = NavType.LongType }),
-    ) {
-        LikersScreen(onBack = { navController.popBackStack() }, onOpenUser = openUser)
+    ) { entry ->
+        LikersScreen(onBack = { navController.closeScreen(entry) }, onOpenUser = openUser)
     }
-    composable(Routes.SOCIAL_EDIT) {
-        EditSocialProfileScreen(onBack = { navController.popBackStack() })
+    composable(Routes.SOCIAL_EDIT) { entry ->
+        EditSocialProfileScreen(onBack = { navController.closeScreen(entry) })
     }
     composable(
         route = Routes.SOCIAL_USER,
         arguments = listOf(navArgument(Routes.ARG_HANDLE) { type = NavType.StringType }),
         deepLinks = listOf(navDeepLink { uriPattern = Routes.SOCIAL_USER_DEEP_LINK }),
-    ) {
+    ) { entry ->
         UserProfileScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             onEditOwn = { navController.navigate(Routes.SOCIAL_EDIT) },
             onOpenFollowers = openFollowers,
             onOpenFollowing = openFollowing,
@@ -395,8 +408,8 @@ private fun NavGraphBuilder.friendsGraph(navController: NavHostController) {
                 defaultValue = null
             },
         ),
-    ) {
-        PeopleListScreen(onBack = { navController.popBackStack() }, onOpenUser = openUser)
+    ) { entry ->
+        PeopleListScreen(onBack = { navController.closeScreen(entry) }, onOpenUser = openUser)
     }
 }
 
@@ -418,8 +431,8 @@ private fun NavGraphBuilder.profileGraph(
             onEditFriendsProfile = { navController.navigate(Routes.PROFILE_SOCIAL_EDIT) },
         )
     }
-    composable(Routes.PROFILE_SOCIAL_EDIT) {
-        EditSocialProfileScreen(onBack = { navController.popBackStack() })
+    composable(Routes.PROFILE_SOCIAL_EDIT) { entry ->
+        EditSocialProfileScreen(onBack = { navController.closeScreen(entry) })
     }
     composable(Routes.SETTINGS) { entry ->
         // The profile's own view model, so a region or name changed here is
@@ -428,7 +441,7 @@ private fun NavGraphBuilder.profileGraph(
             navController.getBackStackEntry(TopLevelDestination.PROFILE.rootRoute)
         }
         SettingsScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             onOpenServer = { navController.navigate(Routes.mediaServer(it)) },
             onOpenTrakt = { navController.navigate(Routes.TRAKT) },
             onOpenPlex = { navController.navigate(Routes.PLEX_ACCOUNT) },
@@ -441,16 +454,16 @@ private fun NavGraphBuilder.profileGraph(
         )
     }
     titleDetail(TopLevelDestination.PROFILE, navController)
-    composable(Routes.HISTORY) {
+    composable(Routes.HISTORY) { entry ->
         HistoryScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             onOpenSearch = onOpenSearch,
             onOpenLibrary = onOpenLibrary,
         )
     }
-    composable(Routes.STATS) {
+    composable(Routes.STATS) { entry ->
         StatsScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             onOpenSearch = onOpenSearch,
             onOpenLibrary = onOpenLibrary,
         )
@@ -458,37 +471,36 @@ private fun NavGraphBuilder.profileGraph(
     composable(
         route = Routes.MEDIA_SERVER,
         arguments = listOf(navArgument(Routes.ARG_SERVICE) { type = NavType.StringType }),
-    ) {
-        MediaServerScreen(onBack = { navController.popBackStack() })
+    ) { entry ->
+        MediaServerScreen(onBack = { navController.closeScreen(entry) })
     }
-    composable(Routes.TRAKT) {
-        TraktScreen(onBack = { navController.popBackStack() })
+    composable(Routes.TRAKT) { entry ->
+        TraktScreen(onBack = { navController.closeScreen(entry) })
     }
-    composable(Routes.PLEX_ACCOUNT) {
+    composable(Routes.PLEX_ACCOUNT) { entry ->
         PlexAccountScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             onUseWebhook = { navController.navigate(Routes.mediaServer("plex")) },
         )
     }
-    composable(Routes.IMPORT) {
+    composable(Routes.IMPORT) { entry ->
         ImportScreen(
-            onBack = { navController.popBackStack() },
+            onBack = { navController.closeScreen(entry) },
             onSeeLibrary = {
                 // Not left behind on Profile, where the finished import would
                 // still be on screen on the way back.
-                navController.popBackStack()
-                onOpenLibrary()
+                if (navController.closeScreen(entry)) onOpenLibrary()
             },
         )
     }
-    composable(Routes.NOTIFICATIONS) {
-        NotificationSettingsScreen(onBack = { navController.popBackStack() })
+    composable(Routes.NOTIFICATIONS) { entry ->
+        NotificationSettingsScreen(onBack = { navController.closeScreen(entry) })
     }
-    composable(Routes.MY_SERVICES) {
-        MyServicesScreen(onBack = { navController.popBackStack() })
+    composable(Routes.MY_SERVICES) { entry ->
+        MyServicesScreen(onBack = { navController.closeScreen(entry) })
     }
-    composable(Routes.DIAGNOSTICS) {
-        DiagnosticsScreen(onBack = { navController.popBackStack() })
+    composable(Routes.DIAGNOSTICS) { entry ->
+        DiagnosticsScreen(onBack = { navController.closeScreen(entry) })
     }
 }
 

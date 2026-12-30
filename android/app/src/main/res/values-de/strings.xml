@@ -113,6 +113,7 @@
     <string name="region_picker_title">Region wählen</string>
     <string name="region_search_hint">Länder suchen</string>
     <string name="region_explainer">Streaming-Angebote werden für dieses Land angezeigt.</string>
+    <string name="error_account_delete">Dein Konto konnte nicht gelöscht werden. Bitte versuche es erneut.</string>
     <string name="error_region_update">Die Region konnte nicht geändert werden. Bitte versuche es erneut.</string>
 
     <string name="where_to_watch">Wo zu sehen</string>
