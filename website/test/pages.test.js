@@ -2,14 +2,14 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { SOURCES } from "../src/get.js";
-import { ORIGIN, PAGES, inline, markdown, page, path, sitemap, slug } from "../src/pages.js";
+import { LANDING } from "../src/landing.js";
+import { ORIGIN, PAGES, inline, markdown, path, sitemap, slug } from "../src/pages.js";
+import { build } from "../tools/build-pages.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
-test("the published pages match docs/ (run node tools/build-pages.js)", () => {
-  for (const entry of PAGES) {
-    assert.equal(read(`../public/${entry.page}`), page(read(`../../docs/${entry.source}`), entry), entry.page);
-  }
+test("the published pages match their sources (run node tools/build-pages.js)", () => {
+  for (const [file, text] of build()) assert.equal(read(`../public/${file}`), text, file);
 });
 
 test("anchors the stores and the apps link to stay as they were", () => {
@@ -28,6 +28,11 @@ test("lists, continued lines and inline marks", () => {
   const { body } = markdown("- **Bold** item\n  goes on\n- [x](https://example.com) and `a<b`\n");
   assert.equal(body,
     '<ul>\n<li><strong>Bold</strong> item goes on</li>\n<li><a href="https://example.com">x</a> and <code>a&lt;b</code></li>\n</ul>');
+});
+
+test("steps are a numbered list, and end where another list begins", () => {
+  const { body } = markdown("1. One\n2. Two\n\n- Dot\n");
+  assert.equal(body, "<ol>\n<li>One</li>\n<li>Two</li>\n</ol>\n<ul>\n<li>Dot</li>\n</ul>");
 });
 
 test("only https links become links, and HTML is escaped", () => {
@@ -50,7 +55,8 @@ test("each page says to search engines what it is, and in which languages", () =
 });
 
 test("the sitemap has every page, and robots.txt names it", () => {
-  assert.equal(read("../public/sitemap.xml"), sitemap());
+  const listed = read("../public/sitemap.xml");
+  for (const entry of [...PAGES, ...LANDING]) assert.ok(listed.includes(`<loc>${ORIGIN}${path(entry)}</loc>`), entry.page);
   assert.match(sitemap(), /<loc>https:\/\/watchguru\.moonwiselabs\.com\/privacy<\/loc>/);
   assert.match(read("../public/robots.txt"), /^Sitemap: https:\/\/watchguru\.moonwiselabs\.com\/sitemap\.xml$/m);
 });
@@ -60,9 +66,9 @@ test("the shared picture is small enough for chat apps", () => {
 });
 
 test("every picture a page shares is a file of this site", () => {
-  const sources = ["../src/render.js", "../src/pages.js"].map(read).join("\n");
+  const sources = ["../src/render.js", "../src/pages.js", "../src/landing.js"].map(read).join("\n");
   const names = [...sources.matchAll(/property="og:image" content="[^"]*\/([\w.-]+)">/g)].map((m) => m[1]);
-  assert.equal(names.length, 3);
+  assert.equal(names.length, 4);
   for (const name of names) assert.ok(existsSync(new URL(`../public/${name}`, import.meta.url)), name);
   assert.match(read("../public/_redirects"), /^\/og\.png \/og\.jpg 301$/m);
 });
