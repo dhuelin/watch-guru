@@ -504,6 +504,12 @@ change hundreds of episodes and lose the place somebody had reached, so:
   left to mark. It takes the viewings out of the history with it, so it asks
   and has no Undo.
 - **Removing a title asks first** on the title screen, in both apps.
+- **A viewing deleted from History can be taken back** while the message is on
+  screen (#457). It is deleted on the server only once the message has gone,
+  because its rating and note could not be brought back. Leaving History ends
+  the chance.
+- **Signing out asks first**, and says how many changes that have not synced
+  yet would be lost.
 
 ## Changes made offline
 

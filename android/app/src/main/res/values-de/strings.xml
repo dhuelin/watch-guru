@@ -89,6 +89,12 @@
     <string name="action_sign_in_apple">Mit Apple anmelden</string>
     <string name="action_sign_in_google">Mit Google anmelden</string>
     <string name="action_sign_out">Abmelden</string>
+    <string name="sign_out_title">Abmelden?</string>
+    <string name="sign_out_message">Deine Bibliothek bleibt in deinem Konto.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%1$d Änderung ist noch nicht synchronisiert und geht verloren.</item>
+        <item quantity="other">%1$d Änderungen sind noch nicht synchronisiert und gehen verloren.</item>
+    </plurals>
     <string name="action_delete_account">Konto löschen</string>
     <string name="action_cancel">Abbrechen</string>
     <string name="delete_account_title">Konto löschen?</string>

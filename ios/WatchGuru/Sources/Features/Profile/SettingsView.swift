@@ -13,6 +13,7 @@ struct SettingsView: View {
     /// Tells the profile about a change made here, so it is current on the way back.
     private let changed: (UserResponse) -> Void
     @State private var confirmingDelete = false
+    @State private var confirmingSignOut = false
     @State private var regionFailed = false
     @State private var isSavingRegion = false
     @State private var choosingRegion = false
@@ -21,6 +22,14 @@ struct SettingsView: View {
     init(user: UserResponse, changed: @escaping (UserResponse) -> Void) {
         _user = State(initialValue: user)
         self.changed = changed
+    }
+
+    /// Signing out deletes what has not been sent, so it says how much that is.
+    private var signOutMessage: String {
+        let stays = String(localized: "Your library stays on your account.")
+        guard session.pendingChanges > 0 else { return stays }
+        let lost = String(localized: "\(session.pendingChanges) changes have not synced yet and will be lost.")
+        return "\(stays) \(lost)"
     }
 
     var body: some View {
@@ -187,7 +196,22 @@ struct SettingsView: View {
             }
             HelpSection(user: user)
             Section {
-                Button("Sign out") { session.signIn.signOut() }
+                Button("Sign out") {
+                    confirmingSignOut = true
+                    // What waits is sent if it can be, and the question then
+                    // has less to say.
+                    if session.pendingChanges > 0 { Task { await session.offline.sync() } }
+                }
+                .confirmationDialog(
+                    "Sign out?", isPresented: $confirmingSignOut, titleVisibility: .visible
+                ) {
+                    Button("Sign out", role: .destructive) { session.signIn.signOut() }
+                    Button("Cancel", role: .cancel) {}
+                } message: {
+                    Text(signOutMessage)
+                }
+            }
+            Section {
                 Button("Delete account", role: .destructive) {
                     confirmingDelete = true
                 }
