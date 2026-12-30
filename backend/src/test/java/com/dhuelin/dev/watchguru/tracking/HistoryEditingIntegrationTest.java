@@ -25,9 +25,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.PageRequest;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
@@ -62,6 +65,8 @@ class HistoryEditingIntegrationTest {
     private TitleRepository titles;
     @Autowired
     private WatchEventRepository events;
+    @Autowired
+    private JdbcTemplate jdbc;
     @Autowired
     private SeasonRepository seasons;
     @Autowired
@@ -194,6 +199,24 @@ class HistoryEditingIntegrationTest {
                     .containsExactly(tuple("2024", true), tuple("2023", true), tuple("2022", true),
                             tuple("2021", false));
         }
+    }
+
+    @Test
+    @DisplayName("the migration puts the marks of a history filed before that in order")
+    void migrationPutsTheMarksRight() throws Exception {
+        for (String day : List.of("2021", "2022", "2023")) {
+            watchlist.logMovieWatched(user.getId(), film.getId(), Instant.parse(day + "-05-01T19:00:00Z"), null);
+        }
+        watchlist.logEpisodeWatched(user.getId(), episode.getId(), Instant.parse("2022-05-01T19:00:00Z"), null);
+        jdbc.update("UPDATE watch_event SET rewatch = NOT rewatch WHERE user_id = ?", user.getId());
+
+        String sql = new ClassPathResource("db/migration/V48__rewatch_on_the_later_viewing.sql")
+                .getContentAsString(StandardCharsets.UTF_8);
+        jdbc.execute(sql.substring(sql.indexOf("UPDATE")));
+
+        assertThat(list(filter(TitleType.MOVIE))).extracting(WatchEvent::isRewatch)
+                .containsExactly(true, true, false);
+        assertThat(list(filter(TitleType.TV_SERIES))).extracting(WatchEvent::isRewatch).containsExactly(false);
     }
 
     @Test
