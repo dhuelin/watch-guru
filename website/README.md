@@ -17,12 +17,12 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 
 - **Caching.** Turning the page off must show within 5 minutes (docs/PRIVACY.md). The Worker never lets Cloudflare cache the API response, keeps a rendered page for 4 minutes in the edge cache and tells browsers 1 minute (`private`, so no shared proxy adds its own). 404s are not cached. Do not add `stale-while-revalidate` or a longer TTL anywhere.
 - **Rate limit.** Every request the Worker makes comes from Cloudflare's addresses, so it sends the secret `WEB_KEY` in `X-Watch-Guru-Web-Key` and the visitor's address in `X-Watch-Guru-Web-Client`. The backend budgets `/api/v1/public/` per visitor (IPv6 by /64) when the key matches its `WATCH_GURU_WEB_KEY` (60 a minute), per address otherwise.
-- **Safety.** Every value is HTML-escaped, posters must be `https://image.tmdb.org/t/p/` URLs, and the CSP allows nothing else (no scripts at all); `public/_headers` gives the static pages the same headers.
+- **Safety.** Every value is HTML-escaped, posters must be `https://image.tmdb.org/t/p/` URLs, and the CSP allows nothing else (no scripts at all; the profile's structured data is a data block, which a browser never runs); `public/_headers` gives the static pages the same headers.
 - **Language.** English only for now, so the cached page does not depend on `Accept-Language`.
 
 ## Privacy policy and community guidelines (#99)
 
-`docs/` stays the one source. After editing `docs/PRIVACY.md` or `docs/COMMUNITY-GUIDELINES*.md`, run `node tools/build-pages.js` here and commit `public/*.html` with it; the tests fail while they differ. Anchors keep their old ids (`/privacy#deleting-your-account-and-your-data`).
+`docs/` stays the one source. After editing `docs/PRIVACY.md` or `docs/COMMUNITY-GUIDELINES*.md`, run `node tools/build-pages.js` here and commit `public/*.html` and `public/sitemap.xml` with it; the tests fail while they differ. Anchors keep their old ids (`/privacy#deleting-your-account-and-your-data`).
 
 Order: deploy the website from `main` before the backend, so the guidelines link the backend hands out never points at a page that is not there yet. If a Fly secret overrides `watch-guru.social.guidelines-url` (`fly secrets list -a watch-guru-api`), remove it.
 

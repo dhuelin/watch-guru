@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { PAGES, inline, markdown, page, slug } from "../src/pages.js";
+import { ORIGIN, PAGES, inline, markdown, page, path, sitemap, slug } from "../src/pages.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -32,4 +32,28 @@ test("lists, continued lines and inline marks", () => {
 test("only https links become links, and HTML is escaped", () => {
   assert.equal(inline("[x](javascript:alert(1))"), "[x](javascript:alert(1))");
   assert.equal(inline("<script>"), "&lt;script&gt;");
+});
+
+test("each page says to search engines what it is, and in which languages", () => {
+  for (const entry of PAGES) {
+    const html = read(`../public/${entry.page}`);
+    const [, description] = /<meta name="description" content="([^"]+)">/.exec(html);
+    assert.ok(description.length >= 50 && description.length <= 160, `${entry.page}: ${description.length}`);
+    assert.ok(html.includes(`<link rel="canonical" href="${ORIGIN}${path(entry)}">`), entry.page);
+  }
+  for (const file of ["community-guidelines.html", "community-guidelines.de.html"]) {
+    const html = read(`../public/${file}`);
+    assert.ok(html.includes(`<link rel="alternate" hreflang="de" href="${ORIGIN}/community-guidelines.de">`), file);
+    assert.ok(html.includes(`<link rel="alternate" hreflang="en" href="${ORIGIN}/community-guidelines">`), file);
+  }
+});
+
+test("the sitemap has every page, and robots.txt names it", () => {
+  assert.equal(read("../public/sitemap.xml"), sitemap());
+  assert.match(sitemap(), /<loc>https:\/\/watchguru\.moonwiselabs\.com\/privacy<\/loc>/);
+  assert.match(read("../public/robots.txt"), /^Sitemap: https:\/\/watchguru\.moonwiselabs\.com\/sitemap\.xml$/m);
+});
+
+test("the shared picture is small enough for chat apps", () => {
+  assert.ok(readFileSync(new URL("../public/og.jpg", import.meta.url)).length < 100_000);
 });

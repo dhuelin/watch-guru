@@ -84,6 +84,21 @@ function smartBanner(env, link) {
   return id ? `\n<meta name="apple-itunes-app" content="app-id=${id}, app-argument=${escape(link)}">` : "";
 }
 
+/**
+ * Says to search engines that this is a person's profile. Data, not a script:
+ * the Content-Security-Policy does not concern it. "<" is written as an escape
+ * so that no name can end the element.
+ */
+function structuredData(profile, url) {
+  const data = {
+    "@context": "https://schema.org",
+    "@type": "ProfilePage",
+    url,
+    mainEntity: { "@type": "Person", name: profile.name || profile.handle, alternateName: `@${profile.handle}` },
+  };
+  return `<script type="application/ld+json">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`;
+}
+
 /** The whole page. `origin` is the site's own origin, for canonical and OG URLs. */
 export function renderProfile(profile, env, origin) {
   const handle = escape(profile.handle);
@@ -144,12 +159,13 @@ export function renderProfile(profile, env, origin) {
 <meta property="og:title" content="${name} (@${handle}) on Watch Guru">
 <meta property="og:description" content="${escape(description)}">
 <meta property="og:url" content="${escape(url)}">
-<meta property="og:image" content="${escape(origin)}/og.png">
+<meta property="og:image" content="${escape(origin)}/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Watch Guru">
 <meta property="profile:username" content="${handle}">
 <meta name="twitter:card" content="summary_large_image">
+${structuredData(profile, url)}
 </head>
 <body>
 <main>
@@ -196,7 +212,7 @@ export function renderListInvite(token, env, origin) {
 <meta property="og:site_name" content="Watch Guru">
 <meta property="og:title" content="A list on Watch Guru">
 <meta property="og:description" content="Open this list in Watch Guru.">
-<meta property="og:image" content="${escape(origin)}/og.png">
+<meta property="og:image" content="${escape(origin)}/og.jpg">
 <meta property="og:image:width" content="1200">
 <meta property="og:image:height" content="630">
 <meta name="twitter:card" content="summary_large_image">
