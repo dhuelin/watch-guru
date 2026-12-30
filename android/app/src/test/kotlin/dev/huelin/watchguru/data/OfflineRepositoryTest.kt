@@ -635,6 +635,32 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `Up Next leaves out a series that was put on hold or dropped, waiting or not`() = test {
+        val cards = listOf(
+            next(titleId = 1, episodeId = 11).copy(libraryItemId = 101),
+            next(titleId = 2, episodeId = 21).copy(libraryItemId = 102),
+            next(titleId = 3, episodeId = 31),
+        )
+        server.upNext = cards
+        upNextIds()
+
+        server.online = false
+        repository.updateLibraryItem(101, UpdateWatchlistItem(status = UpdateWatchlistItem.Status.ON_HOLD))
+        repository.updateLibraryItem(102, UpdateWatchlistItem(status = UpdateWatchlistItem.Status.DROPPED))
+        assertEquals(listOf(31L), upNextIds())
+
+        // Taken back while it waits: the later change is the one that counts.
+        repository.updateLibraryItem(102, UpdateWatchlistItem(status = UpdateWatchlistItem.Status.WATCHING))
+        assertEquals(listOf(21L, 31L), upNextIds())
+
+        // Sent, and offline again: the kept list knows.
+        server.online = true
+        repository.sync()
+        server.online = false
+        assertEquals(listOf(21L, 31L), upNextIds())
+    }
+
+    @Test
     fun `a list that was on its way when a mark was accepted does not offer its episode`() = test {
         // Asked for before the mark, answered after it: the server made the
         // list without the mark, and nothing waits in the queue to say so.

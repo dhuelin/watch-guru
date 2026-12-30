@@ -10,7 +10,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -31,7 +31,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ViewList
 import androidx.compose.material.icons.outlined.CalendarMonth
 import androidx.compose.material.icons.outlined.CalendarViewWeek
+import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Check
+import androidx.compose.material.icons.outlined.CheckCircle
+import androidx.compose.material.icons.outlined.PauseCircle
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
@@ -90,6 +93,7 @@ import androidx.lifecycle.repeatOnLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.MonthlyWrapResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
+import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.ui.components.CheckCircleButton
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.Poster
@@ -204,6 +208,23 @@ fun HomeScreen(
         }
     }
 
+    // A series put on hold or dropped from its card (#461).
+    val setAside by viewModel.setAside.collectAsStateWithLifecycle()
+    val setAsideText = setAside?.let {
+        stringResource(
+            if (it.status == UpdateWatchlistItem.Status.DROPPED) R.string.snackbar_dropped else R.string.snackbar_put_on_hold,
+            it.entry.primaryTitle,
+        )
+    }
+    LaunchedEffect(setAside) {
+        if (setAsideText == null) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(setAsideText, undoLabel, duration = SnackbarDuration.Long)
+        when (result) {
+            SnackbarResult.ActionPerformed -> viewModel.undoSetAside()
+            SnackbarResult.Dismissed -> viewModel.dismissSetAside()
+        }
+    }
+
     val haptics = LocalHapticFeedback.current
     val failureText = failure?.let { failureMessage(it) }
     LaunchedEffect(failure) {
@@ -314,6 +335,7 @@ fun HomeScreen(
                     marking = marking,
                     onOpen = { onOpenTitle(TitleId(it.titleId)) },
                     onMarkWatched = viewModel::markWatched,
+                    onSetAside = viewModel::setAside,
                     onOpenLibrary = onOpenLibrary,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -424,6 +446,7 @@ private fun UpNextShelves(
     marking: Set<Long>,
     onOpen: (UpNextResponse) -> Unit,
     onMarkWatched: (UpNextResponse, UsageEvent.EpisodeSource) -> Unit,
+    onSetAside: (UpNextResponse, UpdateWatchlistItem.Status) -> Unit,
     onOpenLibrary: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -468,6 +491,7 @@ private fun UpNextShelves(
                             done = entry.nextEpisodeId in marking,
                             onOpen = { onOpen(entry) },
                             onMarkWatched = { onMarkWatched(entry, UsageEvent.EpisodeSource.UP_NEXT) },
+                            onSetAside = { onSetAside(entry, it) },
                             // A finished series leaves where it can be seen.
                             modifier = Modifier.animateItem().width(cardWidth),
                         )
@@ -490,6 +514,7 @@ private fun UpNextShelves(
                     last = index == queue.lastIndex,
                     onOpen = { onOpen(entry) },
                     onMarkWatched = { onMarkWatched(entry, UsageEvent.EpisodeSource.UP_NEXT) },
+                    onSetAside = { onSetAside(entry, it) },
                     onSwiped = { onMarkWatched(entry, UsageEvent.EpisodeSource.SWIPE) },
                     modifier = Modifier.animateItem(),
                 )
@@ -531,15 +556,21 @@ private fun UpNextHeroCard(
     done: Boolean,
     onOpen: () -> Unit,
     onMarkWatched: () -> Unit,
+    onSetAside: (UpdateWatchlistItem.Status) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val markLabel = stringResource(R.string.cd_mark_next_episode, EpisodePlace.spoken(entry.nextEpisodeCode, LocalResources.current), entry.primaryTitle)
     val watched = entry.watchedWith(done)
+    var menu by remember { mutableStateOf(false) }
+    val asides = setAsides(entry, onSetAside)
     RowCard(
         onClick = onOpen,
-        modifier = modifier.markAction(enabled = !done, label = markLabel, onAction = onMarkWatched),
+        modifier = modifier.markAction(enabled = !done, label = markLabel, more = asides, onAction = onMarkWatched),
+        onLongClick = { menu = true },
+        onLongClickLabel = stringResource(R.string.up_next_menu),
     ) {
         Box {
+            UpNextMenu(entry, open = menu, done = done, asides = asides, onMarkWatched = onMarkWatched) { menu = false }
             // The next episode fades in over the last one, so the change is
             // seen: the same series on a card that merely blinked read as
             // nothing having happened (#414).
@@ -571,6 +602,58 @@ private fun UpNextHeroCard(
             ProgressStrip(
                 fraction = watched.toFloat() / entry.airedEpisodes,
                 modifier = Modifier.semantics { contentDescription = progressLabel },
+            )
+        }
+    }
+}
+
+/** The two ways off Up Next. None with a server that does not say which library entry it is. */
+@Composable
+private fun setAsides(
+    entry: UpNextResponse,
+    onSetAside: (UpdateWatchlistItem.Status) -> Unit,
+): List<Pair<String, () -> Unit>> = if (entry.libraryItemId == null) emptyList() else listOf(
+    stringResource(R.string.action_put_on_hold) to { onSetAside(UpdateWatchlistItem.Status.ON_HOLD) },
+    stringResource(R.string.action_drop) to { onSetAside(UpdateWatchlistItem.Status.DROPPED) },
+)
+
+/** The long-press menu of an Up Next series (#461), as on iOS. */
+@Composable
+private fun UpNextMenu(
+    entry: UpNextResponse,
+    open: Boolean,
+    done: Boolean,
+    asides: List<Pair<String, () -> Unit>>,
+    onMarkWatched: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val resources = LocalResources.current
+    val heard = stringResource(R.string.action_mark_episode_watched, EpisodePlace.spoken(entry.nextEpisodeCode, resources))
+    DropdownMenu(expanded = open, onDismissRequest = onClose) {
+        DropdownMenuItem(
+            text = {
+                Text(
+                    stringResource(R.string.action_mark_episode_watched, EpisodePlace.short(entry.nextEpisodeCode, resources)),
+                    modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
+                )
+            },
+            leadingIcon = { Icon(Icons.Outlined.CheckCircle, contentDescription = null) },
+            enabled = !done,
+            onClick = {
+                onClose()
+                onMarkWatched()
+            },
+        )
+        asides.forEachIndexed { index, (label, setAside) ->
+            DropdownMenuItem(
+                text = { Text(label) },
+                leadingIcon = {
+                    Icon(if (index == 0) Icons.Outlined.PauseCircle else Icons.Outlined.Cancel, contentDescription = null)
+                },
+                onClick = {
+                    onClose()
+                    setAside()
+                },
             )
         }
     }
@@ -687,11 +770,14 @@ private fun UpNextQueueRow(
     last: Boolean,
     onOpen: () -> Unit,
     onMarkWatched: () -> Unit,
+    onSetAside: (UpdateWatchlistItem.Status) -> Unit,
     onSwiped: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val watched = entry.watchedWith(done)
     val markLabel = stringResource(R.string.cd_mark_next_episode, EpisodePlace.spoken(entry.nextEpisodeCode, LocalResources.current), entry.primaryTitle)
+    var menu by remember { mutableStateOf(false) }
+    val asides = setAsides(entry, onSetAside)
     val corner = 18.dp
     val shape = RoundedCornerShape(
         topStart = if (first) corner else 0.dp,
@@ -712,9 +798,14 @@ private fun UpNextQueueRow(
                 .fillMaxWidth()
                 .clip(shape)
                 .background(MaterialTheme.colorScheme.card)
-                .clickable(onClick = onOpen)
-                .markAction(enabled = !done, label = markLabel, onAction = onMarkWatched),
+                .combinedClickable(
+                    onClick = onOpen,
+                    onLongClick = { menu = true },
+                    onLongClickLabel = stringResource(R.string.up_next_menu),
+                )
+                .markAction(enabled = !done, label = markLabel, more = asides, onAction = onMarkWatched),
         ) {
+            UpNextMenu(entry, open = menu, done = done, asides = asides, onMarkWatched = onMarkWatched) { menu = false }
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
