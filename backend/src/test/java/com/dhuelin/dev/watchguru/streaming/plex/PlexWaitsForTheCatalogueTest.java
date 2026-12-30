@@ -132,7 +132,7 @@ class PlexWaitsForTheCatalogueTest {
         LinkedStreamingAccount current = reload(account);
         long since = Instant.now().minus(waited).getEpochSecond();
         assertThat(current.getLastSyncCursor()).contains("\"~");
-        current.setLastSyncCursor(current.getLastSyncCursor().replaceAll("\"~server-1\":\\d+", "\"~server-1\":" + since));
+        current.setLastSyncCursor(current.getLastSyncCursor().replaceAll("(\"~server-1@\\d+\"):\\d+", "$1:" + since));
         accounts.save(current);
     }
 
@@ -223,6 +223,41 @@ class PlexWaitsForTheCatalogueTest {
 
         assertThat(result.failed()).isEqualTo(3);
         assertThat(result.imported()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("given up as the newest viewing, it is not waited for again, and the next title still is")
+    void givenUpOnce() {
+        watched("1", missing, WATCHED);
+        LinkedStreamingAccount account = connect();
+        down = true;
+        sync.sync(account);
+        waitedFor(account, Duration.ofHours(25));
+        assertThat(sync.sync(account).orElseThrow().failed()).isEqualTo(1);
+
+        watched("2", known.getPrimaryTitle(), WATCHED + 7_200);
+        watched("3", missing + " Either", WATCHED + 90_000);
+        PlexSyncService.Result next = sync.sync(account).orElseThrow();
+
+        assertThat(next.imported()).isEqualTo(1);
+        assertThat(reload(account).getLastSyncError()).contains(missing + " Either");
+        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 90_000))
+                .contains("\"~server-1@" + (WATCHED + 90_000) + "\"").doesNotContain("@" + WATCHED + "\"");
+    }
+
+    @Test
+    @DisplayName("a clock is not carried over to another place in the history, however the run in between ended")
+    void clockStaysWithItsPlace() {
+        watched("1", missing, WATCHED);
+        LinkedStreamingAccount account = connect();
+        LinkedStreamingAccount current = reload(account);
+        long old = Instant.now().minus(Duration.ofDays(3)).getEpochSecond();
+        current.setLastSyncCursor("{\"server-1\":" + WATCHED + ",\"~server-1@" + (WATCHED - 100) + "\":" + old + "}");
+        accounts.save(current);
+        down = true;
+
+        assertThat(sync.sync(account).orElseThrow().failed()).isZero();
+        assertThat(reload(account).getLastSyncError()).contains(missing);
     }
 
     @Test
