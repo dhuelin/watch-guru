@@ -190,6 +190,20 @@ class OfflineSyncTest {
     }
 
     @Test
+    fun `an unmark takes back what was said about the viewing`() {
+        val queue = queue()
+        queue.enqueue { PendingMutation.ReviewEpisode(it, episodeId = 5, rating = 4) }
+        queue.enqueue { PendingMutation.ReviewEpisode(it, episodeId = 5, note = "Later words") }
+        val other = queue.enqueue { PendingMutation.ReviewEpisode(it, episodeId = 6, rating = 9) }
+        // The later one says it all.
+        assertEquals(2, queue.pending().size)
+
+        val unmark = queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 5) }
+
+        assertEquals(listOf(other, unmark), queue.pending())
+    }
+
+    @Test
     fun `an episode unmarked and marked again is a viewing of its own`() {
         val queue = queue()
         queue.enqueue {

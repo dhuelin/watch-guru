@@ -981,6 +981,8 @@ final class TitleDetailModel {
 
     /// Whether reviews are being sent; one write at a time.
     private var isSendingReviews = false
+    /// Whether every sheet that closed has been dealt with, for tests.
+    var reviewsSent: Bool { !isSendingReviews && closedReviews.isEmpty }
     /// Sheets that closed or moved on with a review the server may not have.
     private var closedReviews: [LoggedEpisode] = []
 
@@ -990,8 +992,8 @@ final class TitleDetailModel {
     /// For the open sheet, what is sent is whatever it says when the write
     /// goes out, and the loop goes round again until the server has the
     /// latest, so a quick change and change back cannot leave the first on
-    /// the server. A sheet that has closed is sent from its last snapshot.
-    /// Writes go one at a time, in order; repeating a write is harmless.
+    /// the server. A sheet that has closed is sent from its last snapshot, and
+    /// kept when there is no connection (#439). Writes go one at a time, in order; repeating a write is harmless.
     func saveReview(_ logged: LoggedEpisode) {
         if loggedEpisode?.isSameViewing(as: logged) != true {
             closedReviews.append(logged)
@@ -1023,6 +1025,18 @@ final class TitleDetailModel {
                 return
             }
             let body = ReviewWatch(mood: review.mood, note: review.trimmedNote, rating: review.rating)
+            if closed {
+                let written = await offline.reviewEpisode(episodeId: target.episodeId, body)
+                closedReviews.removeFirst()
+                switch written {
+                case .sent, .queued: break
+                // The viewing was taken back, and this with it; or its user
+                // signed out, and whoever comes next has not asked.
+                case .failed(.notFound), .failed(.unauthorised): break
+                case .failed: undo?.refused(target.code) { [self] in saveReview(target) }
+                }
+                continue
+            }
             let saved: Bool
             do {
                 _ = try await client.reviewEpisodeWatch(episodeId: target.episodeId, body)
@@ -1030,10 +1044,7 @@ final class TitleDetailModel {
             } catch {
                 saved = false
             }
-            if closed {
-                // Nowhere left to show a failure; the viewing itself is logged.
-                closedReviews.removeFirst()
-            } else if loggedEpisode?.isSameViewing(as: target) == true {
+            if loggedEpisode?.isSameViewing(as: target) == true {
                 if saved {
                     loggedEpisode?.savedReview = review
                     loggedEpisode?.reviewFailed = false

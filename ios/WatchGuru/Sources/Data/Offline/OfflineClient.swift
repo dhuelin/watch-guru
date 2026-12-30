@@ -407,6 +407,19 @@ actor OfflineClient {
         }
     }
 
+    /// What a log sheet still held when it closed (#439): a rating, a mood and
+    /// a note on the latest viewing of the episode. Kept like any other change
+    /// when it cannot be sent, since the sheet is no longer there to say so.
+    func reviewEpisode(episodeId: Int64, _ review: ReviewWatch) async -> Written {
+        let client = client
+        return await write {
+            _ = try await client.reviewEpisodeWatch(episodeId: episodeId, review)
+        } queueing: { id in
+            .reviewEpisode(
+                id: id, episodeId: episodeId, rating: review.rating, mood: review.mood?.rawValue, note: review.note)
+        }
+    }
+
     /// - Parameter titleId: the series, so Up Next can leave it out while
     ///   this waits.
     func markWatchedUpTo(episodeId: Int64, titleId: Int64) async -> Written {
@@ -1093,6 +1106,10 @@ actor OfflineClient {
                     titleId: titleId, watchedAt: watchedAt, clientRef: clientRef)
             case .unmarkEpisode(_, let episodeId):
                 try await client.unmarkEpisode(episodeId: episodeId)
+            case .reviewEpisode(_, let episodeId, let rating, let mood, let note):
+                _ = try await client.reviewEpisodeWatch(
+                    episodeId: episodeId,
+                    ReviewWatch(mood: mood.flatMap(ReviewWatch.Mood.init(rawValue:)), note: note, rating: rating))
             case .markWatchedUpTo(_, let episodeId, _):
                 _ = try await client.markWatchedUpTo(episodeId: episodeId)
             case .markSeasonWatched(_, let titleId, let seasonNumber):

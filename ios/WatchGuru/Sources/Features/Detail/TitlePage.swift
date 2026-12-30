@@ -134,7 +134,7 @@ struct TitlePage: Equatable, Sendable {
             return changes
         case .removeFromLibrary(_, let itemId):
             return itemId == title.library?.itemId ? [.removed] : []
-        case .logFilmWatched:
+        case .logFilmWatched, .reviewEpisode:
             return []
         }
     }

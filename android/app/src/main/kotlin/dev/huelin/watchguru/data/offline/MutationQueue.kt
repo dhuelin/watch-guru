@@ -39,7 +39,11 @@ class MutationQueue(
         // "unmark episode 5" does not depend on what came before it. A
         // relative operation -- "increment", say -- could never be collapsed
         // this way.
-        val earlier = current.filter { it.target == built.target }
+        // An unmark also takes back what was said about the viewing.
+        val earlier = current.filter {
+            it.target == built.target ||
+                (built is PendingMutation.UnmarkEpisode && it is PendingMutation.ReviewEpisode && it.episodeId == built.episodeId)
+        }
         // A mark of an episode whose mark already waits is that same viewing
         // (#412): a card that still offered it, a second tap on the widget.
         // The one that waits stays as it is, with its reference and its time,

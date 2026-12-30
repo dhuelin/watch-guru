@@ -105,7 +105,7 @@ data class TitlePage(
                 changes(mutation).takeIf { mutation.itemId == title.library?.itemId }
             is PendingMutation.RemoveFromLibrary ->
                 listOf(TitleChange.Removed).takeIf { mutation.itemId == title.library?.itemId }
-            is PendingMutation.LogFilmWatched -> null
+            is PendingMutation.LogFilmWatched, is PendingMutation.ReviewEpisode -> null
         }.orEmpty()
     }
 
