@@ -469,7 +469,8 @@ private struct MoodChips: View {
         .sensoryFeedback(.selection, trigger: mood)
     }
 
-    static func emoji(_ mood: ReviewWatch.Mood) -> String {
+    // nonisolated: a viewing is described off the main actor too.
+    nonisolated static func emoji(_ mood: ReviewWatch.Mood) -> String {
         switch mood {
         case .hooked: "🍿"
         case .mindBlown: "🤯"
@@ -481,7 +482,7 @@ private struct MoodChips: View {
         }
     }
 
-    static func label(_ mood: ReviewWatch.Mood) -> String {
+    nonisolated static func label(_ mood: ReviewWatch.Mood) -> String {
         switch mood {
         case .hooked: String(localized: "Hooked")
         case .mindBlown: String(localized: "Mind-blown")
@@ -502,29 +503,42 @@ struct ViewingReview: View {
 
     var body: some View {
         if event.rating != nil || event.moodText != nil {
-            HStack(spacing: 6) {
-                if let rating = event.rating {
-                    HStack(spacing: 3) {
-                        Image(systemName: "star.fill").imageScale(.small)
-                        Text("\(rating) / 10").monospacedDigit()
-                    }
-                    // Accent, as on the sheet: their own opinion, not TMDB's.
-                    .foregroundStyle(Color.accentColor)
-                }
-                if let mood = event.moodText {
-                    Text(verbatim: "\(mood.emoji) \(mood.label)").foregroundStyle(.secondary)
-                }
+            // Under each other where large text leaves no room side by side.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { rating; mood }.lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) { rating; mood }
             }
-            .font(.caption.weight(.semibold))
-            .lineLimit(1)
+            .font(.caption)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Text(verbatim: event.reviewHeard.joined(separator: ", ")))
         }
         if let note = event.note {
-            Text(verbatim: note)
+            // Two lines of the note, not of the breaks in it.
+            Text(verbatim: note.split(whereSeparator: \.isNewline).joined(separator: " "))
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .lineLimit(2)
+                .accessibilityLabel(Text(verbatim: note))
+        }
+    }
+
+    @ViewBuilder
+    private var rating: some View {
+        if let rating = event.rating {
+            HStack(spacing: 3) {
+                Image(systemName: "star.fill").imageScale(.small)
+                Text("\(rating) / 10").monospacedDigit()
+            }
+            .fontWeight(.semibold)
+            // Accent, as on the sheet: their own opinion, not TMDB's.
+            .foregroundStyle(Color.accentColor)
+        }
+    }
+
+    @ViewBuilder
+    private var mood: some View {
+        if let mood = event.moodText {
+            Text(verbatim: "\(mood.emoji) \(mood.label)").foregroundStyle(.secondary)
         }
     }
 }
