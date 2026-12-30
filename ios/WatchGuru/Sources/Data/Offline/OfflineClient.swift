@@ -805,7 +805,7 @@ actor OfflineClient {
         Task { @MainActor in WidgetCenter.shared.reloadAllTimelines() }
     }
 
-    /// Drops one episode from the feed and redraws, without a fetch.
+    /// Moves the feed past one episode and redraws, without a fetch.
     ///
     /// Marking from a title screen changes what Up Next would return, but
     /// nothing refetches it — so without this the home screen keeps offering an
@@ -861,7 +861,10 @@ actor OfflineClient {
                 watchedEpisodes: entry.watchedEpisodes,
                 airedEpisodes: entry.airedEpisodes,
                 poster: poster?.name,
-                still: still?.name
+                still: still?.name,
+                following: entry.following?.map {
+                    WidgetFeed.Episode.Following(episodeId: $0.episodeId, code: $0.code, name: $0.name)
+                }
             )
         }
         feed.write(WidgetFeed(entries: episodes, storedAt: .now))

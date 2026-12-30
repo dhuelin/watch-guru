@@ -10,6 +10,7 @@ import Foundation
 public struct UpNextResponse: Sendable, Codable, Hashable {
 
     public var airedEpisodes: Int
+    public var following: [UpNextFollowing]?
     public var lastWatchedAt: Date?
     public var nextEpisodeCode: String
     public var nextEpisodeId: Int64
@@ -20,8 +21,9 @@ public struct UpNextResponse: Sendable, Codable, Hashable {
     public var titleId: Int64
     public var watchedEpisodes: Int
 
-    public init(airedEpisodes: Int, lastWatchedAt: Date? = nil, nextEpisodeCode: String, nextEpisodeId: Int64, nextEpisodeName: String? = nil, nextEpisodeStillUrl: String? = nil, posterUrl: String? = nil, primaryTitle: String, titleId: Int64, watchedEpisodes: Int) {
+    public init(airedEpisodes: Int, following: [UpNextFollowing]? = nil, lastWatchedAt: Date? = nil, nextEpisodeCode: String, nextEpisodeId: Int64, nextEpisodeName: String? = nil, nextEpisodeStillUrl: String? = nil, posterUrl: String? = nil, primaryTitle: String, titleId: Int64, watchedEpisodes: Int) {
         self.airedEpisodes = airedEpisodes
+        self.following = following
         self.lastWatchedAt = lastWatchedAt
         self.nextEpisodeCode = nextEpisodeCode
         self.nextEpisodeId = nextEpisodeId
@@ -35,6 +37,7 @@ public struct UpNextResponse: Sendable, Codable, Hashable {
 
     public enum CodingKeys: String, CodingKey, CaseIterable {
         case airedEpisodes
+        case following
         case lastWatchedAt
         case nextEpisodeCode
         case nextEpisodeId
@@ -51,6 +54,7 @@ public struct UpNextResponse: Sendable, Codable, Hashable {
     public func encode(to encoder: Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encode(airedEpisodes, forKey: .airedEpisodes)
+        try container.encodeIfPresent(following, forKey: .following)
         try container.encodeIfPresent(lastWatchedAt, forKey: .lastWatchedAt)
         try container.encode(nextEpisodeCode, forKey: .nextEpisodeCode)
         try container.encode(nextEpisodeId, forKey: .nextEpisodeId)

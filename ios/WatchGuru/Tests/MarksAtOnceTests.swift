@@ -15,9 +15,11 @@ struct MarksAtOnceTests {
     private let client: WatchGuruClient
     private let offline: OfflineClient
     private let undo = UndoCenter()
+    private let feed: WidgetFeedStore
 
     init() {
         let folder = FileManager.default.temporaryDirectory.appending(path: "marks-tests-\(UUID().uuidString)")
+        feed = WidgetFeedStore(directory: folder)
         client = WatchGuruClient(
             baseURL: server.baseURL,
             tokens: InMemoryTokenStore(tokens: Tokens(
@@ -27,7 +29,7 @@ struct MarksAtOnceTests {
             client: client,
             cache: SnapshotCache(store: InMemoryOfflineStore()),
             queue: queue,
-            feed: WidgetFeedStore(directory: folder),
+            feed: feed,
             comingUpFeed: ComingUpFeedStore(directory: folder),
             artwork: WidgetArtwork(directory: folder.appending(path: "art")))
     }
@@ -728,6 +730,25 @@ struct MarksAtOnceTests {
         UpNextResponse(
             airedEpisodes: 10, nextEpisodeCode: "S01E0\(episode)", nextEpisodeId: episode,
             primaryTitle: "Severance", titleId: 9, watchedEpisodes: Int(episode) - 1)
+    }
+
+    @Test("the widget is told what follows, and goes on with it")
+    func widgetGoesOn() async throws {
+        server.answers {
+            guard $0.line == StubServer.Path.upNext else { return StubServer.usual($0) }
+            var card = Self.card(2)
+            card.following = [UpNextFollowing(code: "S01E03", episodeId: 3, name: "In Perpetuity")]
+            return .json([card])
+        }
+        _ = try await offline.upNext()
+
+        _ = await offline.markEpisodeWatched(episodeId: 2, titleId: 9, source: .details)
+
+        let row = feed.read()?.entries.first
+        #expect(row?.episodeId == 3)
+        #expect(row?.episodeCode == "S01E03")
+        #expect(row?.episodeName == "In Perpetuity")
+        #expect(row?.watchedEpisodes == 2)
     }
 
     @Test("a card stays marked until the next episode is there")

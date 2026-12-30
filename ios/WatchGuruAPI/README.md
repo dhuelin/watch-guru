@@ -265,6 +265,7 @@ Class | Method | HTTP request | Description
  - [TitleWatchersResponse](docs/TitleWatchersResponse.md)
  - [TraktAuthorizationResponse](docs/TraktAuthorizationResponse.md)
  - [TraktStatusResponse](docs/TraktStatusResponse.md)
+ - [UpNextFollowing](docs/UpNextFollowing.md)
  - [UpNextResponse](docs/UpNextResponse.md)
  - [UpdateList](docs/UpdateList.md)
  - [UpdateListItem](docs/UpdateListItem.md)

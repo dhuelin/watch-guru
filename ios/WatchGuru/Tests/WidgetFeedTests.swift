@@ -97,6 +97,60 @@ struct WidgetFeedTests {
         #expect(store.read()?.entries.map(\.episodeId) == [1, 3])
     }
 
+    @Test("a marked series goes on to its next episode while one is known")
+    func advancesWithinTheSeries() {
+        let store = temporaryStore()
+        var row = episode(id: 1)
+        row.still = "still.jpg"
+        row.poster = "poster.jpg"
+        row.following = [
+            .init(episodeId: 11, code: "S2E5", name: "Trojan's Horse"),
+            .init(episodeId: 12, code: "S2E6", name: nil),
+        ]
+        store.write(WidgetFeed(entries: [row, episode(id: 2)], storedAt: .now))
+
+        store.advance(past: 1)
+        let next = store.read()?.entries.first
+        #expect(store.read()?.entries.map(\.episodeId) == [11, 2])
+        #expect(next?.subtitle == "S2\u{00A0}E5 · Trojan's Horse")
+        #expect(next?.watchedEpisodes == row.watchedEpisodes + 1)
+        // The picture was of the episode just watched.
+        #expect(next?.still == nil)
+        #expect(next?.poster == "poster.jpg")
+
+        // The same mark noticed twice moves on once.
+        store.advance(past: 1)
+        #expect(store.read()?.entries.map(\.episodeId) == [11, 2])
+
+        store.advance(past: 11)
+        store.advance(past: 12)
+        #expect(store.read()?.entries.map(\.episodeId) == [2])
+    }
+
+    @Test("an episode marked further along is not gone on to")
+    func skipsWhatWasMarkedAhead() {
+        let store = temporaryStore()
+        var row = episode(id: 1)
+        row.following = [
+            .init(episodeId: 11, code: "S2E5", name: nil), .init(episodeId: 12, code: "S2E6", name: nil),
+        ]
+        store.write(WidgetFeed(entries: [row], storedAt: .now))
+
+        // On the title screen, ahead of the row.
+        store.advance(past: 11)
+        #expect(store.read()?.entries.map(\.episodeId) == [1])
+
+        store.advance(past: 1)
+        #expect(store.read()?.entries.map(\.episodeId) == [12])
+    }
+
+    @Test("a feed from before the following episodes still reads")
+    func olderFeedReads() throws {
+        let old = #"{"storedAt":0,"entries":[{"titleId":9,"episodeId":1,"title":"Severance","episodeCode":"S2E4","watchedEpisodes":13,"airedEpisodes":19}]}"#
+        let feed = try JSONDecoder().decode(WidgetFeed.self, from: Data(old.utf8))
+        #expect(feed.entries.first?.following == nil)
+    }
+
     @Test("advancing does not make the feed look fresher than it is")
     func advanceKeepsTheTimestamp() {
         // Otherwise marking an episode would silence the "as of" note on a feed
