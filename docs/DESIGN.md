@@ -75,6 +75,8 @@ menus and the selection bar (#337).
 | Mark all up to here | `checkmark.circle.badge.checkmark` | menu text only |
 | Mark unwatched | `circle` | `Outlined.Circle` |
 | Add to watchlist | `bookmark` | `Outlined.BookmarkAdd` (`BookmarkBorder` in the selection bar and taste setup) |
+| Put on hold | `pause.circle` | `Outlined.PauseCircle` |
+| Drop | `xmark.circle` | `Outlined.Cancel` |
 | Not interested (taste setup) | `xmark` | `Outlined.Close` |
 | Add to list | `text.badge.plus` | `AutoMirrored.Outlined.PlaylistAdd` |
 | Recommend | `paperplane` | `AutoMirrored.Outlined.Send` |
@@ -371,6 +373,8 @@ contradicting itself.
 | `COMPLETED` | Watched | Gesehen | Visto | Vu | Assistido |
 | `ON_HOLD` | On hold | Pausiert | En pausa | En pause | Pausado |
 | `DROPPED` | Dropped | Abgebrochen | Abandonado | Abandonné | Abandonado |
+| Give `ON_HOLD`, from a series' long press on Up Next (#458) | Put on hold | Pausieren | Poner en pausa | Mettre en pause | Pausar |
+| Give `DROPPED`, in the same place. In German never "Abbrechen" alone: that is Cancel | Drop | Serie abbrechen | Abandonar | Abandonner | Abandonar |
 | Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
 | The whole series, from its long press on iOS (#415) | Mark all episodes watched | Alle Folgen als gesehen markieren | Marcar todos los episodios como vistos | Marquer tous les épisodes comme vus | Marcar todos os episódios como assistidos |
 | Take a finished season back (#415), after a question | Mark season unwatched | Staffel als ungesehen markieren | Marcar temporada como no vista | Marquer la saison comme non vue | Marcar temporada como não assistida |

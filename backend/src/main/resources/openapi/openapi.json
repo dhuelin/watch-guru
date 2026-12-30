@@ -6258,6 +6258,10 @@
             "type" : "string",
             "format" : "date-time"
           },
+          "libraryItemId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
           "nextEpisodeCode" : {
             "type" : "string"
           },
