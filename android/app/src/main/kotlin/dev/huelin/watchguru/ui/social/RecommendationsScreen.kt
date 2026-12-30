@@ -56,10 +56,10 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PeopleSkeleton
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
-import dev.huelin.watchguru.ui.components.PeopleSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.analytics.rememberUsageLog
 import dev.huelin.watchguru.data.UsageEvent
