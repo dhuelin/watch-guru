@@ -6,8 +6,9 @@ import UIKit
 /// A link into the app (`watchguru://titles/…`, from a notification or a
 /// widget) opens its title, the first one after a launch included (#562).
 ///
-/// Home itself in a window, since what went wrong was between SwiftUI's state
-/// and the screens it had pushed: the state alone looked right.
+/// Home itself in a window, and the way from the system into the app: a link
+/// that is lost is lost between the two or between SwiftUI's state and the
+/// screens it pushes, where a test of the state alone sees nothing.
 @MainActor
 @Suite(.serialized, .timeLimit(.minutes(1)))
 struct LinkAtLaunchTests {
