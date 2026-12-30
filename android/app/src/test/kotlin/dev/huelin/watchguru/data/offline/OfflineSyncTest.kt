@@ -42,17 +42,22 @@ class OfflineSyncTest {
 
     @Test
     fun `a later change to the same target replaces the earlier one`() {
-        // Toggling one episode forty times on a train must leave one entry, not
-        // forty. Safe only because these operations are absolute rather than
+        // Toggling one episode forty times on a train must not leave forty
+        // entries. Safe only because these operations are absolute rather than
         // relative -- "unmark episode 5" does not depend on what preceded it.
         val queue = queue()
         queue.enqueue { PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 0) }
         queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 5) }
-        queue.enqueue { PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 10) }
+        assertEquals(listOf(PendingMutation.UnmarkEpisode(2, episodeId = 5)), queue.pending())
 
-        val pending = queue.pending()
-        assertEquals(1, pending.size)
-        assertTrue(pending.single() is PendingMutation.MarkEpisodeWatched)
+        repeat(20) { n ->
+            queue.enqueue {
+                PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = n.toLong())
+            }
+            queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 5) }
+        }
+
+        assertTrue(queue.pending().single() is PendingMutation.UnmarkEpisode)
     }
 
     @Test
@@ -196,8 +201,19 @@ class OfflineSyncTest {
             PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 2_500, clientRef = "b")
         }
 
-        val waiting = queue.pending().single() as PendingMutation.MarkEpisodeWatched
-        assertEquals("b", waiting.clientRef)
+        // The unmark goes first (#567): the server may hold a viewing from
+        // before, the first mark perhaps, if only its answer was lost.
+        val (unmark, mark) = queue.pending()
+        assertEquals(PendingMutation.UnmarkEpisode(2, episodeId = 5), unmark)
+        assertEquals("b", (mark as PendingMutation.MarkEpisodeWatched).clientRef)
+        assertEquals(2, queue.pending().size)
+
+        // A second tap is still the mark that waits.
+        val again = queue.enqueue {
+            PendingMutation.MarkEpisodeWatched(it, episodeId = 5, titleId = 9, watchedAtEpochSecond = 2_600, clientRef = "c")
+        }
+        assertEquals(mark, again)
+        assertEquals(listOf(unmark, mark), queue.pending())
     }
 
     @Test

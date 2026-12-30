@@ -498,6 +498,23 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `an episode taken back and marked again in a tunnel is watched once`() = test {
+        mark(5)
+        server.online = false
+        repository.unmarkEpisode(5)
+        now = now.plusSeconds(20)
+        mark(5)
+        assertEquals(2, repository.pending.value)
+
+        // The mark alone would leave the server with two viewings (#567).
+        server.online = true
+        repository.sync()
+        assertEquals(listOf("mark 5", "unmark 5", "mark 5"), server.calls)
+        assertEquals(2, server.marks.map { it.clientRef }.distinct().size)
+        assertEquals(0, repository.pending.value)
+    }
+
+    @Test
     fun `an episode taken back with others and marked again is a viewing of its own`() = test {
         mark(5)
         repository.takeBack(listOf(6, 5))

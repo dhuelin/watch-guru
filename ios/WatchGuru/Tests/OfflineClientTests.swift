@@ -109,8 +109,11 @@ struct OfflineClientTests {
         #expect(await offline.unmark([5]))
         _ = await offline.markEpisodeWatched(episodeId: 5, titleId: 9, source: .upNext)
 
-        #expect(queue.pending().count == 1)
-        #expect(queue.pending().first?.episodeMark?.clientRef != first)
+        // The unmark first, so that the server is left with one (#567).
+        #expect(queue.pending().count == 2)
+        #expect(queue.pending().first?.episodeMark == nil)
+        #expect(queue.pending().last?.episodeMark != nil)
+        #expect(queue.pending().last?.episodeMark?.clientRef != first)
     }
 
     @Test("Up Next leaves out an episode whose mark waits, and brings it back when the mark is taken back")
