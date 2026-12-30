@@ -13,13 +13,13 @@ to be playing the episode.
 
 | Component | State |
 |---|---|
-| Backend (Spring Boot) | Catalog and trending, watchlist and ratings, episode progress, history with filters and editing, stats and streaks, streaming availability, CSV import, new-episode notifications, Plex/Jellyfin/Emby/Trakt sync, OIDC authentication, published API contract, IMDb ratings enrichment. |
+| Backend (Spring Boot) | Catalog and trending, watchlist and ratings, episode progress, history with filters and editing, stats and streaks, streaming availability, CSV import, new-episode notifications, Plex/Jellyfin/Emby/Trakt sync, OIDC authentication, published API contract. Ratings come from TMDB; a job for IMDb's is built but switched off (see [Content sources](#content-sources)). |
 | iOS app (SwiftUI) | Every screen built: sign-in, trending and search, library, title detail with progress and rating, history, stats, importing a history from a file, media-server and Trakt connections, and a "My services" list that orders where-to-watch by what you already pay for. A home-screen and lock-screen widget that marks an episode watched without opening the app. New-episode notification settings, global and per series. Works offline with a replayed mutation queue. |
 | Android app (Jetpack Compose) | The same, screen for screen. |
 
-Both apps ship in **English and German** — the interface, not the catalogue:
-titles and plot overviews still arrive from TMDB in English, because the
-detail endpoint does not take a language yet. See
+Both apps ship in **English, German, Spanish, French and Brazilian
+Portuguese**. Titles and plot overviews arrive in the app's language where TMDB
+has them, and in English where it does not. See
 [`docs/LOCALISATION.md`](docs/LOCALISATION.md).
 
 Notifications are the one feature that is built end to end and still cannot
@@ -27,24 +27,20 @@ deliver: that needs an APNs key and a Firebase project, neither of which is code
 The apps say so on the settings screen rather than showing switches that do
 nothing — see [`docs/ROADMAP.md`](docs/ROADMAP.md).
 
-**Neither app has been run by a human.** Both compile in CI on every push and
-their unit tests pass; nobody has yet installed either on a device or a
-simulator, which is [#35](https://github.com/dhuelin/watch-guru/issues/35) and
-needs a machine with Xcode or an Android SDK. Treat every screen as unverified
-against a real screen until then.
+Both apps are in testing (TestFlight and Google Play's closed test) and not yet
+in either store.
 
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the phased plan and the GitHub
 issues tracking each piece.
 
 For shipping: [`docs/STORE-LISTING.md`](docs/STORE-LISTING.md) holds the Play
-listing copy in both languages, the Data safety answers derived from what the
+listing copy, the Data safety answers derived from what the
 backend actually stores, and the list of things that must be set before a
 first upload. [`docs/APP-STORE-LISTING.md`](docs/APP-STORE-LISTING.md) is the
 same for App Store Connect, and the screenshots for both stores are in
 [`docs/store/screenshots/`](docs/store/screenshots/README.md).
-[`docs/PRIVACY.md`](docs/PRIVACY.md) is the privacy policy Play
-requires at a public URL; it has two placeholders to fill in before it is
-published.
+[`docs/PRIVACY.md`](docs/PRIVACY.md) is the privacy policy; the
+website shows it at `/privacy`.
 The banner ad and its consent form are in [`docs/ADS.md`](docs/ADS.md), and
 usage statistics (Google Analytics for Firebase, behind the same consent) in
 [`docs/ANALYTICS.md`](docs/ANALYTICS.md).
@@ -94,7 +90,7 @@ this page and not in a store listing. The wordmark sets the name as
                    ┌────▼─────┐   ┌─────▼──────┐   ┌─────▼──────┐
                    │  TMDB    │   │ IMDb       │   │ TMDB watch │
                    │  API     │   │ datasets   │   │ providers  │
-                   │ metadata │   │ ratings    │   │ streaming  │
+                   │ metadata │   │ (off)      │   │ streaming  │
                    └──────────┘   └────────────┘   └────────────┘
 ```
 
@@ -119,10 +115,11 @@ TMDB is the spine. It has the thing this app depends on most and IMDb does not
 expose over any free API: **structured season and episode data**, plus
 per-region streaming availability via watch providers.
 
-IMDb contributes ratings. There is no free public IMDb REST API — the official
+The apps show TMDB's ratings. IMDb's are not used: the job below exists and is
+switched off. There is no free public IMDb REST API — the official
 route is IMDb Essential Metadata on AWS Data Exchange (paid, enterprise
 pricing), and the "IMDb APIs" on RapidAPI are unofficial scrapers. Instead,
-`imdb_rating` and `imdb_vote_count` are filled from IMDb's published bulk
+`imdb_rating` and `imdb_vote_count` can be filled from IMDb's published bulk
 datasets on a scheduled job, joined on the `imdb_id` TMDB already returns.
 
 > **Licensing caveat.** IMDb's public datasets are licensed for personal and
