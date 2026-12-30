@@ -880,7 +880,7 @@ actor WatchGuruClient {
                 }
             }
             // Never the same question for ever.
-            guard !page.rows.isEmpty else { throw .unexpected(status: nil, message: "a page without rows") }
+            guard !page.rows.isEmpty else { throw .unexpected(status: nil, message: "a page without rows") } // not copy
             whole.rows += page.rows
         }
         whole.continuation = nil

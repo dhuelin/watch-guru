@@ -51,7 +51,7 @@ struct ImportPagesTests {
     }
 
     @Test func aPageThatFailsOrIsEmptyFailsThePreview() async throws {
-        let client = client
+        let client = self.client
         server.answers { _ in .status(404) }
         await #expect(throws: APIFailure.notFound) {
             _ = try await client.withAllRows(Self.preview(Self.rows(0..<2), of: 5))
