@@ -3,9 +3,11 @@ package dev.huelin.watchguru.ui.home
 import android.content.SharedPreferences
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
+import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
@@ -54,11 +56,15 @@ class UpNextSetAsideTest {
     private var online = true
     private val sent = mutableListOf<Pair<Long, UpdateWatchlistItem.Status?>>()
 
-    /** The server's list: without what is on hold or dropped. */
+    /** Series whose last episode has been marked. */
+    private val finished = mutableSetOf<Long>()
+
+    /** The server's list: without what is on hold or dropped, or finished. */
     private fun listed(): List<UpNextResponse> {
         val last = sent.toMap()
         return (1L..3L).map(::card)
             .filter { last[it.libraryItemId] in listOf(null, UpdateWatchlistItem.Status.WATCHING) }
+            .filterNot { it.titleId in finished }
     }
 
     private val history = object : WatchHistoryControllerApi by unused<WatchHistoryControllerApi>() {
@@ -67,6 +73,19 @@ class UpNextSetAsideTest {
             val now = listed()
             delay(1_000)
             return Response.success(now)
+        }
+
+        override suspend fun logEpisodeWatched(logEpisodeWatched: LogEpisodeWatched): Response<WatchEventResponse> {
+            delay(1_000)
+            if (!online) throw IOException("offline")
+            val title = logEpisodeWatched.episodeId / 10
+            finished += title
+            return Response.success(
+                WatchEventResponse(
+                    id = 1, primaryTitle = "Series $title", rewatch = false, titleId = title,
+                    watchedAt = OffsetDateTime.parse("2026-12-01T12:00:00Z"),
+                ),
+            )
         }
     }
 
@@ -218,6 +237,26 @@ class UpNextSetAsideTest {
         home.refresh()
         advanceUntilIdle()
         assertEquals(listOf(1L, 3L), home.shown)
+    }
+
+    @Test
+    fun `Undo does not offer an episode whose mark was on its way`() = runTest(main) {
+        for (connected in listOf(true, false)) {
+            online = true
+            finished.clear()
+            val home = home()
+            online = connected
+            home.markWatched(card(2))
+            runCurrent()
+            home.setAside(card(2), UpdateWatchlistItem.Status.DROPPED)
+            advanceUntilIdle()
+            home.undoSetAside()
+            advanceUntilIdle()
+            assertEquals(listOf(1L, 3L), home.shown)
+            home.refresh()
+            advanceUntilIdle()
+            assertEquals(listOf(1L, 3L), home.shown)
+        }
     }
 
     @Test

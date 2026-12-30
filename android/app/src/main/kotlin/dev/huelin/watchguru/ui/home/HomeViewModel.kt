@@ -297,7 +297,9 @@ class HomeViewModel @Inject constructor(
             place = _upNext.value.contentOrNull().orEmpty().indexOfFirst { it.titleId == entry.titleId },
             // This one included.
             asked = repository.statusesAsked(itemId) + 1,
-            marks = repository.marksMade(entry.titleId),
+            // Without the one still on its way for this very episode: an Undo
+            // must not offer it again.
+            marks = repository.marksMade(entry.titleId) - if (entry.nextEpisodeId in _marking.value) 1 else 0,
         )
         offList[entry.titleId] = made
         backOn -= entry.titleId
