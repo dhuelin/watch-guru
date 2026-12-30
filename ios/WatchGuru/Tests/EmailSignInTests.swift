@@ -169,6 +169,24 @@ struct EmailSignInTests {
         while !flow.canResend { try await Task.sleep(for: .milliseconds(20)) }
     }
 
+    @Test func afterThreeWrongCodesNoneIsSaidToWorkStill() async {
+        let wrong = APIFailure.unexpected(status: 400, message: "invalid_code")
+        let share = APIFailure.unexpected(status: 429, message: "too_many_codes")
+        let flow = model(RecordingSessions())
+        flow.show(.forgot)
+        flow.email = "someone@example.com"
+        await flow.submit()
+        flow.refused(wrong)
+        flow.refused(wrong)
+        flow.refused(share)
+        #expect(flow.error == EmailSignInModel.message(for: share, step: .reset))
+        // The third uses the codes up, though the server says so only at the
+        // fourth.
+        flow.refused(wrong)
+        flow.refused(share)
+        #expect(flow.error == EmailSignInModel.message(for: share, step: .signUp))
+    }
+
     @Test func aWrongCodeAfterTwoMailsPointsAtTheNewest() {
         let wrong = APIFailure.unexpected(status: 400, message: "invalid_code")
         let once = EmailSignInModel.message(for: wrong, codesAsked: 1)

@@ -74,6 +74,8 @@ class EmailSignIn(
         val codesAsked: Int = 0,
         /** When the last code was asked for; null once its tries are spent. */
         val codeSentAt: Long? = null,
+        /** Wrong codes since then. Each counts against every code of this flow that is still open. */
+        val wrongCodes: Int = 0,
         /** Whether "Discard this code?" shows. Here, so that it goes with the flow. */
         val asksToDiscard: Boolean = false,
         /** Seconds until another code can be asked for. */
@@ -173,7 +175,7 @@ class EmailSignIn(
     private fun codeSent() {
         countdown?.cancel()
         val sent = now()
-        _state.update { it.copy(codesAsked = it.codesAsked + 1, codeSentAt = sent, resendIn = resendPause) }
+        _state.update { it.copy(codesAsked = it.codesAsked + 1, codeSentAt = sent, wrongCodes = 0, resendIn = resendPause) }
         // Counted from the clock: ticks stop while the person reads the mail.
         countdown = scope.launch {
             while (_state.value.resendIn > 0) {
@@ -185,7 +187,9 @@ class EmailSignIn(
     }
 
     private fun refused(failure: ApiResult.Failure) {
-        val spent = _state.value.awaitsCode && (failure as? ApiResult.Failure.Unexpected)?.message == "too_many_attempts"
+        val reason = if (_state.value.awaitsCode) (failure as? ApiResult.Failure.Unexpected)?.message else null
+        val spent = reason == "too_many_attempts"
+        val wrong = _state.value.wrongCodes + if (reason == "invalid_code") 1 else 0
         // Told to ask for a new code: then it must be possible.
         if (spent) countdown?.cancel()
         val time = now()
@@ -194,7 +198,9 @@ class EmailSignIn(
             it.copy(
                 busy = false,
                 error = message(failure, it.step, it.codesAsked, codeWorks),
-                codeSentAt = if (spent) null else it.codeSentAt,
+                // The server says so only at the try after the last one.
+                codeSentAt = if (spent || wrong >= CODE_TRIES) null else it.codeSentAt,
+                wrongCodes = wrong,
                 resendIn = if (spent) 0 else it.resendIn,
             )
         }
@@ -233,6 +239,9 @@ class EmailSignIn(
     companion object {
         /** The shortest password the server takes; it checks again. */
         const val MIN_LENGTH = 8
+
+        /** The wrong tries a code takes (docs/AUTHENTICATION.md). */
+        private const val CODE_TRIES = 3
 
         /** How long the server takes a code (docs/AUTHENTICATION.md). */
         private const val CODE_LIFETIME_MS = 15 * 60 * 1_000L

@@ -68,13 +68,14 @@ class EmailSignInTest {
         scope: TestScope,
         proof: DeviceProof = DeviceProof.make(),
         resendPause: Int = 0,
+        now: () -> Long = { scope.testScheduler.currentTime },
         onFinish: (SessionRepository.SignedIn) -> Unit = {},
     ) = EmailSignIn(
         SessionRepository(auth, Dispatchers.Unconfined),
         TestScope(UnconfinedTestDispatcher(scope.testScheduler)),
         proof,
         resendPause,
-        now = { scope.testScheduler.currentTime },
+        now,
     ) { onFinish(it) }
 
     @Test
@@ -304,16 +305,7 @@ class EmailSignInTest {
     @Test
     fun `the wait is read from the answer`() = runTest {
         val auth = Auth().apply {
-            signUpAnswer = Response.error(
-                problem("too_many_codes"),
-                okhttp3.Response.Builder()
-                    .request(okhttp3.Request.Builder().url("https://example.invalid/").build())
-                    .protocol(okhttp3.Protocol.HTTP_1_1)
-                    .code(429)
-                    .message("Too Many Requests")
-                    .header("Retry-After", "7200")
-                    .build(),
-            )
+            signUpAnswer = tooManyCodes(retryAfter = "7200")
         }
         val flow = flow(auth, this)
         flow.show(EmailSignIn.Step.SIGN_UP)
@@ -388,6 +380,53 @@ class EmailSignInTest {
     }
 
     @Test
+    fun `the pause goes on while the app is away`() = runTest {
+        var clock = 0L
+        val flow = flow(Auth(), this, resendPause = 30, now = { clock })
+        flow.show(EmailSignIn.Step.FORGOT)
+        flow.onEmail("someone@example.com")
+        flow.submit()
+        assertEquals(30, flow.state.value.resendIn)
+
+        // Half a minute in the mail app, where nothing ticks.
+        clock = 30_000
+        testScheduler.advanceTimeBy(1_500)
+        assertEquals(0, flow.state.value.resendIn)
+    }
+
+    @Test
+    fun `after three wrong codes none is said to work still`() = runTest {
+        val auth = Auth().apply { verifyAnswer = Response.error(400, problem("invalid_code")) }
+        val flow = flow(auth, this)
+        flow.show(EmailSignIn.Step.SIGN_UP)
+        flow.onEmail("someone@example.com")
+        flow.onPassword("a long password")
+        flow.submit()
+        auth.signUpAnswer = Response.error(429, problem("too_many_codes"))
+        listOf("111111", "222222").forEach { flow.onCode(it); flow.submit() }
+        flow.resendCode()
+        assertEquals(R.string.email_signin_code_still_works, flow.state.value.error?.more)
+
+        // The third wrong one uses the codes up, though the server says so only at the fourth.
+        flow.onCode("333333")
+        flow.submit()
+        flow.resendCode()
+        assertEquals(EmailSignIn.Message(R.string.email_signin_error_too_many_codes), flow.state.value.error)
+    }
+
+    @Test
+    fun `a wait given as a date is not read`() = runTest {
+        val auth = Auth().apply { signUpAnswer = tooManyCodes(retryAfter = "Wed, 30 Dec 2026 10:00:00 GMT") }
+        val flow = flow(auth, this)
+        flow.show(EmailSignIn.Step.SIGN_UP)
+        flow.onEmail("someone@example.com")
+        flow.onPassword("a long password")
+        flow.submit()
+
+        assertEquals(EmailSignIn.Message(R.string.email_signin_error_too_many_codes), flow.state.value.error)
+    }
+
+    @Test
     fun `a wrong code after two mails points at the newest`() {
         val wrong = ApiResult.Failure.Unexpected(400, "invalid_code")
         assertEquals(null, EmailSignIn.message(wrong, codesAsked = 1).more)
@@ -406,6 +445,17 @@ class EmailSignInTest {
             refreshToken = "refresh",
             refreshTokenExpiresAt = OffsetDateTime.parse("2027-01-01T00:00:00Z"),
             newAccount = true,
+        )
+
+        fun tooManyCodes(retryAfter: String): Response<Unit> = Response.error(
+            problem("too_many_codes"),
+            okhttp3.Response.Builder()
+                .request(okhttp3.Request.Builder().url("https://example.invalid/").build())
+                .protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(429)
+                .message("Too Many Requests")
+                .header("Retry-After", retryAfter)
+                .build(),
         )
 
         fun problem(code: String) =

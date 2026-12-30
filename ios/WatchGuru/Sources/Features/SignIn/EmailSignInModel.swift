@@ -49,6 +49,11 @@ final class EmailSignInModel {
     @ObservationIgnored private var countdown: Task<Void, Never>?
     /// When the last code was asked for; nil once its tries are spent.
     @ObservationIgnored private var codeSentAt: ContinuousClock.Instant?
+    /// Wrong codes since then. Each counts against every code of this flow
+    /// that is still open.
+    @ObservationIgnored private var wrongCodes = 0
+    /// The wrong tries a code takes (docs/AUTHENTICATION.md).
+    private static let codeTries = 3
     /// How long the server takes a code (docs/AUTHENTICATION.md).
     private static let codeLifetime = Duration.seconds(15 * 60)
     @ObservationIgnored private let finish: @MainActor (Tokens, Bool) async -> Void
@@ -144,6 +149,11 @@ final class EmailSignInModel {
     func refused(_ failure: APIFailure) {
         let codeWorks = codeSentAt.map { ContinuousClock.now - $0 < Self.codeLifetime } ?? false
         error = Self.message(for: failure, step: step, codesAsked: codesAsked, codeWorks: codeWorks)
+        if awaitsCode, case .unexpected(_, "invalid_code") = failure {
+            wrongCodes += 1
+            // The server says so only at the try after the last one.
+            if wrongCodes >= Self.codeTries { codeSentAt = nil }
+        }
         if awaitsCode, case .unexpected(_, "too_many_attempts") = failure {
             // Told to ask for a new code: then it must be possible.
             countdown?.cancel()
@@ -160,6 +170,7 @@ final class EmailSignInModel {
         // Counted from the clock: ticks stop while the person reads the mail.
         let sent = ContinuousClock.now
         codeSentAt = sent
+        wrongCodes = 0
         let pause = resendPause
         countdown = Task { [weak self] in
             var left = pause
