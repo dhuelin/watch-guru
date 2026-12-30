@@ -1039,7 +1039,7 @@ final class TitleDetailModel {
                 if closed { closedReviews.removeFirst(); continue }
                 return
             }
-            let body = ReviewWatch(mood: review.mood, note: review.trimmedNote, rating: review.rating)
+            let body = review.asSent
             if closed {
                 let written = await offline.reviewEpisode(episodeId: target.episodeId, body)
                 closedReviews.removeFirst()
@@ -1157,6 +1157,8 @@ extension TitleDetailModel {
                 let trimmed = Self.capped(note.trimmingCharacters(in: .whitespacesAndNewlines))
                 return trimmed.isEmpty ? nil : trimmed
             }
+
+            var asSent: ReviewWatch { ReviewWatch(mood: mood, note: trimmedNote, rating: rating) }
 
             /// Whether the server would store the same thing for both.
             func hasSameContent(as other: Review) -> Bool {

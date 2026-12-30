@@ -296,6 +296,18 @@ public class WatchHistoryController {
                 request.rating(), request.mood(), request.note()));
     }
 
+    /**
+     * What the person thought of one entry of their history, read back and
+     * put right there (#456). Replaces rating, mood and note together.
+     */
+    @PutMapping("/watch-events/{eventId}/review")
+    @Operation(operationId = "reviewWatchEvent")
+    public Responses.WatchEventResponse reviewWatchEvent(@PathVariable Long eventId,
+                                                        @Valid @RequestBody Requests.ReviewWatch request) {
+        return mapper.toWatchEvent(history.reviewWatchEvent(currentUser.require().getId(), eventId,
+                request.rating(), request.mood(), request.note()));
+    }
+
     /** Last calendar month in one card (#257), for Up Next early in a month. */
     @GetMapping("/stats/wrap")
     @Operation(operationId = "getMonthlyWrap")

@@ -4,6 +4,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
+import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.ApiResult
@@ -123,6 +124,10 @@ class HistoryViewModel @Inject constructor(
     /** A delete the server refused, for a one-off snackbar. */
     private val _deleteFailure = MutableStateFlow<ApiResult.Failure?>(null)
     val deleteFailure: StateFlow<ApiResult.Failure?> = _deleteFailure.asStateFlow()
+
+    /** A correction that did not go through, offered again. */
+    private val _editFailure = MutableStateFlow<Edit?>(null)
+    val editFailure: StateFlow<Edit?> = _editFailure.asStateFlow()
 
     private val pages = HistoryPages()
 
@@ -275,16 +280,45 @@ class HistoryViewModel @Inject constructor(
      * the rewatch. Both are the server's arithmetic, and guessing at them here
      * would show something that disagrees with the next refresh.
      */
-    fun edit(event: WatchEventResponse, watchedAt: Instant?, serviceId: Long?) {
+    fun edit(event: WatchEventResponse, watchedAt: Instant?, serviceId: Long?, review: ReviewWatch? = null) {
+        val edit = Edit(event, watchedAt, serviceId, review)
         viewModelScope.launch {
-            val result = repository.updateWatchEvent(
-                eventId = event.id,
-                watchedAt = watchedAt?.atOffset(OffsetDateTime.now(ZoneId.systemDefault()).offset),
-                serviceId = serviceId,
-            )
-            if (result is ApiResult.Success) reload()
+            _editFailure.value = null
+            val result = send(edit)
+            // A note that was typed must not go without a word (#456).
+            if (result is ApiResult.Failure) _editFailure.value = edit
+            // Also after a refusal: the date may have gone through before it.
+            reload()
         }
     }
+
+    private suspend fun send(edit: Edit): ApiResult<WatchEventResponse>? {
+        val moved = if (edit.watchedAt == null && edit.serviceId == null) null else repository.updateWatchEvent(
+            eventId = edit.event.id,
+            watchedAt = edit.watchedAt?.atOffset(OffsetDateTime.now(ZoneId.systemDefault()).offset),
+            serviceId = edit.serviceId,
+        )
+        if (moved is ApiResult.Failure || edit.review == null) return moved
+        return repository.reviewWatchEvent(edit.event.id, edit.review)
+    }
+
+    /** Sends a refused correction once more; repeating the half that went through does no harm. */
+    fun retryEdit() {
+        val edit = _editFailure.value ?: return
+        edit(edit.event, edit.watchedAt, edit.serviceId, edit.review)
+    }
+
+    fun dismissEditFailure() {
+        _editFailure.value = null
+    }
+
+    /** One correction: only what changed; the review replaces rating, mood and note together. */
+    data class Edit(
+        val event: WatchEventResponse,
+        val watchedAt: Instant?,
+        val serviceId: Long?,
+        val review: ReviewWatch?,
+    )
 
     /**
      * Hides one entry and offers to bring it back.

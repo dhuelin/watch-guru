@@ -12,6 +12,7 @@ import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -26,7 +27,9 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -117,6 +120,40 @@ class EpisodeReviewOverHttpTest {
         review(bearer, "{\"rating\":10}")
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.rewatch").value(true));
+    }
+
+    @Test
+    @DisplayName("an older viewing is reviewed by its own id, and only by its owner")
+    void oneEntryOfTheHistory() throws Exception {
+        watch(bearer);
+        Integer first = JsonPath.read(history(), "$[0].id");
+        watch(bearer);
+        review(bearer, "{\"rating\":10}").andExpect(status().isOk());
+
+        reviewEntry(otherBearer, first, "{\"rating\":1}").andExpect(status().isNotFound());
+        reviewEntry(bearer, first, "{\"rating\":11}").andExpect(status().isBadRequest());
+        reviewEntry(bearer, first, "{\"rating\":6,\"mood\":\"TENSE\",\"note\":\"First time\"}")
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.id").value(first))
+                .andExpect(jsonPath("$.rating").value(6))
+                .andExpect(jsonPath("$.mood").value("TENSE"))
+                .andExpect(jsonPath("$.note").value("First time"));
+
+        List<Integer> ratings = JsonPath.read(history(), "$[*].rating");
+        assertThat(ratings).containsExactlyInAnyOrder(10, 6);
+    }
+
+    private String history() throws Exception {
+        return mvc.perform(get("/api/v1/me/history").header(HttpHeaders.AUTHORIZATION, bearer))
+                .andReturn().getResponse().getContentAsString();
+    }
+
+    private org.springframework.test.web.servlet.ResultActions reviewEntry(String who, Integer id, String json)
+            throws Exception {
+        return mvc.perform(put("/api/v1/me/watch-events/{id}/review", id)
+                .header(HttpHeaders.AUTHORIZATION, who)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json));
     }
 
     @Test

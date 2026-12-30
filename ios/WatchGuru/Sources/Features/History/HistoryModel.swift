@@ -252,15 +252,38 @@ final class HistoryModel {
     /// the entry into a different day and change which viewing counts as the
     /// rewatch. Both are the server's arithmetic, and guessing at them here
     /// would show something that disagrees with the next refresh.
-    func edit(_ event: WatchEventResponse, watchedAt: Date?, serviceId: Int64?) async {
-        do {
-            _ = try await client.updateWatchEvent(
-                eventId: event.id, watchedAt: watchedAt, serviceId: serviceId)
-            await reload()
-        } catch {
-            // The list is unchanged, so there is nothing to roll back; the next
-            // load will still show the old value, which is the truth.
+    ///
+    /// Only what changed is handed in; `review` replaces rating, mood and note
+    /// together. A refusal says so and can be tried again: a note that was
+    /// typed must not go without a word (#456). Trying again repeats both
+    /// writes, which does no harm.
+    func edit(
+        _ event: WatchEventResponse, watchedAt: Date? = nil, serviceId: Int64? = nil, review: ReviewWatch? = nil
+    ) async {
+        var failure: APIFailure?
+        if watchedAt != nil || serviceId != nil {
+            do {
+                _ = try await client.updateWatchEvent(
+                    eventId: event.id, watchedAt: watchedAt, serviceId: serviceId)
+            } catch {
+                failure = error
+            }
         }
+        if failure == nil, let review {
+            do {
+                _ = try await client.reviewWatchEvent(eventId: event.id, review)
+            } catch {
+                failure = error
+            }
+        }
+        // Signed out meanwhile: nothing to tell whoever comes next.
+        if let failure, failure != .unauthorised {
+            undo?.refused(nil) { [self] in
+                await edit(event, watchedAt: watchedAt, serviceId: serviceId, review: review)
+            }
+        }
+        // Also after a refusal: the date may have gone through before it.
+        await reload()
     }
 
     /// Deletes one entry, with a chance to take it back (#457).

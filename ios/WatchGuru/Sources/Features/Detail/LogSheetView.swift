@@ -325,7 +325,8 @@ private struct StreakLine: View {
 /// a whole star the even one, as rating apps people already know do it.
 /// A finger can slide across the row to pick a value, so the halves need no
 /// precise tap; tapping the current value again takes the rating back.
-private struct RatingBlock: View {
+struct RatingBlock: View {
+    let title: LocalizedStringKey
     let rating: Int?
     let isBusy: Bool
     let setRating: (Int?) -> Void
@@ -336,12 +337,24 @@ private struct RatingBlock: View {
     /// touch over and the drag never ends.
     @GestureState private var dragging: Int?
 
+    /// Written out: the private state above would make the one Swift gives
+    /// private too, and the history's editor uses this block as well.
+    init(
+        title: LocalizedStringKey = "Rate this episode", rating: Int?, isBusy: Bool,
+        setRating: @escaping (Int?) -> Void
+    ) {
+        self.title = title
+        self.rating = rating
+        self.isBusy = isBusy
+        self.setRating = setRating
+    }
+
     private var shown: Int? { dragging ?? rating }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Rate this episode")
+                Text(title)
                     .font(.headline)
                 Spacer()
                 Group {
@@ -437,7 +450,7 @@ private struct RatingBlock: View {
 
 /// One mood for the episode, as chips that wrap. Tapping the chosen one again
 /// takes it back.
-private struct MoodChips: View {
+struct MoodChips: View {
     let mood: ReviewWatch.Mood?
     let pick: (ReviewWatch.Mood?) -> Void
 
@@ -551,6 +564,11 @@ extension WatchEventResponse {
               let known = ReviewWatch.Mood(rawValue: mood.rawValue)
         else { return nil }
         return (MoodChips.emoji(known), MoodChips.label(known))
+    }
+
+    /// What was said about this viewing, to be put right in the history.
+    var review: TitleDetailModel.LoggedEpisode.Review {
+        .init(rating: rating, mood: mood.flatMap { ReviewWatch.Mood(rawValue: $0.rawValue) }, note: note ?? "")
     }
 
     /// The rating and the mood as VoiceOver says them.

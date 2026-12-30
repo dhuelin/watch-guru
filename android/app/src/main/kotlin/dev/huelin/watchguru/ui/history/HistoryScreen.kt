@@ -109,6 +109,7 @@ fun HistoryScreen(
     // saver, and the event it names is in the list on screen anyway.
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
     val pendingDelete by viewModel.pendingDelete.collectAsStateWithLifecycle()
+    val editFailure by viewModel.editFailure.collectAsStateWithLifecycle()
     val deleteFailure by viewModel.deleteFailure.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -132,6 +133,22 @@ fun HistoryScreen(
         if (failureText != null) {
             snackbarHostState.showSnackbar(failureText)
             viewModel.dismissDeleteFailure()
+        }
+    }
+
+    val refusedText = stringResource(R.string.change_refused)
+    val retryLabel = stringResource(R.string.action_retry)
+    LaunchedEffect(editFailure) {
+        if (editFailure == null) return@LaunchedEffect
+        val result = snackbarHostState.showSnackbar(
+            message = refusedText,
+            actionLabel = retryLabel,
+            withDismissAction = true,
+            duration = SnackbarDuration.Indefinite,
+        )
+        when (result) {
+            SnackbarResult.ActionPerformed -> viewModel.retryEdit()
+            SnackbarResult.Dismissed -> viewModel.dismissEditFailure()
         }
     }
 
@@ -298,8 +315,8 @@ fun HistoryScreen(
             event = event,
             services = services,
             onDismiss = { editingId = null },
-            onSave = { watchedAt, service ->
-                viewModel.edit(event, watchedAt, service)
+            onSave = { watchedAt, service, review ->
+                viewModel.edit(event, watchedAt, service, review)
                 editingId = null
             },
         )

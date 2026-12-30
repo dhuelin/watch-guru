@@ -149,6 +149,7 @@ Class | Method | HTTP request | Description
 *WatchHistoryControllerAPI* | [**markSeasonWatched**](docs/WatchHistoryControllerAPI.md#markseasonwatched) | **POST** /api/v1/me/watch-events/episodes/season | 
 *WatchHistoryControllerAPI* | [**markWatchedUpTo**](docs/WatchHistoryControllerAPI.md#markwatchedupto) | **POST** /api/v1/me/watch-events/episodes/up-to | 
 *WatchHistoryControllerAPI* | [**reviewEpisodeWatch**](docs/WatchHistoryControllerAPI.md#reviewepisodewatch) | **PUT** /api/v1/me/watch-events/episodes/{episodeId}/review | 
+*WatchHistoryControllerAPI* | [**reviewWatchEvent**](docs/WatchHistoryControllerAPI.md#reviewwatchevent) | **PUT** /api/v1/me/watch-events/{eventId}/review | 
 *WatchHistoryControllerAPI* | [**unmarkEpisode**](docs/WatchHistoryControllerAPI.md#unmarkepisode) | **DELETE** /api/v1/me/watch-events/episodes/{episodeId} | 
 *WatchHistoryControllerAPI* | [**updateWatchEvent**](docs/WatchHistoryControllerAPI.md#updatewatchevent) | **PATCH** /api/v1/me/watch-events/{eventId} | 
 *WatchlistControllerAPI* | [**addToWatchlist**](docs/WatchlistControllerAPI.md#addtowatchlist) | **POST** /api/v1/me/watchlist | 

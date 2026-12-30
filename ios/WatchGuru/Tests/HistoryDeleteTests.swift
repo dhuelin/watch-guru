@@ -151,4 +151,27 @@ struct HistoryDeleteTests {
         #expect(undo.current == nil)
         #expect(shown == [1, 3])
     }
+
+    @Test("correcting an entry sends only what changed")
+    func correctsTheReviewAlone() async throws {
+        let events = try await load()
+        server.answers { $0.method == "GET" ? .json(events) : .json(events[1]) }
+        await model.edit(events[1], review: ReviewWatch(note: "Better", rating: 7))
+
+        #expect(server.changes == ["PUT /api/v1/me/watch-events/2/review"])
+        #expect(undo.current == nil)
+    }
+
+    @Test("a refused correction says so and is sent again on Retry")
+    func refusedCorrection() async throws {
+        let events = try await load()
+        server.answers { $0.method == "GET" ? .json(events) : .unreachable }
+        await model.edit(events[1], review: ReviewWatch(note: "Better", rating: 7))
+        #expect(shown == [1, 2, 3])
+        let before = server.changes.count
+
+        server.answers { $0.method == "GET" ? .json(events) : .json(events[1]) }
+        undo.retryFromBanner(try #require(undo.current))
+        try await until { server.changes.count > before }
+    }
 }

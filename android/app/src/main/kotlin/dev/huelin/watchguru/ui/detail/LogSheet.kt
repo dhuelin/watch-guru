@@ -367,7 +367,12 @@ private fun StreakLine(streak: TitleDetailViewModel.LoggedEpisode.Streak) {
  * tapping the current value again takes the rating back.
  */
 @Composable
-private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
+internal fun RatingBlock(
+    rating: Int?,
+    busy: Boolean,
+    title: String = stringResource(R.string.log_rate_episode),
+    onRating: (Int?) -> Unit,
+) {
     val label = stringResource(R.string.cd_your_rating)
     val spoken = rating?.let { stringResource(R.string.log_rating_spoken, it) }
         ?: stringResource(R.string.library_not_rated)
@@ -407,7 +412,7 @@ private fun RatingBlock(rating: Int?, busy: Boolean, onRating: (Int?) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
             Text(
-                text = stringResource(R.string.log_rate_episode),
+                text = title,
                 style = MaterialTheme.typography.titleMedium,
             )
             Spacer(Modifier.weight(1f))
@@ -482,7 +487,7 @@ internal val MOODS = listOf(
 /** One mood for the episode, as chips that wrap; the chosen one again takes it back. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun MoodChips(mood: ReviewWatch.Mood?, onMood: (ReviewWatch.Mood?) -> Unit) {
+internal fun MoodChips(mood: ReviewWatch.Mood?, onMood: (ReviewWatch.Mood?) -> Unit) {
     val haptics = LocalHapticFeedback.current
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
@@ -509,7 +514,7 @@ private fun MoodChips(mood: ReviewWatch.Mood?, onMood: (ReviewWatch.Mood?) -> Un
 
 /** A short private note, saved when the field is left or the sheet closes. */
 @Composable
-private fun NoteField(note: String, onNote: (String) -> Unit, onLeave: () -> Unit) {
+internal fun NoteField(note: String, onNote: (String) -> Unit, onLeave: () -> Unit) {
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
