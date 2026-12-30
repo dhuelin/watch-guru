@@ -27,6 +27,9 @@ public class NotificationSettingsService {
 
     private static final Logger log = LoggerFactory.getLogger(NotificationSettingsService.class);
 
+    /** Phones and tablets one account is notified on; nobody uses more. */
+    public static final int MAX_DEVICES = 10;
+
     private final DeviceTokenRepository devices;
     private final NotificationPreferenceRepository preferences;
     private final TitleRepository titles;
@@ -81,6 +84,7 @@ public class NotificationSettingsService {
             DeviceToken device = new DeviceToken(user, token, platform);
             device.setLanguage(language);
             devices.save(device);
+            keepNewest(user);
             return;
         }
         existing.setUser(user);
@@ -88,6 +92,20 @@ public class NotificationSettingsService {
         existing.setLanguage(language);
         existing.setLastSeenAt(Instant.now());
         devices.save(existing);
+        // It may have come from another account.
+        keepNewest(user);
+    }
+
+    /**
+     * Every notice goes to each device on the list, so a client that made up
+     * a token at each launch would turn one into thousands of calls and get
+     * the sender throttled for everybody (#478).
+     */
+    private void keepNewest(AppUser user) {
+        int dropped = devices.deleteAllButNewest(user.getId(), MAX_DEVICES);
+        if (dropped > 0) {
+            log.info("Dropped {} device(s) of user {} past the newest {}", dropped, user.getId(), MAX_DEVICES);
+        }
     }
 
     private void applyTimeZone(AppUser user, String timeZone) {
