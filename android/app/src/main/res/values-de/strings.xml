@@ -76,7 +76,7 @@
     <string name="action_clear_rating">Entfernen</string>
     <string name="library_rating_value">%1$d / 10</string>
 
-    <string name="error_offline">Offline — Änderungen werden synchronisiert, sobald du wieder verbunden bist.</string>
+    <string name="error_offline">Offline – Änderungen werden synchronisiert, sobald du wieder verbunden bist.</string>
     <string name="error_provider_down">Der Katalog war nicht erreichbar. Deine Bibliothek ist trotzdem aktuell.</string>
     <string name="error_generic">Etwas ist schiefgelaufen.</string>
     <string name="list_more_failed">Mehr konnte nicht geladen werden. Erneut versuchen</string>
@@ -147,7 +147,7 @@
     </plurals>
     <string name="stats_hero_detail">%1$s · %2$s · %3$s</string>
     <string name="stats_current_streak">Tage in Folge</string>
-    <string name="stats_longest_streak">Längste Strähne</string>
+    <string name="stats_longest_streak">Rekord</string>
     <string name="stats_hero_label">Geschaut · %1$s</string>
     <plurals name="stats_hero_days">
         <item quantity="one">Das ist %1$d Tag voller Geschichten.</item>
@@ -163,7 +163,7 @@
     <string name="stats_activity_less">Weniger</string>
     <string name="stats_activity_more">Mehr</string>
     <string name="cd_stats_activity">An %1$d der letzten %2$d Tage geschaut</string>
-    <string name="stats_streak_rule">Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Strähne reißt also nicht, bevor der Tag vorbei ist.</string>
+    <string name="stats_streak_rule">Gezählt werden aufeinanderfolgende Tage mit mindestens einer Sichtung. Gestern zählt noch mit, die Reihe reißt also nicht, bevor der Tag vorbei ist.</string>
     <string name="stats_by_month">Nach Monat</string>
     <string name="stats_by_genre">Nach Genre</string>
     <string name="stats_by_service">Nach Dienst</string>
@@ -181,15 +181,15 @@
     <string name="action_server_connect">Verbinden</string>
     <string name="action_server_reconnect">Neue URL ausstellen</string>
     <string name="action_server_disconnect">Trennen</string>
-    <string name="server_reconnect_explainer">Eine neue URL setzt die alte außer Kraft — der Ausweg, falls deine irgendwo öffentlich gelandet ist.</string>
+    <string name="server_reconnect_explainer">Eine neue URL setzt die alte außer Kraft – der Ausweg, falls deine irgendwo öffentlich gelandet ist.</string>
     <string name="server_url_heading">Deine Webhook-URL</string>
     <string name="server_waiting">Watch Guru wartet auf deinen %1$s-Server. Füge die Webhook-URL dort ein und schau dann etwas.</string>
     <string name="server_last_heard">Letzte Meldung deines Servers: %1$s</string>
     <string name="server_recent_deliveries">Letzte Zustellungen</string>
-    <string name="server_other_services">Netflix, Prime Video und Apple TV können das nicht: keiner von ihnen bietet eine Möglichkeit zu erfragen, was du gesehen hast. Importiere stattdessen deren Export — ein erneuter Import erzeugt keine Duplikate.</string>
+    <string name="server_other_services">Netflix, Prime Video und Apple TV können das nicht: keiner von ihnen bietet eine Möglichkeit zu erfragen, was du gesehen hast. Importiere stattdessen deren Export – ein erneuter Import erzeugt keine Duplikate.</string>
 
     <string name="title_trakt">Trakt</string>
-    <string name="trakt_explainer">Wenn du schon zu Trakt scrobbelst — aus Plex, Kodi, Infuse oder woanders — bringt eine Verbindung das alles hierher. Du bestätigst es auf trakt.tv in deinem Browser; Watch Guru sieht dein Trakt-Passwort nie.</string>
+    <string name="trakt_explainer">Wenn du schon zu Trakt scrobbelst – aus Plex, Kodi, Infuse oder woanders – bringt eine Verbindung das alles hierher. Du bestätigst es auf trakt.tv in deinem Browser; Watch Guru sieht dein Trakt-Passwort nie.</string>
     <string name="action_trakt_connect">Trakt verbinden</string>
     <string name="action_trakt_sync">Jetzt synchronisieren</string>
     <string name="action_trakt_disconnect">Trennen</string>
@@ -198,7 +198,7 @@
     <string name="trakt_recent_syncs">Letzte Synchronisierungen</string>
     <string name="trakt_sync_problems">Konnte nicht zugeordnet werden: %1$s</string>
     <string name="trakt_no_browser">Es ist kein Browser verfügbar, um die Trakt-Seite zu öffnen.</string>
-    <string name="trakt_privacy_note">Watch Guru speichert den Zugriff, den Trakt ihm gibt, verschlüsselt — und nie dein Passwort. Beim Trennen wird er auch bei Trakt widerrufen.</string>
+    <string name="trakt_privacy_note">Watch Guru speichert den Zugriff, den Trakt ihm gibt, verschlüsselt – und nie dein Passwort. Beim Trennen wird er auch bei Trakt widerrufen.</string>
     <plurals name="trakt_sync_result">
         <item quantity="one">%1$d Sichtung übernommen.</item>
         <item quantity="other">%1$d Sichtungen übernommen.</item>
@@ -209,12 +209,12 @@
     <string name="history_filter_films">Filme</string>
     <string name="history_filter_series">Serien</string>
     <string name="history_any_service">Jeder Dienst</string>
-    <string name="history_any_time">Jederzeit</string>
+    <string name="history_any_time">Gesamter Zeitraum</string>
     <string name="history_since">Seit %1$s</string>
     <string name="history_until">Bis %1$s</string>
-    <string name="history_clear_dates">Daten zurücksetzen</string>
+    <string name="history_clear_dates">Zeitraum zurücksetzen</string>
     <string name="history_watched_on">Gesehen am</string>
-    <string name="history_watched_where">Gesehen wo</string>
+    <string name="history_watched_where">Gesehen bei</string>
     <string name="services_popular">Beliebt</string>
     <string name="services_all">Alle Dienste</string>
     <string name="services_search">Dienste suchen</string>
@@ -248,7 +248,7 @@
     </plurals>
     <string name="cd_mark_next_episode">%1$s von %2$s als gesehen markieren</string>
     <string name="cd_more_actions">Weitere Aktionen für %1$s</string>
-    <string name="cd_your_rating">Deine Bewertung von zehn</string>
+    <string name="cd_your_rating">Deine Bewertung, von eins bis zehn</string>
     <string name="cd_loading">Wird geladen</string>
     <string name="cd_delete_entry">Diesen Eintrag für %1$s löschen</string>
 
@@ -293,7 +293,7 @@
     <string name="action_import_selected">%1$d importieren</string>
     <string name="import_none_selected">Nichts ausgewählt</string>
     <string name="import_matching">Titel werden zugeordnet… %1$d von %2$d</string>
-    <string name="import_source_tv_time">einen TV-Time-Export</string>
+    <string name="import_source_tv_time">TV-Time-Export</string>
     <string name="import_source_todo_movies">ein TodoMovies-Backup</string>
     <string name="import_row_watchlist">Kommt auf deine Merkliste</string>
     <string name="import_row_list">Kommt auf deine Liste „%1$s“</string>
@@ -303,7 +303,7 @@
     <string name="state_expanded">Ausgeklappt</string>
     <string name="state_collapsed">Eingeklappt</string>
     <string name="import_summary_episodes">Folgen</string>
-    <string name="import_summary_shows">Aus Serien</string>
+    <string name="import_summary_shows">Serien</string>
     <string name="import_summary_titles">Titel</string>
     <string name="import_summary_watchlist">Für die Merkliste</string>
     <string name="import_summary_lists">Für deine Listen</string>
@@ -448,7 +448,7 @@
     <string name="social_search_prompt">Finde Freunde über ihren Namen oder @Benutzernamen.</string>
     <string name="social_followers">Follower</string>
     <string name="social_following">Gefolgt</string>
-    <string name="social_requests">Follow-Anfragen</string>
+    <string name="social_requests">Follower-Anfragen</string>
     <string name="social_requests_empty">Keine offenen Anfragen.</string>
     <string name="social_followers_empty">Noch keine Follower.</string>
     <string name="social_following_empty">Du folgst noch niemandem.</string>
@@ -545,7 +545,7 @@
     </plurals>
     <string name="social_error_connections_private">Nur bestätigte Follower können diese Liste sehen.</string>
     <plurals name="social_everyone_accepts">
-        <item quantity="one">%d offene Follower-Anfrage wird angenommen.</item>
+        <item quantity="one">Deine %d offene Follower-Anfrage wird angenommen.</item>
         <item quantity="other">Deine %d offenen Follower-Anfragen werden angenommen.</item>
     </plurals>
     <string name="social_private_follower">%1$s hält das eigene Profil privat. Über das Menü kannst du die Person trotzdem blockieren oder melden.</string>
@@ -660,12 +660,12 @@
     <string name="social_quiz_hidden">Ausgeblendet</string>
     <string name="social_quiz_rate_title">Quiz bewerten</string>
     <string name="social_quiz_rate_level">Wie schwer war es?</string>
-    <string name="social_quiz_rate_hint">Deine Bewertung hilft anderen, die besten Quizze zu finden.</string>
+    <string name="social_quiz_rate_hint">Deine Bewertung hilft anderen, die besten Quiz zu finden.</string>
     <string name="social_quiz_flag_quiz">Quiz melden</string>
     <string name="social_quiz_flag_question">Frage melden</string>
     <string name="social_quiz_flag_note">Notiz hinzufügen (optional)</string>
     <string name="social_quiz_flag_hint">Wenn mehrere Spieler dasselbe melden, wird es ausgeblendet, bis der Autor es korrigiert. Anstößige Inhalte gehen außerdem an unsere Moderation.</string>
-    <string name="social_quiz_flag_thanks">Danke für die Meldung. Sie hilft, Quizze richtig zu halten.</string>
+    <string name="social_quiz_flag_thanks">Danke für die Meldung. Sie hilft, Quiz richtig zu halten.</string>
     <string name="social_quiz_edit">Quiz bearbeiten</string>
     <string name="social_quiz_spoiler_title">Spoiler-Warnung</string>
     <string name="social_quiz_spoiler_seasons">Dieses Quiz reicht bis Staffel %1$d, und so weit hast du noch nicht geschaut.</string>
@@ -682,7 +682,7 @@
     <string name="social_quiz_sort_top">Am besten bewertet</string>
     <string name="social_quiz_sort_popular">Meistgespielt</string>
     <string name="social_quiz_sort_new">Neueste</string>
-    <string name="social_quizzes_empty_level">Keine Quizze mit dieser Schwierigkeit.</string>
+    <string name="social_quizzes_empty_level">Keine Quiz mit dieser Schwierigkeit.</string>
     <string name="social_quiz_save">Speichern</string>
     <string name="social_quiz_about">Über dieses Quiz</string>
     <string name="social_quiz_difficulty">Schwierigkeit</string>
@@ -702,8 +702,8 @@
         <item quantity="other">%d Fragen</item>
     </plurals>
     <plurals name="social_quiz_takers">
-        <item quantity="one">%d Teilnahme</item>
-        <item quantity="other">%d Teilnahmen</item>
+        <item quantity="one">%d Spieler</item>
+        <item quantity="other">%d Spieler</item>
     </plurals>
     <!-- Mit Plex anmelden, für Server ohne Plex Pass. -->
     <string name="title_plex">Plex</string>
@@ -860,7 +860,7 @@
         <item quantity="one">%d Tag in Folge</item>
         <item quantity="other">%d Tage in Folge</item>
     </plurals>
-    <string name="log_streak_longest">Deine längste Strähne bisher.</string>
+    <string name="log_streak_longest">Dein Rekord bisher.</string>
     <plurals name="log_streak_best">
         <item quantity="one">Dein Rekord ist %d Tag.</item>
         <item quantity="other">Dein Rekord sind %d Tage.</item>
@@ -889,7 +889,7 @@
     <string name="social_feed_recommends">%1$s empfiehlt dir</string>
     <string name="social_feed_quote">„%1$s“</string>
     <string name="social_feed_see_all_recommendations">Alle Empfehlungen ansehen</string>
-    <string name="profile_favourites">Meine Top 4</string>
+    <string name="profile_favourites">Deine Top 4</string>
     <string name="profile_favourites_edit">Bearbeiten</string>
     <string name="profile_favourites_edit_label">Deine Top 4 bearbeiten</string>
     <string name="profile_favourites_add">Favorit hinzufügen</string>
@@ -1020,8 +1020,8 @@
     <string name="share_card_log_message">Gerade %1$s gesehen, festgehalten mit Watch Guru.</string>
     <string name="share_card_log_share">Diese Sichtung teilen</string>
     <plurals name="share_card_longest_streak">
-        <item quantity="one">Längste Strähne: %d Tag</item>
-        <item quantity="other">Längste Strähne: %d Tage</item>
+        <item quantity="one">Rekord: %d Tag in Folge</item>
+        <item quantity="other">Rekord: %d Tage in Folge</item>
     </plurals>
     <!-- Sharing a list (#295) -->
     <string name="lists_share">Liste teilen</string>
@@ -1173,7 +1173,7 @@
     <string name="diagnostics_crash_title">Watch Guru jetzt abstürzen lassen?</string>
     <string name="diagnostics_crash_body">Der Bericht erreicht Crashlytics beim nächsten Start der App.</string>
     <string name="diagnostics_crash_confirm">Abstürzen</string>
-    <string name="diagnostics_subject">Watch Guru Diagnose</string>
+    <string name="diagnostics_subject">Watch-Guru-Diagnose</string>
     <string name="diagnostics_version">Version</string>
     <string name="diagnostics_build_type">Build-Typ</string>
     <string name="diagnostics_system">System</string>

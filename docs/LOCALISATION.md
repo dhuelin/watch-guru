@@ -102,6 +102,11 @@ API's own `TV_SERIES`, and cannot collide. The alternative — a second strings
 table, which is Apple's mechanism for exactly this — would have been two more
 files for two words.
 
+The same again with **"Following"**: the heading of a list of people
+(*Abonnements*) and the state on the follow button (*Suivi(e)*). The state has
+the key `"Following (state)"` on iOS, whose English value is "Following", and
+`social_following_state` on Android.
+
 Finding that was the direct result of translating. It is the usual way these
 come to light: English collapses a distinction, and the first other language
 pulls it apart.
@@ -248,7 +253,17 @@ new string uses them, never a synonym.
   returns whichever Portuguese translation TMDB finds first.
 - **French punctuation.** A narrow no-break space goes before `?`, `!` and
   `;`, a no-break space before `:` and inside « », so a line never starts with
-  the mark.
+  the mark. `tools/check-french.py` fails on a plain space there, and on *tu*.
+- **Names inside a sentence.** A tab, list or button named in running text is
+  quoted the way the language does it: « À suivre », «A continuación»,
+  “A seguir”. Spanish writes the list as a name: *Pendientes*.
+- **Spanish is Spain's** (*Ajustes*, *vosotros* never comes up); Latin American
+  phones get the same copy.
+- **Settings in Portuguese** is *Ajustes* on both platforms, although Android
+  itself says *Configurações*: one word per state. Android's own settings are
+  named the way the phone names them.
+- **Moods describe the title, not the viewer** (*Captivant*, *Adictivo*,
+  *Viciante*), so they need no gender.
 - **Watchlist in French** is *À voir*, quoted as « À voir » inside a sentence
   ("Ajouter aux « À voir »"). *En cours* is the Watching status, so a sync run
   in progress is *En cours d'exécution*.

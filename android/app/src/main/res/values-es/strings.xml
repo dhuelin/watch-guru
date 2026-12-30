@@ -49,12 +49,12 @@
     <string name="empty_history_filtered">Ningún visionado coincide con esa búsqueda.</string>
     <string name="action_view_history">Historial de visionado</string>
     <string name="empty_library">Todavía no sigues nada. Busca una película o serie para empezar.</string>
-    <string name="empty_library_watchlist">Nada en pendientes</string>
+    <string name="empty_library_watchlist">Nada en Pendientes</string>
     <string name="empty_library_watching">Nada que estés viendo</string>
     <string name="empty_library_watched">Nada visto</string>
     <string name="empty_library_on_hold">Nada en pausa</string>
     <string name="empty_library_dropped">Nada abandonado</string>
-    <string name="empty_search">No hay resultados para \"%1$s\".</string>
+    <string name="empty_search">No hay resultados para «%1$s».</string>
     <string name="search_hint">Buscar películas y series</string>
     <string name="search_prompt">Busca algo para ver.</string>
     <!-- Heading over the shelf shown before anything is typed. Named, because
@@ -127,7 +127,7 @@
     <!-- "My services" (#18). Ordering only, never a filter: hiding titles the
          user cannot stream today would hide the thing they were looking for
          the week before it arrives on their service. -->
-    <string name="where_to_watch_yours">Lo pagas</string>
+    <string name="where_to_watch_yours">Con tu suscripción</string>
     <string name="action_my_services">Mis servicios</string>
     <string name="title_my_services">Mis servicios</string>
     <string name="my_services_explainer">Dinos a qué estás suscrito y esos servicios aparecerán primero cuando mires un título. No se oculta nada en ningún caso.</string>
@@ -241,7 +241,7 @@
     <string name="history_until">Hasta el %1$s</string>
     <string name="history_clear_dates">Borrar fechas</string>
     <string name="history_watched_on">Visto el</string>
-    <string name="history_watched_where">Visto dónde</string>
+    <string name="history_watched_where">Dónde lo viste</string>
     <string name="services_popular">Populares</string>
     <string name="services_all">Todos los servicios</string>
     <string name="services_search">Buscar servicios</string>
@@ -349,7 +349,7 @@
     <string name="import_matching">Asociando títulos… %1$d de %2$d</string>
     <string name="import_source_tv_time">una exportación de TV Time</string>
     <string name="import_source_todo_movies">una copia de seguridad de TodoMovies</string>
-    <string name="import_row_watchlist">Va a pendientes</string>
+    <string name="import_row_watchlist">Va a Pendientes</string>
     <string name="import_row_list">Va a tu lista «%1$s»</string>
     <string name="error_import_partial">La importación se detuvo a medias. Importa el mismo archivo otra vez para añadir el resto; nada se añade dos veces.</string>
     <string name="import_committing_progress">Importando… %1$d de %2$d</string>
@@ -357,9 +357,9 @@
     <string name="state_expanded">Desplegado</string>
     <string name="state_collapsed">Plegado</string>
     <string name="import_summary_episodes">Episodios</string>
-    <string name="import_summary_shows">En todas las series</string>
+    <string name="import_summary_shows">Series</string>
     <string name="import_summary_titles">Títulos</string>
-    <string name="import_summary_watchlist">Para pendientes</string>
+    <string name="import_summary_watchlist">Para Pendientes</string>
     <string name="import_summary_lists">Para tus listas</string>
     <string name="import_hide_list">Ocultar la lista</string>
     <string name="import_review_list">Revisar la lista (%1$d)</string>
@@ -640,7 +640,7 @@
     <string name="social_report_other">Otra cosa</string>
     <string name="social_report_note">¿Algo más que debamos saber? (opcional)</string>
     <string name="social_report_send">Enviar denuncia</string>
-    <string name="social_reported">Gracias. Lo revisaremos en 24 horas.</string>
+    <string name="social_reported">Gracias. Lo revisaremos en un plazo de 24 horas.</string>
     <string name="social_connections_private">Solo los seguidores aprobados de %1$s pueden ver estas listas.</string>
     <string name="social_approval_needed">%1$s aprueba a sus nuevos seguidores.</string>
     <string name="social_this_is_you">Eres tú.</string>
@@ -831,7 +831,7 @@
     <!-- Poster-first redesign (Dec 2026): Up Next's shelves and the line under a library poster. -->
     <string name="shelf_continue_watching">Seguir viendo</string>
     <string name="shelf_your_queue">Tu cola</string>
-    <string name="up_next_more">A continuación muestra hasta %1$d series. Si tienes más, están en Biblioteca.</string>
+    <string name="up_next_more">«A continuación» muestra hasta %1$d series. Si tienes más, están en Biblioteca.</string>
     <string name="up_next_open_library">Abrir Biblioteca</string>
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">Quedan %1$d</string>
@@ -863,7 +863,7 @@
     <string name="taste_get_started">Empezar</string>
     <string name="taste_close">Cerrar</string>
     <string name="taste_no_preference">Sin preferencia</string>
-    <string name="taste_still_watching">¿Todavía la ves? Mantenla en A continuación</string>
+    <string name="taste_still_watching">¿Todavía la ves? Mantenla en «A continuación»</string>
     <string name="taste_unsaved">Algunas respuestas no se pudieron guardar. Comprueba tu conexión.</string>
     <string name="taste_summary_title_updated">Tus gustos están actualizados</string>
     <string name="taste_so_far">Hasta ahora</string>
@@ -899,13 +899,13 @@
     <string name="taste_want_to_watch">Pendientes</string>
     <string name="taste_not_interested">No me interesa</string>
     <string name="taste_dont_know_it">No la conozco</string>
-    <string name="taste_dont_know">No sé</string>
+    <string name="taste_dont_know">No la conozco</string>
     <string name="taste_show_details">Mostrar detalles</string>
     <string name="taste_all_done_title">Eso es todo por ahora</string>
     <string name="taste_all_done_body">Has clasificado todas las tarjetas que teníamos. Llegarán más a medida que salgan nuevos títulos.</string>
     <string name="taste_see_your_taste">Ver tus gustos</string>
     <string name="taste_feedback_seen">Marcado como visto</string>
-    <string name="taste_feedback_want">Añadido a pendientes</string>
+    <string name="taste_feedback_want">Añadido a Pendientes</string>
     <string name="taste_feedback_not_interested">No es para ti. Puede volver dentro de unos meses.</string>
     <string name="taste_feedback_skipped">Omitido</string>
     <string name="taste_feedback_hint">Arrastra la tarjeta o usa los botones</string>
@@ -920,12 +920,12 @@
     <string name="taste_summary_title">Tu biblioteca está lista</string>
     <string name="taste_summary_line">Te gusta %1$s.</string>
     <string name="taste_still_title">¿Todavía ves alguna de estas?</string>
-    <string name="taste_still_body">Toca las que tienes a medias y pasarán a A continuación. Ábrelas allí para marcar por dónde vas.</string>
+    <string name="taste_still_body">Toca las que tienes a medias y pasarán a «A continuación». Ábrelas allí para marcar por dónde vas.</string>
     <string name="taste_count_seen">Visto</string>
     <string name="taste_count_want">Pendientes</string>
     <string name="taste_top_genres">Tus géneros favoritos</string>
     <string name="taste_summary_hint">Afínalo cuando quieras en Perfil, en Ajustar tus gustos. Los títulos que descartaste pueden volver más adelante, y Buscar siempre lo muestra todo.</string>
-    <string name="taste_go_to_up_next">Ir a A continuación</string>
+    <string name="taste_go_to_up_next">Ir a «A continuación»</string>
     <string name="taste_keep_swiping">Seguir deslizando</string>
     <!-- Log sheet after marking an episode -->
     <string name="log_watched_code">Visto · %1$s</string>
@@ -963,8 +963,8 @@
         <item quantity="other">%d episodios</item>
     </plurals>
     <string name="social_feed_card_watched">visto · %1$s</string>
-    <string name="social_feed_want">Añadir a pendientes</string>
-    <string name="social_feed_want_added">Añadido a pendientes</string>
+    <string name="social_feed_want">Añadir a Pendientes</string>
+    <string name="social_feed_want_added">Añadido a Pendientes</string>
     <string name="social_feed_want_already">Ya está en tu biblioteca</string>
     <string name="social_feed_recommends">%1$s te recomienda</string>
     <string name="social_feed_quote">“%1$s”</string>
@@ -988,12 +988,12 @@
     <string name="favourites_full">Ya hay cuatro. Quita uno para elegir otro.</string>
     <string name="log_rate_episode">Valora este episodio</string>
     <string name="log_mood_title">¿Qué tal?</string>
-    <string name="mood_hooked">Enganchado</string>
-    <string name="mood_mind_blown">Alucinado</string>
+    <string name="mood_hooked">Adictivo</string>
+    <string name="mood_mind_blown">Alucinante</string>
     <string name="mood_laughed">Me reí</string>
-    <string name="mood_moved">Emocionado</string>
+    <string name="mood_moved">Emotivo</string>
     <string name="mood_tense">Tenso</string>
-    <string name="mood_meh">Meh</string>
+    <string name="mood_meh">Regular</string>
     <string name="mood_chip">%1$s %2$s</string>
     <string name="log_note_title">Nota</string>
     <string name="log_note_hint">¿Qué se te quedó? Solo lo ves tú.</string>
@@ -1176,7 +1176,7 @@
     <string name="plex_watchlist_notice_failed">La última sincronización de Pendientes con Plex no funcionó. La próxima lo volverá a intentar.</string>
     <string name="filter_anime">Anime</string>
     <string name="search_popular_anime">Anime populares</string>
-    <string name="empty_search_anime">No hay anime para \"%1$s\".</string>
+    <string name="empty_search_anime">No hay anime para «%1$s».</string>
     <string name="empty_library_anime">Todavía no hay anime aquí.</string>
     <string name="stats_anime">Anime</string>
     <plurals name="stats_anime_viewings">
@@ -1188,7 +1188,7 @@
     <string name="action_show_all">Mostrar todo</string>
     <string name="stats_anime_share_sliver">&lt; %1$s</string>
     <string name="social_likes">Me gusta</string>
-    <string name="social_likes_open">Abrir me gusta</string>
+    <string name="social_likes_open">Abrir los «Me gusta»</string>
     <plurals name="social_likes_unseen">
         <item quantity="one">%d nuevo</item>
         <item quantity="many">%d nuevos</item>
@@ -1310,7 +1310,7 @@
     <string name="email_signin_password_hint">Al menos 8 caracteres.</string>
     <string name="email_signin_password_again">Escribe otra vez la contraseña que elegiste para esta cuenta. La app no la guarda.</string>
     <string name="email_signin_forgot">¿Olvidaste la contraseña?</string>
-    <string name="email_signin_to_sign_up">¿Eres nuevo? Crea una cuenta</string>
+    <string name="email_signin_to_sign_up">¿Primera vez aquí? Crea una cuenta</string>
     <string name="email_signin_to_sign_in">¿Ya tienes cuenta? Inicia sesión</string>
     <string name="email_signin_resend">Enviar un código nuevo</string>
     <string name="email_signin_back">Volver a iniciar sesión</string>
