@@ -336,6 +336,13 @@ struct OfflineClientServerTests {
 
     // MARK: Up Next
 
+    @Test("asks for as many series as the server gives (#512)")
+    func asksForAllThereIs() async throws {
+        _ = try await offline.upNext()
+        let asked = server.requests.filter { $0.line == Path.upNext }
+        #expect(asked.map(\.query) == ["limit=50"])
+    }
+
     @Test("a list asked for before a mark was accepted does not offer its episode again")
     func aListOnItsWay() async throws {
         let offline = self.offline

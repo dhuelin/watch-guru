@@ -567,7 +567,7 @@ private struct MoreInLibrary: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            Text("Up Next shows up to \(WatchGuruClient.upNextLimit) series. Any others are in Library, under Watching.")
+            Text("Up Next shows up to \(WatchGuruClient.upNextLimit) series. Any others are in Library.")
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
