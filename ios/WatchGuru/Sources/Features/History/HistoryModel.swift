@@ -10,7 +10,7 @@ enum HistoryType: String, CaseIterable, Identifiable {
 
     var id: String { rawValue }
 
-    /// The segmented control's title for this filter.
+    /// The chip's title for this filter.
     ///
     /// Looked up rather than returned as a literal. `Text` localises a literal
     /// it is handed directly, but not a `String` that arrives in a variable —
@@ -142,8 +142,19 @@ final class HistoryModel {
         self.client = client
     }
 
+    /// The words the rows were last asked for with.
+    @ObservationIgnored private var askedQuery = ""
+
+    /// Asks again when the words in the search box are not the ones the rows
+    /// were asked for with.
+    func search() async {
+        guard query != askedQuery else { return }
+        await load()
+    }
+
     /// The first page, as the filters stand now: opening, a pull, a filter.
     func load() async {
+        askedQuery = query
         isNarrowed = !query.isEmpty || type != .all || serviceId != nil || !range.isAnyTime
         if isNarrowed { hasBeenNarrowed = true }
         refreshing()
