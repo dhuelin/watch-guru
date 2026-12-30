@@ -90,7 +90,7 @@ fun LibraryEntrySection(
                 modifier = Modifier.padding(top = 4.dp),
             )
             Button(onClick = onAdd, modifier = Modifier.padding(top = 8.dp)) {
-                Text(stringResource(R.string.action_add_to_library))
+                Text(stringResource(R.string.action_add_to_watchlist))
             }
             return@Column
         }

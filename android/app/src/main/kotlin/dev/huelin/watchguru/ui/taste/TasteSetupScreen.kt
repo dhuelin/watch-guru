@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
@@ -119,6 +120,7 @@ import coil.compose.AsyncImage
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.TasteCard
 import dev.huelin.watchguru.api.models.TastePreferences
+import dev.huelin.watchguru.ui.components.scoreText
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.SelectionMark
@@ -261,7 +263,7 @@ private fun WelcomeStep(viewModel: TasteViewModel) {
         Row(Modifier.fillMaxWidth().padding(top = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             GestureHint(Icons.Outlined.Check, MaterialTheme.colorScheme.positive, stringResource(R.string.taste_seen_it), Modifier.weight(1f))
             GestureHint(Icons.Outlined.ArrowUpward, MaterialTheme.colorScheme.primary, stringResource(R.string.taste_want_it), Modifier.weight(1f))
-            GestureHint(Icons.Outlined.Close, MaterialTheme.colorScheme.caution, stringResource(R.string.taste_not_for_me), Modifier.weight(1f))
+            GestureHint(Icons.Outlined.Close, MaterialTheme.colorScheme.caution, stringResource(R.string.taste_not_interested), Modifier.weight(1f))
         }
         }
         Button(
@@ -315,12 +317,12 @@ private fun GestureHint(icon: androidx.compose.ui.graphics.vector.ImageVector, t
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f))
-            .padding(vertical = 12.dp),
+            .padding(horizontal = 6.dp, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Icon(icon, contentDescription = null, tint = tint)
-        Text(text, style = MaterialTheme.typography.labelLarge)
+        Text(text, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center)
     }
 }
 
@@ -905,7 +907,7 @@ private fun TasteCardView(
                 }
                 val meta = buildList {
                     addAll(card.genres)
-                    card.providerRating?.takeIf { it.signum() > 0 }?.let { add("★ " + it.setScale(1, java.math.RoundingMode.HALF_UP).toPlainString()) }
+                    card.providerRating?.takeIf { it.signum() > 0 }?.let { add("★ " + scoreText(it)) }
                 }.joinToString(" · ")
                 if (meta.isNotEmpty()) {
                     Text(meta, style = MaterialTheme.typography.bodyMedium, color = Color.White.copy(alpha = 0.85f))
@@ -960,21 +962,24 @@ private fun BoxScope.Stamp(text: String, color: Color, angle: Float, strength: F
 
 @Composable
 private fun DetailsDecisionBar(onDecide: (TasteVerdict) -> Unit) {
+    val padding = PaddingValues(horizontal = 12.dp)
     Surface(tonalElevation = 3.dp, modifier = Modifier.fillMaxWidth()) {
-        Row(
+        // As wide as its words, and the next line for what does not fit:
+        // large text, longer languages.
+        FlowRow(
             Modifier
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
         ) {
-            OutlinedButton(onClick = { onDecide(TasteVerdict.NOT_INTERESTED) }, modifier = Modifier.weight(1f)) {
-                Text(stringResource(R.string.taste_not_for_me), maxLines = 1)
+            OutlinedButton(onClick = { onDecide(TasteVerdict.NOT_INTERESTED) }, contentPadding = padding) {
+                Text(stringResource(R.string.taste_not_interested), maxLines = 1)
             }
-            Button(onClick = { onDecide(TasteVerdict.WANT) }, modifier = Modifier.weight(1f)) {
+            Button(onClick = { onDecide(TasteVerdict.WANT) }, contentPadding = padding) {
                 Text(stringResource(R.string.taste_want_it), maxLines = 1)
             }
-            OutlinedButton(onClick = { onDecide(TasteVerdict.SEEN) }, modifier = Modifier.weight(1f)) {
+            OutlinedButton(onClick = { onDecide(TasteVerdict.SEEN) }, contentPadding = padding) {
                 Text(stringResource(R.string.taste_seen_it), maxLines = 1)
             }
         }
@@ -1028,7 +1033,7 @@ private fun SummaryStep(viewModel: TasteViewModel) {
                 Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     CountTile(p.seen, stringResource(R.string.taste_count_seen), MaterialTheme.colorScheme.positive, Modifier.weight(1f))
                     CountTile(p.want, stringResource(R.string.taste_count_want), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    CountTile(p.notInterested, stringResource(R.string.taste_not_for_me), MaterialTheme.colorScheme.caution, Modifier.weight(1f))
+                    CountTile(p.notInterested, stringResource(R.string.taste_not_interested), MaterialTheme.colorScheme.caution, Modifier.weight(1f))
                 }
                 if (top.isNotEmpty()) {
                     Text(

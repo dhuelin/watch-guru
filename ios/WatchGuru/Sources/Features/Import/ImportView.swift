@@ -260,7 +260,7 @@ private struct PreviewList: View {
                         }
                         if summary.episodes > 0 {
                             LabeledContent("Episodes", value: summary.episodes.formatted())
-                            LabeledContent("Across shows", value: summary.shows.formatted())
+                            LabeledContent("Across series", value: summary.shows.formatted())
                         }
                         if summary.titles > 0 {
                             LabeledContent("Titles", value: summary.titles.formatted())

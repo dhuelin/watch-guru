@@ -72,7 +72,7 @@ struct RecentPeopleRail: View {
 /// watched, then a way to keep it for later.
 ///
 /// Artwork leads, as on the other main screens. The person is their own
-/// button, the title another, and "Add to watchlist" a third, so a tap always
+/// button, the title another, and "Add to Watchlist" a third, so a tap always
 /// does what it lands on.
 struct FeedCard: View {
     let item: FeedItemResponse
@@ -169,7 +169,7 @@ struct FeedCard: View {
             }
             if want == nil {
                 Button(action: wantToWatch) {
-                    Label("Add to watchlist", systemImage: "bookmark")
+                    Label("Add to Watchlist", systemImage: "bookmark")
                 }
             }
             Button(action: openPerson) {
@@ -210,7 +210,7 @@ struct FeedCard: View {
     private var wantButton: some View {
         switch want {
         case .added:
-            Label("Added to your watchlist", systemImage: "checkmark")
+            Label("Added to your Watchlist", systemImage: "checkmark")
                 .font(.subheadline.weight(.semibold))
                 .foregroundStyle(Color.textSecondary)
                 .frame(minHeight: 44)
@@ -225,7 +225,7 @@ struct FeedCard: View {
                     if want == .adding {
                         ProgressView()
                     } else {
-                        Label("Add to watchlist", systemImage: "bookmark")
+                        Label("Add to Watchlist", systemImage: "bookmark")
                     }
                 }
                 .font(.subheadline.weight(.semibold))
@@ -233,7 +233,7 @@ struct FeedCard: View {
             }
             .buttonStyle(.bordered)
             .disabled(want == .adding)
-            .accessibilityHint(Text("Adds \(item.title) to your watchlist"))
+            .accessibilityHint(Text("Adds \(item.title) to your Watchlist"))
         }
     }
 

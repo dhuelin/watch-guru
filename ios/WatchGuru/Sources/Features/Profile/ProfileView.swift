@@ -95,14 +95,14 @@ struct ProfileView: View {
                             HistoryView()
                         } label: {
                             if let diary, !diary.isEmpty {
-                                Text("See your whole diary")
+                                Text("See your whole history")
                                     .foregroundStyle(Color.accentColor)
                             } else {
-                                SettingsLabel("Viewing history", systemImage: "clock.arrow.circlepath", tint: .purple)
+                                SettingsLabel("See your whole history", systemImage: "clock.arrow.circlepath", tint: .purple)
                             }
                         }
                     } header: {
-                        Text("Diary")
+                        Text("History")
                     }
                     Section {
                         Button {
