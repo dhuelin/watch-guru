@@ -8,6 +8,7 @@ import dev.huelin.watchguru.api.models.LikeActivityResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.navigation.Routes
@@ -34,9 +35,12 @@ class LikesViewModel @Inject constructor(
     private val _items = MutableStateFlow<UiState<List<LikeActivityResponse>>>(UiState.Loading)
     val items: StateFlow<UiState<List<LikeActivityResponse>>> = _items.asStateFlow()
 
+    private val _end = MutableStateFlow(ListEnd.COMPLETE)
+
+    /** What the foot of the list shows: nothing, a spinner or a retry. */
+    val end: StateFlow<ListEnd> = _end.asStateFlow()
+
     private var nextPage = 0
-    private var exhausted = false
-    private var loadingMore = false
 
     /** Bumped by each [load], so a page asked for before a refresh is dropped. */
     private var generation = 0
@@ -46,21 +50,23 @@ class LikesViewModel @Inject constructor(
     }
 
     fun load() {
-        nextPage = 0
-        exhausted = false
-        generation++
-        loadingMore = false
+        val asked = ++generation
         val current = _items.value.contentOrNull()
         _items.value = if (current != null) UiState.Refreshing(current) else UiState.Loading
         viewModelScope.launch {
-            _items.value = when (val result = social.likes(0)) {
+            val result = social.likes(0)
+            if (asked != generation) return@launch
+            _items.value = when (result) {
                 is ApiResult.Success -> {
                     nextPage = 1
-                    exhausted = result.value.size < LIKES_PAGE_SIZE
+                    _end.value = ListEnd.after(result.value.size, full = LIKES_PAGE_SIZE)
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 }
                 // A failed pull keeps what is on screen.
-                is ApiResult.Failure -> if (current != null) UiState.Content(current) else UiState.Error(result)
+                is ApiResult.Failure -> {
+                    _end.value = _end.value.afterFailedReload()
+                    if (current != null) UiState.Content(current) else UiState.Error(result)
+                }
             }
             // Finished even if the screen is left at once, so the badge the
             // Friends tab reads on coming back is already cleared.
@@ -72,22 +78,29 @@ class LikesViewModel @Inject constructor(
 
     fun loadMore() {
         val shown = (_items.value as? UiState.Content)?.value ?: return
-        if (exhausted || loadingMore) return
-        loadingMore = true
+        if (_end.value != ListEnd.MORE) return
+        _end.value = ListEnd.LOADING
         val asked = generation
         viewModelScope.launch {
             val result = social.likes(nextPage)
             if (asked != generation) return@launch
             if (result is ApiResult.Success) {
                 nextPage++
-                exhausted = result.value.size < LIKES_PAGE_SIZE
+                _end.value = ListEnd.after(result.value.size, full = LIKES_PAGE_SIZE)
                 // Pages are by offset: a like arriving in between pushes the
                 // last row onto the next page too, and a repeated key crashes
                 // the list.
                 _items.value = UiState.Content((shown + result.value).distinctBy { it.viewingId to it.person.handle })
+            } else {
+                _end.value = ListEnd.FAILED
             }
-            loadingMore = false
         }
+    }
+
+    /** The button under a page that failed. */
+    fun retryMore() {
+        if (_end.value == ListEnd.FAILED) _end.value = ListEnd.MORE
+        loadMore()
     }
 }
 

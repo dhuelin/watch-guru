@@ -11,6 +11,7 @@ import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.alphabeticalServices
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.Refused
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.analytics.Analytics
@@ -138,7 +139,7 @@ class HistoryViewModel @Inject constructor(
     private val pages = HistoryPages()
 
     /** What the foot of the list shows: nothing, a spinner or a retry. */
-    val end: StateFlow<HistoryEnd> = pages.end
+    val end: StateFlow<ListEnd> = pages.end
 
     private val _arrangement = MutableStateFlow(0)
 

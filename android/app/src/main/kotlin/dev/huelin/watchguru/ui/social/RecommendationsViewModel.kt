@@ -11,6 +11,7 @@ import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.SocialRepository
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.UiState
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -52,9 +53,12 @@ class RecommendationsViewModel @Inject constructor(
     private val _reported = MutableStateFlow(false)
     val reported: StateFlow<Boolean> = _reported.asStateFlow()
 
+    private val _end = MutableStateFlow(ListEnd.COMPLETE)
+
+    /** What the foot of the list shows: nothing, a spinner or a retry. */
+    val end: StateFlow<ListEnd> = _end.asStateFlow()
+
     private var nextPage = 0
-    private var exhausted = false
-    private var loadingMore = false
 
     /**
      * A reload in flight with the rows still on screen (#343). A flag beside
@@ -77,9 +81,6 @@ class RecommendationsViewModel @Inject constructor(
      */
     fun load() {
         val gen = ++generation
-        nextPage = 0
-        exhausted = false
-        loadingMore = false
         if (_items.value is UiState.Content) _refreshing.value = true else _items.value = UiState.Loading
         viewModelScope.launch {
             val result = social.recommendations(0)
@@ -88,10 +89,13 @@ class RecommendationsViewModel @Inject constructor(
             when (result) {
                 is ApiResult.Success -> {
                     nextPage = 1
-                    exhausted = result.value.size < PAGE_SIZE
+                    _end.value = ListEnd.after(result.value.size, full = PAGE_SIZE)
                     _items.value = if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 }
-                is ApiResult.Failure -> if (_items.value !is UiState.Content) _items.value = UiState.Error(result)
+                is ApiResult.Failure -> {
+                    _end.value = _end.value.afterFailedReload()
+                    if (_items.value !is UiState.Content) _items.value = UiState.Error(result)
+                }
             }
             // Finished even if the screen is left at once, so the badge the
             // Friends tab reads on coming back is already cleared.
@@ -102,21 +106,30 @@ class RecommendationsViewModel @Inject constructor(
     }
 
     fun loadMore() {
-        val shown = (_items.value as? UiState.Content)?.value ?: return
+        if (_items.value !is UiState.Content) return
         // Not while the first page loads again: its answer resets the paging.
-        if (exhausted || loadingMore || _refreshing.value) return
-        loadingMore = true
+        if (_end.value != ListEnd.MORE || _refreshing.value) return
+        _end.value = ListEnd.LOADING
         val gen = generation
         viewModelScope.launch {
             val result = social.recommendations(nextPage)
             if (gen != generation) return@launch
             if (result is ApiResult.Success) {
                 nextPage++
-                exhausted = result.value.size < PAGE_SIZE
+                _end.value = ListEnd.after(result.value.size, full = PAGE_SIZE)
+                // The rows as they are now: one dismissed meanwhile stays away.
+                val shown = (_items.value as? UiState.Content)?.value.orEmpty()
                 _items.value = UiState.Content(shown + result.value.filter { new -> shown.none { it.id == new.id } })
+            } else {
+                _end.value = ListEnd.FAILED
             }
-            loadingMore = false
         }
+    }
+
+    /** The button under a page that failed. */
+    fun retryMore() {
+        if (_end.value == ListEnd.FAILED) _end.value = ListEnd.MORE
+        loadMore()
     }
 
     /** Removes it at once; puts it back if the server says no. */

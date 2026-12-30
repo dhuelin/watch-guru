@@ -27,8 +27,7 @@ struct FriendsView: View {
     /// What the people the caller follows have watched, and where the next page starts.
     @State private var feed: ViewState<[FeedItemResponse]> = .loading
     @State private var feedNext: String?
-    @State private var feedLoadingMore = false
-    @State private var feedMoreFailed = false
+    @State private var feedEnd = ListEnd.complete
     /// Bumped by every fresh load, so a page that arrives after one is dropped
     /// rather than appended to a list it no longer follows.
     @State private var feedGeneration = 0
@@ -324,22 +323,10 @@ struct FriendsView: View {
                         toggleLike: { toggleLike(item) }
                     )
                     .buttonStyle(.borderless)
-                    .onAppear {
-                        if index >= items.count - 5, !feedMoreFailed { Task { await loadMoreFeed() } }
-                    }
+                    .asksForMore(feedEnd == .more && index >= items.count - 5) { await loadMoreFeed() }
                 }
             }
-            if feedLoadingMore {
-                Section { ProgressView().frame(maxWidth: .infinity) }
-                    .listRowBackground(Color.clear)
-            } else if feedMoreFailed {
-                // Scrolling no longer asks again once a page has failed,
-                // so the way on is a button.
-                CardRow {
-                    Button("Couldn't load more. Try again") { Task { await loadMoreFeed() } }
-                        .frame(maxWidth: .infinity)
-                }
-            }
+            ListEndRow(end: feedEnd) { await loadMoreFeed(retry: true) }
         case .failed(let failure):
             Section("From people you follow") {
                 Text(failure.socialMessage).foregroundStyle(Color.textSecondary)
@@ -503,7 +490,7 @@ struct FriendsView: View {
             let page = try await session.client.socialFeed(cursor: nil)
             guard generation == feedGeneration else { return }
             feedNext = page.next
-            feedMoreFailed = false
+            feedEnd = page.next == nil ? .complete : .more
             // The fresh page knows the likes that were settled before it was
             // asked for; any tap since, or still on its way, stays ahead of it.
             likes = likes.filter { id, shown in
@@ -511,25 +498,28 @@ struct FriendsView: View {
             }
             feed = page.items.isEmpty ? .empty : .content(page.items)
         } catch {
-            // A refresh that fails keeps the entries already shown.
+            guard generation == feedGeneration else { return }
+            // A refresh that fails keeps the entries already shown. The page
+            // it dropped is asked for by the button.
+            if feedEnd == .loading { feedEnd = .failed }
             if feed.value == nil { feed = .failed(error) }
         }
     }
 
-    private func loadMoreFeed() async {
-        guard feed.value != nil, let cursor = feedNext, !feedLoadingMore else { return }
+    private func loadMoreFeed(retry: Bool = false) async {
+        guard feed.value != nil, let cursor = feedNext else { return }
+        guard feedEnd == .more || (retry && feedEnd == .failed) else { return }
         let generation = feedGeneration
-        feedLoadingMore = true
-        feedMoreFailed = false
-        defer { feedLoadingMore = false }
+        feedEnd = .loading
         do {
             let page = try await session.client.socialFeed(cursor: cursor)
             // A refresh started meanwhile owns the list now.
             guard generation == feedGeneration, let shown = feed.value else { return }
             feedNext = page.next
+            feedEnd = page.next == nil ? .complete : .more
             feed = .content(shown + page.items)
         } catch {
-            if generation == feedGeneration { feedMoreFailed = true }
+            if generation == feedGeneration { feedEnd = .failed }
         }
     }
 

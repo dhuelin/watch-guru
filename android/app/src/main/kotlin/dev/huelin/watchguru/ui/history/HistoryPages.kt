@@ -2,28 +2,11 @@ package dev.huelin.watchguru.ui.history
 
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.ui.components.ListEnd
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-
-/** What the foot of the timeline shows (#408). */
-enum class HistoryEnd {
-    /** There may be more: the last rows coming into view ask for it. */
-    MORE,
-
-    /** The next page is on its way. */
-    LOADING,
-
-    /**
-     * The next page failed, or page after page brought nothing new. A button
-     * asks again; scrolling does not.
-     */
-    FAILED,
-
-    /** Everything is here. */
-    COMPLETE,
-}
 
 /** The rows after one row (null: the newest ones), for one set of filters. */
 internal typealias HistoryFetch = suspend (after: WatchEventResponse?, size: Int) -> ApiResult<List<WatchEventResponse>>
@@ -82,8 +65,8 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
      */
     private val hidden = mutableSetOf<Long>()
 
-    private val _end = MutableStateFlow(HistoryEnd.MORE)
-    val end: StateFlow<HistoryEnd> = _end.asStateFlow()
+    private val _end = MutableStateFlow(ListEnd.MORE)
+    val end: StateFlow<ListEnd> = _end.asStateFlow()
 
     /** What the rows were asked with, and every later page is. */
     private var fetch: HistoryFetch? = null
@@ -168,19 +151,19 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
      */
     suspend fun more(retry: Boolean = false): Boolean {
         val fetch = fetch ?: return false
-        val asked = _end.value == HistoryEnd.MORE || (retry && _end.value == HistoryEnd.FAILED)
+        val asked = _end.value == ListEnd.MORE || (retry && _end.value == ListEnd.FAILED)
         if (!asked || replacing || !isLoaded) return false
 
         val mine = generation
         val before = rows.size
-        _end.value = HistoryEnd.LOADING
+        _end.value = ListEnd.LOADING
         try {
             var repeats = 0
             while (true) {
                 val result = fetch(last, pageSize)
                 if (mine != generation) return false
                 if (result !is ApiResult.Success) {
-                    _end.value = HistoryEnd.FAILED
+                    _end.value = ListEnd.FAILED
                     break
                 }
                 val seen = rows.mapTo(HashSet()) { it.id }
@@ -188,11 +171,11 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
                 rows = rows + fresh
                 last = result.value.lastOrNull() ?: last
                 if (result.value.size < pageSize) {
-                    _end.value = HistoryEnd.COMPLETE
+                    _end.value = ListEnd.COMPLETE
                     break
                 }
                 if (fresh.isNotEmpty()) {
-                    _end.value = HistoryEnd.MORE
+                    _end.value = ListEnd.MORE
                     break
                 }
                 // A full page of rows that are all here already: the row to
@@ -202,12 +185,12 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
                 // after a few of those the button takes over rather than a
                 // loop.
                 if (++repeats >= MAX_REPEATS) {
-                    _end.value = HistoryEnd.FAILED
+                    _end.value = ListEnd.FAILED
                     break
                 }
             }
         } catch (cancelled: CancellationException) {
-            if (mine == generation && _end.value == HistoryEnd.LOADING) _end.value = HistoryEnd.MORE
+            if (mine == generation && _end.value == ListEnd.LOADING) _end.value = ListEnd.MORE
             throw cancelled
         }
         return rows.size != before
@@ -225,7 +208,7 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
 
     private fun begin(): Int {
         // A page on its way belongs to the rows being replaced.
-        if (_end.value == HistoryEnd.LOADING) _end.value = HistoryEnd.MORE
+        if (_end.value == ListEnd.LOADING) _end.value = ListEnd.MORE
         replacing = true
         return ++generation
     }
@@ -236,7 +219,7 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
         isLoaded = true
         rows = read
         this.last = last
-        _end.value = if (full) HistoryEnd.MORE else HistoryEnd.COMPLETE
+        _end.value = if (full) ListEnd.MORE else ListEnd.COMPLETE
         return Loaded.Done
     }
 
@@ -257,7 +240,7 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
         replacing = false
         rows = emptyList()
         last = null
-        _end.value = HistoryEnd.MORE
+        _end.value = ListEnd.MORE
         return Loaded.Failed(failure)
     }
 

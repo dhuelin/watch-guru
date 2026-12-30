@@ -9,6 +9,7 @@ import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.QuizLevel
 import dev.huelin.watchguru.data.SocialRepository
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.navigation.Routes
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -47,9 +48,12 @@ class QuizListViewModel @Inject constructor(
     private val _level = MutableStateFlow<QuizLevel?>(null)
     val level: StateFlow<QuizLevel?> = _level.asStateFlow()
 
+    private val _end = MutableStateFlow(ListEnd.COMPLETE)
+
+    /** What the foot of the list shows: nothing, a spinner or a retry. */
+    val end: StateFlow<ListEnd> = _end.asStateFlow()
+
     private var nextPage = 0
-    private var exhausted = false
-    private var loadingMore = false
 
     /** The end of the list came into view while it was read again: the next page is asked for after. */
     private var moreWanted = false
@@ -92,8 +96,7 @@ class QuizListViewModel @Inject constructor(
     private fun read(pages: Int) {
         val gen = ++generation
         // A page on its way to rows still shown is dropped here, and asked for again after.
-        moreWanted = (moreWanted || loadingMore) && _items.value is UiState.Content
-        loadingMore = false
+        moreWanted = (moreWanted || _end.value == ListEnd.LOADING) && _items.value is UiState.Content
         if (_items.value is UiState.Error) _items.value = UiState.Loading
         _refreshing.value = _items.value is UiState.Content || _items.value is UiState.Empty
         viewModelScope.launch {
@@ -117,6 +120,7 @@ class QuizListViewModel @Inject constructor(
             _refreshing.value = false
             val failed = failure
             if (failed != null) {
+                _end.value = _end.value.afterFailedReload()
                 // Rows already shown stay, and so does where their next page
                 // starts. So does "none yet": in its place an error took the
                 // whole section off the title page.
@@ -125,7 +129,7 @@ class QuizListViewModel @Inject constructor(
                 return@launch
             }
             nextPage = page
-            exhausted = last
+            _end.value = if (last) ListEnd.COMPLETE else ListEnd.MORE
             _items.value = if (rows.isEmpty()) UiState.Empty else UiState.Content(rows.values.toList())
             if (moreWanted) loadMore()
         }
@@ -147,18 +151,25 @@ class QuizListViewModel @Inject constructor(
             return
         }
         moreWanted = false
-        if (exhausted || loadingMore) return
-        loadingMore = true
+        if (_end.value != ListEnd.MORE) return
+        _end.value = ListEnd.LOADING
         val gen = generation
         viewModelScope.launch {
             val result = social.quizzes(titleId, nextPage, sortParam, _level.value)
             if (gen != generation) return@launch
             if (result is ApiResult.Success) {
                 nextPage++
-                exhausted = result.value.size < QUIZ_PAGE_SIZE
+                _end.value = ListEnd.after(result.value.size, full = QUIZ_PAGE_SIZE)
                 _items.value = UiState.Content(shown + result.value.filter { new -> shown.none { it.id == new.id } })
+            } else {
+                _end.value = ListEnd.FAILED
             }
-            loadingMore = false
         }
+    }
+
+    /** The button under a page that failed. */
+    fun retryMore() {
+        if (_end.value == ListEnd.FAILED) _end.value = ListEnd.MORE
+        loadMore()
     }
 }

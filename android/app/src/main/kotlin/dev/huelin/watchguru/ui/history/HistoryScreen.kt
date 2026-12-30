@@ -24,7 +24,6 @@ import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -38,7 +37,6 @@ import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.rememberSwipeToDismissBoxState
@@ -73,6 +71,7 @@ import dev.huelin.watchguru.data.HistoryDays
 import dev.huelin.watchguru.ui.components.BarSearchField
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
@@ -84,6 +83,7 @@ import dev.huelin.watchguru.ui.components.ViewingReview
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.leavingTopBar
+import dev.huelin.watchguru.ui.components.listEnd
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
@@ -277,7 +277,7 @@ fun HistoryScreen(
                         // last rows still on screen (a reload that ended, a page
                         // that a reload cancelled): nothing would come into view
                         // to ask.
-                        val canAsk = events is UiState.Content && end == HistoryEnd.MORE
+                        val canAsk = events is UiState.Content && end == ListEnd.MORE
 
                         LazyColumn(modifier = Modifier.fillMaxSize(), state = listState) {
                             days.forEach { day ->
@@ -313,23 +313,7 @@ fun HistoryScreen(
                                     )
                                 }
                             }
-                            when (end) {
-                                HistoryEnd.LOADING -> item(key = "more") {
-                                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                                        CircularProgressIndicator()
-                                    }
-                                }
-                                // Scrolling no longer asks again once a page has
-                                // failed, so the way on is a button.
-                                HistoryEnd.FAILED -> item(key = "more") {
-                                    Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                                        TextButton(onClick = viewModel::retryMore) {
-                                            Text(stringResource(R.string.list_more_failed))
-                                        }
-                                    }
-                                }
-                                HistoryEnd.MORE, HistoryEnd.COMPLETE -> Unit
-                            }
+                            listEnd(end, onRetry = viewModel::retryMore)
                         }
                     }
 

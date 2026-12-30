@@ -2,19 +2,6 @@ import Foundation
 import Observation
 import WatchGuruAPI
 
-/// What the foot of the timeline shows (#408).
-enum HistoryEnd: Equatable {
-    /// There may be more: the last rows coming into view ask for it.
-    case more
-    /// The next page is on its way.
-    case loading
-    /// The next page failed, or page after page brought nothing new. A
-    /// button asks again; scrolling does not.
-    case failed
-    /// Everything is here.
-    case complete
-}
-
 /// The part of the timeline that is loaded, and where its next page starts
 /// (#408).
 ///
@@ -66,11 +53,7 @@ final class HistoryPages {
 
     /// Everything that is loaded, hidden rows too.
     private(set) var rows: [WatchEventResponse] = []
-    private(set) var end = HistoryEnd.more
-
-    /// Counts the pages asked for, so that each spinner at the foot is a new
-    /// one: a spinner that a list puts back shows without its spokes.
-    private(set) var asks = 0
+    private(set) var end = ListEnd.more
 
     /// Whether a first page arrived for what is asked now, so that `rows`
     /// (none, if it found nothing) belong to it. Not while the first page
@@ -166,7 +149,6 @@ final class HistoryPages {
         let mine = generation
         let before = rows.count
         end = .loading
-        asks += 1
         var repeats = 0
         while true {
             let result = await fetch(last, pageSize)

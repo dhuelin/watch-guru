@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.navigation.Routes
 import kotlinx.coroutines.Job
@@ -44,9 +45,12 @@ class RecommendViewModel @Inject constructor(
 
     private val _followers = MutableStateFlow<UiState<List<SocialUserResponse>>>(UiState.Loading)
     val followers: StateFlow<UiState<List<SocialUserResponse>>> = _followers.asStateFlow()
+    private val _end = MutableStateFlow(ListEnd.COMPLETE)
+
+    /** What the foot of the list shows: nothing, a spinner or a retry. */
+    val end: StateFlow<ListEnd> = _end.asStateFlow()
+
     private var nextPage = 0
-    private var exhausted = false
-    private var loadingMore = false
     private var loading: Job? = null
     private var loadingMoreJob: Job? = null
     /** Bumped by every new search, so a page that belongs to an older one is dropped. */
@@ -107,12 +111,11 @@ class RecommendViewModel @Inject constructor(
         // a next page of the one before.
         loading?.cancel()
         loadingMoreJob?.cancel()
-        loadingMore = false
         val mine = ++generation
         // No next page until this search's first one is in: the list on
         // screen meanwhile belongs to the old search.
         nextPage = 0
-        exhausted = true
+        _end.value = ListEnd.COMPLETE
         loading = viewModelScope.launch {
             // A pause while typing, so each letter is not a request.
             if (debounce && query != null) delay(SEARCH_DEBOUNCE_MILLIS)
@@ -123,7 +126,7 @@ class RecommendViewModel @Inject constructor(
             _followers.value = when (result) {
                 is ApiResult.Success -> {
                     nextPage = 1
-                    exhausted = result.value.size < PAGE_SIZE
+                    _end.value = ListEnd.after(result.value.size, full = PAGE_SIZE)
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 }
                 is ApiResult.Failure -> UiState.Error(result)
@@ -134,8 +137,8 @@ class RecommendViewModel @Inject constructor(
     fun loadMoreFollowers() {
         val handle = _ownHandle.value ?: return
         val shown = (_followers.value as? UiState.Content)?.value ?: return
-        if (exhausted || loadingMore) return
-        loadingMore = true
+        if (_end.value != ListEnd.MORE) return
+        _end.value = ListEnd.LOADING
         val query = searched()
         val mine = generation
         loadingMoreJob = viewModelScope.launch {
@@ -144,11 +147,18 @@ class RecommendViewModel @Inject constructor(
             if (mine != generation) return@launch
             if (result is ApiResult.Success) {
                 nextPage++
-                exhausted = result.value.size < PAGE_SIZE
+                _end.value = ListEnd.after(result.value.size, full = PAGE_SIZE)
                 _followers.value = UiState.Content(shown + result.value.filter { new -> shown.none { it.handle == new.handle } })
+            } else {
+                _end.value = ListEnd.FAILED
             }
-            loadingMore = false
         }
+    }
+
+    /** The button under a page that failed. */
+    fun retryMore() {
+        if (_end.value == ListEnd.FAILED) _end.value = ListEnd.MORE
+        loadMoreFollowers()
     }
 
     fun toggle(handle: String) {

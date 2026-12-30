@@ -2,6 +2,7 @@ package dev.huelin.watchguru.ui.history
 
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.ApiResult
+import dev.huelin.watchguru.ui.components.ListEnd
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
@@ -37,22 +38,22 @@ class HistoryPagesTest {
     fun `the next page is added under the first`() = runTest {
         assertEquals(HistoryPages.Loaded.Done, pages.first(history(1, 2, 3, 4, 5)))
         assertEquals(listOf(1L, 2L), ids())
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
 
         assertTrue(pages.more())
         assertEquals(listOf(1L, 2L, 3L, 4L), ids())
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
 
         assertTrue(pages.more())
         assertEquals(listOf(1L, 2L, 3L, 4L, 5L), ids())
-        assertEquals(HistoryEnd.COMPLETE, pages.end.value)
+        assertEquals(ListEnd.COMPLETE, pages.end.value)
         assertEquals(listOf(0L to 2, 2L to 2, 4L to 2), asked)
     }
 
     @Test
     fun `nothing is asked once everything is here`() = runTest {
         pages.first(history(1))
-        assertEquals(HistoryEnd.COMPLETE, pages.end.value)
+        assertEquals(ListEnd.COMPLETE, pages.end.value)
 
         assertFalse(pages.more())
         assertFalse(pages.more(retry = true))
@@ -64,12 +65,12 @@ class HistoryPagesTest {
     fun `an empty page ends a history of exactly two pages`() = runTest {
         pages.first(history(1, 2, 3, 4))
         pages.more()
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
 
         assertFalse(pages.more())
 
         assertEquals(listOf(1L, 2L, 3L, 4L), ids())
-        assertEquals(HistoryEnd.COMPLETE, pages.end.value)
+        assertEquals(ListEnd.COMPLETE, pages.end.value)
     }
 
     @Test
@@ -95,7 +96,7 @@ class HistoryPagesTest {
         offline = true
         assertFalse(pages.more())
         assertEquals(listOf(1L, 2L), ids())
-        assertEquals(HistoryEnd.FAILED, pages.end.value)
+        assertEquals(ListEnd.FAILED, pages.end.value)
 
         // Scrolling does not ask again; the rows near the end are still on screen.
         offline = false
@@ -104,7 +105,7 @@ class HistoryPagesTest {
 
         assertTrue(pages.more(retry = true))
         assertEquals(listOf(1L, 2L, 3L, 4L), ids())
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
         assertEquals(listOf(0L to 2, 2L to 2), asked)
     }
 
@@ -122,7 +123,7 @@ class HistoryPagesTest {
 
         assertEquals(listOf(11L, 12L, 13L), ids())
         assertEquals(listOf(12L to 2), asked)
-        assertEquals(HistoryEnd.COMPLETE, pages.end.value)
+        assertEquals(ListEnd.COMPLETE, pages.end.value)
     }
 
     @Test
@@ -138,7 +139,7 @@ class HistoryPagesTest {
         // Six pages of two were loaded: two wide pages of eight cover them.
         assertEquals(listOf(0L to 8, 8L to 8), asked)
         assertEquals(all.take(16), ids())
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
 
         // And the next page is the one after those sixteen rows.
         asked.clear()
@@ -161,7 +162,7 @@ class HistoryPagesTest {
 
         assertEquals(listOf(0L to 8), asked)
         assertEquals(listOf(1L, 2L, 4L, 5L), ids())
-        assertEquals(HistoryEnd.COMPLETE, pages.end.value)
+        assertEquals(ListEnd.COMPLETE, pages.end.value)
         assertFalse(pages.more())
     }
 
@@ -197,7 +198,7 @@ class HistoryPagesTest {
         offline = true
         assertEquals(HistoryPages.Loaded.Failed(ApiResult.Failure.Offline), pages.again())
         assertEquals(listOf(1L, 2L, 3L, 4L), ids())
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
 
         offline = false
         asked.clear()
@@ -216,7 +217,7 @@ class HistoryPagesTest {
         assertEquals(HistoryPages.Loaded.Failed(ApiResult.Failure.Offline), pages.again())
 
         assertEquals(listOf(1L, 2L), ids())
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
     }
 
     @Test
@@ -273,7 +274,7 @@ class HistoryPagesTest {
         // Twenty-five wide pages of four rows, not the thirty-one it would take.
         assertEquals(25, asked.size)
         assertEquals(100, one.rows.size)
-        assertEquals(HistoryEnd.MORE, one.end.value)
+        assertEquals(ListEnd.MORE, one.end.value)
 
         asked.clear()
         one.more()
@@ -321,7 +322,7 @@ class HistoryPagesTest {
 
         assertEquals(HistoryPages.Loaded.Replaced, overtaken)
         assertEquals(listOf(11L, 12L), ids())
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
     }
 
     @Test
@@ -410,7 +411,7 @@ class HistoryPagesTest {
         pages.first(history())
 
         assertTrue(pages.isLoaded)
-        assertEquals(HistoryEnd.COMPLETE, pages.end.value)
+        assertEquals(ListEnd.COMPLETE, pages.end.value)
     }
 
     @Test
@@ -442,14 +443,14 @@ class HistoryPagesTest {
         }
         val more = launch { pages.more() }
         runCurrent()
-        assertEquals(HistoryEnd.LOADING, pages.end.value)
+        assertEquals(ListEnd.LOADING, pages.end.value)
 
         offline = true
         assertEquals(HistoryPages.Loaded.Failed(ApiResult.Failure.Offline), pages.again())
         slow.complete(Unit)
         more.join()
 
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
         assertEquals(listOf(1L, 2L), ids())
         offline = false
         assertTrue(pages.more())
@@ -467,14 +468,14 @@ class HistoryPagesTest {
         pages.first(old)
         val more = launch { pages.more() }
         runCurrent()
-        assertEquals(HistoryEnd.LOADING, pages.end.value)
+        assertEquals(ListEnd.LOADING, pages.end.value)
 
         pages.first(history(11, 12, 13))
         slow.complete(Unit)
         more.join()
 
         assertEquals(listOf(11L, 12L), ids())
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
     }
 
     @Test
@@ -552,12 +553,12 @@ class HistoryPagesTest {
         hang = true
         val more = launch { pages.more() }
         runCurrent()
-        assertEquals(HistoryEnd.LOADING, pages.end.value)
+        assertEquals(ListEnd.LOADING, pages.end.value)
 
         more.cancel()
         more.join()
 
-        assertEquals(HistoryEnd.MORE, pages.end.value)
+        assertEquals(ListEnd.MORE, pages.end.value)
         hang = false
         assertTrue(pages.more())
         assertEquals(listOf(1L, 2L, 3L, 4L), ids())
@@ -576,7 +577,7 @@ class HistoryPagesTest {
         assertFalse(pages.more())
 
         assertEquals(5, asked.size)
-        assertEquals(HistoryEnd.FAILED, pages.end.value)
+        assertEquals(ListEnd.FAILED, pages.end.value)
         assertEquals(listOf(1L, 2L), ids())
     }
 
@@ -598,7 +599,7 @@ class HistoryPagesTest {
         assertTrue(pages.more())
 
         assertEquals(listOf(1L, 2L, 3L), ids())
-        assertEquals(HistoryEnd.COMPLETE, pages.end.value)
+        assertEquals(ListEnd.COMPLETE, pages.end.value)
     }
 
     @Test
@@ -609,7 +610,7 @@ class HistoryPagesTest {
         }
         pages.first(shifted)
         assertFalse(pages.more())
-        assertEquals(HistoryEnd.FAILED, pages.end.value)
+        assertEquals(ListEnd.FAILED, pages.end.value)
 
         val before = asked.size
         assertTrue(pages.more(retry = true))

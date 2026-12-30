@@ -55,12 +55,15 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.RecommendationResponse
+import dev.huelin.watchguru.ui.components.AskForMore
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.PeopleSkeleton
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.listEnd
 import dev.huelin.watchguru.analytics.rememberUsageLog
 import dev.huelin.watchguru.data.UsageEvent
 
@@ -74,6 +77,7 @@ fun RecommendationsScreen(
 ) {
     val count = rememberUsageLog()
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val end by viewModel.end.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val failure by viewModel.failure.collectAsStateWithLifecycle()
     val reported by viewModel.reported.collectAsStateWithLifecycle()
@@ -122,9 +126,7 @@ fun RecommendationsScreen(
                 }
                 is UiState.Content -> LazyColumn(modifier) {
                     itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->
-                        if (index >= state.value.size - 5) {
-                            LaunchedEffect(state.value.size) { viewModel.loadMore() }
-                        }
+                        AskForMore(index, state.value.size, canAsk = end == ListEnd.MORE && !refreshing, onMore = viewModel::loadMore)
                         RecommendationRow(
                             item = item,
                             onOpenTitle = {
@@ -139,6 +141,7 @@ fun RecommendationsScreen(
                             onAdd = { viewModel.addToWatchlist(item) },
                         )
                     }
+                    listEnd(end, onRetry = viewModel::retryMore)
                 }
                 else -> PullScrollable {
                     FullScreenMessage(

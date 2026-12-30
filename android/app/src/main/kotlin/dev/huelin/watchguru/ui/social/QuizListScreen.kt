@@ -29,7 +29,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -47,13 +46,16 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.apis.QuizControllerApi
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.data.QuizLevel
+import dev.huelin.watchguru.ui.components.AskForMore
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.listEnd
 
 /**
  * Quizzes to take, the service's own first: all of them from Friends, or the
@@ -68,6 +70,7 @@ fun QuizListScreen(
     viewModel: QuizListViewModel = hiltViewModel(),
 ) {
     val items by viewModel.items.collectAsStateWithLifecycle()
+    val end by viewModel.end.collectAsStateWithLifecycle()
     val refreshing by viewModel.refreshing.collectAsStateWithLifecycle()
     val canWrite by viewModel.canWrite.collectAsStateWithLifecycle()
     val sort by viewModel.sort.collectAsStateWithLifecycle()
@@ -112,7 +115,9 @@ fun QuizListScreen(
                     canWrite = canWrite,
                     filtered = level != null,
                     onRetry = viewModel::load,
+                    end = end,
                     onLoadMore = viewModel::loadMore,
+                    onRetryMore = viewModel::retryMore,
                     onOpenQuiz = onOpenQuiz,
                     modifier = Modifier.fillMaxSize(),
                 )
@@ -164,7 +169,9 @@ private fun QuizListContent(
     canWrite: Boolean,
     filtered: Boolean,
     onRetry: () -> Unit,
+    end: ListEnd,
     onLoadMore: () -> Unit,
+    onRetryMore: () -> Unit,
     onOpenQuiz: (Long) -> Unit,
     modifier: Modifier,
 ) {
@@ -173,11 +180,10 @@ private fun QuizListContent(
         is UiState.Error -> PullScrollable { SocialErrorView(state.failure, onRetry = onRetry, modifier = modifier) }
         is UiState.Content -> LazyColumn(modifier) {
             itemsIndexed(state.value, key = { _, item -> item.id }) { index, item ->
-                if (index >= state.value.size - 5) {
-                    LaunchedEffect(state.value.size) { onLoadMore() }
-                }
+                AskForMore(index, state.value.size, canAsk = end == ListEnd.MORE, onMore = onLoadMore)
                 QuizRow(item, showTitle = titleId == null, onClick = { onOpenQuiz(item.id) })
             }
+            listEnd(end, onRetry = onRetryMore)
         }
         else -> PullScrollable {
             FullScreenMessage(

@@ -13,6 +13,7 @@ import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import kotlinx.coroutines.FlowPreview
@@ -66,8 +67,8 @@ class FriendsViewModel @Inject constructor(
     private var feedGeneration = 0
 
     /** Whether there is more feed below, and whether fetching it is under way or failed. */
-    private val _feedMore = MutableStateFlow(FeedMore.NONE)
-    val feedMore: StateFlow<FeedMore> = _feedMore.asStateFlow()
+    private val _feedMore = MutableStateFlow(ListEnd.COMPLETE)
+    val feedMore: StateFlow<ListEnd> = _feedMore.asStateFlow()
 
     /** The newest recommendation not yet looked at, shown as a card in the feed. */
     private val _newestRecommendation = MutableStateFlow<RecommendationResponse?>(null)
@@ -134,7 +135,7 @@ class FriendsViewModel @Inject constructor(
                 // Left Friends: a profile made later starts with a fresh feed.
                 if (own == null) feedPages = 0
                 if (own != null && !own.hidden && own.guidelinesAccepted) {
-                    val keepFeed = returning && (feedPages > 1 || _feedMore.value == FeedMore.LOADING)
+                    val keepFeed = returning && (feedPages > 1 || _feedMore.value == ListEnd.LOADING)
                     if (!keepFeed) loadFeed()
                     loadNewestRecommendation(own.unseenRecommendations)
                 }
@@ -244,7 +245,7 @@ class FriendsViewModel @Inject constructor(
             is ApiResult.Success -> {
                 feedNext = result.value.next
                 feedPages = 1
-                _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
+                _feedMore.value = if (feedNext == null) ListEnd.COMPLETE else ListEnd.MORE
                 // The fresh page knows the likes that were settled before it
                 // was asked for; any tap since, or still on its way, stays ahead.
                 _likes.update { likes ->
@@ -256,19 +257,25 @@ class FriendsViewModel @Inject constructor(
             // the foot of the list from a page it dropped.
             is ApiResult.Failure -> if (shown !is UiState.Content) {
                 _feed.value = UiState.Error(result)
-            } else if (_feedMore.value == FeedMore.LOADING) {
-                _feedMore.value = FeedMore.FAILED
+            } else {
+                _feedMore.value = _feedMore.value.afterFailedReload()
             }
         }
     }
 
-    /** Called as the last entries come into view, and by the retry under them. */
+    /** The button under a page that failed. */
+    fun retryMoreFeed() {
+        if (_feedMore.value == ListEnd.FAILED) _feedMore.value = ListEnd.MORE
+        loadMoreFeed()
+    }
+
+    /** Called as the last entries come into view. */
     fun loadMoreFeed() {
         if (_feed.value !is UiState.Content) return
         val cursor = feedNext ?: return
-        if (_feedMore.value == FeedMore.LOADING) return
+        if (_feedMore.value != ListEnd.MORE) return
         val generation = feedGeneration
-        _feedMore.value = FeedMore.LOADING
+        _feedMore.value = ListEnd.LOADING
         viewModelScope.launch {
             val result = social.feed(cursor)
             // A refresh started meanwhile owns the list now.
@@ -278,9 +285,9 @@ class FriendsViewModel @Inject constructor(
                 feedNext = result.value.next
                 feedPages++
                 _feed.value = UiState.Content(shown + result.value.items)
-                _feedMore.value = if (feedNext == null) FeedMore.NONE else FeedMore.IDLE
+                _feedMore.value = if (feedNext == null) ListEnd.COMPLETE else ListEnd.MORE
             } else {
-                _feedMore.value = FeedMore.FAILED
+                _feedMore.value = ListEnd.FAILED
             }
         }
     }
@@ -348,8 +355,6 @@ class FriendsViewModel @Inject constructor(
     }
 }
 
-/** The foot of the feed: nothing more, more to fetch, fetching, or a fetch that failed. */
-enum class FeedMore { NONE, IDLE, LOADING, FAILED }
 
 /** Where a feed card's "Add to Watchlist" stands. */
 enum class WantState { ADDING, ADDED, ALREADY_IN_LIBRARY }

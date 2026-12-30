@@ -49,7 +49,10 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.ui.components.AskForMore
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.listEnd
 
 /**
  * The title detail's Recommend action: an app bar button, and the sheet it
@@ -91,6 +94,7 @@ fun RecommendAction(
 @Composable
 private fun RecommendSheet(titleName: String, viewModel: RecommendViewModel, onClose: () -> Unit) {
     val followers by viewModel.followers.collectAsStateWithLifecycle()
+    val end by viewModel.end.collectAsStateWithLifecycle()
     val selected by viewModel.selected.collectAsStateWithLifecycle()
     val note by viewModel.note.collectAsStateWithLifecycle()
     val sending by viewModel.sending.collectAsStateWithLifecycle()
@@ -155,9 +159,7 @@ private fun RecommendSheet(titleName: String, viewModel: RecommendViewModel, onC
                     )
                     is UiState.Content -> LazyColumn {
                         itemsIndexed(state.value, key = { _, user -> user.handle }) { index, user ->
-                            if (index >= state.value.size - 5) {
-                                LaunchedEffect(state.value.size) { viewModel.loadMoreFollowers() }
-                            }
+                            AskForMore(index, state.value.size, canAsk = end == ListEnd.MORE, onMore = viewModel::loadMoreFollowers)
                             val chosen = user.handle in selected
                             val enabled = !sending && (chosen || !full)
                             PersonRow(
@@ -173,6 +175,7 @@ private fun RecommendSheet(titleName: String, viewModel: RecommendViewModel, onC
                                 ),
                             )
                         }
+                        listEnd(end, onRetry = viewModel::retryMore)
                     }
                     else -> Text(
                         text = if (query.isBlank()) {

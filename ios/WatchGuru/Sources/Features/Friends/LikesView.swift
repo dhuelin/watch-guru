@@ -13,13 +13,10 @@ struct LikesView: View {
 
     @Environment(Session.self) private var session
     @State private var state: ViewState<[LikeActivityResponse]> = .loading
-    @State private var nextPage = 0
-    @State private var exhausted = false
+    /// 20 is the server's page size for this list.
+    @State private var pages = PageCount(size: 20)
     @State private var openTitle: Int64?
     @State private var openUser: String?
-
-    /// The server's page size for this list.
-    private static let pageSize = 20
 
     var body: some View {
         Group {
@@ -42,10 +39,9 @@ struct LikesView: View {
                             openTitle: { openTitle = item.titleId },
                             openPerson: { openUser = item.person.handle }
                         )
-                        .onAppear {
-                            if index >= items.count - 5 { Task { await loadMore() } }
-                        }
+                        .asksForMore(pages.canAsk && index >= items.count - 5) { await loadMore() }
                     }
+                    ListEndRow(end: pages.end) { await loadMore(retry: true) }
                 }
                 .pullToRefresh { await load() }
             }
@@ -60,10 +56,10 @@ struct LikesView: View {
     }
 
     private func load() async {
+        let mine = pages.beginReload()
         do {
             let page = try await session.client.likes(page: 0)
-            nextPage = 1
-            exhausted = page.count < Self.pageSize
+            guard pages.endReload(mine, rows: page.count) else { return }
             state = page.isEmpty ? .empty : .content(page)
             if let newest = page.first {
                 try? await session.client.likesSeen(through: newest.likedAt)
@@ -71,20 +67,15 @@ struct LikesView: View {
                 seen()
             }
         } catch {
+            guard pages.endReload(mine, rows: nil) else { return }
             if state.value == nil { state = .failed(error) }
         }
     }
 
-    private func loadMore() async {
-        guard state.value != nil, !exhausted else { return }
-        exhausted = true
-        guard let page = try? await session.client.likes(page: nextPage) else {
-            exhausted = false
-            return
-        }
-        nextPage += 1
-        exhausted = page.count < Self.pageSize
-        guard let current = state.value else { return }
+    private func loadMore(retry: Bool = false) async {
+        guard state.value != nil, let mine = pages.beginPage(retry: retry) else { return }
+        let page = try? await session.client.likes(page: pages.next)
+        guard pages.endPage(mine, rows: page?.count), let page, let current = state.value else { return }
         // Pages are by offset: a like arriving in between pushes the last
         // row onto the next page too.
         var seenKeys = Set(current.map { "\($0.viewingId)/\($0.person.handle)" })
