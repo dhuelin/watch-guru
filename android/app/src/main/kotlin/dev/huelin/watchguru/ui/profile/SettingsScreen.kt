@@ -7,7 +7,6 @@ import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import androidx.annotation.RequiresApi
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
@@ -49,7 +48,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -64,6 +62,7 @@ import dev.huelin.watchguru.data.AppLanguage
 import dev.huelin.watchguru.data.Regions
 import dev.huelin.watchguru.ui.components.ConfirmDialog
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.FormSkeleton
 import dev.huelin.watchguru.ui.components.IconTile
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.UiState
@@ -356,9 +355,7 @@ fun SettingsScreen(
                 )
             }
 
-            else -> Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            else -> FormSkeleton(Modifier.padding(padding))
         }
     }
 

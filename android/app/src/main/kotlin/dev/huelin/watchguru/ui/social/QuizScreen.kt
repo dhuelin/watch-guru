@@ -73,6 +73,7 @@ import dev.huelin.watchguru.api.models.QuizResponse
 import dev.huelin.watchguru.api.models.QuizResultResponse
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.data.QuizLevel
+import dev.huelin.watchguru.ui.components.FormSkeleton
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
@@ -211,7 +212,7 @@ fun QuizScreen(
                 }
             }
             is UiState.Error -> SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
-            else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else -> FormSkeleton(modifier)
         }
     }
 

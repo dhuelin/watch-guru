@@ -27,7 +27,7 @@ struct PosterView: View {
             .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
             .overlay {
                 if let url {
-                    RemoteImage(url: url) { ProgressView() } fallback: { initials }
+                    RemoteImage(url: url) { Color.clear } fallback: { initials }
                 } else {
                     initials
                 }

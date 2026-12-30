@@ -374,7 +374,7 @@ struct TasteCardView: View {
             if let url = card.posterUrl.flatMap(URL.init(string:)) {
                 // Without a picture the card is as it is for a title that has
                 // none: its name is written below.
-                RemoteImage(url: url) { ProgressView() } fallback: { Color.clear }
+                RemoteImage(url: url) { Color.clear } fallback: { Color.clear }
             }
             LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom)
 

@@ -49,7 +49,7 @@ struct QuizView: View {
         Group {
             switch state {
             case .loading:
-                ProgressView()
+                FormSkeleton()
             case .empty:
                 FullScreenMessage(title: String(localized: "This quiz isn't available any more."), symbol: "questionmark.bubble")
             case .failed(let failure):

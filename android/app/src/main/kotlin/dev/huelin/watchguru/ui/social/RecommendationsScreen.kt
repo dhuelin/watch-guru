@@ -59,6 +59,7 @@ import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
+import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.analytics.rememberUsageLog
 import dev.huelin.watchguru.data.UsageEvent
@@ -115,7 +116,7 @@ fun RecommendationsScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             when (val state = items) {
-                is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                is UiState.Loading -> SkeletonList(modifier)
                 is UiState.Error -> PullScrollable {
                     SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
                 }

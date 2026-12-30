@@ -60,7 +60,7 @@ struct StillView: View {
             .aspectRatio(Artwork.backdropAspectRatio, contentMode: .fit)
             .overlay {
                 if let url {
-                    RemoteImage(url: url) { ProgressView() } fallback: { poster }
+                    RemoteImage(url: url) { Color.clear } fallback: { poster }
                 } else {
                     poster
                 }
@@ -72,7 +72,7 @@ struct StillView: View {
     @ViewBuilder
     private var poster: some View {
         if let fallbackURL {
-            RemoteImage(url: fallbackURL) { ProgressView() } fallback: { initials }
+            RemoteImage(url: fallbackURL) { Color.clear } fallback: { initials }
         } else {
             initials
         }

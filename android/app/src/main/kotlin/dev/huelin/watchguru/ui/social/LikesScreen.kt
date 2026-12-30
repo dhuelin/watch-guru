@@ -15,7 +15,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.FavoriteBorder
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -43,6 +42,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.LikeActivityResponse
 import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PeopleSkeleton
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
@@ -88,7 +88,7 @@ fun LikesScreen(
                     }
                 }
                 items is UiState.Loading ->
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                    PeopleSkeleton()
                 else -> PullScrollable {
                     val state = items
                     if (state is UiState.Error) {
@@ -176,7 +176,7 @@ fun LikersScreen(
     ) { padding ->
         val modifier = Modifier.fillMaxSize().padding(padding)
         when (val state = people) {
-            is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            is UiState.Loading -> PeopleSkeleton(modifier)
             is UiState.Error -> SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
             is UiState.Content -> LazyColumn(modifier) {
                 items(state.value, key = { it.handle }) { user ->
