@@ -11,9 +11,12 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 | `ios.yml` | PR that is not a draft, touching `ios/**`, the `tools/check-*.py` it runs, or `VERSION` (not again on merge; or by hand) | XcodeGen, build and test on a simulator |
 | `deploy-backend.yml` | push to `main` touching `backend/**`, a `v*` tag, *Run workflow* on `main` | Test → build image → publish to GHCR → deploy; with a digest, only the deploy ([Going back](#going-back)) |
 | `release-android.yml` | push to `main` touching `android/**` or `VERSION`, a `v*` tag, *Run workflow* (by hand or from `android-nightly.yml`) | Signed App Bundle; on a tag or *Run workflow*, uploaded to Play when configured; on a tag, also a GitHub release with the `.aab` attached |
-| `android-nightly.yml` | nightly, scheduled for 01:37 UTC | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
+| `android-nightly.yml` | once a day, scheduled for 01:37 UTC; GitHub may start it hours later | Starts *Release Android* on `dev` if the Android app changed since the last `dev` build |
 | `release-ios.yml` | *Run workflow* (by hand or from `ios-nightly.yml`), a `v*` tag | Archive, cloud-sign and upload to TestFlight (see below) |
-| `ios-nightly.yml` | nightly, 01:17 UTC | Starts *Release iOS* on `dev` if the iOS app changed since the last `dev` build |
+| `ios-nightly.yml` | once a day, scheduled for 01:17 UTC but usually started between 07:00 and 09:00 | Starts *Release iOS* on `dev` if the iOS app changed since the last `dev` build |
+| `migrations.yml` | PR touching `backend/src/main/resources/db/migration/**` | One number per migration, above everything on `dev`; re-run it right before merging ([Migrations](#migrations)) |
+| `translations.yml` | push to `dev` or PR, touching the texts of either app or `l10n.json` | Every text in every language, placeholders intact |
+| `website.yml` | PR touching `website/**` or the policy documents; push to `main` touching them, or by hand | Tests; from `main`, deploys the Worker |
 | `branch-name.yml` | every PR | Into `dev`: branch must be `feature/…` or `bugfix/…`; into `main`: only from `dev` (see Branches) |
 
 ## Backend image
@@ -62,8 +65,11 @@ iOS, since macOS runner minutes cost several times a Linux minute.
   machine ever ran out of memory: `flyctl machine status <id>` lists it under
   the events.
 - **Stopping** (#451): Fly sends SIGTERM and waits 40 seconds, the app gives
-  running requests 30. A job on a schedule or a sync under way is cut off; it
-  goes on from what it had saved at its next run.
+  running requests 30. A job on a schedule or a sync under way is cut off and
+  starts again at its next run, Trakt and Plex from the last place they saved.
+  A full Plex re-read has to be asked for again. New connections are refused
+  from the first second, so a slow request makes the pause of a deploy longer
+  for everybody else.
 
 There is deliberately **no `HEALTHCHECK`**: the JRE image carries no curl or
 wget, and installing one purely to call a URL the orchestrator can already
@@ -485,10 +491,53 @@ Done on 2026-12-21:
 huelin-ops (ops.huelin.dev) probes every 5 minutes and sends a Telegram push
 after 2 failures in a row, and another when the check passes again.
 
-- **`watchguru-api`** (Fly health): `flyctl status -a watch-guru-api` and
-  `flyctl logs -a watch-guru-api`. A machine that stopped: `flyctl machine
-  start <id> -a watch-guru-api`. A bad release: see [Going back](#going-back). A
-  start takes about half a minute, so wait one more round before acting twice.
+Without a laptop, [fly.io/dashboard](https://fly.io/dashboard) shows both apps,
+their machines and their logs.
+
+- **`watchguru-api`** (Fly health). **Look at the database first**, whatever
+  the API's own state: `flyctl machine list -a watch-guru-db`. The API cannot
+  start without it and gives up after a few tries, so with the database down
+  its machine may be stopped too, and starting that one alone does not help.
+  While it runs without its database, the health address answers 503, `DOWN`
+  or not at all.
+  - The database machine is not `started`, or the API's log speaks of a
+    refused connection or of Flyway: the next point.
+  - Otherwise `flyctl status -a watch-guru-api` and `flyctl logs -a
+    watch-guru-api --no-tail`. A machine that stopped: `flyctl machine start
+    <id> -a watch-guru-api`. A bad release: see [Going back](#going-back). A
+    start takes about half a minute, so wait one more round before acting
+    twice.
+- **The database, `watch-guru-db`.** It is its own Fly app: from 2 to 8
+  December 2026 it was stopped, and the API was down with it (#324). In this
+  order:
+
+  ```bash
+  flyctl machine list -a watch-guru-db         # is it started? note the id
+  flyctl machine start <id> -a watch-guru-db   # when it is not
+  flyctl checks list -a watch-guru-db          # its own checks: pg, vm, role
+  flyctl logs -a watch-guru-db --no-tail       # when it does not stay up
+  flyctl volumes list -a watch-guru-db         # the volume and its size
+  ```
+
+  Then <https://watch-guru-api.fly.dev/actuator/health> says `UP` within a
+  minute or two. If not, start the API's machine as above.
+  - *Fly stopped it, or it stops again at once:* look for a payment or trial
+    notice under **Billing** in the dashboard.
+  - *The disk is full* (`disk-capacity` in the `pg` row, `checkDisk` in the
+    `vm` row): from 90% on Postgres only reads, so the API can say `UP` while
+    nothing can be saved. `flyctl volumes extend <volume id> -s <GB> -a
+    watch-guru-db`, and do what it says about a restart. A volume cannot be
+    made smaller again, and a bigger one costs more.
+  - *The data is gone:* "Real restore" in
+    [ops/backup/README.md](../ops/backup/README.md). Destroy neither the old
+    machine nor its volume before the restore is confirmed.
+- **`watch-guru-db-backup`** (the nightly backup failed, or no ping for 27
+  hours). With the database down it fails too, so that comes first. Otherwise
+  the app keeps working, and the copies from the nights before are in R2.
+  `flyctl logs -a watch-guru-backup --no-tail` gives the reason. `flyctl
+  machine list -a watch-guru-backup` shows the "nightly" machine; between two
+  nights it is `stopped`, which is right. `flyctl machine start <id> -a
+  watch-guru-backup` runs it again; the log then ends with `backup ok`.
 - **`watchguru-web`** alone (API fine): the Worker. `cd website && npx wrangler
   tail` shows its errors; rerun **Website** from `main` to redeploy. A 502 page
   with a healthy API points at the `WEB_KEY` / rate limit or the API URL.
@@ -564,7 +613,8 @@ same way the Schuessele app does. Nothing to set up on a Mac, no certificate
 or profile stored in the repository, and the repository is public, so the macOS
 minutes are free. It runs:
 
-- **nightly** at 01:17 UTC (02:17 in Zurich in winter, 03:17 in summer):
+- **once a day**, scheduled for 01:17 UTC; GitHub started it between 07:21 and
+  08:26 UTC in the last week of 2026:
   `ios-nightly.yml`, a small Linux job, checks whether `dev` changed
   `ios/`, `VERSION`, `release-ios.yml` or the two `tools/` scripts the
   archive runs since the last `dev`
@@ -784,10 +834,14 @@ Verified:
   `backend/` and rolls it out on Fly (last on 29 December 2026).
 - Starting once and exiting, as the release command does: tried by hand
   against an empty database, a migrated one, and one whose rows a migration
-  does not fit (exit 0, 0 and 1). CI repeats the first for every image.
+  does not fit (exit 0, 0 and 1). CI repeats the first for every image, and it
+  went through on Fly on 29 December 2026.
 - `release-android.yml` builds a bundle signed with the upload key on every
   merge to `main` that touches `android/`, which means the keystore, the API
   URL and the Google web client id are all set on `android-release`.
+- Release tags: `v1.0.0` and `v1.0.1` were pushed in December 2026. The bundle
+  went on the GitHub release and up to Play. The backend deploy of `v1.0.0`
+  failed; that of `v1.0.1` went through.
 - `DatabaseUrlEnvironmentPostProcessor` is covered by tests, including the
   escaped-password and `sslmode` cases a real host produces.
 - Both apps have run on an emulator and a simulator against a local backend
@@ -795,12 +849,10 @@ Verified:
 
 Not verified, and worth knowing before trusting any of it:
 
-- **The release command has not run on Fly yet**, and **no rollback has been
-  rehearsed** ([Going back](#going-back)). The first deploy after #434 shows
-  the one; the other takes one try at a quiet hour: roll back to the image
-  before, check the app, deploy `main` again, and write the date here (#545).
-- **No release tag has been pushed**, so the tag-only steps (creating the
-  release with its bundle, the Play upload) have never run.
-- **Neither app has signed in against real Apple or Google accounts** or a
-  deployed backend. The first internal-test and TestFlight builds are where
-  that gets proven.
+- **No rollback has been rehearsed** ([Going back](#going-back)). It takes one
+  try at a quiet hour: roll back to the image before, check the app, deploy
+  `main` again, and write the date here (#545).
+- **No backup restore is on record**: the drill's table in
+  [ops/backup/README.md](../ops/backup/README.md) is empty.
+- **How Fly stops the app** (#451, "Stopping" above) and whether 60% heap is
+  enough in production shows after the first deploy that carries them.
