@@ -380,6 +380,27 @@ class SessionAuthenticatorTest {
     }
 
     @Test
+    fun `a call of one account is not sent again as another`() {
+        // Anna deletes her account, her session ends meanwhile and Ben signs
+        // in. The refusal that comes then must not delete his (#682).
+        fun tokenOf(account: String, issued: Int) = "e30." + java.util.Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"sub":"$account","iat":$issued}""".toByteArray()) + ".c2ln"
+
+        val store = InMemoryTokenStore(tokens(tokenOf("ben", 2)))
+        val authenticator = SessionAuthenticator(
+            tokens = store,
+            refresh = { throw AssertionError("nothing to renew") },
+            onSessionLost = { throw AssertionError("Ben's session stays") },
+        )
+
+        assertNull(authenticator.authenticate(null, unauthorised(request(tokenOf("anna", 1)))))
+        assertEquals(
+            "Bearer ${tokenOf("ben", 2)}",
+            authenticator.authenticate(null, unauthorised(request(tokenOf("ben", 1))))?.header("Authorization"),
+        )
+    }
+
+    @Test
     fun `a request holding a stale token retries with the current one without refreshing`() {
         // This is the queued-request case: the session was already renewed
         // while this request was in flight, so spending another refresh token

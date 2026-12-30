@@ -130,6 +130,36 @@ struct SessionRenewalTests {
         #expect(lost.value == 0)
     }
 
+    @Test("a call of one account is not sent again as another")
+    func anotherAccount() async {
+        // Anna deletes her account, her session ends meanwhile and Ben signs
+        // in. The refusal that comes then must not delete his (#682).
+        func session(_ account: String, _ issued: Int) -> Tokens {
+            let claims = Data(#"{"sub":"\#(account)","iat":\#(issued)}"#.utf8).base64EncodedString()
+                .replacingOccurrences(of: "=", with: "")
+            return Tokens(accessToken: "e30.\(claims).c2ln", refreshToken: "\(account)-\(issued)", expiresIn: 900)
+        }
+        let anna = session("anna", 1)
+        let ben = session("ben", 2)
+
+        // Ben signed in before the refusal.
+        let store = InMemoryTokenStore(tokens: ben)
+        let early = await makeClient(store) { _ in .unavailable(.offline) }
+        #expect(await early.recover(from: .unauthorised, sent: anna.accessToken) == .unauthorised)
+        #expect(await early.recover(from: .unauthorised, sent: session("ben", 1).accessToken) == nil)
+        #expect(store.tokens() == ben)
+
+        // Ben signed in while Anna's session was being renewed.
+        store.save(anna)
+        let renewed = session("anna", 3)
+        let late = await makeClient(store) { _ in
+            store.save(ben)
+            return .renewed(renewed)
+        }
+        #expect(await late.recover(from: .unauthorised, sent: anna.accessToken) == .unauthorised)
+        #expect(store.tokens() == ben)
+    }
+
     @Test("the next call tries again after a renewal that could not be made")
     func triesAgain() async {
         let store = InMemoryTokenStore(tokens: old)

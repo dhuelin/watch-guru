@@ -40,13 +40,16 @@ data class Tokens(
      * this phone, never what the server allows.
      */
     val accountId: String?
-        get() = runCatching {
-            val claims = String(Base64.getUrlDecoder().decode(accessToken.split('.')[1]))
-            Json.parseToJsonElement(claims).jsonObject["sub"]?.jsonPrimitive?.contentOrNull
-        }.getOrNull()?.takeIf { it.isNotBlank() }
+        get() = accountIdIn(accessToken)
 
     companion object {
         val DEFAULT_SKEW: java.time.Duration = java.time.Duration.ofSeconds(30)
+
+        /** [accountId] of an access token on its own. */
+        fun accountIdIn(accessToken: String): String? = runCatching {
+            val claims = String(Base64.getUrlDecoder().decode(accessToken.split('.')[1]))
+            Json.parseToJsonElement(claims).jsonObject["sub"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull()?.takeIf { it.isNotBlank() }
     }
 }
 

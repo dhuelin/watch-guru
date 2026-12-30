@@ -87,6 +87,14 @@ class SessionAuthenticator(
             // Another request refreshed while this one waited for the lock.
             // Retry with what it obtained rather than spending a second token.
             if (bearer(current.accessToken) != attempted) {
+                // Only as the account that sent it (#682): a call of one person
+                // that is refused after another signed in is over, or it would
+                // change, or delete, something of theirs.
+                if (attempted != null &&
+                    Tokens.accountIdIn(attempted.removePrefix(bearer(""))) != current.accountId
+                ) {
+                    return null
+                }
                 return retryWith(response.request, current.accessToken)
             }
 
