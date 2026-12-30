@@ -295,7 +295,7 @@ The whole rule, and what it gives up, is in
 What you unwatched stays unwatched: a viewing you removed, or an episode you
 unticked, is not brought back by a row from before that, nor by one without a
 date; the import counts such a row as already there. Once you set the series or
-film to Watched again, the row counts and gives it its day. A title you dropped
+film to Watched again, a row with a date counts and gives it its day. A title you dropped
 or put on hold gets its viewings and stays where you put it.
 
 ## What is not here yet

@@ -39,7 +39,8 @@ sealed interface PendingMutation {
      * This change, with whatever an earlier one on the same target said that
      * this one leaves alone.
      *
-     * Only a change to a library entry has such parts (a status, a rating);
+     * Only a change to a library entry has such parts (a status, a rating),
+     * and the undo of a mark ([UnmarkEpisode]);
      * every other change says everything about its target and simply
      * replaces what waited.
      */
@@ -125,13 +126,24 @@ sealed interface PendingMutation {
         override val missedWhenGone: Boolean get() = true
     }
 
+    /**
+     * @param undo true when this takes back a mark made by mistake: a sync may
+     *   then still bring a viewing of the episode (#479). Defaulted so that
+     *   anything queued by an older build still decodes.
+     */
     @Serializable
     @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.UnmarkEpisode")
     data class UnmarkEpisode(
         override val id: Long,
         val episodeId: Long,
+        val undo: Boolean = false,
     ) : PendingMutation {
         override val target: String get() = "episode:$episodeId"
+
+        override fun carrying(earlier: PendingMutation): PendingMutation =
+            // Behind an unmark that waits, an undo takes back the mark and
+            // leaves the episode unwatched, as the user had said before.
+            if (undo && earlier is UnmarkEpisode && !earlier.undo) copy(undo = false) else this
     }
 
     /**

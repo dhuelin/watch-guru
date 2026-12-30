@@ -700,6 +700,7 @@ class TitleDetailViewModel @Inject constructor(
         viewModelScope.launch {
             val (done, written) = offline.takeBack(
                 ids.asReversed(),
+                undo = usage == null,
                 status = back?.let { entry!! to UpdateWatchlistItem.Status.valueOf(it.name) },
                 usage = usage,
             )

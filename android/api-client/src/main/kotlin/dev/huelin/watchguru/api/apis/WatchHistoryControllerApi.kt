@@ -29,10 +29,11 @@ interface WatchHistoryControllerApi {
      *  - 204: No Content
      *
      * @param eventId 
+     * @param undo  (optional, default to false)
      * @return [Unit]
      */
     @DELETE("api/v1/me/watch-events/{eventId}")
-    suspend fun deleteWatchEvent(@Path("eventId") eventId: kotlin.Long): Response<Unit>
+    suspend fun deleteWatchEvent(@Path("eventId") eventId: kotlin.Long, @Query("undo") undo: kotlin.Boolean? = false): Response<Unit>
 
     /**
      * GET api/v1/me/coming-up
@@ -217,10 +218,11 @@ interface WatchHistoryControllerApi {
      *  - 204: No Content
      *
      * @param episodeId 
+     * @param undo  (optional, default to false)
      * @return [Unit]
      */
     @DELETE("api/v1/me/watch-events/episodes/{episodeId}")
-    suspend fun unmarkEpisode(@Path("episodeId") episodeId: kotlin.Long): Response<Unit>
+    suspend fun unmarkEpisode(@Path("episodeId") episodeId: kotlin.Long, @Query("undo") undo: kotlin.Boolean? = false): Response<Unit>
 
     /**
      * PATCH api/v1/me/watch-events/{eventId}

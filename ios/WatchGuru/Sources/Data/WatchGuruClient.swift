@@ -526,9 +526,10 @@ actor WatchGuruClient {
     /// Removes an episode from the watched history entirely.
     ///
     /// Idempotent server-side, so a retry after a dropped response is safe.
-    func unmarkEpisode(episodeId: Int64) async throws(APIFailure) {
+    /// - Parameter undo: whether this takes back a mark made by mistake.
+    func unmarkEpisode(episodeId: Int64, undo: Bool = false) async throws(APIFailure) {
         try await runVoid {
-            try await WatchHistoryControllerAPI.unmarkEpisode(episodeId: episodeId, apiConfiguration: $0)
+            try await WatchHistoryControllerAPI.unmarkEpisode(episodeId: episodeId, undo: undo, apiConfiguration: $0)
         }
     }
 

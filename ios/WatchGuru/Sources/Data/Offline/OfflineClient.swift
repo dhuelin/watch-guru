@@ -398,7 +398,7 @@ actor OfflineClient {
     ///
     /// - Returns: false if the server refused any of them.
     func unmark(_ episodeIds: [Int64]) async -> Bool {
-        await takeBack(episodeIds).done == episodeIds.count
+        await takeBack(episodeIds, undo: true).done == episodeIds.count
     }
 
     /// How often a status has been chosen for each library entry, or it was
@@ -425,13 +425,16 @@ actor OfflineClient {
     ///
     /// - Parameters:
     ///   - episodeIds: in the order they are sent.
+    ///   - undo: whether this takes back marks made a moment ago, rather
+    ///     than saying that the episodes were not watched.
     ///   - status: the library entry and what it goes back to, sent last.
     func takeBack(
         _ episodeIds: [Int64],
+        undo: Bool,
         status: (itemId: Int64, status: UpdateWatchlistItem.Status)? = nil
     ) async -> Together {
         var steps: [@Sendable (Int64) -> PendingMutation] = episodeIds.map { episode -> @Sendable (Int64) -> PendingMutation in
-            { id in .unmarkEpisode(id: id, episodeId: episode) }
+            { id in .unmarkEpisode(id: id, episodeId: episode, undo: undo ? true : nil) }
         }
         if let status {
             steps.append { id in
@@ -1210,8 +1213,8 @@ actor OfflineClient {
             case .logFilmWatched(_, let titleId, let watchedAt, let clientRef):
                 _ = try await client.logFilmWatched(
                     titleId: titleId, watchedAt: watchedAt, clientRef: clientRef)
-            case .unmarkEpisode(_, let episodeId):
-                try await client.unmarkEpisode(episodeId: episodeId)
+            case .unmarkEpisode(_, let episodeId, let undo):
+                try await client.unmarkEpisode(episodeId: episodeId, undo: undo == true)
             case .reviewEpisode(_, let episodeId, let rating, let mood, let note):
                 _ = try await client.reviewEpisodeWatch(
                     episodeId: episodeId,

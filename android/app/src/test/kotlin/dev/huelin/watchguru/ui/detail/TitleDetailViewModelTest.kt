@@ -159,7 +159,7 @@ class TitleDetailViewModelTest {
                 )
             }
 
-        override suspend fun unmarkEpisode(episodeId: Long): Response<Unit> =
+        override suspend fun unmarkEpisode(episodeId: Long, undo: Boolean?): Response<Unit> =
             change("unmark $episodeId") {
                 watched -= episodeId
                 // Unticking never brings a series back to On hold or Dropped,

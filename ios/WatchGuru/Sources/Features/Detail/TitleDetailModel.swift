@@ -663,7 +663,7 @@ final class TitleDetailModel {
         guard !changes.isEmpty else { return true }
         underway += changes
         show()
-        let outcome = await offline.takeBack(ids.reversed(), status: back)
+        let outcome = await offline.takeBack(ids.reversed(), undo: !counted, status: back)
         for change in changes {
             if let index = underway.firstIndex(of: change) { underway.remove(at: index) }
         }

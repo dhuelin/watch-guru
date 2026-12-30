@@ -413,7 +413,7 @@ class HomeViewModel @Inject constructor(
         val marked = _lastMarked.value ?: return
         _lastMarked.value = null
         viewModelScope.launch {
-            when (val result = network.deleteWatchEvent(marked.eventId)) {
+            when (val result = network.deleteWatchEvent(marked.eventId, undo = true)) {
                 is ApiResult.Success -> refresh()
                 is ApiResult.Failure -> _failure.value = result
             }

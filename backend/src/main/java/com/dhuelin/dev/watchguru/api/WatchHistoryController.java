@@ -192,12 +192,17 @@ public class WatchHistoryController {
      * <p>Idempotent: unmarking something already unwatched returns 204 rather
      * than an error, so a client retrying after a dropped response does not see
      * a failure for work already done.
+     *
+     * @param undo true to take back a mark made a moment ago by mistake. A
+     *             sync may then still bring a viewing of the episode, which it
+     *             may not once somebody has said they did not watch it (#479)
      */
     @DeleteMapping("/watch-events/episodes/{episodeId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "unmarkEpisode")
-    public void unmarkEpisode(@PathVariable Long episodeId) {
-        watchlist.unmarkEpisode(currentUser.require().getId(), episodeId);
+    public void unmarkEpisode(@PathVariable Long episodeId,
+                              @RequestParam(defaultValue = "false") boolean undo) {
+        watchlist.unmarkEpisode(currentUser.require().getId(), episodeId, undo);
     }
 
     /**
@@ -206,12 +211,15 @@ public class WatchHistoryController {
      * <p>Not the same as unmarking: removing one of three rewatches leaves the
      * episode watched with a lower count. Only losing the last event for an
      * episode makes it unwatched.
+     *
+     * @param undo as for {@link #unmarkEpisode}
      */
     @DeleteMapping("/watch-events/{eventId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(operationId = "deleteWatchEvent")
-    public void deleteWatchEvent(@PathVariable Long eventId) {
-        watchlist.deleteWatchEvent(currentUser.require().getId(), eventId);
+    public void deleteWatchEvent(@PathVariable Long eventId,
+                                 @RequestParam(defaultValue = "false") boolean undo) {
+        watchlist.deleteWatchEvent(currentUser.require().getId(), eventId, undo);
     }
 
     /**
