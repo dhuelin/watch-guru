@@ -48,6 +48,12 @@ This is the opposite direction, and the trade is stated plainly in the app:
   you press *Sync now*, Watch Guru asks plex.tv which servers **you own**, and
   reads each one's history since the last run. *Full sync* reads the whole
   history again from the start, to fill in anything missed.
+- When the catalogue provider gives no answer about a title, the sync stops
+  there, says so on the connection, and carries on with the next sync. After
+  24 hours (`watch-guru.plex.catalogue-wait`) the title is reported as not
+  matched and the sync reads on, passing over whatever else it gets no answer
+  for in that run. A server is read oldest first, so what is newer waits too;
+  each server waits by itself.
 - A sync only ever adds. It never unwatches an episode or film and never
   takes a title out of Watched; only you do that. What you unwatch here (an
   episode unmarked, a viewing deleted) is remembered, so no sync, not even a

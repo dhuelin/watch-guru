@@ -67,6 +67,20 @@ public class PlexSyncService {
 
     private static final String EXPIRED = "sync.plex.expired";
 
+    /**
+     * Where a server's history waits for the catalogue provider.
+     *
+     * <p>Stored beside the servers in the cursor, as {@code "~server@at":since}.
+     * No server's identifier starts with a tilde.
+     *
+     * @param at    when the viewing it stopped at was watched, in epoch seconds
+     * @param since when it first stopped there, or {@link #OVER}
+     */
+    private record Held(long at, long since) {
+        static final long OVER = 0;
+        static final String MARK = "~";
+    }
+
     private static final TypeReference<LinkedHashMap<String, Long>> CURSORS = new TypeReference<>() {
     };
 
@@ -307,7 +321,7 @@ public class PlexSyncService {
 
         SyncRun run = started != null ? started : syncRuns.save(new SyncRun(account));
         Map<String, Long> stored = cursorsOf(account);
-        Tally tally = new Tally(run, full, stored);
+        Tally tally = new Tally(run, full, stored, takeHeld(stored));
         // A full sync reads from nothing, but never stores a cursor older than
         // the one it found: a full sync cut short must not send the next
         // ordinary one back over years of history.
@@ -376,6 +390,8 @@ public class PlexSyncService {
                 } else if (read == Read.MORE) {
                     more = true;
                 } else {
+                    // Read to its end, or waiting for the catalogue provider,
+                    // which the next run asks again.
                     done.add(key);
                 }
             }
@@ -395,7 +411,7 @@ public class PlexSyncService {
         run.setItemsImported(tally.imported);
         run.setItemsSkipped(tally.skipped);
         run.setItemsFailed(tally.failed);
-        if (run.getItemsTotal() != null && !tally.more) {
+        if (run.getItemsTotal() != null && !tally.more && tally.waitingFor == null) {
             run.setItemsProcessed(Math.max(run.getItemsProcessed(), run.getItemsTotal()));
         }
 
@@ -407,6 +423,9 @@ public class PlexSyncService {
             // A full run's place in the old history is not kept: the stored
             // cursor is the newest point, which is where an ordinary sync goes on.
             messages.add(Words.say(tally.full ? "sync.plex.more_full" : "sync.more"));
+        }
+        if (tally.waitingFor != null) {
+            messages.add(Words.say("sync.catalogue_unreachable", tally.waitingFor));
         }
         if (!tally.problems.isEmpty()) {
             messages.add(Words.say("sync.unmatched", tally.failed, String.join(", ", tally.problems)));
@@ -455,7 +474,15 @@ public class PlexSyncService {
         /** The cursors the run started from, which it never moves back. */
         final Map<String, Long> stored;
 
-        Tally(SyncRun run, boolean full, Map<String, Long> stored) {
+        /** Where each server's history waits for the catalogue provider, or gave up last. */
+        final Map<String, Held> held;
+        /** Servers where a wait ran out in this run. */
+        final Set<String> gaveUp = new HashSet<>();
+        /** The title a server's history stopped at in this run, by name, for the message. */
+        String waitingFor;
+
+        Tally(SyncRun run, boolean full, Map<String, Long> stored, Map<String, Held> held) {
+            this.held = held;
             this.run = run;
             this.full = full;
             this.stored = Map.copyOf(stored);
@@ -465,7 +492,78 @@ public class PlexSyncService {
         Map<String, Long> keep(Map<String, Long> cursors) {
             Map<String, Long> kept = new LinkedHashMap<>(stored);
             cursors.forEach((key, value) -> kept.merge(key, value, Math::max));
+            held.forEach((key, place) -> {
+                // Only while the history stands there: read on, it is over.
+                if (Long.valueOf(place.at()).equals(kept.get(key))) {
+                    kept.put(Held.MARK + key + "@" + place.at(), place.since());
+                }
+            });
             return kept;
+        }
+
+        /**
+         * Whether to stop at a viewing whose title the provider could not be
+         * asked about, instead of passing over it for good (#501).
+         *
+         * <p>For {@code catalogue-wait}, from when that server's history
+         * first stopped there. After that it is given up as not matched, and
+         * so is every other one in the same run: a series the provider
+         * always fails on holds the history up once, not once an episode.
+         * Anywhere else in the history the wait starts anew.
+         *
+         * <p>Not for a viewing an earlier run got past already, which a full
+         * sync reads again: waiting there would keep the rest from it. Nor
+         * for the one given up last, which every run reads again while it is
+         * the newest.
+         */
+        boolean waitAt(String serverKey, PlexResponses.HistoryItem item, String title) {
+            long at = item.viewedAt();
+            Long reached = stored.get(serverKey);
+            if (reached != null && at < reached) {
+                return false;
+            }
+            if (gaveUp.contains(serverKey)) {
+                held.put(serverKey, new Held(at, Held.OVER));
+                return false;
+            }
+            long now = clock.instant().getEpochSecond();
+            Held here = held.get(serverKey);
+            if (here == null || here.at() != at) {
+                here = new Held(at, now);
+                held.put(serverKey, here);
+            }
+            if (here.since() == Held.OVER) {
+                return false;
+            }
+            if (now - here.since() >= properties.catalogueWait().toSeconds()) {
+                gaveUp.add(serverKey);
+                held.put(serverKey, new Held(at, Held.OVER));
+                return false;
+            }
+            waitingFor = title;
+            return true;
+        }
+
+        /**
+         * A server's history was read to its end without stopping, so
+         * whatever it waited for has been answered or given up. The clock
+         * must not run on: the newest viewing is read again by every sync,
+         * and an outage weeks later would find its day long used up.
+         */
+        void waitOver(String serverKey) {
+            held.computeIfPresent(serverKey, (key, place) -> new Held(place.at(), Held.OVER));
+        }
+
+        /** Undoes what a read that broke off had decided about a server's wait. */
+        void backTo(String serverKey, Held place, boolean hadGivenUp) {
+            if (place == null) {
+                held.remove(serverKey);
+            } else {
+                held.put(serverKey, place);
+            }
+            if (!hadGivenUp) {
+                gaveUp.remove(serverKey);
+            }
         }
 
         void countTotal(Integer more) {
@@ -486,7 +584,7 @@ public class PlexSyncService {
     }
 
     /** How reading a server went. */
-    private enum Read { DONE, MORE, UNREACHABLE }
+    private enum Read { DONE, MORE, WAITING, UNREACHABLE }
 
     /**
      * Reads one server, trying each of its addresses until one answers.
@@ -506,18 +604,31 @@ public class PlexSyncService {
 
         int processedBefore = tally.processed;
         for (URI address : addresses(server)) {
+            Held heldBefore = tally.held.get(key);
+            boolean gaveUpBefore = tally.gaveUp.contains(key);
+            boolean answered = false;
             try {
                 Page read = readFrom(account, key, address, serverToken, after, tally, counting);
+                answered = true;
+                // An empty answer has settled nothing.
+                if (read.end() == Read.DONE && read.newest() != null) {
+                    tally.waitOver(key);
+                }
                 if (read.newest() != null && (cursor == null || read.newest() > cursor)) {
                     cursors.put(key, read.newest());
                 }
-                return read.more() ? Read.MORE : Read.DONE;
+                return read.end();
             } catch (PlexException e) {
                 // What this address got through is read again from the next.
                 tally.processed = processedBefore;
                 // The next address may work: a direct connection blocked by a
                 // router is exactly what the relay is for.
                 log.debug("Plex server {} did not answer at {}: {}", key, address.getHost(), e.toString());
+            } finally {
+                if (!answered) {
+                    // The cursor has not moved, so the wait has not either.
+                    tally.backTo(key, heldBefore, gaveUpBefore);
+                }
             }
         }
         return Read.UNREACHABLE;
@@ -525,9 +636,9 @@ public class PlexSyncService {
 
     /**
      * @param newest the newest viewing read, in epoch seconds, or null when none
-     * @param more   whether reading stopped before the end of the history
+     * @param end    whether reading stopped before the end of the history, and why
      */
-    private record Page(Long newest, boolean more) {
+    private record Page(Long newest, Read end) {
     }
 
     /**
@@ -571,21 +682,21 @@ public class PlexSyncService {
                 wanted.add(item);
                 rows.add(row.get());
             }
-            int stoppedAt = record(account, wanted, rows, tally);
+            Stop stop = record(account, serverKey, wanted, rows, tally);
             tally.saveProgress();
-            if (stoppedAt >= 0) {
-                // Out of lookups: hold the cursor at the first title that could
-                // not be looked up. The next round asks from the second before
-                // it, so it is read again.
-                return new Page(wanted.get(stoppedAt).viewedAt(), true);
+            if (stop != null) {
+                // Hold the cursor at the first title that could not be looked
+                // up. The next round, or the next run, asks from the second
+                // before it, so it is read again.
+                return new Page(wanted.get(stop.index()).viewedAt(), stop.why());
             }
 
             if (items.size() < properties.pageSize()) {
-                return new Page(newest, false);
+                return new Page(newest, Read.DONE);
             }
             start += items.size();
         }
-        return new Page(newest, true);
+        return new Page(newest, Read.MORE);
     }
 
     /**
@@ -611,21 +722,35 @@ public class PlexSyncService {
     }
 
     /**
+     * Where a page stopped.
+     *
+     * @param index the first row not dealt with
+     * @param why   {@link Read#MORE} for this round's lookups, {@link Read#WAITING}
+     *              for the catalogue provider
+     */
+    private record Stop(int index, Read why) {
+    }
+
+    /**
      * Matches a page in one go, so a series watched ten times is looked up once.
      *
-     * @return the index of the first row the lookup budget did not reach, or -1;
-     *         rows from there on are left for the next round
+     * @return where it stopped, or null when the whole page is dealt with;
+     *         rows from there on are left for the next round or run
      */
-    private int record(LinkedStreamingAccount account, List<PlexResponses.HistoryItem> items,
-                       List<ImportRow> rows, Tally tally) {
+    private Stop record(LinkedStreamingAccount account, String serverKey, List<PlexResponses.HistoryItem> items,
+                        List<ImportRow> rows, Tally tally) {
         if (rows.isEmpty()) {
-            return -1;
+            return null;
         }
         ImportMatcher.Counted counted = matcher.matchCounting(rows, tally.lookupsLeft);
         tally.lookupsLeft -= counted.lookupsSpent();
         int end = counted.firstRefused() >= 0 ? counted.firstRefused() : rows.size();
 
         for (int i = 0; i < end; i++) {
+            if (counted.unreachable().contains(i)
+                    && tally.waitAt(serverKey, items.get(i), rows.get(i).titleText())) {
+                return new Stop(i, Read.WAITING);
+            }
             tally.processed++;
             MatchedRow match = counted.rows().get(i);
             if (match.status() != MatchStatus.MATCHED || match.titleId() == null) {
@@ -656,7 +781,7 @@ public class PlexSyncService {
                 unmatched(match, tally);
             }
         }
-        return counted.firstRefused();
+        return counted.firstRefused() < 0 ? null : new Stop(counted.firstRefused(), Read.MORE);
     }
 
     private static void unmatched(MatchedRow match, Tally tally) {
@@ -734,6 +859,26 @@ public class PlexSyncService {
             log.warn("Link {} has an unreadable Plex cursor; reading from the start", account.getId());
             return new LinkedHashMap<>();
         }
+    }
+
+    /** Takes the places that wait for the catalogue provider out of a stored cursor, which leaves the servers. */
+    private static Map<String, Held> takeHeld(Map<String, Long> stored) {
+        Map<String, Held> held = new HashMap<>();
+        stored.entrySet().removeIf(entry -> {
+            String key = entry.getKey();
+            if (!key.startsWith(Held.MARK)) {
+                return false;
+            }
+            int at = key.lastIndexOf('@');
+            try {
+                held.put(key.substring(Held.MARK.length(), at),
+                        new Held(Long.parseLong(key.substring(at + 1)), entry.getValue()));
+            } catch (IndexOutOfBoundsException | NumberFormatException e) {
+                log.warn("Unreadable place in a Plex cursor: {}", key);
+            }
+            return true;
+        });
+        return held;
     }
 
     private String write(Map<String, Long> cursors) {

@@ -83,7 +83,7 @@ public class LinkedStreamingAccount {
     @Column(name = "last_sync_at")
     private Instant lastSyncAt;
 
-    @Column(name = "last_sync_cursor")
+    @Column(name = "last_sync_cursor", length = 2000)
     private String lastSyncCursor;
 
     @Column(name = "last_sync_error", columnDefinition = "text")

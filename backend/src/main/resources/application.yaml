@@ -255,6 +255,8 @@ watch-guru:
     # most every activity-sync-interval (#187).
     cron: "0 40 4 * * *"
     activity-sync-interval: 30m
+    # As for Trakt: how long a sync waits while the catalogue is unreachable.
+    catalogue-wait: 24h
     app-callback-uri: watchguru://plex/callback
   apple:
     # A Sign in with Apple key, so that deleting an account can end its
