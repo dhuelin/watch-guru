@@ -67,7 +67,12 @@ struct HistoryView: View {
         // One container for every state, so the search box and what was typed
         // into it stay while the list under them changes.
         ZStack { list(model) }
-            .searchable(text: $model.query, prompt: "Search your history")
+            .searchable(
+                text: $model.query,
+                // Always there: on a long history a box that scrolls away is
+                // a scroll back to the top.
+                placement: .navigationBarDrawer(displayMode: .always),
+                prompt: "Search your history")
             .scrollDismissesKeyboard(.immediately)
             .onSubmit(of: .search) { Task { await model.search() } }
             // A moment after the last letter: each search is a request. The
@@ -227,10 +232,16 @@ struct HistoryView: View {
                     FilterChip(
                         title: Text(model.range.label), isSelected: !model.range.isAnyTime, systemImage: "calendar"
                     ) { pickingRange = true }
+                    // What the chip is for, before what it says.
+                    .accessibilityLabel("Dates")
+                    .accessibilityValue(model.range.label)
                     if !model.services.isEmpty {
-                        FilterChip(title: serviceLabel(model), isSelected: model.serviceId != nil) {
-                            pickingService = true
-                        }
+                        FilterChip(
+                            title: serviceLabel(model), isSelected: model.serviceId != nil,
+                            systemImage: "play.rectangle"
+                        ) { pickingService = true }
+                        .accessibilityLabel("Service")
+                        .accessibilityValue(serviceLabel(model))
                     }
                 }
                 // 4 more for each chip's tap area, as in the Library.

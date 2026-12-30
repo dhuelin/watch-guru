@@ -29,7 +29,10 @@ struct HistorySearchTests {
         model.query = "Dark"
         await model.search()
         #expect(model.isNarrowed)
+        #expect(server.requests.last?.query?.contains("query=Dark") == true)
         let asked = server.requests.count
+        await model.search()
+        model.query = "Dark "
         await model.search()
         #expect(server.requests.count == asked)
 
@@ -38,6 +41,19 @@ struct HistorySearchTests {
         await model.search()
         #expect(server.requests.count == asked + 1)
         #expect(!model.isNarrowed)
+    }
+
+    @Test("words whose search failed can be sent again")
+    func again() async {
+        server.answers { _ in .status(500) }
+        model.query = "Dark"
+        await model.search()
+        server.answers { _ in .json([WatchEventResponse]()) }
+        await model.search()
+        guard case .empty = model.state else {
+            Issue.record("still \(model.state)")
+            return
+        }
     }
 
     @Test("Show all empties the box and does not search again")

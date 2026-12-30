@@ -47,7 +47,7 @@ struct DateRange: Equatable {
 
     /// What the filter chip says. An end alone is a bound too: "everything up
     /// to March" is a question people ask.
-    /// Looked up, not returned as a literal. This goes to `Label` in a
+    /// Looked up, not returned as a literal. This goes to `Text` in a
     /// variable, and only a literal handed straight to a view is localised —
     /// so as plain literals these three stayed English in every language while
     /// Android localised all three. Same mistake as `HistoryType.label` and
@@ -142,20 +142,24 @@ final class HistoryModel {
         self.client = client
     }
 
-    /// The words the rows were last asked for with.
-    @ObservationIgnored private var askedQuery = ""
+    /// The words the rows were last asked for with, nil when that failed: the
+    /// same words are then worth asking for again.
+    @ObservationIgnored private var askedQuery: String?
+    /// What is searched for, as the client sends it: a space typed after a
+    /// word is no other search.
+    private var words: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// Asks again when the words in the search box are not the ones the rows
     /// were asked for with.
     func search() async {
-        guard query != askedQuery else { return }
+        guard words != askedQuery else { return }
         await load()
     }
 
     /// The first page, as the filters stand now: opening, a pull, a filter.
     func load() async {
-        askedQuery = query
-        isNarrowed = !query.isEmpty || type != .all || serviceId != nil || !range.isAnyTime
+        askedQuery = words
+        isNarrowed = !words.isEmpty || type != .all || serviceId != nil || !range.isAnyTime
         if isNarrowed { hasBeenNarrowed = true }
         refreshing()
         show(await pages.first(asked()))
@@ -214,7 +218,10 @@ final class HistoryModel {
         // A reload that failed left its list, which stays. A first page
         // that failed left none, whatever the rows before it.
         case .failed(let failure):
-            if pages.isLoaded { publish() } else { state = .failed(failure) }
+            if pages.isLoaded { publish() } else {
+                askedQuery = nil
+                state = .failed(failure)
+            }
         // A newer load owns the screen.
         case .replaced: break
         }
