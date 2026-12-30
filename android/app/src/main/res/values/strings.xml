@@ -76,7 +76,6 @@
     <string name="library_sort_title">Title</string>
     <string name="library_sort_released">Release date</string>
     <string name="library_not_rated">Not rated</string>
-    <string name="action_clear_rating">Clear</string>
     <string name="library_rating_value">%1$d / 10</string>
 
     <string name="error_offline">Offline — changes will sync when you reconnect.</string>
@@ -964,7 +963,7 @@
         <item quantity="other">Your best is %d days.</item>
     </plurals>
     <string name="log_rating_spoken">%1$d out of 10</string>
-    <string name="log_rating_hint">Slide across the stars, or tap. Half a star is an odd number.</string>
+    <string name="log_rating_hint">Slide across the stars, or tap. Tap your rating again to remove it.</string>
     <!-- Profile summary -->
     <string name="profile_strip_episodes">Episodes</string>
     <string name="profile_strip_films">Films</string>

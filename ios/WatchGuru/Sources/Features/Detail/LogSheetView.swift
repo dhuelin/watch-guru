@@ -360,8 +360,12 @@ struct RatingBlock: View {
     /// touch over and the drag never ends.
     @GestureState private var dragging: Int?
 
+    /// Counts taps, for the click a slide gives with each value.
+    @State private var taps = 0
+
     /// Written out: the private state above would make the one Swift gives
-    /// private too, and the history's editor uses this block as well.
+    /// private too, and the title screen and the history's editor use this
+    /// block as well.
     init(
         title: LocalizedStringKey = "Rate this episode", rating: Int?, isBusy: Bool,
         setRating: @escaping (Int?) -> Void
@@ -407,11 +411,12 @@ struct RatingBlock: View {
                     }
                 }
 
-            Text("Slide across the stars, or tap. Half a star is an odd number.")
+            Text("Slide across the stars, or tap. Tap your rating again to remove it.")
                 .font(.footnote)
                 .foregroundStyle(Color.textSecondary)
         }
         .sensoryFeedback(.selection, trigger: dragging) { _, new in new != nil }
+        .sensoryFeedback(.selection, trigger: taps)
     }
 
     private var stars: some View {
@@ -427,20 +432,27 @@ struct RatingBlock: View {
             }
         }
         .contentShape(Rectangle())
+        // A slide is a deliberate choice, so only a tap takes the rating back.
+        .onTapGesture { point in
+            guard !isBusy else { return }
+            taps += 1
+            commit(value(at: point.x, cell: cell))
+        }
+        // Only sideways: a finger that scrolls the screen from here must not
+        // leave a rating behind.
         .gesture(
-            DragGesture(minimumDistance: 0)
+            DragGesture(minimumDistance: 8)
                 .updating($dragging) { drag, state, _ in
-                    guard !isBusy else { return }
-                    state = value(at: drag.location.x, cell: cell)
+                    state = !isBusy && isSlide(drag) ? value(at: drag.location.x, cell: cell) : nil
                 }
                 .onEnded { drag in
-                    let picked = value(at: drag.location.x, cell: cell)
-                    // A tap barely moves; a slide is a deliberate choice, so
-                    // only a tap takes the rating back.
-                    let tapped = abs(drag.translation.width) < 8
-                    commit(picked, toggles: tapped)
+                    if isSlide(drag) { commit(value(at: drag.location.x, cell: cell), toggles: false) }
                 }
         )
+    }
+
+    private func isSlide(_ drag: DragGesture.Value) -> Bool {
+        abs(drag.translation.width) > abs(drag.translation.height)
     }
 
     /// 1 to 10 for a point along the row: each star's left half is the odd

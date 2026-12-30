@@ -165,7 +165,7 @@ struct HistoryView: View {
         } else {
             switch model.state {
             case .loading:
-                SkeletonList(showsPoster: false, style: .insetGrouped)
+                SkeletonList(style: .insetGrouped)
             case .failed(let failure):
                 FailureView(failure: failure) { Task { await model.load() } }
             default:
@@ -472,16 +472,23 @@ private struct HistoryRow: View {
     let event: WatchEventResponse
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            Text(event.primaryTitle).font(.body).roomyLineLimit()
-            if !subtitle().isEmpty {
-                Text(subtitle())
-                    .font(.caption)
-                    .foregroundStyle(Color.textSecondary)
-                    .roomyLineLimit()
-                    .accessibilityLabel(subtitle(EpisodePlace.spoken))
+        HStack(alignment: .top, spacing: 12) {
+            // Its name stands beside it.
+            PosterView(url: event.posterUrl.flatMap(URL.init(string:)), title: event.primaryTitle)
+                .frame(width: 40)
+                .accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(event.primaryTitle).font(.body).roomyLineLimit()
+                if !subtitle().isEmpty {
+                    Text(subtitle())
+                        .font(.caption)
+                        .foregroundStyle(Color.textSecondary)
+                        .roomyLineLimit()
+                        .accessibilityLabel(subtitle(EpisodePlace.spoken))
+                }
+                ViewingReview(event: event)
             }
-            ViewingReview(event: event)
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

@@ -80,7 +80,6 @@
     <string name="library_sort_title">Titel</string>
     <string name="library_sort_released">Erscheinungsdatum</string>
     <string name="library_not_rated">Nicht bewertet</string>
-    <string name="action_clear_rating">Entfernen</string>
     <string name="library_rating_value">%1$d / 10</string>
 
     <string name="error_offline">Offline – Änderungen werden synchronisiert, sobald du wieder verbunden bist.</string>
@@ -901,7 +900,7 @@
         <item quantity="other">Dein Rekord sind %d Tage.</item>
     </plurals>
     <string name="log_rating_spoken">%1$d von 10</string>
-    <string name="log_rating_hint">Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl.</string>
+    <string name="log_rating_hint">Wische über die Sterne oder tippe. Tippe noch mal auf deine Bewertung, um sie zu entfernen.</string>
     <!-- Profile summary -->
     <string name="profile_strip_episodes">Folgen</string>
     <string name="profile_strip_films">Filme</string>

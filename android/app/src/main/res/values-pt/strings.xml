@@ -77,7 +77,6 @@
     <string name="library_sort_title">Título</string>
     <string name="library_sort_released">Data de lançamento</string>
     <string name="library_not_rated">Sem nota</string>
-    <string name="action_clear_rating">Limpar</string>
     <string name="library_rating_value">%1$d / 10</string>
 
     <string name="error_offline">Offline: as alterações serão sincronizadas quando você se reconectar.</string>
@@ -981,7 +980,7 @@
         <item quantity="other">Seu recorde é de %d dias.</item>
     </plurals>
     <string name="log_rating_spoken">%1$d de 10</string>
-    <string name="log_rating_hint">Deslize pelas estrelas ou toque. Meia estrela dá um número ímpar.</string>
+    <string name="log_rating_hint">Deslize pelas estrelas ou toque. Toque de novo na sua nota para removê-la.</string>
     <!-- Profile summary -->
     <string name="profile_strip_episodes">Episódios</string>
     <string name="profile_strip_films">Filmes</string>

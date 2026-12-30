@@ -77,7 +77,6 @@
     <string name="library_sort_title">Título</string>
     <string name="library_sort_released">Fecha de estreno</string>
     <string name="library_not_rated">Sin valorar</string>
-    <string name="action_clear_rating">Borrar</string>
     <string name="library_rating_value">%1$d / 10</string>
 
     <string name="error_offline">Sin conexión: los cambios se sincronizarán cuando vuelvas a conectarte.</string>
@@ -981,7 +980,7 @@
         <item quantity="other">Tu mejor racha es de %d días.</item>
     </plurals>
     <string name="log_rating_spoken">%1$d de 10</string>
-    <string name="log_rating_hint">Desliza por las estrellas o toca. Media estrella da un número impar.</string>
+    <string name="log_rating_hint">Desliza por las estrellas o toca. Toca otra vez tu valoración para quitarla.</string>
     <!-- Profile summary -->
     <string name="profile_strip_episodes">Episodios</string>
     <string name="profile_strip_films">Películas</string>

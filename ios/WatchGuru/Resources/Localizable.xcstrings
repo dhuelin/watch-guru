@@ -4289,41 +4289,6 @@
         }
       }
     },
-    "%lld/10" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/10"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/10"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/10"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/10"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%lld/10"
-          }
-        }
-      }
-    },
     "3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines." : {
       "comment" : "Quizzes (#90, step 4)",
       "extractionState" : "manual",
@@ -30172,37 +30137,37 @@
         }
       }
     },
-    "Slide across the stars, or tap. Half a star is an odd number." : {
+    "Slide across the stars, or tap. Tap your rating again to remove it." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Slide across the stars, or tap. Half a star is an odd number."
+            "value" : "Slide across the stars, or tap. Tap your rating again to remove it."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wische über die Sterne oder tippe. Ein halber Stern ist eine ungerade Zahl."
+            "value" : "Wische über die Sterne oder tippe. Tippe noch mal auf deine Bewertung, um sie zu entfernen."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desliza por las estrellas o toca. Media estrella da un número impar."
+            "value" : "Desliza por las estrellas o toca. Toca otra vez tu valoración para quitarla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Glissez sur les étoiles ou touchez. Une demi-étoile donne un nombre impair."
+            "value" : "Glissez sur les étoiles ou touchez. Touchez de nouveau votre note pour la retirer."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Deslize pelas estrelas ou toque. Meia estrela dá um número ímpar."
+            "value" : "Deslize pelas estrelas ou toque. Toque de novo na sua nota para removê-la."
           }
         }
       }

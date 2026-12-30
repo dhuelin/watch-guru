@@ -43,7 +43,7 @@ import dev.huelin.watchguru.R
  * refresh keeps the rows the user is already looking at.
  *
  * @param posterWidth the width of the real rows' poster, or null for lists
- *   whose rows carry no artwork, such as History
+ *   whose rows carry no artwork, such as one title's quizzes
  */
 @Composable
 fun SkeletonList(
