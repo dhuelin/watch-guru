@@ -423,7 +423,7 @@ public class WatchlistService {
      * history, all of it.
      *
      * <p>When the title was set aside is not kept; the entry's last change
-     * stands in for it. A rating given later moves that on, which at worst
+     * stands in for it. A rating or a note added later moves that on, which at worst
      * leaves a title where the person put it.
      */
     private static boolean outweighsSettingAside(WatchOrigin origin, Instant watchedAt, WatchlistItem item) {

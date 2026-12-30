@@ -14,6 +14,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.lists.ListStore;
+import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.UnwatchedMarkRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
@@ -61,6 +62,7 @@ public class ImportWriter {
     private final SameViewing sameViewing;
     private final WatchEventRepository watchEvents;
     private final UnwatchedMarkRepository unwatched;
+    private final EpisodeWatchRepository episodeWatches;
     private final Clock clock;
 
     public ImportWriter(WatchlistService watchlist,
@@ -71,10 +73,12 @@ public class ImportWriter {
                         SameViewing sameViewing,
                         WatchEventRepository watchEvents,
                         UnwatchedMarkRepository unwatched,
+                        EpisodeWatchRepository episodeWatches,
                         Clock clock) {
         this.sameViewing = sameViewing;
         this.watchEvents = watchEvents;
         this.unwatched = unwatched;
+        this.episodeWatches = episodeWatches;
         this.watchlist = watchlist;
         this.items = items;
         this.titles = titles;
@@ -173,8 +177,14 @@ public class ImportWriter {
         // What the person unwatched stays so, as with a sync (#187): the same
         // file, or a newer one from the same tracker, brings the viewing they
         // removed once more. A row without a date is one of those too, however
-        // late the file is read (#479).
-        if (unwatched.removed(user.getId(), title.getId(), episode == null ? null : episode.getId(),
+        // late the file is read (#479). Not while it is Watched without
+        // a viewing, set so again since: then the row gives that its day.
+        boolean withoutADay = episode != null
+                ? episodeWatches.findByUserIdAndEpisodeId(user.getId(), episode.getId())
+                        .filter(watch -> watch.getWatchedAt() == null).isPresent()
+                : held != null && held.getStatus() == WatchStatus.COMPLETED
+                        && !watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(user.getId(), title.getId());
+        if (!withoutADay && unwatched.removed(user.getId(), title.getId(), episode == null ? null : episode.getId(),
                 row.row().watchedAt() == null ? Instant.EPOCH : noon(row.row().watchedAt(), user))) {
             if (held != null) {
                 applyRating(held, row.row().rating());
