@@ -325,6 +325,7 @@ a time, for all accounts together. A new file that finds both taken is
 answered 429 with `Retry-After: 15`. A next batch waits up to ten seconds for
 its turn, and whoever waits comes before a new file; past that it gets the
 same 429, and the app says that matching stopped and asks for the file again.
+An account may start 5 files and ask for 20 next batches a minute.
 
 The commit is sent in slices of 250 rows. Every row is written on its own and
 a repeat writes nothing, so an import interrupted half-way is finished by

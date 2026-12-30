@@ -76,6 +76,11 @@ public class RateLimitFilter extends OncePerRequestFilter {
             new Rule("auth-mail", HttpMethod.POST, "/api/v1/auth/password/reset", 5),
             new Rule("auth", HttpMethod.POST, "/api/v1/auth/", 20),
             new Rule("webhook", HttpMethod.POST, "/api/v1/webhooks/", 120),
+            // The next batch of a file already here (docs/IMPORT.md, "Big
+            // files"). A batch whose lookups are answered at once is done in
+            // a second, and a long history takes many; the two turns there
+            // are for everybody bound it as well.
+            new Rule("import-continue", HttpMethod.POST, "/api/v1/me/imports/preview/", 20),
             new Rule("import-preview", HttpMethod.POST, "/api/v1/me/imports/preview", 5),
             new Rule("search", HttpMethod.GET, "/api/v1/titles/search", 60),
             new Rule("trending", HttpMethod.GET, "/api/v1/titles/trending", 60),
