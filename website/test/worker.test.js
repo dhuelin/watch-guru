@@ -150,3 +150,19 @@ test("a title that is not in the catalogue, or no title at all, is the 404 page"
   }
   assert.equal(calls.length, 1);
 });
+
+test("the edge keeps a title apart from the film or series with the same number", async () => {
+  const store = new Map();
+  globalThis.caches = { default: {
+    async match(req) { return store.get(req.url)?.clone(); },
+    async put(req, res) { store.set(req.url, res); },
+  } };
+  api(200, { titleId: 7, titleType: "TV_SERIES", title: "Severance" });
+  await worker.fetch(get("/t/tv/5"), env);
+  const hit = await worker.fetch(get("/t/tv/5/?x=1"), env);
+  assert.equal(calls.length, 1);
+  assert.equal(hit.headers.get("X-Robots-Tag"), "noindex");
+  await worker.fetch(get("/t/movie/5"), env);
+  assert.equal(calls.length, 2);
+  assert.deepEqual([...store.keys()].map((url) => new URL(url).pathname), ["/t/tv/5", "/t/movie/5"]);
+});

@@ -71,5 +71,7 @@ class PublicTitleOverHttpTest {
         mvc.perform(get("/api/v1/public/titles/movie/" + adult)).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/public/titles/movie/" + TestIds.next())).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/public/titles/person/" + adult)).andExpect(status().isNotFound());
+        mvc.perform(get("/api/v1/public/titles/movie/heat")).andExpect(status().isBadRequest());
+        mvc.perform(get("/api/v1/public/titles/movie/99999999999999999999")).andExpect(status().isBadRequest());
     }
 }

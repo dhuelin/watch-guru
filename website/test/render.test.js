@@ -126,5 +126,6 @@ test("a title's page: escaped, with its poster in the preview, TMDB named, and t
 test("a title without a year, a plot or a poster still has a page", () => {
   const html = renderTitle({ titleId: 3, titleType: "TV_SERIES", title: "New" }, "tv", "5", env, origin);
   assert.ok(html.includes("<title>New on Watch Guru</title>") && html.includes('<p class="handle">Series</p>'));
+  assert.ok(html.includes('<div class="poster blank" aria-hidden="true">N</div>') && !html.includes("and poster"));
   assert.ok(html.includes("/og.jpg") && !html.includes("undefined") && !html.includes("null"));
 });

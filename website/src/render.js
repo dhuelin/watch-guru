@@ -262,7 +262,9 @@ ${picture}
 </head>
 <body>
 <main class="shared-title">
-  ${posterImg(title.posterUrl, 185, 278)}
+  ${art
+    ? `<img class="poster" src="${escape(art)}" alt="" width="185" height="278" decoding="async">`
+    : `<div class="poster blank" aria-hidden="true">${escape(initial(title.title))}</div>`}
   <h1>${name}</h1>
   <p class="handle">${[series ? "Series" : "Film", title.year ? escape(title.year) : ""].filter(Boolean).join(" · ")}</p>
   ${title.overview ? `<p class="overview">${escape(title.overview)}</p>` : ""}
@@ -275,7 +277,7 @@ ${picture}
   </aside>
 </main>
 <footer>
-  <p>Title information and poster from <a href="https://www.themoviedb.org/${kind}/${id}">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  <p>Title information${art ? " and poster" : ""} from <a href="https://www.themoviedb.org/${kind}/${id}">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
   <a href="https://moonwiselabs.com/watch-guru">Watch Guru</a> · <a href="https://moonwiselabs.com">Moonwise Labs</a>
 </footer>
 </body>
