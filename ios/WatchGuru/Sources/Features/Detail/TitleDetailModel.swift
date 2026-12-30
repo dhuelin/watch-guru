@@ -985,6 +985,13 @@ final class TitleDetailModel {
     var reviewsSent: Bool { !isSendingReviews && closedReviews.isEmpty }
     /// Sheets that closed or moved on with a review the server may not have.
     private var closedReviews: [LoggedEpisode] = []
+    /// The open sheet's write under way. Only a sheet can show that it
+    /// failed, so it has no queue behind it.
+    private var openWrite: Task<Bool, Never>?
+    /// How long a closed sheet waits for that write before giving it up: on a
+    /// connection that stalls, what the sheet held would otherwise be in
+    /// memory alone for a minute.
+    private static let openWritePatience: Duration = .seconds(3)
 
     /// Sends what a sheet says about its episode: rating, mood and note,
     /// replaced together on the latest viewing of it. Returns at once.
@@ -997,6 +1004,12 @@ final class TitleDetailModel {
     func saveReview(_ logged: LoggedEpisode) {
         if loggedEpisode?.isSameViewing(as: logged) != true {
             closedReviews.append(logged)
+            if let openWrite {
+                Task {
+                    try? await Task.sleep(for: Self.openWritePatience)
+                    openWrite.cancel()
+                }
+            }
         }
         guard !isSendingReviews else { return }
         isSendingReviews = true
@@ -1030,20 +1043,20 @@ final class TitleDetailModel {
                 closedReviews.removeFirst()
                 switch written {
                 case .sent, .queued: break
-                // The viewing was taken back, and this with it; or its user
-                // signed out, and whoever comes next has not asked.
-                case .failed(.notFound), .failed(.unauthorised): break
+                // The viewing was taken back, and this with it.
+                case .failed(.notFound): break
+                // Its user signed out: nothing of theirs is for the next one.
+                case .failed(.unauthorised): closedReviews.removeAll()
                 case .failed: undo?.refused(target.code) { [self] in saveReview(target) }
                 }
                 continue
             }
-            let saved: Bool
-            do {
-                _ = try await client.reviewEpisodeWatch(episodeId: target.episodeId, body)
-                saved = true
-            } catch {
-                saved = false
+            let write = Task { [client] in
+                (try? await client.reviewEpisodeWatch(episodeId: target.episodeId, body)) != nil
             }
+            openWrite = write
+            let saved = await write.value
+            openWrite = nil
             if loggedEpisode?.isSameViewing(as: target) == true {
                 if saved {
                     loggedEpisode?.savedReview = review

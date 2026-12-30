@@ -389,7 +389,7 @@ struct MarksAtOnceTests {
 
     // MARK: What the log sheet holds when it closes (#439)
 
-    private static let review = "PUT /api/v1/me/watch-events/episodes/102/review"
+    private nonisolated static let review = "PUT /api/v1/me/watch-events/episodes/102/review"
 
     /// Marks the next episode, types a note and closes the sheet, as the
     /// screen does. `answer` is what the server says to the note.
@@ -416,9 +416,42 @@ struct MarksAtOnceTests {
         #expect(undo.current?.isError != true)
 
         server.answers { $0.line == Self.review ? StubServer.usual($0) : series.answer($0) }
+        let before = server.requests.count
         await offline.sync()
         #expect(queue.pending().isEmpty)
-        #expect(server.changes.last == Self.review)
+        let sent = try #require(server.requests.dropFirst(before).first { $0.line == Self.review })
+        let fields = try #require(try JSONSerialization.jsonObject(with: sent.body) as? [String: Any])
+        #expect((fields["rating"] as? NSNumber)?.intValue == 8)
+        #expect(fields["note"] as? String == "Loved it")
+    }
+
+    @Test("a note is kept although the sheet's own request never ends")
+    func noteBehindAStalledRating() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        await model.markNextEpisodeWatched()
+        await model.settled()
+        let gate = Gate()
+        let stalls = Once()
+        server.answers { request in
+            guard request.line == Self.review else { return series.answer(request) }
+            if stalls.first() { await gate.pass() }
+            return .unreachable
+        }
+        model.loggedEpisode?.review.rating = 8
+        model.saveReview(try #require(model.loggedEpisode))
+        await gate.reached()
+
+        model.loggedEpisode?.review.note = "Loved it"
+        let closing = try #require(model.loggedEpisode)
+        model.loggedEpisode = nil
+        model.saveReview(closing)
+        while !model.reviewsSent { try await Task.sleep(for: .milliseconds(5)) }
+        gate.open()
+
+        #expect(queue.pending() == [
+            .reviewEpisode(id: 1, episodeId: 102, rating: 8, mood: nil, note: "Loved it"),
+        ])
     }
 
     @Test("a refused note says so, and Retry sends it again")
