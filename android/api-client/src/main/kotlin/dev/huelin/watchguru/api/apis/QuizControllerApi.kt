@@ -91,10 +91,10 @@ interface QuizControllerApi {
     */
     @Serializable
     enum class SortListQuizzes(val value: kotlin.String) {
-        @SerialName(value = "DEFAULT") DEFAULT("DEFAULT"),
-        @SerialName(value = "TOP") TOP("TOP"),
-        @SerialName(value = "POPULAR") POPULAR("POPULAR"),
-        @SerialName(value = "NEW") NEW("NEW")
+            @SerialName(value = "DEFAULT") DEFAULT("DEFAULT"),
+            @SerialName(value = "TOP") TOP("TOP"),
+            @SerialName(value = "POPULAR") POPULAR("POPULAR"),
+            @SerialName(value = "NEW") NEW("NEW"),
     }
 
 
@@ -103,9 +103,9 @@ interface QuizControllerApi {
     */
     @Serializable
     enum class DifficultyListQuizzes(val value: kotlin.String) {
-        @SerialName(value = "EASY") EASY("EASY"),
-        @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
-        @SerialName(value = "HARD") HARD("HARD")
+            @SerialName(value = "EASY") EASY("EASY"),
+            @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
+            @SerialName(value = "HARD") HARD("HARD"),
     }
 
     /**

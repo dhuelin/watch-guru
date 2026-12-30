@@ -26,14 +26,19 @@ package dev.huelin.watchguru.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * 
  *
- * Values: ABUSE,INAPPROPRIATE,IMPERSONATION,SPAM,OTHER
+ * Values: ABUSE,INAPPROPRIATE,IMPERSONATION,SPAM,OTHER,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = ReportReasonSerializer::class)
 enum class ReportReason(val value: kotlin.String) {
 
     @SerialName(value = "ABUSE")
@@ -49,7 +54,10 @@ enum class ReportReason(val value: kotlin.String) {
     SPAM("SPAM"),
 
     @SerialName(value = "OTHER")
-    OTHER("OTHER");
+    OTHER("OTHER"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -75,6 +83,20 @@ enum class ReportReason(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object ReportReasonSerializer : KSerializer<ReportReason> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): ReportReason {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return ReportReason.entries.firstOrNull { it.value == value }
+            ?: ReportReason.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: ReportReason) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

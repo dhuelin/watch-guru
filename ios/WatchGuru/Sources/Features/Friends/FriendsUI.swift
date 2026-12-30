@@ -278,6 +278,9 @@ struct FollowButton: View {
         case .following:
             Button(action: action) { Text("Following").frame(maxWidth: .infinity) }
                 .buttonStyle(.bordered)
+        // No button rather than one that says or does the wrong thing (#438).
+        case .unknownDefaultOpenApi:
+            EmptyView()
         }
     }
 }
@@ -289,6 +292,7 @@ extension WatchGuruAPI.Visibility {
         case .onlyMe: "Only me"
         case .approved: "People you approve"
         case .everyone: "Everyone"
+        case .unknownDefaultOpenApi: "Update Watch Guru to see this"
         }
     }
 
@@ -297,6 +301,7 @@ extension WatchGuruAPI.Visibility {
         case .onlyMe: "Nobody can find or follow you."
         case .approved: "Anyone can find you, and you decide who follows you."
         case .everyone: "Anyone can find and follow you."
+        case .unknownDefaultOpenApi: "Update Watch Guru to see this"
         }
     }
 }
@@ -308,7 +313,7 @@ extension ReportReason {
         case .inappropriate: "Inappropriate content"
         case .impersonation: "Pretending to be someone else"
         case .spam: "Spam or scam"
-        case .other: "Something else"
+        case .other, .unknownDefaultOpenApi: "Something else"
         }
     }
 }

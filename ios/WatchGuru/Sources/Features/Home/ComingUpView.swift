@@ -586,7 +586,7 @@ private struct ComingUpRow: View {
 enum KindBadge {
     static func text(for kind: ComingUpResponse.Kind) -> String? {
         switch kind {
-        case .episode: nil
+        case .episode, .unknownDefaultOpenApi: nil
         case .seriesPremiere: String(localized: "Series premiere")
         case .seasonPremiere: String(localized: "New season")
         case .midSeasonFinale: String(localized: "Mid-season finale")

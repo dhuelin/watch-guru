@@ -35,6 +35,11 @@ struct LibraryEntryView: View {
                     ForEach(Self.statuses, id: \.self) { status in
                         Text(Self.label(for: status)).tag(status)
                     }
+                    // A status the server learned about after this build
+                    // (#438): shown, or the menu would be blank.
+                    if entry.status == .unknownDefaultOpenApi {
+                        Text(Self.label(for: .unknownDefaultOpenApi)).tag(UpdateWatchlistItem.Status.unknownDefaultOpenApi)
+                    }
                 }
                 .pickerStyle(.menu)
                 .asksBeforeWatched($watchedRequest)
@@ -149,6 +154,7 @@ struct LibraryEntryView: View {
         case .completed: String(localized: "Watched")
         case .onHold: String(localized: "On hold")
         case .dropped: String(localized: "Dropped")
+        case .unknownDefaultOpenApi: String(localized: "In your library")
         }
     }
 }

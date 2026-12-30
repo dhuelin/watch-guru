@@ -9,13 +9,14 @@ import Foundation
 
 public struct WatchEventResponse: Sendable, Codable, Hashable {
 
-    public enum Mood: String, Sendable, Codable, CaseIterable {
+    public enum Mood: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case hooked = "HOOKED"
         case mindBlown = "MIND_BLOWN"
         case laughed = "LAUGHED"
         case moved = "MOVED"
         case tense = "TENSE"
         case meh = "MEH"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var episodeCode: String?
     public var episodeId: Int64?
@@ -93,3 +94,10 @@ public struct WatchEventResponse: Sendable, Codable, Hashable {
 
 
 extension WatchEventResponse: Identifiable {}
+
+extension WatchEventResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if mood == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

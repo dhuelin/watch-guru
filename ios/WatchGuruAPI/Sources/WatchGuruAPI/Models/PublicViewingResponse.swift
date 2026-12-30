@@ -9,9 +9,10 @@ import Foundation
 
 public struct PublicViewingResponse: Sendable, Codable, Hashable {
 
-    public enum TitleType: String, Sendable, Codable, CaseIterable {
+    public enum TitleType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var episodeCode: String?
     public var episodeCount: Int
@@ -56,3 +57,10 @@ public struct PublicViewingResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension PublicViewingResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if titleType == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

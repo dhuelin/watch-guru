@@ -644,7 +644,7 @@ private fun ComingUpRow(group: ComingUpGroup, showDate: Boolean, onOpen: () -> U
 
 @Composable
 private fun badgeText(kind: ComingUpResponse.Kind): String? = when (kind) {
-    ComingUpResponse.Kind.EPISODE -> null
+    ComingUpResponse.Kind.EPISODE, ComingUpResponse.Kind.unknown_default_open_api -> null
     ComingUpResponse.Kind.SERIES_PREMIERE -> stringResource(R.string.badge_series_premiere)
     ComingUpResponse.Kind.SEASON_PREMIERE -> stringResource(R.string.badge_new_season)
     ComingUpResponse.Kind.MID_SEASON_FINALE -> stringResource(R.string.badge_mid_season_finale)

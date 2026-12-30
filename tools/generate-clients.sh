@@ -34,13 +34,17 @@ generate() {
     java -jar "$JAR" generate "$@" >/dev/null
 }
 
+# enumUnknownDefaultCase, for both: an enum value the server adds later is read
+# as "unknown" rather than failing the whole answer in every installed version
+# (#438). The apps' switches then have to say what they do with it.
+#
 # Android: Retrofit + coroutines + kotlinx.serialization, which is what the app
 # module is wired for.
 rm -rf "$ROOT/android/api-client/src"
 generate Kotlin \
     -i "$SPEC" -g kotlin --library jvm-retrofit2 \
     -o "$ROOT/android/api-client" \
-    --additional-properties=packageName=dev.huelin.watchguru.api,serializationLibrary=kotlinx_serialization,useCoroutines=true,dateLibrary=java8
+    --additional-properties=packageName=dev.huelin.watchguru.api,serializationLibrary=kotlinx_serialization,useCoroutines=true,dateLibrary=java8,enumUnknownDefaultCase=true
 
 # iOS: swift6 gives async/await and Sendable models, matching the SwiftUI app's
 # concurrency model. swift-combine would mean bridging publishers back to async.
@@ -48,7 +52,7 @@ rm -rf "$ROOT/ios/WatchGuruAPI/Sources" "$ROOT/ios/WatchGuruAPI/Package.swift"
 generate Swift \
     -i "$SPEC" -g swift6 \
     -o "$ROOT/ios/WatchGuruAPI" \
-    --additional-properties=projectName=WatchGuruAPI,responseAs=AsyncAwait,useSPMFileStructure=true,swiftPackagePath=.
+    --additional-properties=projectName=WatchGuruAPI,responseAs=AsyncAwait,useSPMFileStructure=true,swiftPackagePath=.,enumUnknownDefaultCase=true
 
 # The generator emits APIs/, Infrastructure/ and Models/ at the package root
 # even with useSPMFileStructure. SwiftPM expects them under Sources/<target>/,

@@ -71,8 +71,8 @@ interface TasteControllerApi {
     */
     @Serializable
     enum class TitleTypeUndoTasteSwipe(val value: kotlin.String) {
-        @SerialName(value = "MOVIE") MOVIE("MOVIE"),
-        @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES")
+            @SerialName(value = "MOVIE") MOVIE("MOVIE"),
+            @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES"),
     }
 
     /**

@@ -681,7 +681,10 @@ class TitleDetailViewModel @Inject constructor(
         usage: UsageEvent? = null,
     ) {
         val entry = _title.value.contentOrNull()?.library?.itemId
-        val back = status?.takeIf { entry != null && asked == statusesAsked }
+        val back = status?.takeIf {
+            // One this build does not know cannot be sent (#438).
+            entry != null && asked == statusesAsked && it != LibraryEntry.Status.unknown_default_open_api
+        }
         val changes = ids.asReversed().map { TitleChange.Episode(it, watched = false) } +
             listOfNotNull(back?.let(TitleChange::Status))
         if (changes.isEmpty()) return

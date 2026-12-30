@@ -937,7 +937,7 @@ private fun reasonText(card: TasteCard): String? = when (card.reason) {
         ?: stringResource(R.string.taste_reason_picked)
     TasteCard.Reason.YOUR_GENRES -> stringResource(R.string.taste_reason_genres)
     TasteCard.Reason.SOMETHING_NEW -> stringResource(R.string.taste_reason_new)
-    TasteCard.Reason.POPULAR -> null
+    TasteCard.Reason.POPULAR, TasteCard.Reason.unknown_default_open_api -> null
 }
 
 @Composable

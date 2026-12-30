@@ -28,7 +28,9 @@ struct ProviderTitle: Hashable {
     var importType: TitleControllerAPI.TitleType_importTitle {
         switch titleType {
         case .movie: .movie
-        case .tvSeries: .tvSeries
+        // Hits of a kind this build does not know are left out before they
+        // get here (WatchGuruClient).
+        case .tvSeries, .unknownDefaultOpenApi: .tvSeries
         }
     }
 }

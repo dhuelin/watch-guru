@@ -1,9 +1,13 @@
 package dev.huelin.watchguru.di
 
+import dev.huelin.watchguru.api.models.LibraryEntry
+import dev.huelin.watchguru.api.models.NotificationSettingsResponse
 import dev.huelin.watchguru.api.models.SearchResponse
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
+import dev.huelin.watchguru.api.models.Visibility
+import dev.huelin.watchguru.api.models.WatchlistSyncResponse
 import dev.huelin.watchguru.ui.detail.ratingUpdate
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -105,5 +109,31 @@ class NetworkJsonTest {
         val decoded = NetworkModule.json().decodeFromString<SearchResponse>(body)
 
         assertEquals(3L, decoded.results.single().library?.itemId)
+    }
+
+    /** #438: one new value from the server used to fail the whole answer, in every installed version. */
+    @Test
+    fun `a value this build does not know fails neither its row nor the list`() {
+        val entries = NetworkModule.json().decodeFromString<List<LibraryEntry>>(
+            """[{"itemId":3,"status":"REWATCHING"},{"itemId":4,"status":"WATCHING"}]""",
+        )
+        assertEquals(
+            listOf(LibraryEntry.Status.unknown_default_open_api, LibraryEntry.Status.WATCHING),
+            entries.map { it.status },
+        )
+
+        // An enum that stands on its own, one that may be missing, and one in a list.
+        assertEquals(
+            Visibility.unknown_default_open_api,
+            NetworkModule.json().decodeFromString<Visibility>("\"FRIENDS_OF_FRIENDS\""),
+        )
+        val sync = NetworkModule.json().decodeFromString<WatchlistSyncResponse>(
+            """{"enabled":true,"addedHere":0,"addedThere":0,"removedHere":0,"removedThere":0,"running":false,"notice":"PAUSED"}""",
+        )
+        assertEquals(WatchlistSyncResponse.Notice.unknown_default_open_api, sync.notice)
+        val settings = NetworkModule.json().decodeFromString<NotificationSettingsResponse>(
+            """{"enabled":true,"registeredDevices":1,"series":[],"reachable":["VISION","ANDROID"]}""",
+        )
+        assertEquals(NotificationSettingsResponse.Reachable.ANDROID, settings.reachable?.last())
     }
 }

@@ -77,7 +77,8 @@ final class TasteSetupModel {
     func start() async {
         if let loaded = try? await client.tasteProfile() {
             profile = loaded
-            kinds = TastePreferences.Kinds(rawValue: loaded.kinds.rawValue) ?? .both
+            let saved = TastePreferences.Kinds(rawValue: loaded.kinds.rawValue) ?? .both
+            kinds = saved == .unknownDefaultOpenApi ? .both : saved
             genres = Set(loaded.genres.compactMap { TastePreferences.Genres(rawValue: $0.rawValue) })
         }
         await loadMoreIfNeeded()
@@ -268,6 +269,8 @@ enum TasteGenreName {
         case .romance: String(localized: "Romance")
         case .scifi: String(localized: "Sci-fi")
         case .thriller: String(localized: "Thriller")
+        // Left out where the answer arrives, WatchGuruClient.tasteProfile.
+        case .unknownDefaultOpenApi: ""
         }
     }
 }

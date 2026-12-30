@@ -9,13 +9,14 @@ import Foundation
 
 public struct ReviewWatch: Sendable, Codable, Hashable {
 
-    public enum Mood: String, Sendable, Codable, CaseIterable {
+    public enum Mood: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case hooked = "HOOKED"
         case mindBlown = "MIND_BLOWN"
         case laughed = "LAUGHED"
         case moved = "MOVED"
         case tense = "TENSE"
         case meh = "MEH"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public static let noteRule = StringRule(minLength: 0, maxLength: 500, pattern: nil)
     public static let ratingRule = NumericRule<Int>(minimum: 1, exclusiveMinimum: false, maximum: 10, exclusiveMaximum: false, multipleOf: nil)
@@ -45,3 +46,10 @@ public struct ReviewWatch: Sendable, Codable, Hashable {
     }
 }
 
+
+extension ReviewWatch: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if mood == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

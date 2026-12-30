@@ -54,8 +54,8 @@ interface WatchHistoryControllerApi {
     */
     @Serializable
     enum class TypeGetHistory(val value: kotlin.String) {
-        @SerialName(value = "MOVIE") MOVIE("MOVIE"),
-        @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES")
+            @SerialName(value = "MOVIE") MOVIE("MOVIE"),
+            @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES"),
     }
 
     /**
@@ -95,9 +95,9 @@ interface WatchHistoryControllerApi {
     */
     @Serializable
     enum class PeriodGetStats(val value: kotlin.String) {
-        @SerialName(value = "MONTH") MONTH("MONTH"),
-        @SerialName(value = "YEAR") YEAR("YEAR"),
-        @SerialName(value = "ALL_TIME") ALL_TIME("ALL_TIME")
+            @SerialName(value = "MONTH") MONTH("MONTH"),
+            @SerialName(value = "YEAR") YEAR("YEAR"),
+            @SerialName(value = "ALL_TIME") ALL_TIME("ALL_TIME"),
     }
 
     /**

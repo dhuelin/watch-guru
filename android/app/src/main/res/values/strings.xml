@@ -21,6 +21,7 @@
     <string name="status_completed">Watched</string>
     <string name="status_on_hold">On hold</string>
     <string name="status_dropped">Dropped</string>
+    <string name="status_other">In your library</string>
 
     <string name="action_mark_watched">Mark watched</string>
     <!-- Short, beside a question that already says what is marked. -->
@@ -118,6 +119,7 @@
     <string name="offer_ads">Free with ads</string>
     <string name="offer_rent">Rent</string>
     <string name="offer_buy">Buy</string>
+    <string name="offer_other">Other ways to watch</string>
     <string name="action_watch_options">See all watch options</string>
     <string name="where_to_watch_region">Offers for the country set in your profile.</string>
     <string name="where_to_watch_none">Not on any streaming service in your region.</string>
@@ -527,6 +529,8 @@
     <string name="social_visibility_approved_detail">Anyone can find you, and you decide who follows you.</string>
     <string name="social_visibility_everyone">Everyone</string>
     <string name="social_visibility_everyone_detail">Anyone can find and follow you.</string>
+    <string name="needs_update">Update Watch Guru to see this</string>
+    <string name="social_visibility_choose">This version of Watch Guru doesn\'t know your current choice. Pick one here, or update the app.</string>
     <string name="social_accept_guidelines">I agree to the community guidelines</string>
     <string name="social_read_guidelines">Read the guidelines</string>
     <string name="social_error_handle_taken">That handle is taken. Try another.</string>

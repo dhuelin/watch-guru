@@ -9,10 +9,11 @@ import Foundation
 
 public struct UpdateQuiz: Sendable, Codable, Hashable {
 
-    public enum Difficulty: String, Sendable, Codable, CaseIterable {
+    public enum Difficulty: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case easy = "EASY"
         case medium = "MEDIUM"
         case hard = "HARD"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public static let questionsRule = ArrayRule(minItems: 0, maxItems: 30, uniqueItems: false)
     /** How hard the author says it is; unchanged when left out. */
@@ -44,3 +45,10 @@ public struct UpdateQuiz: Sendable, Codable, Hashable {
     }
 }
 
+
+extension UpdateQuiz: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if difficulty == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

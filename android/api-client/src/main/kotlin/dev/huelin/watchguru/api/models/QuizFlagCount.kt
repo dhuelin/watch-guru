@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -49,9 +54,9 @@ data class QuizFlagCount (
     /**
      * 
      *
-     * Values: WRONG_ANSWER,UNCLEAR,SPOILER,OFFENSIVE,SPAM,WRONG_TITLE,DUPLICATE,OTHER
+     * Values: WRONG_ANSWER,UNCLEAR,SPOILER,OFFENSIVE,SPAM,WRONG_TITLE,DUPLICATE,OTHER,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = ReasonSerializer::class)
     enum class Reason(val value: kotlin.String) {
         @SerialName(value = "WRONG_ANSWER") WRONG_ANSWER("WRONG_ANSWER"),
         @SerialName(value = "UNCLEAR") UNCLEAR("UNCLEAR"),
@@ -60,7 +65,22 @@ data class QuizFlagCount (
         @SerialName(value = "SPAM") SPAM("SPAM"),
         @SerialName(value = "WRONG_TITLE") WRONG_TITLE("WRONG_TITLE"),
         @SerialName(value = "DUPLICATE") DUPLICATE("DUPLICATE"),
-        @SerialName(value = "OTHER") OTHER("OTHER");
+        @SerialName(value = "OTHER") OTHER("OTHER"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object ReasonSerializer : KSerializer<Reason> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Reason {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Reason.entries.firstOrNull { it.value == value }
+                ?: Reason.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Reason) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

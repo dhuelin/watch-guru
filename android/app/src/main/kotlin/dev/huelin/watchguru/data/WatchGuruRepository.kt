@@ -41,6 +41,7 @@ import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.MonthlyWrapResponse
+import dev.huelin.watchguru.api.models.SearchHit
 import dev.huelin.watchguru.api.models.SearchResponse
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
@@ -111,7 +112,7 @@ class WatchGuruRepository(
      */
     /** @param anime only anime (#263); the server reads a few pages to find them. */
     suspend fun search(query: String, page: Int = 1, anime: Boolean = false): ApiResult<SearchResponse> =
-        call { titles.searchTitles(query = query, page = page, language = null, anime = anime.takeIf { it }) }
+        call { titles.searchTitles(query = query, page = page, language = null, anime = anime.takeIf { it }) }.openable()
 
     /**
      * Turns a search result into a title this backend knows, and returns it.
@@ -170,11 +171,16 @@ class WatchGuruRepository(
      * title is typed asks a new user to already know what they want.
      */
     suspend fun trending(page: Int = 1): ApiResult<SearchResponse> =
-        call { titles.getTrending(page = page) }
+        call { titles.getTrending(page = page) }.openable()
 
     /** Popular anime series (#263): the empty box under Search's Anime filter. */
     suspend fun popularAnime(page: Int = 1): ApiResult<SearchResponse> =
-        call { titles.getPopularAnime(page = page) }
+        call { titles.getPopularAnime(page = page) }.openable()
+
+    /** Without hits of a kind this build does not know (#438): it could neither open nor add them. */
+    private fun ApiResult<SearchResponse>.openable() = map { page ->
+        page.copy(results = page.results.filter { it.titleType != SearchHit.TitleType.unknown_default_open_api })
+    }
 
     suspend fun logFilmWatched(request: LogMovieWatched): ApiResult<WatchEventResponse> =
         call { history.logMovieWatched(request) }

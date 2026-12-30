@@ -28,6 +28,11 @@ import dev.huelin.watchguru.api.models.QuizQuestion
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -61,13 +66,28 @@ data class CreateQuiz (
     /**
      * How hard the author says it is; MEDIUM when left out.
      *
-     * Values: EASY,MEDIUM,HARD
+     * Values: EASY,MEDIUM,HARD,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = DifficultySerializer::class)
     enum class Difficulty(val value: kotlin.String) {
         @SerialName(value = "EASY") EASY("EASY"),
         @SerialName(value = "MEDIUM") MEDIUM("MEDIUM"),
-        @SerialName(value = "HARD") HARD("HARD");
+        @SerialName(value = "HARD") HARD("HARD"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object DifficultySerializer : KSerializer<Difficulty> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Difficulty {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Difficulty.entries.firstOrNull { it.value == value }
+                ?: Difficulty.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Difficulty) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

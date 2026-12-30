@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -83,14 +88,29 @@ data class SyncRunResponse (
     /**
      * 
      *
-     * Values: RUNNING,SUCCESS,PARTIAL,FAILED
+     * Values: RUNNING,SUCCESS,PARTIAL,FAILED,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = StatusSerializer::class)
     enum class Status(val value: kotlin.String) {
         @SerialName(value = "RUNNING") RUNNING("RUNNING"),
         @SerialName(value = "SUCCESS") SUCCESS("SUCCESS"),
         @SerialName(value = "PARTIAL") PARTIAL("PARTIAL"),
-        @SerialName(value = "FAILED") FAILED("FAILED");
+        @SerialName(value = "FAILED") FAILED("FAILED"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object StatusSerializer : KSerializer<Status> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Status {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Status.entries.firstOrNull { it.value == value }
+                ?: Status.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Status) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

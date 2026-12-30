@@ -47,3 +47,10 @@ public struct SocialUserResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension SocialUserResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if followState == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

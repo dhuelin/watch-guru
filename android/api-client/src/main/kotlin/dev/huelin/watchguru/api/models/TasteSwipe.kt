@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -65,24 +70,54 @@ data class TasteSwipe (
     /**
      * 
      *
-     * Values: MOVIE,TV_SERIES
+     * Values: MOVIE,TV_SERIES,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = TitleTypeSerializer::class)
     enum class TitleType(val value: kotlin.String) {
         @SerialName(value = "MOVIE") MOVIE("MOVIE"),
-        @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES");
+        @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object TitleTypeSerializer : KSerializer<TitleType> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): TitleType {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return TitleType.entries.firstOrNull { it.value == value }
+                ?: TitleType.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: TitleType) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
     /**
      * 
      *
-     * Values: SEEN,WANT,NOT_INTERESTED,SKIP
+     * Values: SEEN,WANT,NOT_INTERESTED,SKIP,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = VerdictSerializer::class)
     enum class Verdict(val value: kotlin.String) {
         @SerialName(value = "SEEN") SEEN("SEEN"),
         @SerialName(value = "WANT") WANT("WANT"),
         @SerialName(value = "NOT_INTERESTED") NOT_INTERESTED("NOT_INTERESTED"),
-        @SerialName(value = "SKIP") SKIP("SKIP");
+        @SerialName(value = "SKIP") SKIP("SKIP"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object VerdictSerializer : KSerializer<Verdict> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Verdict {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Verdict.entries.firstOrNull { it.value == value }
+                ?: Verdict.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Verdict) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

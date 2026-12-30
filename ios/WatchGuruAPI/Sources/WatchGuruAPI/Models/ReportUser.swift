@@ -32,3 +32,10 @@ public struct ReportUser: Sendable, Codable, Hashable {
     }
 }
 
+
+extension ReportUser: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if reason == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

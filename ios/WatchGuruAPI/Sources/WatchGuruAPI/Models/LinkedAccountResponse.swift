@@ -9,12 +9,13 @@ import Foundation
 
 public struct LinkedAccountResponse: Sendable, Codable, Hashable {
 
-    public enum Status: String, Sendable, Codable, CaseIterable {
+    public enum Status: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case pending = "PENDING"
         case connected = "CONNECTED"
         case error = "ERROR"
         case revoked = "REVOKED"
         case disconnected = "DISCONNECTED"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var accountLabel: String?
     public var id: Int64
@@ -60,3 +61,10 @@ public struct LinkedAccountResponse: Sendable, Codable, Hashable {
 
 
 extension LinkedAccountResponse: Identifiable {}
+
+extension LinkedAccountResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if status == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

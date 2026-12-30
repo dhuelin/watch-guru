@@ -38,7 +38,8 @@ struct WatchedQuestion: Equatable, Sendable {
     ///   set here since.
     static func about(_ hits: [SearchHit], status: (SearchHit) -> String?) -> WatchedQuestion? {
         let changing = hits.filter { status($0) != LibraryEntry.Status.completed.rawValue }
-        let underWay = [LibraryEntry.Status.watching, .onHold, .dropped].map(\.rawValue)
+        // One this build does not know may well be (#438): better asked.
+        let underWay = [LibraryEntry.Status.watching, .onHold, .dropped, .unknownDefaultOpenApi].map(\.rawValue)
         guard changing.contains(where: { hit in
             hit.titleType == .tvSeries && status(hit).map(underWay.contains) == true
         }) else { return nil }

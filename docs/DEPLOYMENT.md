@@ -379,7 +379,9 @@ version is fine".
 | `WATCH_GURU_IOS_STORE_URL` | The App Store page, e.g. `https://apps.apple.com/app/id<Apple ID>`, once the app is live there. Until then iOS opens an App Store search for "Watch Guru". |
 | `WATCH_GURU_ANDROID_STORE_URL` | Defaults in the app to the Play listing of `dev.huelin.watchguru`. |
 
-Raise a **minimum** only when the backend drops something older apps need, and
+Raise a **minimum** only when the backend drops something older apps need, or
+is about to send a new enum value that they cannot read (README, "A new enum
+value"; apps from before #438), and
 only after the release that no longer needs it has been live in both stores
 for a while (store review and staged rollout take days). Prefer
 **recommended** for everything else. Versions are `MAJOR[.MINOR[.PATCH]]`; a

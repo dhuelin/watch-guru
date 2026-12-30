@@ -50,10 +50,19 @@ struct EditSocialProfileView: View {
     private var needsAgreement: Bool { state.value?.profile?.guidelinesAccepted != true }
 
     private var canSave: Bool {
-        !isSaving && handle.count >= 3
-            && handleCheck != .taken && handleCheck != .invalid && handleCheck != .notAllowed
-            && !name.trimmingCharacters(in: .whitespaces).isEmpty
+        !isSaving && Self.complete(handle: handle, check: handleCheck, name: name, visibility: visibility)
             && (!needsAgreement || accepted)
+    }
+
+    /// Whether the server could take it as it stands. A visibility this build
+    /// does not know (#438) cannot be sent: one has to be chosen.
+    static func complete(
+        handle: String, check: HandleCheckResponse.Result?, name: String, visibility: WatchGuruAPI.Visibility
+    ) -> Bool {
+        handle.count >= 3
+            && check != .taken && check != .invalid && check != .notAllowed
+            && !name.trimmingCharacters(in: .whitespaces).isEmpty
+            && visibility != .unknownDefaultOpenApi
     }
 
     var body: some View {
@@ -142,7 +151,7 @@ struct EditSocialProfileView: View {
             }
 
             Section {
-                ForEach(WatchGuruAPI.Visibility.allCases, id: \.self) { option in
+                ForEach(WatchGuruAPI.Visibility.allCases.filter { $0 != .unknownDefaultOpenApi }, id: \.self) { option in
                     Button {
                         visibility = option
                     } label: {
@@ -163,6 +172,9 @@ struct EditSocialProfileView: View {
             } header: {
                 Text("Who can follow you")
             } footer: {
+                if visibility == .unknownDefaultOpenApi {
+                    Text("This version of Watch Guru doesn't know your current choice. Pick one here, or update the app.")
+                }
                 // Opening up answers every waiting request at once; say so
                 // before it happens rather than after.
                 if let own = status.profile, own.visibility != .everyone, visibility == .everyone,
@@ -235,7 +247,7 @@ struct EditSocialProfileView: View {
         case .taken: String(localized: "@\(handle) is taken")
         case .notAllowed: String(localized: "That handle isn't allowed")
         case .invalid: String(localized: "Use at least one letter")
-        case .yours, nil: nil
+        case .yours, .unknownDefaultOpenApi, nil: nil
         }
     }
 
@@ -256,7 +268,7 @@ struct EditSocialProfileView: View {
         case .invalid:
             Label("Use at least one letter", systemImage: "exclamationmark.circle.fill")
                 .foregroundStyle(Color.caution)
-        case .yours, nil:
+        case .yours, .unknownDefaultOpenApi, nil:
             EmptyView()
         }
     }

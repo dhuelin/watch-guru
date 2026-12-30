@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -53,12 +58,27 @@ data class RegisterDevice (
     /**
      * 
      *
-     * Values: IOS,ANDROID
+     * Values: IOS,ANDROID,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = PlatformSerializer::class)
     enum class Platform(val value: kotlin.String) {
         @SerialName(value = "IOS") IOS("IOS"),
-        @SerialName(value = "ANDROID") ANDROID("ANDROID");
+        @SerialName(value = "ANDROID") ANDROID("ANDROID"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object PlatformSerializer : KSerializer<Platform> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Platform {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Platform.entries.firstOrNull { it.value == value }
+                ?: Platform.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Platform) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

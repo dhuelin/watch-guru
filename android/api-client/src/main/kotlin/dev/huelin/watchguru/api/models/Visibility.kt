@@ -26,14 +26,19 @@ package dev.huelin.watchguru.api.models
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 
 /**
  * 
  *
- * Values: ONLY_ME,APPROVED,EVERYONE
+ * Values: ONLY_ME,APPROVED,EVERYONE,unknown_default_open_api
  */
-@Serializable
+@Serializable(with = VisibilitySerializer::class)
 enum class Visibility(val value: kotlin.String) {
 
     @SerialName(value = "ONLY_ME")
@@ -43,7 +48,10 @@ enum class Visibility(val value: kotlin.String) {
     APPROVED("APPROVED"),
 
     @SerialName(value = "EVERYONE")
-    EVERYONE("EVERYONE");
+    EVERYONE("EVERYONE"),
+
+    @SerialName(value = "unknown_default_open_api")
+    unknown_default_open_api("unknown_default_open_api");
 
     /**
      * Override [toString()] to avoid using the enum variable name as the value, and instead use
@@ -69,6 +77,20 @@ enum class Visibility(val value: kotlin.String) {
             it == value || normalizedData == "$value".lowercase()
           }
         }
+    }
+}
+
+internal object VisibilitySerializer : KSerializer<Visibility> {
+    override val descriptor = kotlin.String.serializer().descriptor
+
+    override fun deserialize(decoder: Decoder): Visibility {
+        val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+        return Visibility.entries.firstOrNull { it.value == value }
+            ?: Visibility.unknown_default_open_api
+    }
+
+    override fun serialize(encoder: Encoder, value: Visibility) {
+        encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
     }
 }
 

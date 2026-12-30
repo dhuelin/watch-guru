@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -49,9 +54,9 @@ data class TastePreferences (
     /**
      * 
      *
-     * Values: ACTION,ANIMATION,COMEDY,CRIME,DOCUMENTARY,DRAMA,FAMILY,FANTASY,HISTORY,HORROR,MYSTERY,REALITY,ROMANCE,SCIFI,THRILLER
+     * Values: ACTION,ANIMATION,COMEDY,CRIME,DOCUMENTARY,DRAMA,FAMILY,FANTASY,HISTORY,HORROR,MYSTERY,REALITY,ROMANCE,SCIFI,THRILLER,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = GenresSerializer::class)
     enum class Genres(val value: kotlin.String) {
         @SerialName(value = "ACTION") ACTION("ACTION"),
         @SerialName(value = "ANIMATION") ANIMATION("ANIMATION"),
@@ -67,18 +72,48 @@ data class TastePreferences (
         @SerialName(value = "REALITY") REALITY("REALITY"),
         @SerialName(value = "ROMANCE") ROMANCE("ROMANCE"),
         @SerialName(value = "SCIFI") SCIFI("SCIFI"),
-        @SerialName(value = "THRILLER") THRILLER("THRILLER");
+        @SerialName(value = "THRILLER") THRILLER("THRILLER"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object GenresSerializer : KSerializer<Genres> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Genres {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Genres.entries.firstOrNull { it.value == value }
+                ?: Genres.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Genres) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
     /**
      * 
      *
-     * Values: SERIES,MOVIES,BOTH
+     * Values: SERIES,MOVIES,BOTH,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = KindsSerializer::class)
     enum class Kinds(val value: kotlin.String) {
         @SerialName(value = "SERIES") SERIES("SERIES"),
         @SerialName(value = "MOVIES") MOVIES("MOVIES"),
-        @SerialName(value = "BOTH") BOTH("BOTH");
+        @SerialName(value = "BOTH") BOTH("BOTH"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object KindsSerializer : KSerializer<Kinds> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Kinds {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Kinds.entries.firstOrNull { it.value == value }
+                ?: Kinds.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Kinds) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

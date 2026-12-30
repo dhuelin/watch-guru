@@ -31,6 +31,7 @@
     <string name="status_completed">Gesehen</string>
     <string name="status_on_hold">Pausiert</string>
     <string name="status_dropped">Abgebrochen</string>
+    <string name="status_other">In deiner Bibliothek</string>
 
     <string name="action_mark_watched">Als gesehen markieren</string>
     <!-- Short, beside a question that already says what is marked. -->
@@ -113,6 +114,7 @@
     <string name="offer_ads">Gratis mit Werbung</string>
     <string name="offer_rent">Leihen</string>
     <string name="offer_buy">Kaufen</string>
+    <string name="offer_other">Weitere Möglichkeiten</string>
     <string name="action_watch_options">Alle Optionen ansehen</string>
     <string name="where_to_watch_region">Angebote für das Land aus deinem Profil.</string>
     <string name="where_to_watch_none">In deiner Region bei keinem Streamingdienst verfügbar.</string>
@@ -471,6 +473,8 @@
     <string name="social_visibility_approved_detail">Alle können dich finden, und du entscheidest, wer dir folgt.</string>
     <string name="social_visibility_everyone">Alle</string>
     <string name="social_visibility_everyone_detail">Alle können dich finden und dir folgen.</string>
+    <string name="needs_update">Aktualisiere Watch Guru, um das zu sehen</string>
+    <string name="social_visibility_choose">Diese Version von Watch Guru kennt deine aktuelle Auswahl nicht. Wähle hier eine aus oder aktualisiere die App.</string>
     <string name="social_accept_guidelines">Ich stimme den Community-Richtlinien zu</string>
     <string name="social_read_guidelines">Richtlinien lesen</string>
     <string name="social_error_handle_taken">Dieser Benutzername ist vergeben. Versuch einen anderen.</string>

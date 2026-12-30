@@ -812,9 +812,11 @@ private struct LibraryStatusLabel: View {
 private extension TitleResponse {
     /// "Film · 2019" or "TV series · 2019", for a row with no progress to show.
     var kindAndYear: String {
-        var parts = [
-            titleType == .movie ? String(localized: "Film") : String(localized: "TV series")
-        ]
+        var parts: [String] = switch titleType {
+        case .movie: [String(localized: "Film")]
+        case .tvSeries: [String(localized: "TV series")]
+        case .unknownDefaultOpenApi: []
+        }
         if let date = releaseDate {
             parts.append(date.formatted(.dateTime.year()))
         }

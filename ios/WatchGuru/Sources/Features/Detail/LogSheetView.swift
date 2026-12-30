@@ -445,7 +445,7 @@ private struct MoodChips: View {
         VStack(alignment: .leading, spacing: 10) {
             Text("How was it?").font(.headline)
             ChipFlow(spacing: 8) {
-                ForEach(ReviewWatch.Mood.allCases, id: \.self) { option in
+                ForEach(ReviewWatch.Mood.allCases.filter { $0 != .unknownDefaultOpenApi }, id: \.self) { option in
                     let selected = option == mood
                     Button {
                         pick(selected ? nil : option)
@@ -477,6 +477,7 @@ private struct MoodChips: View {
         case .moved: "🥹"
         case .tense: "😬"
         case .meh: "😐"
+        case .unknownDefaultOpenApi: ""
         }
     }
 
@@ -488,6 +489,7 @@ private struct MoodChips: View {
         case .moved: String(localized: "Moved")
         case .tense: String(localized: "Tense")
         case .meh: String(localized: "Meh")
+        case .unknownDefaultOpenApi: ""
         }
     }
 }

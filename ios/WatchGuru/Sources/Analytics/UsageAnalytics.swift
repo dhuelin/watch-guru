@@ -127,6 +127,7 @@ enum UsageAnalytics {
             case .want: "want"
             case .notInterested: "no"
             case .skip: "skip"
+            case .unknownDefaultOpenApi: "other"
             }
             return Event("taste_swipe", ["verdict": word])
         }
@@ -208,7 +209,7 @@ enum UsageAnalytics {
             case .letterboxd: .letterboxd
             case .imdb: .imdb
             case .netflix: .netflix
-            case .watchGuru, .unknown: .csv
+            case .watchGuru, .unknown, .unknownDefaultOpenApi: .csv
             }
         }
     }

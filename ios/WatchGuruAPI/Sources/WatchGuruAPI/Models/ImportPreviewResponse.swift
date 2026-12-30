@@ -9,7 +9,7 @@ import Foundation
 
 public struct ImportPreviewResponse: Sendable, Codable, Hashable {
 
-    public enum Source: String, Sendable, Codable, CaseIterable {
+    public enum Source: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case watchGuru = "WATCH_GURU"
         case imdb = "IMDB"
         case letterboxd = "LETTERBOXD"
@@ -17,6 +17,7 @@ public struct ImportPreviewResponse: Sendable, Codable, Hashable {
         case tvTime = "TV_TIME"
         case todoMovies = "TODO_MOVIES"
         case unknown = "UNKNOWN"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var alreadyImported: Int
     public var continuation: String?
@@ -64,3 +65,10 @@ public struct ImportPreviewResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension ImportPreviewResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if source == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

@@ -94,7 +94,7 @@ internal fun flagLabel(reason: FlagQuiz.Reason): Int = when (reason) {
     FlagQuiz.Reason.SPAM -> R.string.social_quiz_flag_spam
     FlagQuiz.Reason.WRONG_TITLE -> R.string.social_quiz_flag_wrong_title
     FlagQuiz.Reason.DUPLICATE -> R.string.social_quiz_flag_duplicate
-    FlagQuiz.Reason.OTHER -> R.string.social_quiz_flag_other
+    FlagQuiz.Reason.OTHER, FlagQuiz.Reason.unknown_default_open_api -> R.string.social_quiz_flag_other
 }
 
 /** The reasons that fit one question, as the server takes them. */

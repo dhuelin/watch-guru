@@ -9,12 +9,13 @@ import Foundation
 
 public struct HandleCheckResponse: Sendable, Codable, Hashable {
 
-    public enum Result: String, Sendable, Codable, CaseIterable {
+    public enum Result: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case available = "AVAILABLE"
         case yours = "YOURS"
         case taken = "TAKEN"
         case invalid = "INVALID"
         case notAllowed = "NOT_ALLOWED"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var result: Result
 
@@ -34,3 +35,10 @@ public struct HandleCheckResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension HandleCheckResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if result == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}
