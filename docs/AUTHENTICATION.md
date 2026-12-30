@@ -307,7 +307,9 @@ the person changed their Apple password: Apple answers that revocation with a
   the token that was presented: the user may have signed out, or in again, while
   the refresh was on its way.
 - On sign-out, clear the token **and** the local cache. A shared device must not
-  leak the previous user's watch history.
+  leak the previous user's watch history. Android writes the sign-out down
+  before it waits for anything, and finishes at the next start one that the app
+  was closed in the middle of (`SessionEnd`).
 - Offer account deletion (`DELETE /api/v1/me`) — both app stores require it for
   any app that supports account creation, and it is a real cascading delete.
 

@@ -41,7 +41,7 @@ class WatchGuruMessagingService : FirebaseMessagingService() {
         WidgetRefreshWorker.refreshSoon(this)
     }
 
-    private fun mayShow() = tokens.tokens() != null && devices.registered
+    private fun mayShow() = !tokens.signingOut && tokens.tokens() != null && devices.registered
 
     override fun onRegistered(installationId: String) {
         if (tokens.tokens() == null) return

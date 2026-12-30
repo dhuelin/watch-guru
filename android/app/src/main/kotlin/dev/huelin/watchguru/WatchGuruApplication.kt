@@ -47,7 +47,13 @@ class WatchGuruApplication : Application() {
      */
     private fun finishSignOut() {
         CoroutineScope(Dispatchers.Default).launch {
-            if (sessionEnd.get().finishIfCutOff()) widgets.get().signedOut()
+            try {
+                if (sessionEnd.get().finishIfCutOff()) widgets.get().signedOut()
+            } catch (e: Exception) {
+                // A Keystore that fails must not end the app at every start.
+                // The mark stays, and the next start tries again.
+                crashReporting.recordNonFatal("signout.unfinished", 0)
+            }
         }
     }
 }

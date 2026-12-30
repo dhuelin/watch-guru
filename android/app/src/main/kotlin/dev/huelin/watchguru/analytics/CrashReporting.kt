@@ -54,7 +54,8 @@ class CrashReporting @Inject constructor(
      * A failure that did not crash the app but should never happen, such as a
      * server error or a response the app could not read. Only the kind and
      * the status go out, never a message that could hold user data. For
-     * `sync.lost` the number is how many queued changes were given up.
+     * `sync.lost` the number is how many queued changes were given up;
+     * `signout.unfinished` has none.
      */
     fun recordNonFatal(kind: String, status: Int) {
         if (!_enabled.value) return
@@ -66,6 +67,7 @@ class CrashReporting @Inject constructor(
         val error = when (kind) {
             "api.decoding" -> UnreadableApiResponse(status)
             "sync.lost" -> QueuedChangesLost(status)
+            "signout.unfinished" -> SignOutUnfinished()
             else -> ApiServerError(status)
         }
         crashlytics.recordException(error)
@@ -74,6 +76,7 @@ class CrashReporting @Inject constructor(
     private class ApiServerError(status: Int) : Exception("api.server $status")
     private class UnreadableApiResponse(status: Int) : Exception("api.decoding $status")
     private class QueuedChangesLost(count: Int) : Exception("sync.lost $count")
+    private class SignOutUnfinished : Exception("signout.unfinished")
 
     private companion object {
         const val KEY = "enabled"
