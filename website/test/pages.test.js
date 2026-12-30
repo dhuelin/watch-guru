@@ -68,7 +68,7 @@ test("the shared picture is small enough for chat apps", () => {
 test("every picture a page shares is a file of this site", () => {
   const sources = ["../src/render.js", "../src/pages.js", "../src/landing.js"].map(read).join("\n");
   const names = [...sources.matchAll(/property="og:image" content="[^"]*\/([\w.-]+)">/g)].map((m) => m[1]);
-  assert.equal(names.length, 4);
+  assert.equal(names.length, 5);
   for (const name of names) assert.ok(existsSync(new URL(`../public/${name}`, import.meta.url)), name);
   assert.match(read("../public/_redirects"), /^\/og\.png \/og\.jpg 301$/m);
 });

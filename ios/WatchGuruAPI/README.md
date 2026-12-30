@@ -76,6 +76,7 @@ Class | Method | HTTP request | Description
 *PlexAccountControllerAPI* | [**setPlexWatchlistSync**](docs/PlexAccountControllerAPI.md#setplexwatchlistsync) | **PUT** /api/v1/me/streaming-accounts/plex-account/watchlist-sync | 
 *PlexAccountControllerAPI* | [**syncPlexAccount**](docs/PlexAccountControllerAPI.md#syncplexaccount) | **POST** /api/v1/me/streaming-accounts/plex-account/sync | 
 *PublicProfileControllerAPI* | [**getPublicProfile**](docs/PublicProfileControllerAPI.md#getpublicprofile) | **GET** /api/v1/public/profiles/{handle} | A public web profile; 404 unless its owner turned it on
+*PublicTitleControllerAPI* | [**getPublicTitle**](docs/PublicTitleControllerAPI.md#getpublictitle) | **GET** /api/v1/public/titles/{kind}/{providerId} | A title as its public web page shows it
 *QuizControllerAPI* | [**answerQuiz**](docs/QuizControllerAPI.md#answerquiz) | **POST** /api/v1/social/quizzes/{id}/attempts | 
 *QuizControllerAPI* | [**createQuiz**](docs/QuizControllerAPI.md#createquiz) | **POST** /api/v1/social/quizzes | 
 *QuizControllerAPI* | [**deleteQuiz**](docs/QuizControllerAPI.md#deletequiz) | **DELETE** /api/v1/social/quizzes/{id} | 
@@ -220,6 +221,7 @@ Class | Method | HTTP request | Description
  - [PreviewImport](docs/PreviewImport.md)
  - [PublicProfileResponse](docs/PublicProfileResponse.md)
  - [PublicStatsResponse](docs/PublicStatsResponse.md)
+ - [PublicTitleResponse](docs/PublicTitleResponse.md)
  - [PublicViewingResponse](docs/PublicViewingResponse.md)
  - [QuizFlagCount](docs/QuizFlagCount.md)
  - [QuizQuestion](docs/QuizQuestion.md)

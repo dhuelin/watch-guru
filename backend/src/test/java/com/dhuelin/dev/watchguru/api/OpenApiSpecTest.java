@@ -94,6 +94,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
         FavouritesController.class,
         ListsController.class,
         PublicProfileController.class,
+        PublicTitleController.class,
         CastController.class,
         AuthController.class,
         AppConfigController.class,

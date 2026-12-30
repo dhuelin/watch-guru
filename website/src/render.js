@@ -220,6 +220,71 @@ ${structuredData(profile, url)}
 }
 
 /**
+ * The page a shared title's link opens (#466): what it is, and the way into
+ * the app. The same for everybody, and nothing about who shared it.
+ */
+export function renderTitle(title, kind, id, env, origin) {
+  const series = title.titleType === "TV_SERIES";
+  const url = `${origin}/t/${kind}/${id}`;
+  const deepLink = `watchguru://titles/${encodeURIComponent(title.titleId)}`;
+  const name = escape(title.title);
+  const heading = title.year ? `${name} (${escape(title.year)})` : name;
+  const description = series
+    ? "Always know which episode you’re on, with Watch Guru."
+    : "Keep track of the films you watch, with Watch Guru.";
+  const art = poster(title.posterUrl);
+  const picture = art
+    ? `<meta property="og:image" content="${escape(art)}">
+<meta property="og:image:alt" content="Poster of ${name}">
+<meta name="twitter:card" content="summary">`
+    : `<meta property="og:image" content="${escape(origin)}/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Watch Guru">
+<meta name="twitter:card" content="summary_large_image">`;
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark light">
+<meta name="robots" content="noindex">
+<title>${heading} on Watch Guru</title>
+<meta name="description" content="${escape(description)}">${smartBanner(env, deepLink)}
+<link rel="icon" href="/icon.png">
+<link rel="stylesheet" href="/styles.css">
+<meta property="og:type" content="${series ? "video.tv_show" : "video.movie"}">
+<meta property="og:site_name" content="Watch Guru">
+<meta property="og:title" content="${heading}">
+<meta property="og:description" content="${escape(description)}">
+<meta property="og:url" content="${escape(url)}">
+${picture}
+</head>
+<body>
+<main class="shared-title">
+  ${art
+    ? `<img class="poster" src="${escape(art)}" alt="" width="185" height="278" decoding="async">`
+    : `<div class="poster blank" aria-hidden="true">${escape(initial(title.title))}</div>`}
+  <h1>${name}</h1>
+  <p class="handle">${[series ? "Series" : "Film", title.year ? escape(title.year) : ""].filter(Boolean).join(" · ")}</p>
+  ${title.overview ? `<p class="overview">${escape(title.overview)}</p>` : ""}
+  <aside class="cta" aria-labelledby="track">
+    <h2 id="track">Track it in Watch Guru</h2>
+    <p>${series ? "Always know which episode you’re on. " : ""}${availability(env)}</p>
+    <div class="stores phone-only"><a class="button primary" href="${escape(deepLink)}">Open in Watch Guru</a></div>
+    <p class="phone-only">Don’t have the app yet?</p>
+    <div class="stores secondary">${getButton(env, "title")}</div>
+  </aside>
+</main>
+<footer>
+  <p>Title information${art ? " and poster" : ""} from <a href="https://www.themoviedb.org/${kind}/${id}">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  <a href="https://moonwiselabs.com/watch-guru">Watch Guru</a> · <a href="https://moonwiselabs.com">Moonwise Labs</a>
+</footer>
+</body>
+</html>`;
+}
+
+/**
  * The page a shared list's link opens (#295). Reading a list needs sign-in,
  * so the page only hands over to the app (or the store); it shows nothing of
  * the list itself. The button into the app is for phones, where the app can

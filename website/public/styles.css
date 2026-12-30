@@ -77,3 +77,10 @@ footer { text-align: center; color: var(--muted); font-size: .875rem; padding: 0
 /* On a phone three side by side are too small to read: a row to swipe, with the next one looking in. */
 @media (max-width: 38rem) { .shots { grid-template-columns: repeat(3, 62vw); overflow-x: auto; scroll-snap-type: x mandatory;
   margin-inline: -1.25rem; padding-inline: 1.25rem; scroll-padding-inline: 1.25rem; } .shots li { scroll-snap-align: start; } }
+.shared-title { text-align: center; }
+.shared-title > .poster { width: 185px; height: 278px; margin: 0 auto 1.25rem; }
+.shared-title > .blank { display: grid; place-items: center; color: var(--muted); font-size: 4rem; font-weight: 700; }
+.shared-title h1 { overflow-wrap: anywhere; }
+.shared-title .overview { text-align: start; margin: 1.25rem 0 0; }
+footer p { margin: 0 0 .75rem; }
+.cta .stores + p + .stores { margin-top: .6rem; }

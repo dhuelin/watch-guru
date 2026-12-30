@@ -813,6 +813,18 @@ public final class Responses {
     ) {
     }
 
+    /** A title as its public web page shows it (#466): the same for everyone. */
+    public record PublicTitleResponse(
+            @Schema(description = "Ours, for the link into the app.", requiredMode = Schema.RequiredMode.REQUIRED)
+            Long titleId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) TitleType titleType,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String title,
+            Integer year,
+            String posterUrl,
+            String overview
+    ) {
+    }
+
     /** The profile's figures strip, as the app's own profile shows it. */
     public record PublicStatsResponse(
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) long hoursLast12Months,
