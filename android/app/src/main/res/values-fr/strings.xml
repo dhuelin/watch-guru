@@ -464,6 +464,12 @@
     <string name="change_refused">Votre modification n\'a pas pu être appliquée.</string>
     <string name="change_refused_episode">Votre modification concernant %1$s n\'a pas pu être appliquée.</string>
     <string name="snackbar_marked_watched">%1$s de %2$s marqué comme vu</string>
+    <string name="up_next_menu">Plus d\'actions</string>
+    <string name="action_mark_episode_watched">Marquer %1$s comme vu</string>
+    <string name="action_put_on_hold">Mettre en pause</string>
+    <string name="action_drop">Abandonner</string>
+    <string name="snackbar_put_on_hold">%1$s : en pause</string>
+    <string name="snackbar_dropped">%1$s : abandonné</string>
     <string name="action_undo">Annuler</string>
     <string name="snackbar_entry_deleted">%1$s supprimé de votre historique</string>
     <string name="action_edit_entry">Modifier</string>

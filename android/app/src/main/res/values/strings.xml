@@ -459,6 +459,12 @@
     <string name="change_refused">Your change could not be applied.</string>
     <string name="change_refused_episode">Your change to %1$s could not be applied.</string>
     <string name="snackbar_marked_watched">Marked %1$s of %2$s watched</string>
+    <string name="up_next_menu">More actions</string>
+    <string name="action_mark_episode_watched">Mark %1$s watched</string>
+    <string name="action_put_on_hold">Put on hold</string>
+    <string name="action_drop">Drop</string>
+    <string name="snackbar_put_on_hold">Put %1$s on hold</string>
+    <string name="snackbar_dropped">Dropped %1$s</string>
     <string name="action_undo">Undo</string>
     <string name="snackbar_entry_deleted">Deleted %1$s from your history</string>
     <string name="action_edit_entry">Edit</string>

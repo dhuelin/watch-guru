@@ -403,6 +403,12 @@
     <string name="change_refused">Deine Änderung konnte nicht übernommen werden.</string>
     <string name="change_refused_episode">Deine Änderung an %1$s konnte nicht übernommen werden.</string>
     <string name="snackbar_marked_watched">%1$s von %2$s als gesehen markiert</string>
+    <string name="up_next_menu">Weitere Aktionen</string>
+    <string name="action_mark_episode_watched">%1$s als gesehen markieren</string>
+    <string name="action_put_on_hold">Pausieren</string>
+    <string name="action_drop">Serie abbrechen</string>
+    <string name="snackbar_put_on_hold">%1$s pausiert</string>
+    <string name="snackbar_dropped">%1$s abgebrochen</string>
     <string name="action_undo">Rückgängig</string>
     <string name="snackbar_entry_deleted">%1$s aus deinem Verlauf gelöscht</string>
     <string name="action_edit_entry">Bearbeiten</string>
