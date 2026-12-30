@@ -54,7 +54,8 @@ file does not mean quite what it appears to.
   Favourites, ratings, comments, lists and TV Time's show status (stopped, up
   to date) are not brought across. A season ticked in one tap has the time of
   that tap on every episode; from ten episodes of one series on a day the
-  preview says so. Dates are UTC, so a late-evening viewing can land on the next day.
+  preview says so. Dates are UTC, so a late-evening viewing can land on the
+  next day.
 - **TodoMovies does not record when you watched a movie.** The date you added
   it to TodoMovies (in UTC) is the closest date the file has, and that is what
   gets imported. Movies are often added in bulk, so the preview says how many
@@ -85,8 +86,7 @@ people who left still have (#421). Three files in it are read:
   film likewise.
 - An episode the first file and an older list both have is taken once. One
   that only a list has comes in too, with the TheTVDB id of its series where
-  the first file names that series, and by name where it does not or names
-  two series alike. The
+  the first file names that series, and by name where it does not. The
   preview counts those, and counts apart the list's rows that carry the id of
   another episode of the first file (those are left out): the first real
   export then shows by itself whether the two fit together.
