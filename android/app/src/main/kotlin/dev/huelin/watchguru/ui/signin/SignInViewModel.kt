@@ -98,6 +98,13 @@ class SignInViewModel @Inject constructor(
     /** A string resource. */
     val accountError: StateFlow<Int?> = _accountError.asStateFlow()
 
+    /**
+     * While the server deletes the account, which takes seconds when Apple or
+     * Trakt has to be told first (#548).
+     */
+    private val _deletingAccount = MutableStateFlow(false)
+    val deletingAccount: StateFlow<Boolean> = _deletingAccount.asStateFlow()
+
     /** Whether the sign-in under way is Apple's, so its button shows the spinner. */
     private val _appleSigningIn = MutableStateFlow(false)
     val appleSigningIn: StateFlow<Boolean> = _appleSigningIn.asStateFlow()
@@ -338,11 +345,22 @@ class SignInViewModel @Inject constructor(
      * cascades the delete rather than setting a flag.
      */
     fun deleteAccount() {
+        if (_deletingAccount.value) return
+        _deletingAccount.value = true
         viewModelScope.launch {
-            when (repository.deleteAccount()) {
-                is ApiResult.Success -> signOut()
-                is ApiResult.Failure -> _accountError.value = R.string.error_account_delete
+            val account = tokens.tokens()?.accountId
+            val result = repository.deleteAccount()
+            // The session can end on its own meanwhile, and somebody else
+            // sign in: theirs stays.
+            val now = tokens.tokens()
+            when (result) {
+                is ApiResult.Success -> if (now == null || now.accountId == account) signOut()
+                // Not for the next session: whoever is signed out reads that.
+                is ApiResult.Failure -> if (_state.value == AuthState.SignedIn && now?.accountId == account) {
+                    _accountError.value = R.string.error_account_delete
+                }
             }
+            _deletingAccount.value = false
         }
     }
 

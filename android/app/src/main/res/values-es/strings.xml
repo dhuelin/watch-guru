@@ -103,6 +103,8 @@
         <item quantity="other">%1$d cambios aún no se han sincronizado y se perderán.</item>
     </plurals>
     <string name="action_delete_account">Eliminar cuenta</string>
+    <!-- Takes the place of "Delete account" while the server deletes it. -->
+    <string name="delete_account_running">Eliminando tu cuenta…</string>
     <string name="action_cancel">Cancelar</string>
     <string name="delete_account_title">¿Eliminar tu cuenta?</string>
     <string name="delete_account_message">Esto borra tu biblioteca, progreso e historial para siempre. No se puede deshacer.</string>

@@ -1,3 +1,4 @@
+import Accessibility
 import AuthenticationServices
 import Foundation
 import GoogleSignIn
@@ -39,6 +40,10 @@ final class SignInModel {
     /// A failure that must not change the auth state — a delete that fails
     /// leaves the user signed in, so it cannot travel as `.failed`.
     var accountError: String?
+
+    /// While the server deletes the account, which takes seconds when Apple
+    /// or Trakt has to be told first (#548).
+    private(set) var isDeletingAccount = false
 
     /// Cleared local data belongs to whoever was signed in. Set by ``Session``.
     ///
@@ -339,10 +344,23 @@ final class SignInModel {
     /// Required by App Review for any app offering account creation, and the
     /// backend cascades the delete rather than setting a flag.
     func deleteAccount() async {
+        guard !isDeletingAccount else { return }
+        isDeletingAccount = true
+        defer { isDeletingAccount = false }
+        var spoken = AttributedString(String(localized: "Deleting your account…"))
+        // VoiceOver is still reading the button that was pressed.
+        spoken.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(spoken).post()
+        let account = tokens.tokens()?.accountId
         do {
             try await client.deleteAccount()
+            // The session can end on its own meanwhile, and somebody else
+            // sign in: theirs stays.
+            if let now = tokens.tokens(), now.accountId != account { return }
             signOut()
         } catch {
+            // Not for the next session: whoever is signed out reads that.
+            guard state == .signedIn, tokens.tokens()?.accountId == account else { return }
             accountError = error.message
         }
     }

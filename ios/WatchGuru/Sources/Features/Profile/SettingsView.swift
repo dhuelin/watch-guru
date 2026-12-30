@@ -202,6 +202,8 @@ struct SettingsView: View {
                     // has less to say.
                     if session.pendingChanges > 0 { Task { await session.offline.sync() } }
                 }
+                // The end of the deletion signs out anyway.
+                .disabled(session.signIn.isDeletingAccount)
                 .confirmationDialog(
                     "Sign out?", isPresented: $confirmingSignOut, titleVisibility: .visible
                 ) {
@@ -212,9 +214,20 @@ struct SettingsView: View {
                 }
             }
             Section {
-                Button("Delete account", role: .destructive) {
+                Button(role: .destructive) {
                     confirmingDelete = true
+                } label: {
+                    if session.signIn.isDeletingAccount {
+                        LabeledContent {
+                            ProgressView().accessibilityHidden(true)
+                        } label: {
+                            Text("Deleting your account…")
+                        }
+                    } else {
+                        Text("Delete account")
+                    }
                 }
+                .disabled(session.signIn.isDeletingAccount)
             } footer: {
                 Text("Deleting your account removes your library, progress and history permanently.")
             }
