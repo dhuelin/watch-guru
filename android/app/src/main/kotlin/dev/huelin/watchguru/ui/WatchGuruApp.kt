@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -36,6 +37,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +66,7 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ads.AdBanner
 import dev.huelin.watchguru.ads.AdsViewModel
 import dev.huelin.watchguru.analytics.AnalyticsViewModel
+import dev.huelin.watchguru.isAppLink
 import dev.huelin.watchguru.ui.navigation.TopLevelDestination
 import dev.huelin.watchguru.ui.navigation.WatchGuruNavHost
 import dev.huelin.watchguru.ui.navigation.openTab
@@ -90,6 +96,15 @@ fun WatchGuruApp() {
     val emailSignInAvailable by signIn.emailSignInAvailable.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
+    // A link that arrived on the way in, kept until there is somebody to open
+    // it for (#572); saved, since Google's and Apple's pages can turn or end
+    // this one. The link the app was started with needs no keeping: the
+    // navigation reads it from the activity's own intent.
+    var waitingLink by rememberSaveable { mutableStateOf<Uri?>(null) }
+    if (authState != AuthState.SignedIn) {
+        OnNewIntent { intent -> intent.data?.takeIf(::isAppLink)?.let { waitingLink = it } }
+    }
+
     when (val state = authState) {
         // The stored-token check is synchronous, so this is a single frame at
         // most. It exists so the sign-in screen never flashes for a user who is
@@ -101,7 +116,7 @@ fun WatchGuruApp() {
             CircularProgressIndicator()
         }
 
-        AuthState.SignedIn -> SignedInScaffold(signIn)
+        AuthState.SignedIn -> SignedInScaffold(signIn, waitingLink, onLinkOpened = { waitingLink = null })
 
         else -> SignInScreen(
             state = state,
@@ -140,8 +155,21 @@ internal tailrec fun Context.findActivity(): Activity = when (this) {
     else -> error("Expected an Activity context, got ${this::class.java.name}")
 }
 
+/** What reaches the activity while it runs, which is singleTop, as long as this is shown. */
 @Composable
-private fun SignedInScaffold(signIn: SignInViewModel) {
+private fun OnNewIntent(onIntent: (Intent) -> Unit) {
+    val context = LocalContext.current
+    val current by rememberUpdatedState(onIntent)
+    DisposableEffect(context) {
+        val activity = context.findActivity() as? ComponentActivity
+        val listener = Consumer<Intent> { current(it) }
+        activity?.addOnNewIntentListener(listener)
+        onDispose { activity?.removeOnNewIntentListener(listener) }
+    }
+}
+
+@Composable
+private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkOpened: () -> Unit) {
     val sync: SyncViewModel = hiltViewModel()
     val pending by sync.pending.collectAsStateWithLifecycle()
     val lost by sync.lost.collectAsStateWithLifecycle()
@@ -192,21 +220,24 @@ private fun SignedInScaffold(signIn: SignInViewModel) {
     }
 
     val navController = rememberNavController()
-    // MainActivity is singleTop: a watchguru:// link (a shared list, #295)
-    // arriving while the app runs comes here instead of starting a second copy.
-    DisposableEffect(navController, context) {
-        val activity = context.findActivity() as? ComponentActivity
-        // NEW_TASK and CLEAR_TASK together (widgets send NEW_TASK, #281):
-        // Navigation then rebuilds the stack in place as Home and the link's
-        // screen, so Back returns to Home. NEW_TASK alone restarts the
-        // activity, a visible flash.
-        val listener = Consumer<Intent> { intent ->
-            navController.handleDeepLink(
-                Intent(intent).apply { addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK) },
-            )
+    // NEW_TASK and CLEAR_TASK together (widgets send NEW_TASK, #281):
+    // Navigation then rebuilds the stack in place as Home and the link's
+    // screen, so Back returns to Home. NEW_TASK alone restarts the activity, a
+    // visible flash.
+    fun open(link: Intent) {
+        link.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)
+        navController.handleDeepLink(link)
+    }
+    // A watchguru:// link (a shared list, #295) arriving while the app runs
+    // comes here instead of starting a second copy.
+    OnNewIntent { open(Intent(it)) }
+    // And the one that arrived on the sign-in screen (#572). An effect, so the
+    // screens it leads to are there by now.
+    LaunchedEffect(waitingLink) {
+        if (waitingLink != null) {
+            open(Intent(Intent.ACTION_VIEW, waitingLink))
+            onLinkOpened()
         }
-        activity?.addOnNewIntentListener(listener)
-        onDispose { activity?.removeOnNewIntentListener(listener) }
     }
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
