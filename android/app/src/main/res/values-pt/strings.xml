@@ -290,7 +290,7 @@
     <string name="cd_poster">Pôster de %1$s</string>
     <plurals name="cd_progress">
         <item quantity="one">%1$d de %2$d episódio assistido</item>
-        <item quantity="many">%1$d de %2$d episódios assistidos</item>
+        <item quantity="many">%1$d de %2$d de episódios assistidos</item>
         <item quantity="other">%1$d de %2$d episódios assistidos</item>
     </plurals>
     <!-- Names the episode and the series, because Up Next shows several of
@@ -435,7 +435,7 @@
     <string name="title_episodes">Episódios</string>
     <plurals name="episode_progress">
         <item quantity="one">%1$d de %2$d episódio</item>
-        <item quantity="many">%1$d de %2$d episódios</item>
+        <item quantity="many">%1$d de %2$d de episódios</item>
         <item quantity="other">%1$d de %2$d episódios</item>
     </plurals>
     <string name="episode_next">Próximo: %1$s</string>
@@ -1096,7 +1096,7 @@
     <string name="lists_delete_question">Apagar %1$s?</string>
     <string name="lists_delete_message">Os títulos continuam na sua biblioteca.</string>
     <string name="lists_empty">Nenhuma lista ainda. Reúna títulos para um momento, uma estação ou um amigo. Crie quantas listas quiser.</string>
-    <string name="lists_no_titles">Nenhum título ainda. Escolha “Adicionar a uma lista” na tela de um título.</string>
+    <string name="lists_no_titles">Nenhum título ainda. Escolha “Adicionar a uma lista” na página de um título.</string>
     <string name="lists_add_to_list">Adicionar a uma lista</string>
     <string name="lists_add_note">Adicionar nota</string>
     <string name="lists_edit_note">Editar nota</string>

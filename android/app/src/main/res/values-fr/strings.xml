@@ -289,9 +289,9 @@
     <string name="cd_mark_episode_unwatched">Marquer %1$s comme non vu</string>
     <string name="cd_poster">Affiche de %1$s</string>
     <plurals name="cd_progress">
-        <item quantity="one">%1$d épisode vu sur %2$d</item>
-        <item quantity="many">%1$d épisodes vus sur %2$d</item>
-        <item quantity="other">%1$d épisodes vus sur %2$d</item>
+        <item quantity="one">%1$d sur %2$d épisode vu</item>
+        <item quantity="many">%1$d sur %2$d d\'épisodes vus</item>
+        <item quantity="other">%1$d sur %2$d épisodes vus</item>
     </plurals>
     <!-- Names the episode and the series, because Up Next shows several of
          these at once and "Mark watched" alone does not say which. -->
@@ -435,7 +435,7 @@
     <string name="title_episodes">Épisodes</string>
     <plurals name="episode_progress">
         <item quantity="one">%1$d sur %2$d épisode</item>
-        <item quantity="many">%1$d sur %2$d épisodes</item>
+        <item quantity="many">%1$d sur %2$d d\'épisodes</item>
         <item quantity="other">%1$d sur %2$d épisodes</item>
     </plurals>
     <string name="episode_next">Suivant : %1$s</string>

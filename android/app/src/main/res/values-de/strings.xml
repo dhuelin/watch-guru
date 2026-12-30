@@ -207,8 +207,8 @@
     <string name="trakt_no_browser">Es ist kein Browser verfügbar, um die Trakt-Seite zu öffnen.</string>
     <string name="trakt_privacy_note">Watch Guru speichert den Zugriff, den Trakt ihm gibt, verschlüsselt – und nie dein Passwort. Beim Trennen wird er auch bei Trakt widerrufen.</string>
     <plurals name="trakt_sync_result">
-        <item quantity="one">%1$d Sichtung übernommen.</item>
-        <item quantity="other">%1$d Sichtungen übernommen.</item>
+        <item quantity="one">%1$d Sichtung erfasst.</item>
+        <item quantity="other">%1$d Sichtungen erfasst.</item>
     </plurals>
 
     <string name="history_search_label">Verlauf durchsuchen</string>
@@ -287,7 +287,7 @@
     <string name="import_source_unknown">unbekannte Datei</string>
     <string name="import_nothing_found">In dieser Datei war kein Sehverlauf zu erkennen.</string>
     <plurals name="import_already_imported">
-        <item quantity="one">%1$d bereits importiert. Dieser wird übersprungen.</item>
+        <item quantity="one">%1$d bereits importiert. Wird übersprungen.</item>
         <item quantity="other">%1$d bereits importiert. Diese werden übersprungen.</item>
     </plurals>
     <string name="import_section_matched">Bereit zum Import</string>

@@ -81,7 +81,7 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg weitere"
+                      "value" : "%arg weitere Person"
                     }
                   },
                   "other" : {
@@ -155,7 +155,7 @@
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg autres"
+                      "value" : "%arg d'autres"
                     }
                   }
                 }
@@ -177,19 +177,19 @@
                   "one" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg"
+                      "value" : "%arg pessoa"
                     }
                   },
                   "other" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg"
+                      "value" : "%arg pessoas"
                     }
                   },
                   "many" : {
                     "stringUnit" : {
                       "state" : "translated",
-                      "value" : "%arg"
+                      "value" : "%arg de pessoas"
                     }
                   }
                 }
@@ -1255,13 +1255,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld schon importiert. Wird übersprungen."
+                  "value" : "%lld bereits importiert. Wird übersprungen."
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld schon importiert. Diese werden übersprungen."
+                  "value" : "%lld bereits importiert. Diese werden übersprungen."
                 }
               }
             }
@@ -20685,7 +20685,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aún no hay títulos"
+            "value" : "Todavía no hay títulos"
           }
         },
         "fr" : {
@@ -36680,13 +36680,13 @@
               "one" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld-mal gesehen"
+                  "value" : "%lld Mal gesehen"
                 }
               },
               "other" : {
                 "stringUnit" : {
                   "state" : "translated",
-                  "value" : "%lld-mal gesehen"
+                  "value" : "%lld Mal gesehen"
                 }
               }
             }

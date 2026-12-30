@@ -4,10 +4,11 @@
 docs/DESIGN.md wants identical wording on both platforms. Three things are
 compared between the iOS catalogue and Android's strings:
 
-1. The same English has the same translations.
+1. The same English has the same translations, in every plural form.
 2. No two English texts are nearly the same: that is one message written twice.
-   What must differ (Android says "touch & hold", iOS "touch and hold") is in
-   DIFFERENT_ON_PURPOSE, with the reason.
+   What must differ (Android says "touch & hold", iOS "touch and hold"), or is
+   two messages after all, goes into DIFFERENT_ON_PURPOSE with the reason. Two
+   wordings further apart than ALIKE are not noticed.
 3. Words the terminology table retired do not come back.
 
 A text only one app has is fine: the apps are built differently.
@@ -70,52 +71,80 @@ def label(text: str) -> str:
     return plain(text).rstrip(".…:")
 
 
-def ios() -> dict[str, dict[str, str]]:
-    """English -> language -> text. Texts with a plural are left to check-translations."""
+# A text by plural form; one without a plural has "other" only.
+Forms = dict[str, str]
+
+
+def ios_forms(localization: dict) -> Forms:
+    def plural(value: dict) -> Forms:
+        return {form: unit["stringUnit"]["value"] for form, unit in value["variations"]["plural"].items()}
+
+    if "variations" in localization:
+        return plural(localization)
+    sentence = localization["stringUnit"]["value"]
+    counted = {name: plural(value) for name, value in localization.get("substitutions", {}).items()}
+    forms = {}
+    # With two numbers in one sentence, both in the same form.
+    for form in {form for texts in counted.values() for form in texts} or {"other"}:
+        forms[form] = re.sub(
+            r"%(?:\d+\$)?#@(\w+)@", lambda m: counted[m[1]].get(form, counted[m[1]]["other"]), sentence)
+    return forms
+
+
+def ios() -> dict[str, dict[str, Forms]]:
+    """English -> language -> its forms."""
     found = {}
     for key, entry in json.loads(IOS.read_text(encoding="utf-8"))["strings"].items():
-        texts = {
-            language: value["stringUnit"]["value"]
-            for language, value in entry.get("localizations", {}).items()
-            if "stringUnit" in value
-        }
+        texts = {language: ios_forms(value) for language, value in entry.get("localizations", {}).items()}
         if texts:
-            found[texts.pop("en", key)] = texts
+            found[texts.setdefault("en", {"other": key})["other"]] = texts
     return found
 
 
-def android_file(directory: str) -> dict[str, str]:
+def android_file(directory: str) -> dict[str, Forms]:
     def text(element: ET.Element) -> str:
         raw = "".join(element.itertext())
         raw = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m[1], 16)), raw)
         return re.sub(r"\\(.)", lambda m: "\n" if m[1] == "n" else m[1], raw)
 
-    root = ET.parse(ANDROID / directory / "strings.xml").getroot()
-    return {e.get("name"): text(e) for e in root if e.tag == "string" and e.get("translatable") != "false"}
+    found = {}
+    for element in ET.parse(ANDROID / directory / "strings.xml").getroot():
+        if element.get("translatable") == "false":
+            continue
+        if element.tag == "string":
+            found[element.get("name")] = {"other": text(element)}
+        elif element.tag == "plurals":
+            found[element.get("name")] = {item.get("quantity"): text(item) for item in element}
+    return found
 
 
 def main() -> int:
     problems = []
     apple = ios()
     english = android_file("values")
-    translated = {language: android_file(directory) for language, directory in LANGUAGES.items()}
+    translated = {"en": english, **{language: android_file(directory) for language, directory in LANGUAGES.items()}}
 
     by_text: dict[str, list[str]] = {}
-    for name, text in english.items():
-        by_text.setdefault(plain(text), []).append(name)
+    for name, forms in english.items():
+        by_text.setdefault(plain(forms["other"]), []).append(name)
 
     compared = 0
     for text, translations in apple.items():
         names = by_text.get(plain(text), [])
         if not names or text in TRANSLATED_ON_PURPOSE:
             continue
-        for language, value in translations.items():
-            others = {plain(translated[language][name]) for name in names if name in translated[language]}
-            compared += 1
-            # One English word can need two translations ("Series"): one of
-            # Android's has to be the one iOS uses.
-            if others and plain(value) not in others:
-                problems.append(f"{text!r} in {language}: iOS {value!r}, Android {sorted(others)} ({', '.join(names)})")
+        for language, forms in translations.items():
+            for form, value in forms.items():
+                others = {
+                    plain(translated[language][name][form])
+                    for name in names if form in translated[language].get(name, {})
+                }
+                compared += 1
+                # One English word can need two translations ("Series"): one of
+                # Android's has to be the one iOS uses.
+                if others and plain(value) not in others:
+                    where = language if form == "other" else f"{language}, {form}"
+                    problems.append(f"{text!r} in {where}: iOS {value!r}, Android {sorted(others)} ({', '.join(names)})")
 
     shared = set(by_text) & {plain(text) for text in apple}
     only_android = {text: names for text, names in by_text.items() if text not in shared and len(text) >= SHORTEST}
@@ -130,9 +159,12 @@ def main() -> int:
                 continue
             matcher = difflib.SequenceMatcher(None, label(mine), label(other))
             if matcher.real_quick_ratio() >= ALIKE and matcher.quick_ratio() >= ALIKE and matcher.ratio() >= ALIKE:
-                problems.append(f"one message, two wordings: iOS {text!r}, Android {other!r} ({', '.join(names)})")
+                problems.append(
+                    f"one message, two wordings: iOS {text!r}, Android {other!r} ({', '.join(names)}). "
+                    "Two messages after all? Add it to DIFFERENT_ON_PURPOSE in this script.")
 
-    texts = [("iOS", text, text) for text in apple] + [("Android", name, text) for name, text in english.items()]
+    texts = [("iOS", text, form) for text, languages in apple.items() for form in languages["en"].values()]
+    texts += [("Android", name, form) for name, forms in english.items() for form in forms.values()]
     for app, where, text in texts:
         for pattern, instead in RETIRED:
             if pattern.search(NAMES.sub("", text)):
@@ -145,7 +177,7 @@ def main() -> int:
         print(problem, file=sys.stderr)
     if problems:
         return 1
-    print(f"{len(shared)} texts are the same in both apps, and so are their {compared} translations")
+    print(f"{len(shared)} texts are the same in both apps, and so are their {compared} translations and plural forms")
     return 0
 
 
