@@ -331,12 +331,12 @@
     <string name="import_step_letterboxd_2">Choisissez « Export your data » et enregistrez le ZIP.</string>
     <string name="import_step_letterboxd_3">Revenez ici et choisissez le ZIP tel quel.</string>
     <string name="import_step_tvtime_1">TV Time a fermé. Cherchez le fichier enregistré avant : le ZIP de TV Time, ou les deux fichiers de TV Time Out.</string>
-    <string name="import_step_tvtime_2">Choisissez le ZIP tel quel ; il contient les films et les séries.</string>
+    <string name="import_step_tvtime_2">Choisissez le ZIP tel quel ; il contient les films et les séries. S\'il demande un mot de passe, décompressez-le d\'abord et choisissez un fichier qu\'il contient.</string>
     <string name="import_step_tvtime_3">Avec TV Time Out, importez d\'abord tvtime-movies, puis tvtime-series.</string>
     <string name="import_from_letterboxd">Sur letterboxd.com, Settings, « Export your data ». Le ZIP tel quel.</string>
     <string name="import_from_tvtime">Le ZIP que TV Time fournissait, ou tvtime-movies et tvtime-series de TV Time Out.</string>
     <string name="import_from_imdb">Ouvrez vos notes, la Watchlist ou une liste sur imdb.com et choisissez « Export ».</string>
-    <string name="import_from_netflix">Sur netflix.com, Compte, votre profil, « Activité de visionnage », puis « Tout télécharger » en bas.</string>
+    <string name="import_from_netflix">Sur netflix.com, Compte › Profils, votre profil, « Historique », puis « Tout télécharger » en bas.</string>
     <string name="import_from_todomovies">Le fichier de sauvegarde, qui se termine par .todomovieslist.</string>
     <string name="import_from_watch_guru">Un fichier CSV au format de Watch Guru.</string>
     <string name="import_format_note">Le format est déduit du fichier, il n\'y a donc rien à choisir.</string>
@@ -1093,7 +1093,7 @@
     <string name="bring_history_tvtime">TV Time</string>
     <string name="bring_history_tvtime_detail">Les fichiers exportés avant la fermeture de TV Time, ou depuis TV Time Out</string>
     <string name="bring_history_letterboxd">Letterboxd</string>
-    <string name="bring_history_letterboxd_detail">Sur letterboxd.com, Settings › Import &amp; Export, le ZIP tel quel</string>
+    <string name="bring_history_letterboxd_detail">« Export your data » dans les réglages de letterboxd.com, le ZIP tel quel</string>
     <string name="bring_history_trakt_detail">Connectez votre compte ; votre historique reste synchronisé</string>
     <string name="bring_history_other">IMDb, Netflix ou un fichier CSV</string>
     <string name="bring_history_other_detail">Exportez-le depuis le site, puis choisissez le fichier ici</string>

@@ -281,12 +281,12 @@
     <string name="import_step_letterboxd_2">Wähle „Export your data“ und speichere die ZIP-Datei.</string>
     <string name="import_step_letterboxd_3">Komm hierher zurück und wähle die ZIP-Datei unverändert.</string>
     <string name="import_step_tvtime_1">TV Time gibt es nicht mehr. Such die Datei, die du vorher gespeichert hast: die ZIP-Datei von TV Time oder die zwei Dateien aus TV Time Out.</string>
-    <string name="import_step_tvtime_2">Wähle die ZIP-Datei unverändert. Filme und Serien sind beide darin.</string>
+    <string name="import_step_tvtime_2">Wähle die ZIP-Datei unverändert. Filme und Serien sind beide darin. Wenn sie ein Passwort verlangt, entpacke sie zuerst und wähle eine Datei daraus.</string>
     <string name="import_step_tvtime_3">Bei TV Time Out importierst du zuerst tvtime-movies, dann tvtime-series.</string>
     <string name="import_from_letterboxd">Auf letterboxd.com unter Settings „Export your data“. Die ZIP-Datei unverändert.</string>
     <string name="import_from_tvtime">Die ZIP-Datei, die TV Time ausgegeben hat, oder tvtime-movies und tvtime-series aus TV Time Out.</string>
     <string name="import_from_imdb">Öffne auf imdb.com deine Bewertungen, die Watchlist oder eine Liste und wähle „Export“.</string>
-    <string name="import_from_netflix">Auf netflix.com unter Konto dein Profil, „Sehaktivität“, dann ganz unten „Alle herunterladen“.</string>
+    <string name="import_from_netflix">Auf netflix.com unter Konto › Profile dein Profil, „Titelverlauf“, dann ganz unten „Alle herunterladen“.</string>
     <string name="import_from_todomovies">Die Backup-Datei mit der Endung .todomovieslist.</string>
     <string name="import_from_watch_guru">Eine CSV-Datei in Watch Gurus eigenem Format.</string>
     <string name="import_format_note">Das Format wird aus der Datei erkannt, es gibt also nichts auszuwählen.</string>
@@ -1008,7 +1008,7 @@
     <string name="bring_history_tvtime">TV Time</string>
     <string name="bring_history_tvtime_detail">Die Dateien, die du vor dem Ende von TV Time exportiert hast, oder aus TV Time Out</string>
     <string name="bring_history_letterboxd">Letterboxd</string>
-    <string name="bring_history_letterboxd_detail">Auf letterboxd.com unter Settings › Import &amp; Export, die ZIP-Datei unverändert</string>
+    <string name="bring_history_letterboxd_detail">„Export your data“ in den Einstellungen auf letterboxd.com, die ZIP-Datei unverändert</string>
     <string name="bring_history_trakt_detail">Konto verbinden, dein Verlauf bleibt synchron</string>
     <string name="bring_history_other">IMDb, Netflix oder eine CSV-Datei</string>
     <string name="bring_history_other_detail">Auf der Website exportieren und die Datei hier auswählen</string>

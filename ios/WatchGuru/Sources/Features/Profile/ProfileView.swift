@@ -47,7 +47,8 @@ struct ProfileView: View {
                         }
                         .accessibilityHint("Changes your name")
                     }
-                    if let own = friendsProfile, !own.hidden {
+                    // Not for "Only me", where the web page cannot be turned on.
+                    if let own = friendsProfile, !own.hidden, own.visibility != .onlyMe {
                         Section { shareProfileRow(own) }
                     }
                     // What the person has watched, before any settings: the

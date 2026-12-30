@@ -132,6 +132,9 @@ object Routes {
 
     /** Friends (#90). People are addressed by handle, which is URL-safe by construction. */
     const val SOCIAL_EDIT = "friends/edit"
+
+    /** The same screen opened from Profile, so that the tab stays (#455). */
+    const val PROFILE_SOCIAL_EDIT = "profile/friends/edit"
     const val SOCIAL_USER = "friends/user/{handle}"
 
     /** The same profile, from its page on the web (#428). */

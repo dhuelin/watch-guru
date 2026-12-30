@@ -20,8 +20,11 @@ object ScreenNames {
 
     private val tabs = setOf("home", "search", "library", "friends", "profile")
 
-    /** Screens that live in every tab's graph (Routes.titleDetailPattern and the quiz routes). */
-    private val inEveryTab = setOf("title", "quizzes", "quiz")
+    /**
+     * Screens that live in more than one tab's graph (Routes.titleDetailPattern,
+     * the quiz routes, and the Friends profile's settings under Profile).
+     */
+    private val inEveryTab = setOf("title", "quizzes", "quiz", "friends")
 
     fun forRoute(route: String?): String? {
         if (route.isNullOrBlank()) return null

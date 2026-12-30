@@ -393,8 +393,11 @@ private fun NavGraphBuilder.profileGraph(
             onOpenTitle = { navController.openTitle(TopLevelDestination.PROFILE, TitleId(it)) },
             onOpenTaste = onOpenTaste,
             onOpenLibrary = onOpenLibrary,
-            onEditFriendsProfile = { navController.navigate(Routes.SOCIAL_EDIT) },
+            onEditFriendsProfile = { navController.navigate(Routes.PROFILE_SOCIAL_EDIT) },
         )
+    }
+    composable(Routes.PROFILE_SOCIAL_EDIT) {
+        EditSocialProfileScreen(onBack = { navController.popBackStack() })
     }
     composable(Routes.SETTINGS) { entry ->
         // The profile's own view model, so a region or name changed here is

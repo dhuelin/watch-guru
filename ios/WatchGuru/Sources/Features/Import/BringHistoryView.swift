@@ -38,7 +38,7 @@ struct BringHistoryView: View {
                         detail: "The files you exported before TV Time closed, or from TV Time Out",
                         systemImage: "tv.fill", tint: .brown) { ImportView(inSheet: true, source: .tvTime) }
                     row("Letterboxd",
-                        detail: "Settings › Import & Export on letterboxd.com, the ZIP as it is",
+                        detail: "“Export your data” in the settings on letterboxd.com, the ZIP as it is",
                         systemImage: "film.fill", tint: .mint) { ImportView(inSheet: true, source: .letterboxd) }
                     row("Trakt",
                         detail: "Connect your account; your history keeps syncing",

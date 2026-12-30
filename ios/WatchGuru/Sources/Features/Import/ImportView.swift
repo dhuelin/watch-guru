@@ -117,7 +117,7 @@ struct ImportView: View {
             case .tvTime:
                 Section("How to get the file") {
                     step(1, "TV Time has closed. Look for the file you saved before: the ZIP from TV Time, or the two files from TV Time Out.")
-                    step(2, "Choose the ZIP as it is; films and series are both in it.")
+                    step(2, "Choose the ZIP as it is; films and series are both in it. If it asks for a password, unpack it first and choose a file from it.")
                     step(3, "With TV Time Out, import tvtime-movies first, then tvtime-series.")
                 }
             case .letterboxd:
@@ -134,7 +134,7 @@ struct ImportView: View {
                         origin("Letterboxd", "Settings on letterboxd.com, “Export your data”. The ZIP as it is.")
                     }
                     origin("IMDb", "Open your ratings, the Watchlist or a list on imdb.com and choose “Export”.") // not copy: the name
-                    origin("Netflix", "Account on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom.") // not copy: the name
+                    origin("Netflix", "Account › Profiles on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom.") // not copy: the name
                     origin("TodoMovies", "The backup file, which ends in .todomovieslist.")
                     origin("Watch Guru", "A CSV file in Watch Guru's own format.")
                 } header: {

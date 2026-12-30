@@ -69,6 +69,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FavouriteTitleResponse
 import dev.huelin.watchguru.api.models.UserResponse
+import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.data.AccountIdentity
 import dev.huelin.watchguru.data.Appearance
 import dev.huelin.watchguru.ui.components.ErrorView
@@ -178,7 +179,8 @@ fun ProfileScreen(
 
                 // The profile's web page, or the switch that makes one: until
                 // now both were behind the Friends tab's menu (#455).
-                friendsProfile?.takeUnless { it.hidden }?.let { own ->
+                // Not for "Only me", where the web page cannot be turned on.
+                friendsProfile?.takeUnless { it.hidden || it.visibility == Visibility.ONLY_ME }?.let { own ->
                     if (own.webProfile == true) {
                         NavRow(
                             icon = Icons.Outlined.Share,

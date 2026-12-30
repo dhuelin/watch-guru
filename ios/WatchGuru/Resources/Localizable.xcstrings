@@ -28479,37 +28479,37 @@
         }
       }
     },
-    "Settings › Import & Export on letterboxd.com, the ZIP as it is" : {
+    "“Export your data” in the settings on letterboxd.com, the ZIP as it is" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Settings › Import & Export on letterboxd.com, the ZIP as it is"
+            "value" : "“Export your data” in the settings on letterboxd.com, the ZIP as it is"
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf letterboxd.com unter Settings › Import & Export, die ZIP-Datei unverändert"
+            "value" : "„Export your data“ in den Einstellungen auf letterboxd.com, die ZIP-Datei unverändert"
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En letterboxd.com, Settings › Import & Export, el ZIP tal cual"
+            "value" : "«Export your data» en los ajustes de letterboxd.com, el ZIP tal cual"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur letterboxd.com, Settings › Import & Export, le ZIP tel quel"
+            "value" : "« Export your data » dans les réglages de letterboxd.com, le ZIP tel quel"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "No letterboxd.com, Settings › Import & Export, o ZIP como está"
+            "value" : "“Export your data” nos ajustes do letterboxd.com, o ZIP como está"
           }
         }
       }
@@ -40466,37 +40466,37 @@
         }
       }
     },
-    "Choose the ZIP as it is; films and series are both in it." : {
+    "Choose the ZIP as it is; films and series are both in it. If it asks for a password, unpack it first and choose a file from it." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose the ZIP as it is; films and series are both in it."
+            "value" : "Choose the ZIP as it is; films and series are both in it. If it asks for a password, unpack it first and choose a file from it."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Wähle die ZIP-Datei unverändert. Filme und Serien sind beide darin."
+            "value" : "Wähle die ZIP-Datei unverändert. Filme und Serien sind beide darin. Wenn sie ein Passwort verlangt, entpacke sie zuerst und wähle eine Datei daraus."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Elige el ZIP tal cual; contiene las películas y las series."
+            "value" : "Elige el ZIP tal cual; contiene las películas y las series. Si pide una contraseña, descomprímelo antes y elige un archivo de dentro."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez le ZIP tel quel ; il contient les films et les séries."
+            "value" : "Choisissez le ZIP tel quel ; il contient les films et les séries. S'il demande un mot de passe, décompressez-le d'abord et choisissez un fichier qu'il contient."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha o ZIP como está; ele tem os filmes e as séries."
+            "value" : "Escolha o ZIP como está; ele tem os filmes e as séries. Se ele pedir uma senha, descompacte antes e escolha um arquivo de dentro."
           }
         }
       }
@@ -40641,37 +40641,37 @@
         }
       }
     },
-    "Account on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom." : {
+    "Account › Profiles on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Account on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom."
+            "value" : "Account › Profiles on netflix.com, your profile, “Viewing activity”, then “Download all” at the bottom."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Auf netflix.com unter Konto dein Profil, „Sehaktivität“, dann ganz unten „Alle herunterladen“."
+            "value" : "Auf netflix.com unter Konto › Profile dein Profil, „Titelverlauf“, dann ganz unten „Alle herunterladen“."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "En netflix.com, Cuenta, tu perfil, «Actividad de visionado» y, al final, «Descargar todo»."
+            "value" : "En netflix.com, Cuenta › Perfiles, tu perfil, «Actividad de visionado» y, al final, «Descargar todo»."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Sur netflix.com, Compte, votre profil, « Activité de visionnage », puis « Tout télécharger » en bas."
+            "value" : "Sur netflix.com, Compte › Profils, votre profil, « Historique », puis « Tout télécharger » en bas."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Em netflix.com, Conta, seu perfil, “Atividade de exibição” e, no fim, “Baixar tudo”."
+            "value" : "Em netflix.com, Conta › Perfis, seu perfil, “O que foi assistido” e, no fim, “Baixar todos”."
           }
         }
       }
