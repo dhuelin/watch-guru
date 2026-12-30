@@ -9,7 +9,7 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 | `/u/<handle>` | Public profile, rendered by `src/worker.js` from `GET /api/v1/public/profiles/{handle}`; the 404 page unless its owner turned on "Show my profile on the web" |
 | `/l/<token>` | A shared list's link (#295): hands over to the app (`watchguru://lists/shared/<token>`) or the store. Shows nothing of the list, since reading one needs sign-in. `noindex`. |
 | `/t/<movie\|tv>/<TMDB number>` | A shared title (#466), rendered from `GET /api/v1/public/titles/{kind}/{id}`: poster, name, year, plot, and the way into the app (`watchguru://titles/<our id>`) or to getting it. The 404 page for a title nobody has opened in the app yet. `noindex`. |
-| `/.well-known/apple-app-site-association` | iOS Universal Links (#256): `/l/*` opens the app for `P46W22T3X8.dev.huelin.watchguru` |
+| `/.well-known/apple-app-site-association` | iOS Universal Links (#256): `/l/*` and `/t/*` (#466) open the app for `P46W22T3X8.dev.huelin.watchguru` |
 | `/.well-known/assetlinks.json` | Android App Links (#256) for the fingerprints in `ANDROID_CERT_SHA256` (`wrangler.toml`); the 404 page while that is empty |
 | `/privacy`, `/community-guidelines`, `/community-guidelines.de` | The privacy policy and community guidelines (#99), generated from `docs/PRIVACY.md` and `docs/COMMUNITY-GUIDELINES*.md` (see below) |
 | `/plex`, `/jellyfin`, `/de/serien-tracker`, `/pt-br/acompanhar-series` | Landing pages (#431), generated from `content/*.md` (see below) |
@@ -76,8 +76,8 @@ curl "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/analy
 
 Installs are on the stores' side: Play passes the source to Firebase Analytics (`first_open`, medium), Apple shows it in App Store Connect under Campaigns once a campaign has five.
 
-## Shared-list links open the app (#256, owner, once)
+## Shared list and title links open the app (#256, #466, owner, once)
 
 1. Play Console → Test and release → **App integrity** → App signing: copy the **SHA-256** of the app signing key (and of the upload key). Put them, comma-separated, in `ANDROID_CERT_SHA256` in `wrangler.toml`, then deploy the website from `main`. Check with Google's tester: `https://digitalassetlinks.googleapis.com/v1/statements:list?source.web.site=https://watchguru.moonwiselabs.com&relation=delegate_permission/common.handle_all_urls`.
 2. iOS should need nothing by hand: CI's automatic signing turns on Associated Domains for the App ID, as it did for push, and iOS reads the file through Apple's CDN within a day of the first install. If the first Release iOS run fails with a profile or capability error, turn on **Associated Domains** for `dev.huelin.watchguru` in the Developer portal (Identifiers) and run it again.
-3. Links open the app only in builds that carry this change. Until then, and on a device that has not verified the site, `/l/` opens the page, which hands over as before.
+3. Links open the app only in builds that carry this change. Until then, and on a device that has not verified the site, `/l/` or `/t/` opens the page, which hands over as before.

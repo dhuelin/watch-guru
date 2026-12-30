@@ -1,5 +1,7 @@
 package dev.huelin.watchguru.ui.detail
 
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.ui.text.style.TextOverflow
 import dev.huelin.watchguru.ui.components.askForRating
 import dev.huelin.watchguru.ui.notifications.rememberNotificationPermission
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
@@ -252,7 +254,14 @@ fun TitleDetailScreen(
         snackbarHost = { if (!sheetOpen) RoomySnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
-                title = { Text((title as? UiState.Content)?.value?.primaryTitle.orEmpty()) },
+                // One line: the whole name is on the page below.
+                title = {
+                    Text(
+                        (title as? UiState.Content)?.value?.primaryTitle.orEmpty(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
@@ -263,6 +272,12 @@ fun TitleDetailScreen(
                         // Custom lists (#256), beside Recommend.
                         AddToListAction()
                         RecommendAction(titleName = it.primaryTitle, snackbar = snackbar)
+                        // Last, as on iOS (#466).
+                        titleUrl(it.titleType, it.providerId)?.let { url ->
+                            IconButton(onClick = { shareTitle(context, url, it.primaryTitle) }) {
+                                Icon(Icons.Outlined.Share, contentDescription = stringResource(R.string.stats_share))
+                            }
+                        }
                     }
                 },
             )

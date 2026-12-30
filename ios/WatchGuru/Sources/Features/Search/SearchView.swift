@@ -211,6 +211,14 @@ struct SearchView: View {
                     model.opened(title)
                 }
         }
+        // A title somebody shared (#466), from its page on the web. A new
+        // screen per title: the second link must not show the first's.
+        .navigationDestination(item: Binding(
+            get: { DeepLinks.shared.pendingSharedTitle },
+            set: { DeepLinks.shared.pendingSharedTitle = $0 }
+        )) { title in
+            ProviderTitleView(title: title).id(title)
+        }
         .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
                 .zoomTransition(from: title, in: zoom, enabled: openedFromPreview)

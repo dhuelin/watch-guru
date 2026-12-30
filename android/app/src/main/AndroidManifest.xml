@@ -106,10 +106,15 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- The widgets (#281): a series, and Coming up on Home. -->
+            <!--
+              The widgets (#281): a series, and Coming up on Home. A title also
+              from its page on the web (#466), hence BROWSABLE: it only shows
+              the title.
+            -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data
                     android:scheme="watchguru"
                     android:host="titles" />
@@ -141,7 +146,7 @@
                     android:host="profiles" />
             </intent-filter>
             <!--
-              The same list by its web address (#256): opened here straight away
+              The same list by its web address (#256), and a title (#466): opened here straight away
               once Android has checked website/'s assetlinks.json; until then
               it opens the page, which hands over as before.
             -->
@@ -153,6 +158,7 @@
                     android:scheme="https"
                     android:host="watchguru.moonwiselabs.com"
                     android:pathPrefix="/l/" />
+                <data android:pathPrefix="/t/" />
             </intent-filter>
         </activity>
 
