@@ -6225,12 +6225,34 @@
         },
         "required" : [ "connected", "recentRuns", "watchlistSync" ]
       },
+      "UpNextFollowing" : {
+        "type" : "object",
+        "properties" : {
+          "code" : {
+            "type" : "string"
+          },
+          "episodeId" : {
+            "type" : "integer",
+            "format" : "int64"
+          },
+          "name" : {
+            "type" : "string"
+          }
+        },
+        "required" : [ "code", "episodeId" ]
+      },
       "UpNextResponse" : {
         "type" : "object",
         "properties" : {
           "airedEpisodes" : {
             "type" : "integer",
             "format" : "int32"
+          },
+          "following" : {
+            "type" : "array",
+            "items" : {
+              "$ref" : "#/components/schemas/UpNextFollowing"
+            }
           },
           "lastWatchedAt" : {
             "type" : "string",

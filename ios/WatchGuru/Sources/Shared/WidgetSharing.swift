@@ -86,6 +86,35 @@ struct WidgetFeed: Codable, Equatable, Sendable {
         /// before #281 still reads.
         var poster: String? = nil
         var still: String? = nil
+        /// What comes after this episode once it has been watched, a few at
+        /// most, as the server said it (#440). Optional so an older feed still
+        /// reads, and an older server.
+        var following: [Following]? = nil
+
+        /// An episode further along in the same series.
+        struct Following: Codable, Equatable, Sendable {
+            let episodeId: Int64
+            let code: String
+            let name: String?
+        }
+
+        /// The row once its episode has been watched, or nil when nothing is
+        /// known to follow. Without a still: that was of this episode, and the
+        /// poster stands in for it.
+        var watched: Episode? {
+            guard let next = following?.first else { return nil }
+            return Episode(
+                titleId: titleId,
+                episodeId: next.episodeId,
+                title: title,
+                episodeCode: next.code,
+                episodeName: next.name,
+                watchedEpisodes: min(watchedEpisodes + 1, airedEpisodes),
+                airedEpisodes: airedEpisodes,
+                poster: poster,
+                following: following.map { Array($0.dropFirst()) }
+            )
+        }
 
         /// Watched share of the aired episodes, 0 to 1.
         var progress: Double {
@@ -158,13 +187,14 @@ struct WidgetFeedStore: Sendable {
 
 extension WidgetFeedStore {
 
-    /// Drops one episode from the feed, leaving the rest.
+    /// Moves one series past an episode, leaving the rest.
     ///
     /// Both the app and the widget need this and for the same reason: a mark has
     /// been accepted, and the home screen must stop offering that episode before
     /// anything refetches Up Next. Neither side works out what the *next*
-    /// episode of that series is — only the server knows — so the row goes and
-    /// the following one moves up.
+    /// episode of that series is: the server said so with the list, a few
+    /// episodes ahead (#440). Past those the row goes and the one below moves
+    /// up, until the app has a new list.
     ///
     /// `storedAt` is deliberately unchanged: the feed is no fresher than it was,
     /// and claiming otherwise would suppress the "as of" note that tells the
@@ -173,7 +203,7 @@ extension WidgetFeedStore {
         guard let current = read() else { return }
         write(
             WidgetFeed(
-                entries: current.entries.filter { $0.episodeId != episodeId },
+                entries: current.entries.compactMap { $0.episodeId == episodeId ? $0.watched : $0 },
                 storedAt: current.storedAt
             )
         )

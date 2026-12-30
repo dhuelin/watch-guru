@@ -23,6 +23,7 @@
 
 package dev.huelin.watchguru.api.models
 
+import dev.huelin.watchguru.api.models.UpNextFollowing
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
@@ -42,6 +43,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param primaryTitle 
  * @param titleId 
  * @param watchedEpisodes 
+ * @param following 
  * @param lastWatchedAt 
  * @param nextEpisodeName 
  * @param nextEpisodeStillUrl 
@@ -68,6 +70,9 @@ data class UpNextResponse (
 
     @SerialName(value = "watchedEpisodes")
     val watchedEpisodes: kotlin.Int,
+
+    @SerialName(value = "following")
+    val following: kotlin.collections.List<UpNextFollowing>? = null,
 
     @Contextual @SerialName(value = "lastWatchedAt")
     val lastWatchedAt: java.time.OffsetDateTime? = null,

@@ -34,6 +34,13 @@ enum WidgetMark {
         session: URLSession = .shared,
         now: Date = .now
     ) async -> Outcome {
+        // The home screen shows a row for a moment after it has moved on, and a
+        // second tap then lands on the button of the episode already marked:
+        // another reference, and so a rewatch nobody had (#440).
+        if let shown = feed.read(), !shown.entries.contains(where: { $0.episodeId == episodeId }) {
+            return .refused
+        }
+
         // Minted once and used by both paths, so the queued copy and the one
         // that may already have arrived are the same event to the server.
         let clientRef = UUID().uuidString

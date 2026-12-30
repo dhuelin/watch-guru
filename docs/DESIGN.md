@@ -611,6 +611,14 @@ there is a connection, and whatever else waits goes along every few hours while
 a widget is on the home screen (#417). Without a widget, and on iOS, it goes the
 next time the app is opened.
 
+## Marking on the iOS widget
+
+The row moves on to the next episode of the same series with the tap (#440;
+`WidgetFeedStore.advance`). Up Next brings up to three episodes that follow, so
+that works without a connection too. After those the row goes, until the app has
+a new list. A tap on a button whose episode the row has already left does
+nothing: it would be a second viewing.
+
 ## Marking on the Android widget
 
 The rules of the title screen, on a surface that has neither a snackbar nor a

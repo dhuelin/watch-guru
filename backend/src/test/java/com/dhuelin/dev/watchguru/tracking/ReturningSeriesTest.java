@@ -167,13 +167,50 @@ class ReturningSeriesTest {
         Episode newSecond = episode(show, 2, 2, daysAgo(1));
 
         assertThat(upNext()).singleElement()
-                .satisfies(entry -> assertThat(entry.nextEpisode().getId()).isEqualTo(newFirst.getId()));
+                .satisfies(entry -> {
+                    assertThat(entry.nextEpisode().getId()).isEqualTo(newFirst.getId());
+                    assertThat(entry.following()).extracting(Episode::getId).containsExactly(newSecond.getId());
+                });
 
         watchlist.logEpisodeWatched(user.getId(), newFirst.getId(), Instant.now(), null);
 
         assertThat(item(show).getStatus()).isEqualTo(WatchStatus.WATCHING);
         assertThat(upNext()).singleElement()
                 .satisfies(entry -> assertThat(entry.nextEpisode().getId()).isEqualTo(newSecond.getId()));
+    }
+
+    @Test
+    @DisplayName("each entry says what follows once its episode is watched, as far as it has aired (#440)")
+    void saysWhatFollows() {
+        Title show = series("Binge");
+        episode(show, 0, 1, daysAgo(90));
+        List<Episode> all = new ArrayList<>();
+        for (int number = 1; number <= 6; number++) {
+            all.add(episode(show, 1, number, daysAgo(60 - number)));
+        }
+        episode(show, 1, 7, LocalDate.now().plusDays(6));
+        inLibrary(show, WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), all.get(0).getId(), Instant.now(), null);
+        // Already watched, so not something that follows.
+        watchlist.logEpisodeWatched(user.getId(), all.get(3).getId(),
+                Instant.now().minus(5, ChronoUnit.DAYS), null);
+
+        // Three watched one after another, each time from the front of what
+        // the first answer said.
+        UpNext first = upNext().getFirst();
+        assertThat(first.nextEpisode().getId()).isEqualTo(all.get(1).getId());
+        assertThat(first.following()).extracting(Episode::getId)
+                .containsExactly(all.get(2).getId(), all.get(4).getId(), all.get(5).getId());
+
+        watchlist.logEpisodeWatched(user.getId(), all.get(1).getId(), Instant.now(), null);
+        assertThat(upNext().getFirst().nextEpisode().getId()).isEqualTo(first.following().getFirst().getId());
+
+        watchlist.logEpisodeWatched(user.getId(), all.get(2).getId(), Instant.now(), null);
+        watchlist.logEpisodeWatched(user.getId(), all.get(4).getId(), Instant.now(), null);
+        assertThat(upNext()).singleElement().satisfies(entry -> {
+            assertThat(entry.nextEpisode().getId()).isEqualTo(all.get(5).getId());
+            assertThat(entry.following()).isEmpty();
+        });
     }
 
     @Test

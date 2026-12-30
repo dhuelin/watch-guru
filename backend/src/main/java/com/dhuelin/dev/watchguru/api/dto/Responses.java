@@ -379,7 +379,22 @@ public final class Responses {
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int watchedEpisodes,
             @Schema(requiredMode = Schema.RequiredMode.REQUIRED) int airedEpisodes,
             /** When this series was last watched; drives the ordering. */
-            Instant lastWatchedAt
+            Instant lastWatchedAt,
+            /**
+             * What comes after the next episode once that has been watched, a
+             * few at most. For a home-screen widget, which has to go on after a
+             * mark before it can ask again. Optional, so an app reading an older
+             * server treats it as unknown.
+             */
+            List<UpNextFollowing> following
+    ) {
+    }
+
+    /** An episode further along in a series of Up Next. */
+    public record UpNextFollowing(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) Long episodeId,
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String code,
+            String name
     ) {
     }
 

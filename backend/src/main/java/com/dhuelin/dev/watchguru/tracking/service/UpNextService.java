@@ -3,6 +3,7 @@ package com.dhuelin.dev.watchguru.tracking.service;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
+import com.dhuelin.dev.watchguru.tracking.domain.EpisodeWatch;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
@@ -33,6 +34,9 @@ import java.util.Map;
  */
 @Service
 public class UpNextService {
+
+    /** An evening's worth: how far a widget can go on without an answer. */
+    private static final int FOLLOWING = 3;
 
     private final WatchlistItemRepository items;
     private final EpisodeRepository episodes;
@@ -89,16 +93,22 @@ public class UpNextService {
         List<UpNext> result = new ArrayList<>();
         for (WatchlistItem item : watching) {
             Title title = item.getTitle();
-            Episode next = nextEpisode(userId, title.getId());
+            // What to watch next, by the rule NextEpisode keeps for both screens.
+            List<Episode> aired = episodes.findAiredByTitleId(title.getId());
+            List<EpisodeWatch> watches = episodeWatches.findByUserIdAndTitleId(userId, title.getId());
+            Episode next = NextEpisode.of(aired, watches);
             if (next == null) {
                 continue;
             }
-            UpNext entry = entry(title, next, progress, lastWatched);
+            UpNext entry = entry(title, next, NextEpisode.after(aired, watches, next, FOLLOWING), progress, lastWatched);
             rank.put(entry, entry.lastWatchedAt() == null ? Instant.EPOCH : entry.lastWatchedAt());
             result.add(entry);
         }
         for (Episode next : returned.values()) {
-            UpNext entry = entry(next.getTitle(), next, progress, lastWatched);
+            Long titleId = next.getTitle().getId();
+            List<Episode> following = NextEpisode.after(episodes.findAiredByTitleId(titleId),
+                    episodeWatches.findByUserIdAndTitleId(userId, titleId), next, FOLLOWING);
+            UpNext entry = entry(next.getTitle(), next, following, progress, lastWatched);
             // A series that came back is news the day its episode airs, however
             // long ago the last one was watched: ranked by that day, or it
             // would sit under everything else, or fall off the end of the list.
@@ -144,24 +154,21 @@ public class UpNextService {
         return result;
     }
 
-    private static UpNext entry(Title title, Episode next, Map<Long, SeriesProgressCounts> progress,
-                                Map<Long, Instant> lastWatched) {
+    private static UpNext entry(Title title, Episode next, List<Episode> following,
+                                Map<Long, SeriesProgressCounts> progress, Map<Long, Instant> lastWatched) {
         SeriesProgressCounts counts = progress.get(title.getId());
         return new UpNext(
                 title,
                 next,
+                following,
                 counts == null ? 0 : (int) counts.watchedEpisodes(),
                 counts == null ? 0 : (int) counts.airedEpisodes(),
                 lastWatched.get(title.getId()));
     }
 
-    /** What to watch next, by the rule {@link NextEpisode} keeps for both screens. */
-    private Episode nextEpisode(Long userId, Long titleId) {
-        return NextEpisode.of(episodes.findAiredByTitleId(titleId),
-                episodeWatches.findByUserIdAndTitleId(userId, titleId));
-    }
-
     /**
+     * @param following     what comes after {@code nextEpisode} once that has
+     *                      been watched, a few at most
      * @param lastWatchedAt null when the series has been added but never
      *                      watched, which is why it is not part of the sort key
      *                      directly
@@ -169,6 +176,7 @@ public class UpNextService {
     public record UpNext(
             Title title,
             Episode nextEpisode,
+            List<Episode> following,
             int watchedEpisodes,
             int airedEpisodes,
             Instant lastWatchedAt) {

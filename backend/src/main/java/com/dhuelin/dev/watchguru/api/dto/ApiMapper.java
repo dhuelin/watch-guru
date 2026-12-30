@@ -30,6 +30,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 /** Entity-to-response conversion, kept out of the controllers. */
 @Component
@@ -58,7 +59,9 @@ public class ApiMapper {
     /** As {@link #prefetchItems}, for Up Next: the series and the next episode of each. */
     public void prefetchUpNext(List<UpNextService.UpNext> entries) {
         text.prefetch(entries.stream().map(UpNextService.UpNext::title).toList(), List.of(),
-                entries.stream().map(UpNextService.UpNext::nextEpisode).toList());
+                entries.stream()
+                        .flatMap(entry -> Stream.concat(Stream.of(entry.nextEpisode()), entry.following().stream()))
+                        .toList());
     }
 
     /** As {@link #prefetchItems}, for a page of history. */
@@ -325,7 +328,11 @@ public class ApiMapper {
                 images.still(entry.nextEpisode().getStillPath()),
                 entry.watchedEpisodes(),
                 entry.airedEpisodes(),
-                entry.lastWatchedAt());
+                entry.lastWatchedAt(),
+                entry.following().stream()
+                        .map(episode -> new Responses.UpNextFollowing(
+                                episode.getId(), episode.code(), text.episodeName(episode)))
+                        .toList());
     }
 
     public Responses.BulkMarkResponse toBulkMark(WatchlistService.BulkMarkResult result) {
