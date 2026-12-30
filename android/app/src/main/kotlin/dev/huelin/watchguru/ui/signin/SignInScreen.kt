@@ -1,6 +1,5 @@
 package dev.huelin.watchguru.ui.signin
 
-import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -188,7 +188,6 @@ fun SignInScreen(
                     if (onSignInWithApple != null) {
                         SignInButton(
                             label = stringResource(R.string.action_sign_in_apple),
-                            logo = R.drawable.ic_apple,
                             // Only once the browser has come back: a spinner
                             // while Apple's page is open would wait on a page the
                             // user may simply leave.
@@ -200,7 +199,6 @@ fun SignInScreen(
                     }
                     SignInButton(
                         label = stringResource(R.string.action_sign_in_google),
-                        logo = R.drawable.ic_google,
                         busy = state == AuthState.SigningIn && !appleSigningIn,
                         enabled = state != AuthState.SigningIn,
                         onClick = onSignIn,
@@ -255,27 +253,26 @@ fun SignInScreen(
 /**
  * A white sign-in button on the dark welcome, like the platform sign-in
  * buttons it stands in for, and still white while it signs in: the default
- * disabled grey would all but vanish on this ground, spinner and all.
+ * disabled grey would all but vanish on this ground, spinner and all. White
+ * itself, not the theme's light grey: Google and Apple both ask for it.
  */
 @Composable
 private fun SignInButton(
     label: String,
-    @DrawableRes logo: Int,
     busy: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = colors.onBackground,
-            contentColor = colors.background,
-            disabledContainerColor = colors.onBackground,
-            disabledContentColor = colors.background,
+            containerColor = Color.White,
+            contentColor = Color.Black,
+            disabledContainerColor = Color.White,
+            disabledContentColor = Color.Black,
         ),
         modifier = modifier
             .fillMaxWidth()
@@ -289,20 +286,10 @@ private fun SignInButton(
                     .size(20.dp)
                     .semantics { contentDescription = progressLabel },
                 strokeWidth = 2.dp,
-                color = colors.background,
+                color = Color.Black,
             )
         } else {
-            Image(
-                painter = painterResource(logo),
-                contentDescription = null,
-                modifier = Modifier.size(20.dp),
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.titleMedium,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.padding(start = 12.dp),
-            )
+            Text(text = label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
     }
 }
