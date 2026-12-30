@@ -257,10 +257,10 @@ public class TasteService {
     @Transactional
     public Long swipe(long userId, TitleType type, long tmdbId, TasteVerdict verdict, List<Long> genreIds,
                       String title, boolean stillWatching) {
-        // The entry before the swipe that made it: the same swipe sent twice
-        // saves both together, so whoever sees the entry sees the claim on it.
-        // The other way round, the second one could find the entry without the
-        // claim, and save its own swipe without it.
+        // Before anything is read: a request that timed out in the app may
+        // still be running here when the next one about the same card arrives,
+        // and the last to finish must have seen what the other one did.
+        store.takeTurn(userId, type, tmdbId);
         WatchlistItem existing = items.findByUserIdAndTmdbIds(userId, List.of(tmdbId)).stream()
                 .filter(i -> i.getTitle().getTitleType() == type)
                 .findFirst().orElse(null);
@@ -273,11 +273,8 @@ public class TasteService {
                     : WatchStatus.COMPLETED;
             if (existing == null) {
                 WatchlistService.Added added = watchlist.addOrFind(userId, type, tmdbId, status);
-                // Made by somebody else a moment ago: this deck's to take out
-                // again only if that was this very swipe, sent twice.
-                Long entry = added.item().getId();
-                createdItemId = added.created() || store.swipe(userId, type, tmdbId)
-                        .map(TasteStore.Swipe::createdItemId).filter(entry::equals).isPresent() ? entry : null;
+                // Made by a tap or a sync a moment ago, it is not this deck's to take out again.
+                createdItemId = added.created() ? added.item().getId() : null;
             } else if (existing.getId().equals(createdItemId) && existing.getStatus() != status) {
                 // Changed their mind on a card this deck added: follow it.
                 watchlist.updateStatus(userId, existing.getId(), status);
@@ -303,6 +300,7 @@ public class TasteService {
      */
     @Transactional
     public void undo(long userId, TitleType type, long tmdbId) {
+        store.takeTurn(userId, type, tmdbId);
         store.swipe(userId, type, tmdbId).ifPresent(swipe -> {
             if (swipe.createdItemId() != null) {
                 removeQuietly(userId, swipe.createdItemId());
@@ -329,6 +327,8 @@ public class TasteService {
         // this transaction rollback-only even if it were caught here.
         items.findById(itemId)
                 .filter(item -> item.getUser().getId().equals(userId))
+                // Taken out by hand at this moment is gone as well.
+                .filter(items::lockAndRefresh)
                 .ifPresent(item -> watchlist.remove(userId, itemId));
     }
 
