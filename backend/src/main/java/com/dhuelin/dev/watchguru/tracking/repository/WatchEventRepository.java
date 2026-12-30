@@ -96,6 +96,13 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
      */
     List<WatchEvent> findByUserIdAndEpisodeId(Long userId, Long episodeId);
 
+    /** The first time somebody saw an episode, of those on record. */
+    Optional<WatchEvent> findFirstByUserIdAndEpisodeIdOrderByWatchedAtAscIdAsc(Long userId, Long episodeId);
+
+    /** The same for a film. */
+    Optional<WatchEvent> findFirstByUserIdAndTitleIdAndEpisodeIsNullOrderByWatchedAtAscIdAsc(
+            Long userId, Long titleId);
+
     /**
      * Aggregates below take a {@code from} instant, and null means all time.
      *

@@ -34,6 +34,7 @@ import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -176,6 +177,23 @@ class HistoryEditingIntegrationTest {
         // every row in the history.
         assertThat(list(search("%"))).isEmpty();
         assertThat(list(search("_"))).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a history that arrives newest first has its rewatches on the later viewings (#509)")
+    void rewatchesFollowTheDates() {
+        for (String day : List.of("2024", "2023", "2021", "2022")) {
+            Instant when = Instant.parse(day + "-05-01T19:00:00Z");
+            watchlist.logMovieWatched(user.getId(), film.getId(), when, null);
+            watchlist.logEpisodeWatched(user.getId(), episode.getId(), when, null);
+        }
+
+        for (TitleType type : List.of(TitleType.MOVIE, TitleType.TV_SERIES)) {
+            assertThat(list(filter(type)))
+                    .extracting(e -> e.getWatchedAt().toString().substring(0, 4), WatchEvent::isRewatch)
+                    .containsExactly(tuple("2024", true), tuple("2023", true), tuple("2022", true),
+                            tuple("2021", false));
+        }
     }
 
     @Test
