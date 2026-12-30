@@ -292,6 +292,8 @@
     <string name="cd_more_actions">Más acciones para %1$s</string>
     <string name="cd_your_rating">Tu valoración sobre diez</string>
     <string name="cd_loading">Cargando</string>
+    <string name="cd_show_password">Mostrar la contraseña</string>
+    <string name="cd_hide_password">Ocultar la contraseña</string>
     <string name="cd_delete_entry">Eliminar esta entrada de %1$s</string>
 
     <!-- Title detail figures. Format strings rather than concatenation, so a

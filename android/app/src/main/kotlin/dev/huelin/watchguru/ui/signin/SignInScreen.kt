@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -37,6 +36,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
@@ -253,7 +253,8 @@ fun SignInScreen(
 /**
  * A white sign-in button on the dark welcome, like the platform sign-in
  * buttons it stands in for, and still white while it signs in: the default
- * disabled grey would all but vanish on this ground, spinner and all.
+ * disabled grey would all but vanish on this ground, spinner and all. White
+ * itself, not the theme's light grey: Google and Apple both ask for it.
  */
 @Composable
 private fun SignInButton(
@@ -263,20 +264,20 @@ private fun SignInButton(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val colors = MaterialTheme.colorScheme
     Button(
         onClick = onClick,
         enabled = enabled,
         shape = RoundedCornerShape(14.dp),
         colors = ButtonDefaults.buttonColors(
-            containerColor = colors.onBackground,
-            contentColor = colors.background,
-            disabledContainerColor = colors.onBackground,
-            disabledContentColor = colors.background,
+            containerColor = Color.White,
+            contentColor = Color.Black,
+            disabledContainerColor = Color.White,
+            disabledContentColor = Color.Black,
         ),
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp),
+            // Grows with its label: at large text it takes two lines (#462).
+            .heightIn(min = 54.dp),
     ) {
         if (busy) {
             val progressLabel = stringResource(R.string.sign_in_progress)
@@ -285,10 +286,10 @@ private fun SignInButton(
                     .size(20.dp)
                     .semantics { contentDescription = progressLabel },
                 strokeWidth = 2.dp,
-                color = colors.background,
+                color = Color.Black,
             )
         } else {
-            Text(text = label, style = MaterialTheme.typography.titleMedium)
+            Text(text = label, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center)
         }
     }
 }
