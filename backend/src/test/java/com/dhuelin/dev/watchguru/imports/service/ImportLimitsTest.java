@@ -31,6 +31,7 @@ import java.util.zip.ZipOutputStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyBoolean;
 import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
@@ -887,13 +888,13 @@ class ImportLimitsTest {
         List<MatchedRow> waits = List.of(MatchedRow.unmatched(film, "settled"), MatchedRow.unmatched(other, "waits"));
 
         // Every row settled: nothing to come back for.
-        when(matcher.matchCounting(any(), anyInt(), any(), any()))
+        when(matcher.matchBatch(any(), anyInt(), any(), any(), anyBoolean()))
                 .thenReturn(new ImportMatcher.Counted(waits, 0, -1));
         assertThat(service.start(user, parsed, 0, null, true).continuation()).isNull();
         assertThat(jobs.size()).isZero();
 
         // A row waits, and the client did not say it will ask again.
-        when(matcher.matchCounting(any(), anyInt(), any(), any()))
+        when(matcher.matchBatch(any(), anyInt(), any(), any(), anyBoolean()))
                 .thenReturn(new ImportMatcher.Counted(waits, 0, 1, Set.of(1), Set.of()));
         assertThat(service.start(user, parsed, 0, null, false).continuation()).isNull();
         assertThat(jobs.size()).isZero();

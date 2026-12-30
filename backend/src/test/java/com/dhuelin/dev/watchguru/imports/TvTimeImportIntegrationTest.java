@@ -42,6 +42,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.never;
@@ -342,6 +343,128 @@ class TvTimeImportIntegrationTest {
         org.assertj.core.api.Assertions.assertThatThrownBy(
                 () -> imports.resume(user, done, 1, Duration.ofSeconds(20)))
                 .isInstanceOf(com.dhuelin.dev.watchguru.common.NotFoundException.class);
+    }
+
+    @Test
+    @DisplayName("a name the provider does not know is asked for once, over all rows and batches")
+    void unknownNameIsAskedOnce() {
+        long seed = TestIds.next();
+        String csv = "Title,Date\n"
+                + ("\"Unheard of %1$d: Season 1: Pilot\",1/2/22\n"
+                + "\"Unheard of %1$d: Season 1: Second\",2/2/22\n"
+                + "\"Unknown too %1$d\",3/2/22\n"
+                + "\"Unheard of %1$d: Season 1: Third\",4/2/22\n").formatted(seed);
+
+        ImportService.Preview next = imports.start(user, csv, 1, null, true);
+        assertThat(next.continuation()).isNotNull();
+        // The two rows before the first that needs a second lookup.
+        assertThat(next.pendingRows()).isEqualTo(2);
+        while (next.continuation() != null) {
+            next = imports.resume(user, next.continuation(), 1, Duration.ofSeconds(20));
+        }
+
+        assertThat(next.rows()).hasSize(4).allSatisfy(row -> {
+            assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED);
+            assertThat(row.note()).startsWith("No title found for");
+        });
+        verify(provider, times(2)).search(anyString(), anyInt(), any());
+    }
+
+    private static ImportRow film(String ref, String name, String imdbId) {
+        return new ImportRow(ref, name, null, imdbId, TitleType.MOVIE, null, null, null, null, null);
+    }
+
+    private MatchedRow[] toTheEnd(List<ImportRow> rows, int lookups, Duration limit, int mostCalls) {
+        ImportService.Preview next = imports.start(user,
+                new com.dhuelin.dev.watchguru.imports.service.ImportParser.Parsed(ImportSource.WATCH_GURU, rows, List.of()),
+                lookups, limit, true);
+        int calls = 1;
+        while (next.continuation() != null) {
+            next = imports.resume(user, next.continuation(), lookups, limit);
+            calls++;
+            assertThat(calls).isLessThanOrEqualTo(mostCalls);
+        }
+        assertThat(next.rows()).hasSameSizeAs(rows).doesNotContainNull();
+        return next.rows().toArray(MatchedRow[]::new);
+    }
+
+    @Test
+    @DisplayName("a provider that fails on the first rows does not cost those that need no lookup")
+    void failingProviderLeavesTheFreeRows() {
+        when(provider.findByExternalId(any(), any(), anyString()))
+                .thenThrow(new MetadataProviderException("down", null, true));
+
+        MatchedRow[] rows = toTheEnd(List.of(film("a", "First", "tt900000001"), film("b", "Second", "tt900000002"),
+                film("c", wildRobot.getPrimaryTitle(), null), film("d", jurassicPark.getPrimaryTitle(), null)),
+                1, null, 5);
+
+        assertThat(rows[0].status()).isEqualTo(MatchStatus.UNMATCHED);
+        assertThat(rows[1].status()).isEqualTo(MatchStatus.UNMATCHED);
+        assertThat(rows[2].titleId()).isEqualTo(wildRobot.getId());
+        assertThat(rows[3].titleId()).isEqualTo(jurassicPark.getId());
+    }
+
+    @Test
+    @DisplayName("nor does one that takes all the time and then fails")
+    void slowProviderLeavesTheFreeRows() {
+        when(provider.findByExternalId(any(), any(), anyString())).thenReturn(Optional.empty());
+        when(provider.findByExternalId(any(), any(), eq("tt900000002"))).thenAnswer(call -> {
+            Thread.sleep(600);
+            throw new MetadataProviderException("timeout", null, true);
+        });
+
+        MatchedRow[] rows = toTheEnd(List.of(film("a", "First " + TestIds.next(), "tt900000001"),
+                film("b", "Second", "tt900000002"),
+                film("c", wildRobot.getPrimaryTitle(), null), film("d", jurassicPark.getPrimaryTitle(), null)),
+                2, Duration.ofMillis(400), 5);
+
+        assertThat(rows[1].status()).isEqualTo(MatchStatus.UNMATCHED);
+        assertThat(rows[2].titleId()).isEqualTo(wildRobot.getId());
+        assertThat(rows[3].titleId()).isEqualTo(jurassicPark.getId());
+    }
+
+    @Test
+    @DisplayName("going through the rest without lookups has a time limit too")
+    void restIsTimed() {
+        when(provider.findByExternalId(any(), any(), anyString()))
+                .thenThrow(new MetadataProviderException("down", null, true));
+        // A query for each, several seconds for all of them.
+        List<ImportRow> rows = java.util.stream.IntStream.range(0, 20_000)
+                .mapToObj(i -> film("r" + i, "Film " + i, "tt8" + (10_000_000 + i))).toList();
+
+        long start = System.nanoTime();
+        ImportService.Preview preview = imports.start(user,
+                new com.dhuelin.dev.watchguru.imports.service.ImportParser.Parsed(ImportSource.IMDB, rows, List.of()),
+                1, Duration.ofMillis(200), true);
+
+        assertThat(Duration.ofNanos(System.nanoTime() - start)).isLessThan(Duration.ofSeconds(3));
+        assertThat(preview.rows()).hasSize(20_000).doesNotContainNull();
+    }
+
+    @Test
+    @DisplayName("a series whose episodes cannot be fetched is asked for once per file, not once per batch")
+    void failingRefreshIsNotRepeated() {
+        when(provider.fetchDetail(any(), anyLong(), any()))
+                .thenThrow(new MetadataProviderException("down", null, true));
+        long seed = TestIds.next();
+        List<Title> stale = java.util.stream.IntStream.range(0, 3).mapToObj(i -> {
+            Title title = new Title(TestIds.next(), TitleType.TV_SERIES, "Stale " + i + " " + seed);
+            title.setDetailFetchedAt(Instant.now().minus(Duration.ofHours(5)));
+            return titles.save(title);
+        }).toList();
+        // By date, as Netflix has them: the series take turns.
+        List<ImportRow> rows = new java.util.ArrayList<>();
+        for (int episode = 1; episode <= 20; episode++) {
+            for (Title title : stale) {
+                rows.add(new ImportRow("s" + rows.size(), title.getPrimaryTitle(), null, null, TitleType.TV_SERIES,
+                        1, episode, null, null, null));
+            }
+        }
+
+        MatchedRow[] result = toTheEnd(rows, 2, Duration.ofSeconds(15), 3);
+
+        assertThat(result).allSatisfy(row -> assertThat(row.note()).isNotBlank());
+        verify(provider, times(3)).fetchDetail(any(), anyLong(), any());
     }
 
     @Test

@@ -119,7 +119,7 @@ public class ImportService {
     public Preview start(AppUser user, ImportParser.Parsed parsed, int providerLookups,
                          Duration timeLimit, boolean stepwise) {
         ImportJobs.Job job = new ImportJobs.Job(user.getId(), parsed, existingRefs(user, parsed.rows()));
-        round(job, providerLookups, timeLimit);
+        round(job, providerLookups, timeLimit, stepwise);
         // Only a client that said it will come back gets its file kept.
         if (stepwise && !job.pending().isEmpty()) {
             jobs.keep(job);
@@ -134,7 +134,7 @@ public class ImportService {
         // An app that retries a request it gave up on can arrive while the
         // first is still running; one batch at a time per file.
         synchronized (job) {
-            round(job, providerLookups, timeLimit);
+            round(job, providerLookups, timeLimit, true);
             if (job.pending().isEmpty()) {
                 jobs.forget(job);
             }
@@ -143,15 +143,20 @@ public class ImportService {
     }
 
     /**
-     * Matches every pending row once more. A round that could not look
-     * anything up ends the job: asking again would only repeat it.
+     * Goes on with the pending rows. A round that could not look anything up
+     * ends the job: asking again would only repeat it.
+     *
+     * @param stepwise whether another round may follow
      */
-    private void round(ImportJobs.Job job, int providerLookups, Duration timeLimit) {
+    private void round(ImportJobs.Job job, int providerLookups, Duration timeLimit, boolean stepwise) {
         List<Integer> indices = new ArrayList<>(job.pending());
         List<ImportRow> batch = indices.stream().map(i -> job.parsed().rows().get(i)).toList();
-        ImportMatcher.Counted counted = matcher.matchCounting(batch, providerLookups, timeLimit, job.external());
+        ImportMatcher.Counted counted = matcher.matchBatch(batch, providerLookups, timeLimit, job.learnt(), stepwise);
         Set<Integer> stillPending = new java.util.TreeSet<>();
-        for (int j = 0; j < indices.size(); j++) {
+        // Rows after those answered are as they were, waiting. That a round
+        // which settled nothing answers all of them is the matcher's part.
+        stillPending.addAll(indices.subList(counted.rows().size(), indices.size()));
+        for (int j = 0; j < counted.rows().size(); j++) {
             job.results()[indices.get(j)] = counted.rows().get(j);
             if (counted.refused().contains(j)) {
                 stillPending.add(indices.get(j));

@@ -8,10 +8,8 @@ import org.springframework.stereotype.Component;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.HashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -138,7 +136,7 @@ public class ImportJobs {
         private final ImportParser.Parsed parsed;
         private final MatchedRow[] results;
         private final int alreadyImported;
-        private final Map<String, Long> external = new HashMap<>();
+        private final ImportMatcher.Learnt learnt = new ImportMatcher.Learnt();
         private final long weight;
         private Set<Integer> pending;
         /** When somebody last asked about it. Read and written by the store alone, under its lock. */
@@ -182,8 +180,8 @@ public class ImportJobs {
             return alreadyImported;
         }
 
-        Map<String, Long> external() {
-            return external;
+        ImportMatcher.Learnt learnt() {
+            return learnt;
         }
 
         Set<Integer> pending() {
