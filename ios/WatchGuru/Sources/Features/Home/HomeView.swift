@@ -108,6 +108,7 @@ struct HomeView: View {
             case .upNext:
                 if let model {
                     content(model)
+                        .offersNotifications(when: readyForNotifications(model))
                 } else {
                     HomeStateScroll(header: sectionPicker) { SkeletonList() }
                 }
@@ -239,10 +240,23 @@ struct HomeView: View {
     private func upNextHeader(_ model: HomeModel) -> some View {
         VStack(spacing: 12) {
             sectionPicker
+            if offersNotifications(model) {
+                NotificationAskCard()
+            }
             if let wrap = model.wrap {
                 wrapCard(wrap, model: model)
             }
         }
+    }
+
+    /// From the first episode marked: before that, what there is to be
+    /// notified about is not there yet.
+    private func readyForNotifications(_ model: HomeModel) -> Bool {
+        model.state.value?.isEmpty == false && ReviewPrompt().hasRecorded
+    }
+
+    private func offersNotifications(_ model: HomeModel) -> Bool {
+        session.notifications.isOffered && readyForNotifications(model)
     }
 
     private func wrapCard(_ wrap: MonthlyWrapResponse, model: HomeModel) -> some View {
@@ -275,6 +289,13 @@ struct HomeView: View {
                         .listRowBackground(Color.clear)
                         .listRowSeparator(.hidden)
                         .listSectionSeparator(.hidden)
+                    if offersNotifications(model) {
+                        NotificationAskCard()
+                            .padding(.bottom, 12)
+                            .listRowInsets(EdgeInsets())
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                     if let wrap = model.wrap {
                         wrapCard(wrap, model: model)
                             .listRowInsets(EdgeInsets())

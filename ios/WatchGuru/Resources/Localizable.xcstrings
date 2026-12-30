@@ -6189,6 +6189,41 @@
         }
       }
     },
+    "Watch Guru can notify you when a new episode of a series you're watching airs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru can notify you when a new episode of a series you're watching airs."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru kann dich benachrichtigen, wenn eine neue Folge einer Serie erscheint, die du schaust."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru puede avisarte cuando se emita un nuevo episodio de una serie que estás viendo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru peut vous prévenir quand un nouvel épisode d'une série que vous regardez est diffusé."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Watch Guru pode avisar quando for ao ar um novo episódio de uma série que você está assistindo."
+          }
+        }
+      }
+    },
     "Allow notifications" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -20377,6 +20412,41 @@
         }
       }
     },
+    "Know when new episodes are out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Know when new episodes are out"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Folgen nicht verpassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entérate de los nuevos episodios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne manquez aucun nouvel épisode"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saiba quando saem novos episódios"
+          }
+        }
+      }
+    },
     "Not now" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30429,6 +30499,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "TMDB %@"
+          }
+        }
+      }
+    },
+    "Turn on notifications" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on notifications"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigungen einschalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar notificaciones"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer les notifications"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar notificações"
           }
         }
       }

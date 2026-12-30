@@ -64,6 +64,11 @@ final class SignInModel {
     @ObservationIgnored
     private var pendingNonce: SignInNonce?
 
+    /// The end of the last session, which still needs its token for a moment.
+    /// A new one is saved only after it, or it would be cleared with the old.
+    @ObservationIgnored
+    private var ending: Task<Void, Never>?
+
     init(tokens: TokenStore, client: WatchGuruClient, sessions: SessionClient) {
         self.tokens = tokens
         self.client = client
@@ -186,6 +191,7 @@ final class SignInModel {
     }
 
     private func completeEmailSignIn(_ session: Tokens, newAccount: Bool) async {
+        await ending?.value
         tokens.save(session)
         UsageAnalytics.signedIn(method: .email, newAccount: newAccount)
         state = .signedIn
@@ -199,7 +205,9 @@ final class SignInModel {
         pendingNonce = nil
         state = .signingIn
         do {
-            tokens.save(try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw).tokens)
+            let session = try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw)
+            await ending?.value
+            tokens.save(session.tokens)
         } catch {
             state = .failed("The local backend refused the test sign-in. Is tools/dev-backend.sh running? (\(error.localizedDescription))") // not copy
             return
@@ -228,6 +236,7 @@ final class SignInModel {
             let session = try await sessions.exchange(
                 providerToken: providerToken, nonce: nonce.raw, authorizationCode: authorizationCode
             )
+            await ending?.value
             tokens.save(session.tokens)
             return session.newAccount
         } catch {
@@ -294,7 +303,7 @@ final class SignInModel {
         onSignedOut?()
         state = .signedOut
 
-        Task { [tokens, sessions, onSigningOut] in
+        ending = Task { [tokens, sessions, onSigningOut] in
             // Bounded by the hook itself, so a dead network cannot leave a
             // usable token in the Keychain of a phone just handed over.
             await onSigningOut?()
@@ -303,8 +312,9 @@ final class SignInModel {
             // Revoking server-side is best-effort and deliberately last: a
             // user who taps sign out on a plane must still be signed out. The
             // refresh token expires on its own if this never reaches us.
+            // On its own: the next sign-in does not wait for it.
             if let refreshToken {
-                await sessions.logout(refreshToken: refreshToken)
+                Task { await sessions.logout(refreshToken: refreshToken) }
             }
         }
     }

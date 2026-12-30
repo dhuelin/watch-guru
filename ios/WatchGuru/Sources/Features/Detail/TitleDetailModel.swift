@@ -37,7 +37,8 @@ final class TitleDetailModel {
 
     /// Whether new episodes of this series are announced, or nil for no switch.
     ///
-    /// Nil for a film, and for a series whose settings could not be read: a
+    /// Nil for a film, while notifications cannot arrive or are off for the
+    /// account, and for a series whose settings could not be read: a
     /// switch whose position is a guess is worse than no switch. Anything
     /// else is true unless the user has said otherwise, because that is the
     /// server's default — it keeps a row only for a series somebody muted.
@@ -403,8 +404,7 @@ final class TitleDetailModel {
         systemNotifications = await PushTokens.shared.permission()
         do {
             let settings = try await client.notificationSettings()
-            // Absent means un-muted, which is the default: the server keeps
-            // a row only for a series the user has turned off.
+            // Nil, and no bell, while nothing could arrive.
             notifyNewEpisodes = Self.setting(for: titleId, in: settings)
         } catch {
             // As it was: still no switch, or the last position known.
@@ -434,16 +434,6 @@ final class TitleDetailModel {
         if notifyNewEpisodes != true { await setNotifyNewEpisodes(true) }
     }
 
-    /// Asks iOS once a series joins the library, the moment notifications
-    /// about it start to mean something (HIG: ask in context). Does nothing
-    /// if iOS has asked before, so it is at most one prompt per install.
-    private func askForNotificationsIfNeverAsked() async {
-        guard state.value?.titleType == .tvSeries,
-              await PushTokens.shared.permission() == .notAsked else { return }
-        let granted = await PushTokens.shared.requestAuthorization()
-        systemNotifications = granted ? .allowed : .denied
-    }
-
     /// Mutes or un-mutes new-episode notifications for this series.
     func setNotifyNewEpisodes(_ on: Bool) async {
         let previous = notifyNewEpisodes
@@ -462,15 +452,19 @@ final class TitleDetailModel {
         }
     }
 
-    /// One series' setting, defaulting to on when the server holds no row.
+    /// One series' setting, defaulting to on when the server holds no row: it
+    /// keeps one only for a series the user has turned off. Nil while no bell
+    /// makes sense: the backend cannot reach iPhones, or notifications are off
+    /// for the account.
     ///
     /// Shared by the read and the write so they cannot disagree about what
     /// an absent row means.
     static func setting(
         for titleId: Int64,
         in settings: NotificationSettingsResponse
-    ) -> Bool {
-        settings.series.first { $0.titleId == titleId }?.newEpisodes ?? true
+    ) -> Bool? {
+        guard settings.enabled, settings.reachesIPhone else { return nil }
+        return settings.series.first { $0.titleId == titleId }?.newEpisodes ?? true
     }
 
     /// Toggles one episode's watched state.
@@ -806,7 +800,6 @@ final class TitleDetailModel {
             await offline.addToLibrary(request, source: .details)
         }
         if case .failed = written { return }
-        await askForNotificationsIfNeverAsked()
     }
 
     /// For a series, Watched ticks every aired episode with it (#168): the

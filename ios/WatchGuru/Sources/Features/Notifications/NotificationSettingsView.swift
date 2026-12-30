@@ -13,6 +13,7 @@ struct NotificationSettingsView: View {
 
     @Environment(Session.self) private var session
     @Environment(\.openURL) private var openURL
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: NotificationSettingsModel?
 
     var body: some View {
@@ -36,12 +37,24 @@ struct NotificationSettingsView: View {
         .navigationBarTitleDisplayMode(.inline)
         .task {
             if model == nil {
-                model = NotificationSettingsModel(client: session.client)
+                model = NotificationSettingsModel(client: session.client, notifications: session.notifications)
             }
             // On every appearance, not only the first: permission can be
             // revoked in the Settings app while this screen is in the
             // background.
             await model?.load()
+            // And another try, if registering came to nothing.
+            await session.notifications.cameBack()
+        }
+        // This phone has just been registered, or forgotten.
+        .onChange(of: session.notifications.registration) { _, registration in
+            guard registration != .underWay else { return }
+            Task { await model?.load() }
+        }
+        // Back from the Settings app, where the permission may have changed.
+        .onChange(of: scenePhase) { _, phase in
+            guard phase == .active else { return }
+            Task { await model?.load() }
         }
         .alert("Couldn't save notification settings", isPresented: Binding(
             get: { model?.failureMessage != nil },
