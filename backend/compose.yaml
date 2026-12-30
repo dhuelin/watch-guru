@@ -14,8 +14,8 @@ services:
     volumes:
       # The 18 images keep their data one level up, in a folder per version.
       # Another volume than before, since 18 cannot open the files of 17: a
-      # local database starts empty once. `docker volume rm` the old one
-      # (watchguru-pgdata) when nothing in it is missed.
+      # local database starts empty once. When nothing in the old one is
+      # missed: `docker volume rm backend_watchguru-pgdata`.
       - 'watchguru-pgdata-18:/var/lib/postgresql'
     healthcheck:
       test: [ 'CMD-SHELL', 'pg_isready -U watchguru -d watchguru' ]
