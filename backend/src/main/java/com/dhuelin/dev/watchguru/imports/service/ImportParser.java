@@ -1,13 +1,14 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.common.WatchedDates;
 import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
 
 import java.math.BigDecimal;
+import java.time.Clock;
 import java.time.LocalDate;
-import java.time.ZoneOffset;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -728,8 +729,7 @@ public final class ImportParser {
      * @param wrote what the file has, for the line about it
      */
     private static LocalDate possible(LocalDate date, String wrote) {
-        // Tomorrow as well: east of Greenwich it may have begun.
-        if (date.isBefore(FIRST_FILMS) || date.isAfter(LocalDate.now(ZoneOffset.UTC).plusDays(1))) {
+        if (date.isBefore(FIRST_FILMS) || WatchedDates.stillToCome(date, Clock.systemUTC())) {
             throw new IllegalArgumentException(Words.say("import.impossible_date", wrote));
         }
         return date;
