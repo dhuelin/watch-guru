@@ -247,14 +247,28 @@ final class HomeModel {
     func setAside(_ entry: UpNextResponse, as status: UpdateWatchlistItem.Status) async {
         let titleId = entry.titleId
         guard let itemId = entry.libraryItemId, offList.insert(titleId).inserted else { return }
+        let place = state.value?.firstIndex { $0.titleId == titleId } ?? 0
         if let cards = state.value { state = shown(cards) }
 
+        // This one included.
+        let asked = offline.statusChoices.count(of: itemId) + 1
         let written = await offline.takeOffUpNext(itemId: itemId, titleId: titleId, status)
         if case .failed(let failure) = written {
             offList.remove(titleId)
             // Signed out meanwhile: nothing to tell whoever comes next.
             guard failure != .unauthorised else { return }
-            undo?.refused(nil) { [weak self] in await self?.setAside(entry, as: status) }
+            // Back at once: the list may not load either.
+            if var cards = state.value ?? (nothingOnTheGo ? [] : nil),
+               !cards.contains(where: { $0.titleId == titleId }) {
+                cards.insert(entry, at: min(place, cards.count))
+                state = shown(cards)
+            }
+            undo?.refused(nil) { [weak self] in
+                // Only while it is still listed: its status may have been
+                // changed elsewhere by now.
+                guard let self, self.state.value?.contains(where: { $0.titleId == titleId }) == true else { return }
+                await self.setAside(entry, as: status)
+            }
             await load()
             return
         }
@@ -263,6 +277,9 @@ final class HomeModel {
             UndoMessages.setAside(entry.primaryTitle, as: status),
             action: UndoMessages.setAsideAction(status)
         ) { [weak self] in
+            // Not over a status chosen since, on whatever screen (#415):
+            // shake still offers this long after the banner has gone.
+            guard offline.statusChoices.count(of: itemId) == asked else { return false }
             self?.offList.remove(titleId)
             let back = await offline.updateLibraryItem(itemId: itemId, UpdateWatchlistItem(status: .watching))
             if case .failed = back { return false }

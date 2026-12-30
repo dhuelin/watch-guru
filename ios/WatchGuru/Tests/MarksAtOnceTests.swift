@@ -960,6 +960,29 @@ struct MarksAtOnceTests {
         await home.setAside(Self.listed(2, title: 8), as: .dropped)
         #expect(home.state.value?.map(\.titleId) == [8])
         #expect(undo.current?.isError == true)
+
+        // Also when the list cannot be read again either.
+        server.answers { $0.method == "PATCH" ? .status(422) : .status(503) }
+        await home.setAside(Self.listed(2, title: 8), as: .dropped)
+        #expect(home.state.value?.map(\.titleId) == [8])
+    }
+
+    @Test("an Undo does not go over a status chosen since")
+    func statusChosenSince() async throws {
+        server.answers {
+            $0.line == StubServer.Path.upNext ? .json([Self.listed(2, title: 8)]) : .json(Self.item(80, .onHold))
+        }
+        let home = HomeModel(client: client, offline: offline)
+        home.undo = undo
+        await home.load()
+        await home.setAside(Self.listed(2, title: 8), as: .onHold)
+        let offer = try #require(undo.current)
+
+        _ = await offline.updateLibraryItem(itemId: 80, UpdateWatchlistItem(status: .watchlist))
+        undo.perform(offer.id)
+        // Said to have failed, rather than undone.
+        while undo.current?.isError != true { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(server.changes == [Self.patch(8), Self.patch(8)])
     }
 
     // MARK: The Library
