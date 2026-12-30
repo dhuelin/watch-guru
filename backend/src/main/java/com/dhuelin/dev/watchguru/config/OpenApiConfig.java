@@ -1,12 +1,24 @@
 package com.dhuelin.dev.watchguru.config;
 
+import com.dhuelin.dev.watchguru.common.ProblemCode;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Info;
+import io.swagger.v3.oas.models.media.Content;
+import io.swagger.v3.oas.models.media.IntegerSchema;
+import io.swagger.v3.oas.models.media.MediaType;
+import io.swagger.v3.oas.models.media.ObjectSchema;
+import io.swagger.v3.oas.models.media.Schema;
+import io.swagger.v3.oas.models.media.StringSchema;
+import io.swagger.v3.oas.models.responses.ApiResponse;
+import io.swagger.v3.oas.models.responses.ApiResponses;
 import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
+import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+
+import java.util.Arrays;
 
 /**
  * The published API contract.
@@ -51,5 +63,33 @@ public class OpenApiConfig {
                 // Applied globally: the handful of unauthenticated paths
                 // (health, the spec itself) are not part of this document.
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME));
+    }
+
+    /**
+     * Every refusal has one shape (#476). Written once here rather than on
+     * each of the operations, with the codes the apps branch on as part of
+     * the contract.
+     */
+    @Bean
+    OpenApiCustomizer problemResponses() {
+        return api -> {
+            StringSchema code = new StringSchema();
+            code.setDescription("Why, where the apps can say more than the status does");
+            Arrays.stream(ProblemCode.values()).map(ProblemCode::wire).forEach(code::addEnumItem);
+            api.getComponents().addSchemas("ProblemResponse", new ObjectSchema()
+                    .description("Why a request was refused (RFC 9457)")
+                    .addProperty("type", new StringSchema())
+                    .addProperty("title", new StringSchema())
+                    .addProperty("status", new IntegerSchema())
+                    .addProperty("detail", new StringSchema().description("In English, for a developer"))
+                    .addProperty("instance", new StringSchema())
+                    .addProperty("code", code));
+            ApiResponse problem = new ApiResponse()
+                    .description("Refused or failed. A 401 may come without a body")
+                    .content(new Content().addMediaType("application/problem+json",
+                            new MediaType().schema(new Schema<>().$ref("ProblemResponse"))));
+            api.getPaths().values().stream().flatMap(path -> path.readOperations().stream())
+                    .forEach(operation -> operation.getResponses().addApiResponse(ApiResponses.DEFAULT, problem));
+        };
     }
 }

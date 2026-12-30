@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.FavouriteTitleResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.SetFavourites
 
 interface FavouritesControllerApi {
@@ -17,6 +18,7 @@ interface FavouritesControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [kotlin.collections.List<FavouriteTitleResponse>]
      */
@@ -29,6 +31,7 @@ interface FavouritesControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param setFavourites 
      * @return [kotlin.collections.List<FavouriteTitleResponse>]

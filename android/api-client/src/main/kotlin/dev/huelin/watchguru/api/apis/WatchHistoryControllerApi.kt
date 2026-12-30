@@ -14,6 +14,7 @@ import dev.huelin.watchguru.api.models.LogMovieWatched
 import dev.huelin.watchguru.api.models.MarkSeasonWatched
 import dev.huelin.watchguru.api.models.MarkWatchedUpTo
 import dev.huelin.watchguru.api.models.MonthlyWrapResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.UpdateWatchEvent
@@ -27,6 +28,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param eventId 
      * @param undo  (optional, default to false)
@@ -41,6 +43,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param from  (optional)
      * @param to  (optional)
@@ -65,6 +68,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param page  (optional, default to 0)
      * @param size  (optional, default to 50)
@@ -86,6 +90,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [MonthlyWrapResponse]
      */
@@ -109,6 +114,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param months  (optional, default to 12)
      * @param period  (optional, default to Period.ALL_TIME)
@@ -123,6 +129,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param limit  (optional, default to 20)
      * @return [kotlin.collections.List<UpNextResponse>]
@@ -136,6 +143,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 201: Created
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param logEpisodeWatched 
      * @return [WatchEventResponse]
@@ -149,6 +157,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 201: Created
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param logMovieWatched 
      * @return [WatchEventResponse]
@@ -162,6 +171,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param markSeasonWatched 
      * @return [BulkMarkResponse]
@@ -175,6 +185,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param markWatchedUpTo 
      * @return [BulkMarkResponse]
@@ -188,6 +199,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param episodeId 
      * @param reviewWatch 
@@ -202,6 +214,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param eventId 
      * @param reviewWatch 
@@ -216,6 +229,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param episodeId 
      * @param undo  (optional, default to false)
@@ -230,6 +244,7 @@ interface WatchHistoryControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param eventId 
      * @param updateWatchEvent 

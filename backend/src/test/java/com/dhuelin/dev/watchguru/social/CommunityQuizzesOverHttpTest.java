@@ -142,7 +142,7 @@ class CommunityQuizzesOverHttpTest {
         json(author, post("/api/v1/social/quizzes"),
                 "{\"titleId\":" + film + ",\"questions\":" + THREE + ",\"upToSeason\":2}")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID.wire()));
         json(author, post("/api/v1/social/quizzes"),
                 "{\"titleId\":" + series + ",\"questions\":" + THREE + ",\"upToSeason\":0}")
                 .andExpect(status().isBadRequest());
@@ -191,9 +191,9 @@ class CommunityQuizzesOverHttpTest {
         long bad = quiz(film, "");
 
         rate(players.get(0), good, "{\"stars\":5}").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_TAKEN));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_TAKEN.wire()));
         rate(author, good, "{\"stars\":5}").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_OWN));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_OWN.wire()));
 
         for (int i = 0; i < 3; i++) {
             take(players.get(i), good, "[0,0,1,0]");
@@ -236,7 +236,7 @@ class CommunityQuizzesOverHttpTest {
 
         flag(players.get(0), id, "{\"questionId\":" + second + ",\"reason\":\"WRONG_ANSWER\"}")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_TAKEN));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_TAKEN.wire()));
         for (int i = 0; i < 3; i++) {
             take(players.get(i), id, "[0,0,1,0]");
         }
@@ -297,7 +297,7 @@ class CommunityQuizzesOverHttpTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM user_report WHERE reported_handle = ? AND subject = 'QUIZ'",
                 Integer.class, authorHandle)).isEqualTo(1);
         flag(author, id, "{\"reason\":\"SPAM\"}").andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_OWN));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_OWN.wire()));
 
         for (int i = 1; i < 4; i++) {
             take(players.get(i), id, "[0,0,1,0]");

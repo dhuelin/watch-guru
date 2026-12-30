@@ -17,6 +17,7 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -40,8 +41,11 @@ class MediaServerDeliveryOnTheWireTest {
     private MediaServerWebhookService webhooks;
 
     private int post(String service, String contentType, String body) throws Exception {
-        HttpRequest.Builder request = HttpRequest.newBuilder(
-                        URI.create("http://localhost:" + port + "/api/v1/webhooks/" + service + "/1.secret"))
+        return postTo("/api/v1/webhooks/" + service + "/1.secret", contentType, body);
+    }
+
+    private int postTo(String path, String contentType, String body) throws Exception {
+        HttpRequest.Builder request = HttpRequest.newBuilder(URI.create("http://localhost:" + port + path))
                 .POST(HttpRequest.BodyPublishers.ofString(body, StandardCharsets.UTF_8));
         if (contentType != null) {
             request.header("Content-Type", contentType);
@@ -79,6 +83,20 @@ class MediaServerDeliveryOnTheWireTest {
         verify(webhooks).receive("jellyfin", "1.secret", JSON);
         assertThat(post("emby", null, JSON)).isEqualTo(204);
         verify(webhooks).receive("emby", "1.secret", JSON);
+    }
+
+    /**
+     * Boot's own error page goes through Spring Security without a user, and
+     * so used to turn these into an empty 401, which the apps take for a
+     * session that is over (#476).
+     */
+    @Test
+    @DisplayName("a failure or an unreadable request without a sign-in is not a 401")
+    void refusalsWithoutASignIn() throws Exception {
+        doThrow(new IllegalStateException("broken")).when(webhooks).receive("jellyfin", "1.secret", JSON);
+        assertThat(post("jellyfin", "text/plain; charset=utf-8", JSON)).isEqualTo(500);
+        assertThat(postTo("/api/v1/auth/refresh", "application/json", "{")).isEqualTo(400);
+        assertThat(postTo("/api/v1/auth/refresh", "text/plain", "x")).isEqualTo(415);
     }
 
     @Test

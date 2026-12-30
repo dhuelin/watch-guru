@@ -101,7 +101,7 @@ class SocialOverHttpTest {
 
         as(alice, get("/api/v1/social/users").param("query", "bo"))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.PROFILE_REQUIRED));
+                .andExpect(jsonPath("$.code").value(SocialException.PROFILE_REQUIRED.wire()));
 
         // Bob has an account but no profile: nobody can find him.
         profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
@@ -119,17 +119,17 @@ class SocialOverHttpTest {
                         .content("""
                                 {"handle":"%s","name":"Alice","visibility":"EVERYONE"}""".formatted(aliceHandle)))
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.GUIDELINES_REQUIRED));
+                .andExpect(jsonPath("$.code").value(SocialException.GUIDELINES_REQUIRED.wire()));
 
         profile(alice, "a", "Alice", "EVERYONE")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_INVALID));
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_INVALID.wire()));
         profile(alice, "admin", "Alice", "EVERYONE")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED));
+                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED.wire()));
         profile(alice, "f4ggot_" + seed, "Alice", "EVERYONE")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED));
+                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED.wire()));
 
         profile(alice, "@" + aliceHandle.toUpperCase(), "  Alice \\n  Liddell ", "APPROVED")
                 .andExpect(status().isOk())
@@ -140,7 +140,7 @@ class SocialOverHttpTest {
 
         profile(bob, aliceHandle, "Bob", "EVERYONE")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN));
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN.wire()));
 
         // Editing later does not need the guidelines sent again.
         mvc.perform(put("/api/v1/social/me")
@@ -227,10 +227,10 @@ class SocialOverHttpTest {
 
         as(alice, get("/api/v1/social/users/" + bobHandle))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(SocialException.USER_NOT_FOUND));
+                .andExpect(jsonPath("$.code").value(SocialException.USER_NOT_FOUND.wire()));
         as(alice, get("/api/v1/social/users/nobody_" + seed))
                 .andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(SocialException.USER_NOT_FOUND));
+                .andExpect(jsonPath("$.code").value(SocialException.USER_NOT_FOUND.wire()));
         as(alice, get("/api/v1/social/users").param("query", bobHandle))
                 .andExpect(jsonPath("$", hasSize(0)));
         as(alice, put("/api/v1/social/users/" + bobHandle + "/follow")).andExpect(status().isNotFound());
@@ -344,7 +344,7 @@ class SocialOverHttpTest {
                 get("/api/v1/social/users/" + aliceHandle),
                 get("/api/v1/social/users").param("query", "alice")}) {
             as(bob, request).andExpect(status().isForbidden())
-                    .andExpect(jsonPath("$.code").value(SocialException.HIDDEN));
+                    .andExpect(jsonPath("$.code").value(SocialException.HIDDEN.wire()));
         }
         // His own lists still open, and he can still leave.
         as(bob, get("/api/v1/social/users/" + bobHandle + "/followers")).andExpect(status().isOk());
@@ -365,7 +365,7 @@ class SocialOverHttpTest {
         as(bob, delete("/api/v1/social/me")).andExpect(status().isNoContent());
         profile(bob, bobHandle, "Bob", "EVERYONE")
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(SocialException.BANNED));
+                .andExpect(jsonPath("$.code").value(SocialException.BANNED.wire()));
     }
 
     @Test
@@ -394,9 +394,9 @@ class SocialOverHttpTest {
     @DisplayName("names and handles that pass for the app or its staff are refused")
     void impersonation() throws Exception {
         profile(alice, "watch_guru_help", "Alice", "EVERYONE")
-                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED));
+                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED.wire()));
         profile(alice, aliceHandle, "Watch Guru Support", "EVERYONE")
-                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED));
+                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED.wire()));
         profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
     }
 
@@ -417,7 +417,7 @@ class SocialOverHttpTest {
         // take it over to pass for them; it reads as taken.
         profile(carol, aliceHandle, "Carol", "EVERYONE")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN));
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN.wire()));
         jdbc.update("UPDATE social_handle_hold SET held_until = now() - INTERVAL '1 minute' WHERE handle = ?",
                 aliceHandle);
         profile(carol, aliceHandle, "Carol", "EVERYONE").andExpect(status().isOk());
@@ -456,7 +456,7 @@ class SocialOverHttpTest {
         sanction(carolHandle, "banned_at");
         as(carol, get("/api/v1/social/handles/carol9_" + seed))
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(SocialException.BANNED));
+                .andExpect(jsonPath("$.code").value(SocialException.BANNED.wire()));
     }
 
     @Test
@@ -484,7 +484,7 @@ class SocialOverHttpTest {
 
         profile(bob, aliceHandle, "Bob", "EVERYONE")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN));
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN.wire()));
         profile(alice, aliceHandle, "Alice", "EVERYONE").andExpect(status().isOk());
     }
 
@@ -509,7 +509,7 @@ class SocialOverHttpTest {
                 .andExpect(jsonPath("$.banned").value(true));
         profile(bobAgain, "bob3_" + seed, "Bob", "EVERYONE")
                 .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value(SocialException.BANNED));
+                .andExpect(jsonPath("$.code").value(SocialException.BANNED.wire()));
         // Only a hash of the sign-in is kept, never the sign-in itself.
         String hash = java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
                 .digest(subject.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
@@ -549,7 +549,7 @@ class SocialOverHttpTest {
         profile(bob, aliceHandle, "Bob", "EVERYONE").andExpect(status().isOk());
         profile(carol, "alice2_" + seed, "Carol", "EVERYONE")
                 .andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN));
+                .andExpect(jsonPath("$.code").value(SocialException.HANDLE_TAKEN.wire()));
     }
 
     @Test
@@ -564,7 +564,7 @@ class SocialOverHttpTest {
 
         as(alice, put("/api/v1/social/users/" + bobHandle + "/follow"))
                 .andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.code").value(SocialException.TOO_MANY_FOLLOWS));
+                .andExpect(jsonPath("$.code").value(SocialException.TOO_MANY_FOLLOWS.wire()));
 
         // Entries older than a day no longer count.
         jdbc.update("UPDATE follow_log SET created_at = now() - INTERVAL '25 hours'");

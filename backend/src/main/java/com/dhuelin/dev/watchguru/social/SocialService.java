@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.social;
 
+import com.dhuelin.dev.watchguru.common.ProblemCode;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.config.SocialProperties;
@@ -262,7 +263,7 @@ public class SocialService {
         try {
             value = handle(raw);
         } catch (SocialException e) {
-            return SocialException.NOT_ALLOWED.equals(e.code()) ? HandleCheck.NOT_ALLOWED : HandleCheck.INVALID;
+            return e.code() == SocialException.NOT_ALLOWED ? HandleCheck.NOT_ALLOWED : HandleCheck.INVALID;
         }
         Optional<SocialStore.Profile> holder = store.byHandle(value);
         if (holder.isPresent()) {
@@ -1072,7 +1073,7 @@ public class SocialService {
         if (!connectionsVisible(viewer, target, following)) {
             // Visible, but its lists are for approved followers: a 403 here
             // says nothing the profile screen did not already say.
-            throw new SocialException(HttpStatus.FORBIDDEN, "connections_private",
+            throw new SocialException(HttpStatus.FORBIDDEN, ProblemCode.CONNECTIONS_PRIVATE,
                     "Only approved followers can see this.");
         }
         return target;
@@ -1153,7 +1154,7 @@ public class SocialService {
         if (value.isEmpty() || value.codePointCount(0, value.length()) > NAME_MAX) {
             // Code points, as the apps count them: an emoji is one or two,
             // whatever the font draws.
-            throw new SocialException(HttpStatus.BAD_REQUEST, "name_invalid",
+            throw new SocialException(HttpStatus.BAD_REQUEST, ProblemCode.NAME_INVALID,
                     "A name is 1 to " + NAME_MAX + " characters.");
         }
         if (impersonates(value) || !filter.allows(value)) {

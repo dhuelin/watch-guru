@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import dev.huelin.watchguru.api.models.CompletePlex
 import dev.huelin.watchguru.api.models.PlexAccountStatusResponse
 import dev.huelin.watchguru.api.models.PlexAuthorizationResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.SetWatchlistSync
 import dev.huelin.watchguru.api.models.SyncResultResponse
 
@@ -20,6 +21,7 @@ interface PlexAccountControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [PlexAuthorizationResponse]
      */
@@ -32,6 +34,7 @@ interface PlexAccountControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param completePlex 
      * @return [PlexAccountStatusResponse]
@@ -45,6 +48,7 @@ interface PlexAccountControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [Unit]
      */
@@ -57,6 +61,7 @@ interface PlexAccountControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [SyncResultResponse]
      */
@@ -69,6 +74,7 @@ interface PlexAccountControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [PlexAccountStatusResponse]
      */
@@ -81,6 +87,7 @@ interface PlexAccountControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param setWatchlistSync 
      * @return [PlexAccountStatusResponse]
@@ -94,6 +101,7 @@ interface PlexAccountControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [SyncResultResponse]
      */

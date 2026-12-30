@@ -8,6 +8,7 @@ import okhttp3.ResponseBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+import dev.huelin.watchguru.api.models.ProblemResponse
 
 interface ExportControllerApi {
     /**
@@ -17,6 +18,7 @@ interface ExportControllerApi {
      * Responses:
      *  - 200: OK
      *  - 429: An export was made less than five minutes ago
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [ResponseBody]
      */

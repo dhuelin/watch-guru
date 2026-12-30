@@ -152,7 +152,7 @@ class QuizOverHttpTest {
         int takers = jdbc.queryForObject("SELECT count(*) FROM quiz_attempt WHERE quiz_id = ?", Integer.class, id);
 
         answer(carol, id, "[0]").andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID.wire()));
 
         // All wrong but the first, and one left out.
         StringBuilder some = new StringBuilder("[" + right.get(0));
@@ -186,26 +186,26 @@ class QuizOverHttpTest {
     void writing() throws Exception {
         long film = title("Heat " + seed, false);
         create(alice, film, THREE).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.PROFILE_REQUIRED));
+                .andExpect(jsonPath("$.code").value(SocialException.PROFILE_REQUIRED.wire()));
         profile(alice, aliceHandle);
 
         create(alice, title("Adult " + seed, true), THREE).andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(SocialException.TITLE_NOT_FOUND));
+                .andExpect(jsonPath("$.code").value(SocialException.TITLE_NOT_FOUND.wire()));
         create(alice, film, """
                 [{"text":"Who directed it?","options":["Michael Mann","Ridley Scott"],"correct":0}]""")
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID.wire()));
         create(alice, film, THREE.replace("\"Chicago\"", "\"los angeles\"")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID.wire()));
         create(alice, film, THREE.replace("\"correct\":1", "\"correct\":2")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID.wire()));
         create(alice, film, THREE.replace("\"Chicago\"", "\"" + "x".repeat(81) + "\""))
                 .andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_INVALID.wire()));
         create(alice, film, THREE.replace("Which city?", "Which fucking city?")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED));
+                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED.wire()));
         create(alice, film, THREE.replace("\"Chicago\"", "\"cheap-pills.com\"")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED));
+                .andExpect(jsonPath("$.code").value(SocialException.NOT_ALLOWED.wire()));
 
         create(alice, film, THREE.replace("Which city?", "  Which\\n city? "))
                 .andExpect(status().isCreated())
@@ -230,7 +230,7 @@ class QuizOverHttpTest {
             created(alice, film);
         }
         create(alice, film, THREE).andExpect(status().isTooManyRequests())
-                .andExpect(jsonPath("$.code").value(SocialException.TOO_MANY_QUIZZES));
+                .andExpect(jsonPath("$.code").value(SocialException.TOO_MANY_QUIZZES.wire()));
     }
 
     @Test
@@ -249,7 +249,7 @@ class QuizOverHttpTest {
                 .andExpect(jsonPath("$.quiz.averagePercent").doesNotExist());
         // Without a profile, only the shipped ones.
         as(carol, get("/api/v1/social/quizzes/" + id)).andExpect(status().isNotFound())
-                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_FOUND));
+                .andExpect(jsonPath("$.code").value(SocialException.QUIZ_NOT_FOUND.wire()));
         as(carol, get("/api/v1/social/quizzes").param("titleId", Long.toString(film)))
                 .andExpect(jsonPath("$", hasSize(0)));
 
@@ -278,7 +278,7 @@ class QuizOverHttpTest {
         as(bob, get("/api/v1/social/quizzes/" + id)).andExpect(status().isNotFound());
         as(alice, get("/api/v1/social/quizzes/" + id)).andExpect(status().isOk());
         create(alice, film, THREE).andExpect(status().isConflict())
-                .andExpect(jsonPath("$.code").value(SocialException.PROFILE_PRIVATE));
+                .andExpect(jsonPath("$.code").value(SocialException.PROFILE_PRIVATE.wire()));
         json(alice, put("/api/v1/social/me"), """
                 {"handle":"%s","name":"%s","visibility":"EVERYONE","acceptedGuidelinesVersion":2}"""
                 .formatted(aliceHandle, aliceHandle)).andExpect(status().isOk());

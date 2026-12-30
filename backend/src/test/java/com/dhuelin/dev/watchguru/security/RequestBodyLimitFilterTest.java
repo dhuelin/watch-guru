@@ -52,6 +52,8 @@ class RequestBodyLimitFilterTest {
 
         assertThat(response.getStatus()).isEqualTo(413);
         assertThat(reached).isFalse();
+        assertThat(response.getContentType()).startsWith("application/problem+json");
+        assertThat(response.getContentAsString()).contains("\"status\":413");
     }
 
     @Test
