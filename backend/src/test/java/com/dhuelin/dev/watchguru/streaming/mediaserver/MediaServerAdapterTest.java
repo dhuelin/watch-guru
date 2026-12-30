@@ -176,6 +176,14 @@ class MediaServerAdapterTest {
             assertThat(row.episodeName()).isEqualTo("The \"Best\" Man");
             assertThat(row.seasonNumber()).isEqualTo(1);
             assertThat(row.episodeNumber()).isEqualTo(3);
+
+            ImportRow film = adapter.read("""
+                    {
+                      "NotificationType": "PlaybackStop", "Name": "The \\\\\\"Best\\\\\\" Man", "ItemId": "0f3b",
+                      "ItemType": "Movie", "Year": 1999, "PlayedToCompletion": true, "NotificationUsername": "denis"
+                    }
+                    """, TODAY).orElseThrow().row();
+            assertThat(film.titleText()).isEqualTo("The \"Best\" Man");
         }
 
         @Test

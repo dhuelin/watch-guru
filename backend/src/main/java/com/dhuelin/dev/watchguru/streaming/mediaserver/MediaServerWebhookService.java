@@ -56,6 +56,9 @@ public class MediaServerWebhookService {
      */
     private static final int PROVIDER_LOOKUPS = 1;
 
+    /** Said on a link whose server has only sent empty messages. */
+    private static final String EMPTY = "sync.delivery.empty";
+
     private final LinkedStreamingAccountRepository accounts;
     private final SyncRunRepository syncRuns;
     private final MediaServers servers;
@@ -105,14 +108,23 @@ public class MediaServerWebhookService {
 
         if (payload.isBlank()) {
             // What Jellyfin's plugin sends until its owner ticks "Send All
-            // Properties". The server says nothing about it, so the link does.
-            noteOnLink(account, Words.kept(() -> Words.say("sync.delivery.empty", adapter.displayName())),
-                    LinkStatus.CONNECTED);
+            // Properties". The server says nothing about it, so the link does:
+            // while it has never heard anything else. A template can be empty
+            // for some events and right for the others, and a connection that
+            // works, or has something better to say, is left as it is.
+            if ("jellyfin".equals(adapter.slug()) && account.getStatus() == LinkStatus.PENDING) {
+                noteOnLink(account, Words.kept(() -> Words.say(EMPTY, adapter.displayName())),
+                        LinkStatus.CONNECTED);
+            }
             return Outcome.IGNORED;
         }
 
         LocalDate today = LocalDate.now(clock.withZone(account.getUser().zone()));
         Optional<MediaServerEvent> event = adapter.read(payload, today);
+        if (account.lastSyncSaid(EMPTY, adapter.displayName())) {
+            // It could be read, whatever it is about: the setting is right now.
+            noteOnLink(account, null, LinkStatus.CONNECTED);
+        }
         if (event.isEmpty()) {
             // A pause, a music track, or a payload missing the fields that name
             // what was played. Nothing to record and nothing to report.

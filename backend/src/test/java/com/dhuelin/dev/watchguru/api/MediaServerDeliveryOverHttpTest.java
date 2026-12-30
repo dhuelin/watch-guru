@@ -102,6 +102,14 @@ class MediaServerDeliveryOverHttpTest {
     }
 
     @Test
+    @DisplayName("a web form's encoding is none of the ways")
+    void webForm() throws Exception {
+        mvc.perform(body("emby").contentType(MediaType.APPLICATION_FORM_URLENCODED))
+                .andExpect(status().isUnsupportedMediaType());
+        verifyNoInteractions(webhooks);
+    }
+
+    @Test
     @DisplayName("what is not JSON is refused with a reason")
     void unreadable() throws Exception {
         org.mockito.Mockito.when(webhooks.receive(any(), any(), any()))

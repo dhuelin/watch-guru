@@ -332,8 +332,33 @@ class MediaServerWebhookIntegrationTest {
         assertThat(link("jellyfin").getStatus()).isEqualTo(LinkStatus.CONNECTED);
         assertThat(runs("jellyfin")).isEmpty();
 
-        webhooks.receive("jellyfin", token, episodePayload("jellyfin", "denis"));
+        // The setting was put right and tried with two minutes of something.
+        webhooks.receive("jellyfin", token, unfinishedPayloads("jellyfin").getLast());
         assertThat(link("jellyfin").getLastSyncError()).isNull();
+    }
+
+    @Test
+    @DisplayName("an empty message changes nothing on a connection that has heard more than that")
+    void emptyMessagesOnAWorkingLink() {
+        String token = connect("jellyfin");
+        webhooks.receive("jellyfin", token, episodePayload("jellyfin", "denis"));
+        webhooks.receive("jellyfin", token, "");
+        assertThat(link("jellyfin").getLastSyncError()).isNull();
+
+        webhooks.receive("jellyfin", token, moviePayload("jellyfin", "denis", "Nowhere " + seriesName));
+        String unmatched = link("jellyfin").getLastSyncError();
+        assertThat(unmatched).contains("could not match");
+        webhooks.receive("jellyfin", token, "");
+        assertThat(link("jellyfin").getLastSyncError()).isEqualTo(unmatched);
+    }
+
+    @Test
+    @DisplayName("Emby is not told about a setting of Jellyfin's plugin")
+    void emptyMessagesOfOthers() {
+        String token = connect("emby");
+        assertThat(webhooks.receive("emby", token, "")).isEqualTo(MediaServerWebhookService.Outcome.IGNORED);
+        assertThat(link("emby").getLastSyncError()).isNull();
+        assertThat(link("emby").getStatus()).isEqualTo(LinkStatus.PENDING);
     }
 
     @Test
