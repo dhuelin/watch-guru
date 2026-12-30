@@ -84,6 +84,9 @@ class SignInViewModel @Inject constructor(
     /** Survives the process being ended while Apple's page is open. */
     private val pendingApple = PendingAppleSignIn(savedState)
 
+    /** Survives the process being ended while the mailed code is read (#444). */
+    private val pendingEmailCode = PendingEmailCode(savedState)
+
     private val _state = MutableStateFlow<AuthState>(AuthState.Checking)
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
@@ -340,7 +343,26 @@ class SignInViewModel @Inject constructor(
 
     fun openEmailSignIn() {
         if (_state.value == AuthState.SigningIn) return
-        _emailSignIn.value = EmailSignIn(sessions, viewModelScope, now = SystemClock::elapsedRealtime) { signedIn ->
+        _emailSignIn.value = newEmailSignIn(waiting = null)
+    }
+
+    // Back to the code step the person left for their mail app. Here, below
+    // what it sets: properties are made in the order they are written.
+    init {
+        if (_state.value != AuthState.SignedIn) {
+            pendingEmailCode.load(SystemClock.elapsedRealtime())?.let { _emailSignIn.value = newEmailSignIn(it) }
+        }
+    }
+
+    private fun newEmailSignIn(waiting: PendingEmailCode.Waiting?): EmailSignIn {
+        return EmailSignIn(
+            sessions,
+            viewModelScope,
+            waiting,
+            now = SystemClock::elapsedRealtime,
+            keep = { if (it == null) pendingEmailCode.clear() else pendingEmailCode.save(it) },
+        ) { signedIn ->
+            pendingEmailCode.clear()
             sessionStart.begin(signedIn.tokens)
             registerDevice()
             analytics.signedIn(method = UsageEvent.SignInMethod.EMAIL, newAccount = signedIn.newAccount)
@@ -350,6 +372,7 @@ class SignInViewModel @Inject constructor(
     }
 
     fun closeEmailSignIn() {
+        pendingEmailCode.clear()
         _emailSignIn.value = null
     }
 

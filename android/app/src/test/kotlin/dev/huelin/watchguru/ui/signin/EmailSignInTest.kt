@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.signin
 
+import androidx.lifecycle.SavedStateHandle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.apis.AuthenticationApi
 import dev.huelin.watchguru.api.models.ExchangeToken
@@ -69,14 +70,21 @@ class EmailSignInTest {
         proof: DeviceProof = DeviceProof.make(),
         resendPause: Int = 0,
         now: () -> Long = { scope.testScheduler.currentTime },
+        saved: PendingEmailCode = PendingEmailCode(SavedStateHandle()),
+        waiting: PendingEmailCode.Waiting? = null,
         onFinish: (SessionRepository.SignedIn) -> Unit = {},
     ) = EmailSignIn(
         SessionRepository(auth, Dispatchers.Unconfined),
         TestScope(UnconfinedTestDispatcher(scope.testScheduler)),
-        proof,
+        waiting,
+        if (waiting != null) DeviceProof(waiting.verifier) else proof,
         resendPause,
         now,
+        keep = { if (it == null) saved.clear() else saved.save(it) },
     ) { onFinish(it) }
+
+    /** What the view model gets back after the process was ended. */
+    private fun SavedStateHandle.restored() = SavedStateHandle(keys().associateWith { get<Any>(it) })
 
     @Test
     fun `signing up moves to the code and keeps the password for a resend`() = runTest {
@@ -442,6 +450,111 @@ class EmailSignInTest {
         val wrong = ApiResult.Failure.Unexpected(400, "invalid_code")
         assertEquals(null, EmailSignIn.message(wrong, codesAsked = 1).more)
         assertEquals(R.string.email_signin_newest_code, EmailSignIn.message(wrong, codesAsked = 2).more)
+    }
+
+    @Test
+    fun `a sign-up goes on at the code after the process was ended`() = runTest {
+        val handle = SavedStateHandle()
+        val auth = Auth()
+        val first = flow(auth, this, RFC_PROOF, resendPause = 30, saved = PendingEmailCode(handle))
+        first.show(EmailSignIn.Step.SIGN_UP)
+        first.onEmail(" someone@example.com ")
+        first.onPassword("a long password")
+        first.submit()
+        first.onCode("123")
+        // Neither the password nor the code is written down.
+        handle.keys().forEach { key ->
+            assertFalse(key, handle.get<Any>(key).toString().let { "a long password" in it || it == "123" })
+        }
+
+        val saved = PendingEmailCode(handle.restored())
+        var finished = false
+        val now = { testScheduler.currentTime + 10_000 }
+        val second = flow(auth, this, resendPause = 30, now = now, saved = saved, waiting = saved.load(now())) { finished = true }
+        val state = second.state.value
+        assertEquals(EmailSignIn.Step.VERIFY, state.step)
+        assertEquals("someone@example.com", state.email)
+        assertTrue(state.asksPassword)
+        assertEquals(20, state.resendIn)
+
+        // The last digit does not send it: the password is still missing.
+        second.enterCode("123456")
+        assertFalse(second.state.value.canSubmit)
+        second.onPassword("a long password")
+        assertEquals(null, auth.verified)
+        second.submit()
+        assertTrue(finished)
+        assertEquals(
+            VerifyEmail(
+                email = "someone@example.com",
+                code = "123456",
+                password = "a long password",
+                verifier = RFC_PROOF.verifier,
+            ),
+            auth.verified,
+        )
+    }
+
+    @Test
+    fun `a sign-up that goes on asks for another code only with its password`() = runTest {
+        val auth = Auth()
+        val waiting = PendingEmailCode.Waiting(
+            EmailSignIn.Step.VERIFY, "someone@example.com", RFC_PROOF.verifier, sentAt = 0, codesAsked = 1, wrongCodes = 0,
+        )
+        val flow = flow(auth, this, waiting = waiting)
+        assertFalse(flow.state.value.canResend)
+        flow.onPassword("a long password")
+        flow.resendCode()
+        assertEquals(
+            listOf(PasswordSignUp(challenge = RFC_CHALLENGE, email = "someone@example.com", password = "a long password")),
+            auth.signUps,
+        )
+
+        // Which of the two was wrong the server does not say.
+        auth.verifyAnswer = Response.error(400, problem("invalid_code"))
+        flow.onCode("123456")
+        flow.submit()
+        assertEquals(R.string.email_signin_error_code_or_password, flow.state.value.error?.text)
+    }
+
+    @Test
+    fun `a reset goes on at its code and new password`() = runTest {
+        val handle = SavedStateHandle()
+        val auth = Auth()
+        val first = flow(auth, this, RFC_PROOF, saved = PendingEmailCode(handle))
+        first.show(EmailSignIn.Step.FORGOT)
+        first.onEmail("someone@example.com")
+        first.submit()
+
+        val saved = PendingEmailCode(handle.restored())
+        val second = flow(auth, this, saved = saved, waiting = saved.load(0))
+        assertEquals(EmailSignIn.Step.RESET, second.state.value.step)
+        assertFalse(second.state.value.asksPassword)
+        second.onCode("123456")
+        second.onPassword("a new password")
+        second.submit()
+        assertEquals(RFC_PROOF.verifier, auth.reset?.verifier)
+    }
+
+    @Test
+    fun `nothing is kept of a code that ran out or whose tries are spent`() = runTest {
+        val handle = SavedStateHandle()
+        val auth = Auth()
+        val flow = flow(auth, this, saved = PendingEmailCode(handle))
+        flow.show(EmailSignIn.Step.SIGN_UP)
+        flow.onEmail("someone@example.com")
+        flow.onPassword("a long password")
+        assertEquals(null, PendingEmailCode(handle.restored()).load(0))
+        flow.submit()
+        assertEquals(EmailSignIn.Step.VERIFY, PendingEmailCode(handle.restored()).load(1)?.step)
+        assertEquals(null, PendingEmailCode(handle.restored()).load(EmailSignIn.CODE_LIFETIME_MS))
+
+        auth.verifyAnswer = Response.error(400, problem("invalid_code"))
+        repeat(3) {
+            flow.onCode("123456")
+            flow.submit()
+        }
+        assertEquals(null, PendingEmailCode(handle.restored()).load(1))
     }
 
     private companion object {
