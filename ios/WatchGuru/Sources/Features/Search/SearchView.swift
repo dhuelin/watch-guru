@@ -52,6 +52,13 @@ struct SearchView: View {
                 await fresh.loadTrending()
             }
         }
+        .onChange(of: session.freshSearches) {
+            endSelecting()
+            opened = nil
+            searchPresented = false
+            model?.query = ""
+            model?.scope = .all
+        }
         .screenView(.search)
     }
 

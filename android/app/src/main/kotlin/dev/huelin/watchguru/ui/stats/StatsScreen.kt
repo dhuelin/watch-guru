@@ -25,6 +25,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -137,6 +138,7 @@ fun StatsScreen(
                         stats = stats,
                         period = period,
                         onPeriod = viewModel::setPeriod,
+                        onOpenSearch = onOpenSearch,
                         modifier = Modifier.padding(padding),
                     )
                 }
@@ -150,6 +152,7 @@ private fun StatsContent(
     stats: WatchStats,
     period: StatsPeriod,
     onPeriod: (StatsPeriod) -> Unit,
+    onOpenSearch: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -169,6 +172,9 @@ private fun StatsContent(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(top = 24.dp),
             )
+            OutlinedButton(onClick = onOpenSearch, modifier = Modifier.padding(top = 12.dp)) {
+                Text(stringResource(R.string.action_find_something))
+            }
             Streaks(stats, modifier = Modifier.padding(top = 24.dp))
             stats.byDay?.let { ActivityGrid(it, modifier = Modifier.padding(top = 32.dp)) }
             return@Column
