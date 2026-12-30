@@ -27,7 +27,9 @@ import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
@@ -216,7 +218,7 @@ private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkO
 
     // The swipe taste setup (#120): a new account sees it once after
     // signing in, asked of the server so it is once per account rather than
-    // once per install. Drawn over everything, bottom bar included.
+    // once per install. Drawn over everything, the tabs included.
     val taste: TasteViewModel = hiltViewModel()
     val tasteOpen by taste.open.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { taste.checkOnboarding() }
@@ -295,7 +297,10 @@ private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkO
                     // Scrolls when a phone on its side is too low for five
                     // tabs, which large text makes of most.
                     Column(
-                        modifier = Modifier.verticalScroll(rememberScrollState()),
+                        // A group of its own: TalkBack counts the tabs in the
+                        // group right above them ("2 of 5").
+                        modifier = Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         TopLevelDestination.entries.forEach { destination ->
@@ -389,6 +394,11 @@ private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkO
     }
 }
 
+/** Clear of a camera cutout or system buttons at the side, on a phone held sideways. */
+@Composable
+private fun Modifier.sidesPadding(): Modifier =
+    windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
+
 /** A tab's icon; on Friends with how many requests and recommendations wait. */
 @Composable
 private fun DestinationIcon(destination: TopLevelDestination, friendsWaiting: Int) {
@@ -429,6 +439,7 @@ private fun PendingChangesBanner(count: Int, top: Boolean) {
                 // The banner at the top of the screen is the one that clears
                 // the status bar.
                 .then(if (top) Modifier.statusBarsPadding() else Modifier)
+                .sidesPadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
@@ -454,6 +465,7 @@ private fun LostChangesBanner(count: Int, onDismiss: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .statusBarsPadding()
+                .sidesPadding()
                 .padding(start = 16.dp, end = 4.dp),
         ) {
             Text(
