@@ -1,6 +1,7 @@
 package dev.huelin.watchguru.ui.detail
 
 import dev.huelin.watchguru.ui.components.askForRating
+import dev.huelin.watchguru.ui.components.scoreText
 import dev.huelin.watchguru.ui.notifications.rememberNotificationPermission
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.foundation.background
@@ -615,14 +616,14 @@ private fun DetailHeader(title: TitleResponse) {
 
         // Two rating sources, always labelled so they cannot be confused, and
         // each omitted entirely when absent rather than rendered as 0.0. The
-        // database stores two decimal places, so 8.4 arrives as 8.40; the
-        // trailing zero is noise on screen.
+        // database stores two decimal places, so 8.4 arrives as 8.40;
+        // scoreText writes one.
         val ratings = listOfNotNull(
             title.providerRating?.let {
-                stringResource(R.string.detail_rating_tmdb, it.stripTrailingZeros().toPlainString())
+                stringResource(R.string.detail_rating_tmdb, scoreText(it))
             },
             title.imdbRating?.let {
-                stringResource(R.string.detail_rating_imdb, it.stripTrailingZeros().toPlainString())
+                stringResource(R.string.detail_rating_imdb, scoreText(it))
             },
         )
         if (ratings.isNotEmpty()) {

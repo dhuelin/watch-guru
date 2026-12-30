@@ -209,14 +209,12 @@ fun ProfileScreen(
                     )
                 }
 
-                GroupHeader(stringResource(R.string.profile_diary))
+                GroupHeader(stringResource(R.string.title_history))
                 val entries = diary.orEmpty()
                 entries.forEach { DiaryRow(it, onOpenTitle = onOpenTitle) }
                 NavRow(
                     icon = Icons.Outlined.History,
-                    title = stringResource(
-                        if (entries.isEmpty()) R.string.action_view_history else R.string.profile_diary_all,
-                    ),
+                    title = stringResource(R.string.profile_history_all),
                     supporting = stringResource(R.string.profile_history_detail).takeIf { entries.isEmpty() },
                     onClick = onOpenHistory,
                     tint = TileColors.violet,
@@ -302,7 +300,7 @@ private fun AccountHeader(user: UserResponse, onClick: () -> Unit) {
             )
             Text(
                 text = if (AccountIdentity.isRelayAddress(user.email)) {
-                    stringResource(R.string.profile_signed_in_with_google)
+                    stringResource(R.string.profile_signed_in_with_apple)
                 } else {
                     user.email
                 },

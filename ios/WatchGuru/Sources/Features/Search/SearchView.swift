@@ -362,7 +362,7 @@ struct SearchView: View {
                                 }
                                 .buttonStyle(.plain)
                                 .foregroundStyle(.tint)
-                                .accessibilityLabel("Add \(hit.title) to your library")
+                                .accessibilityLabel("Add \(hit.title) to your Watchlist")
                             }
                         }
                         .frame(width: 44, height: 44)
@@ -431,12 +431,12 @@ struct SearchView: View {
 
     // MARK: - Quick status and selection (#159)
 
-    /// "Watched", "On your watchlist", or "In your library" for any other
+    /// "Watched", "On your Watchlist", or "In your library" for any other
     /// status.
     private func libraryCaption(_ status: QuickStatus?) -> LocalizedStringKey {
         switch status {
         case .watched: "Watched"
-        case .watchlist: "On your watchlist"
+        case .watchlist: "On your Watchlist"
         case nil: "In your library"
         }
     }
@@ -614,7 +614,7 @@ private struct SearchResultRow: View {
             // default-styled button.
             .buttonStyle(.borderless)
             .disabled(isAdding)
-            .accessibilityLabel("Add \(hit.title) to your library")
+            .accessibilityLabel("Add \(hit.title) to your Watchlist")
         }
     }
 }

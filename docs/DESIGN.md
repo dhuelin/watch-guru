@@ -230,9 +230,9 @@ Three rating sources appear in the product and they must never be confused.
 
 | Source | Scale | Shown as |
 |---|---|---|
-| TMDB | 0–10, one decimal | Plain number with the TMDB attribution nearby |
+| TMDB | 0–10, one decimal | "TMDB 7.8", the decimal sign as the language has it. On the taste cards, "★ 7.8" with the TMDB attribution nearby |
 | IMDb | 0–10, one decimal | Number badged as IMDb — only when non-null |
-| The user's own | 0–10 | Visually distinct from both; this is *their* opinion. In a row of the history or the diary: an accent-coloured star and "8 / 10", then the mood, with the private note under it on two lines at most |
+| The user's own | 0–10 | Visually distinct from both; this is *their* opinion. In a row of the history, on Profile too: an accent-coloured star and "8 / 10", then the mood, with the private note under it on two lines at most |
 
 A null rating is **omitted entirely**, never rendered as `0.0` or `—`. The
 `imdbRating` field is optional in the API precisely so the UI can tell "not
@@ -384,7 +384,10 @@ contradicting itself.
 | Mark watched | Mark watched | Als gesehen markieren | Marcar como visto | Marquer comme vu | Marcar como assistido |
 | The whole series, from its long press on iOS (#415) | Mark all episodes watched | Alle Folgen als gesehen markieren | Marcar todos los episodios como vistos | Marquer tous les épisodes comme vus | Marcar todos os episódios como assistidos |
 | Take a finished season back (#415), after a question | Mark season unwatched | Staffel als ungesehen markieren | Marcar temporada como no vista | Marquer la saison comme non vue | Marcar temporada como não assistida |
-| Save for later | Add to watchlist | Auf die Merkliste | Añadir a Pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
+| A film, also in the import and the taste setup (#459). Never "movie", nor "show" for a series | Film, Films | Film, Filme | Película, Películas | Film, Films | Filme, Filmes |
+| Turn a suggestion down (#459). Never "Not for me" | Not interested | Kein Interesse | No me interesa | Pas pour moi | Não tenho interesse |
+| What you have watched, by day (#459). Never "diary" | History | Verlauf | Historial | Historique | Histórico |
+| Save for later, on a title's screen and in Search too: that is where a plain add goes. "Watchlist" has its capital inside a sentence as well (#459) | Add to Watchlist | Auf die Merkliste | Añadir a Pendientes | Ajouter aux « À voir » | Adicionar a Quero ver |
 | Up Next | Up Next | Als Nächstes | A continuación | À suivre | A seguir |
 | Place in a series (#289, #347): every screen and widget, read in full by VoiceOver and TalkBack ("season 2, episode 5"); a range in one season is S2 E1–E8 | S2 E5 | S2 F5 | T2 E5 | S2 É5 | T2 E5 |
 | Streak | Day streak | Tage in Folge, the longest one Rekord (never "Strähne") | Racha | Jours d'affilée (never "série", which is a TV series) | Sequência |

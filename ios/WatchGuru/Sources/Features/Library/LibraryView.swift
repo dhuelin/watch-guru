@@ -618,7 +618,7 @@ struct LibraryView: View {
     /// English leaves alone, and "nichts auf Pause" is not "nichts abgebrochen".
     private func emptyTitle(for status: WatchlistControllerAPI.Status_listWatchlist) -> String {
         switch status {
-        case .watchlist: String(localized: "Nothing on your watchlist")
+        case .watchlist: String(localized: "Nothing on your Watchlist")
         case .watching: String(localized: "Nothing you're watching")
         case .completed: String(localized: "Nothing watched")
         case .onHold: String(localized: "Nothing on hold")
