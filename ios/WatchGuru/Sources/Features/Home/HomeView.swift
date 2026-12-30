@@ -389,6 +389,22 @@ struct HomeView: View {
                         }
                         .tint(.accentColor)
                     }
+                    // In their statuses' colours: these take the series off
+                    // the list (#458). A full swipe is always the mark.
+                    if entry.libraryItemId != nil {
+                        Button {
+                            Task { await model.setAside(entry, as: .onHold) }
+                        } label: {
+                            Label("Put on hold", systemImage: "pause.circle")
+                        }
+                        .tint(Color.cautionFill)
+                        Button {
+                            Task { await model.setAside(entry, as: .dropped) }
+                        } label: {
+                            Label("Drop", systemImage: "xmark.circle")
+                        }
+                        .tint(Color.negativeFill)
+                    }
                 }
                 // The swipe's action in a long-press menu too, where it can
                 // be found (HIG: Context menus, #229).

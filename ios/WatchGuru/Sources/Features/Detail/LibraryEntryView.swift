@@ -143,11 +143,11 @@ struct LibraryEntryView: View {
 
     /// In the order somebody moves through them, not the order the enum
     /// declares.
-    private static let statuses: [UpdateWatchlistItem.Status] = [
+    static let statuses: [UpdateWatchlistItem.Status] = [
         .watchlist, .watching, .completed, .onHold, .dropped,
     ]
 
-    private static func label(for status: UpdateWatchlistItem.Status) -> String {
+    static func label(for status: UpdateWatchlistItem.Status) -> String {
         switch status {
         case .watchlist: String(localized: "Watchlist")
         case .watching: String(localized: "Watching")

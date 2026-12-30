@@ -224,6 +224,11 @@ when it holds a choice. A long-press context menu is different: it is a
 confirmation for a bulk action that is never visible as a button, such as
 Android's "Mark all up to here" on an episode row.
 
+**All five statuses from the list** (#458): on iOS a long press in the Library
+has "Mark watched" and a Status submenu, the current one ticked and named under
+"Status". Up Next's long press, and the swipe in the iPad's list, have "Put on
+hold" and "Drop"; there a full swipe is always "Mark watched".
+
 ## Ratings
 
 Three rating sources appear in the product and they must never be confused.

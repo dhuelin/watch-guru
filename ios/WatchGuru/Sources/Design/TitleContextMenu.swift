@@ -10,7 +10,14 @@ struct TitleMenuItem {
     var isDestructive = false
     /// Drawn after a divider, as removal is.
     var startsGroup = false
-    let action: () -> Void
+    /// One of several to choose between, and the one chosen: ticked, in a
+    /// submenu's items.
+    var isChosen = false
+    /// Said small under the title: a submenu's current choice.
+    var detail: String?
+    /// What a submenu holds: it opens rather than acts.
+    var choices: [TitleMenuItem] = []
+    var action: () -> Void = {}
 }
 
 /// A long press's menu and preview, and a tap on the preview opens the title,
@@ -339,9 +346,20 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
             }
         }
         let children: [UIMenuElement] = groups.map { group in
-            UIMenu(options: .displayInline, children: group.map(Self.action))
+            UIMenu(options: .displayInline, children: group.map(Self.element))
         }
         return UIMenu(children: children)
+    }
+
+    private static func element(_ item: TitleMenuItem) -> UIMenuElement {
+        guard !item.choices.isEmpty else { return action(item) }
+        return UIMenu(
+            title: item.title,
+            subtitle: item.detail,
+            image: UIImage(systemName: item.systemImage),
+            options: .singleSelection,
+            children: item.choices.map(Self.action)
+        )
     }
 
     private static func action(_ item: TitleMenuItem) -> UIAction {
@@ -352,7 +370,8 @@ private final class MenuRegistry: NSObject, UIContextMenuInteractionDelegate {
         return UIAction(
             title: item.title,
             image: UIImage(systemName: item.systemImage),
-            attributes: attributes
+            attributes: attributes,
+            state: item.isChosen ? .on : .off
         ) { _ in
             MainActor.assumeIsolated { action() }
         }
