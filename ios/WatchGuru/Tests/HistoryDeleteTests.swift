@@ -174,4 +174,19 @@ struct HistoryDeleteTests {
         undo.retryFromBanner(try #require(undo.current))
         try await until { server.changes.count > before }
     }
+
+    @Test("Retry leaves out what was corrected again since")
+    func retryAfterANewerCorrection() async throws {
+        let events = try await load()
+        server.answers { $0.method == "GET" ? .json(events) : .unreachable }
+        await model.edit(events[1], serviceId: 7, review: ReviewWatch(note: "First", rating: 7))
+        let offer = try #require(undo.current)
+
+        server.answers { $0.method == "GET" ? .json(events) : .json(events[1]) }
+        await model.edit(events[1], review: ReviewWatch(note: "Second", rating: 8))
+        let before = server.changes.count
+        undo.retryFromBanner(offer)
+        try await until { server.changes.count > before }
+        #expect(server.changes.dropFirst(before) == ["PATCH /api/v1/me/watch-events/2"])
+    }
 }

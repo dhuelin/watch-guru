@@ -469,7 +469,7 @@ struct MoodChips: View {
                             .padding(.vertical, 8)
                             .frame(minHeight: 44)
                             .background(
-                                selected ? AnyShapeStyle(Color.accentColor.opacity(0.2)) : AnyShapeStyle(Color.cardBackground),
+                                selected ? AnyShapeStyle(Color.accentColor.opacity(0.2)) : AnyShapeStyle(Color(uiColor: .tertiarySystemFill)),
                                 in: Capsule())
                             .overlay(Capsule().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 1.5))
                     }

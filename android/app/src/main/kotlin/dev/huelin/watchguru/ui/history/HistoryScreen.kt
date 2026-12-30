@@ -147,8 +147,10 @@ fun HistoryScreen(
         onDispose { viewModel.commitPendingDelete() }
     }
 
+    val editing = events.contentOrNull()?.firstOrNull { it.id == editingId }
     Scaffold(
-        snackbarHost = { RoomySnackbarHost(snackbarHostState) },
+        // An open sheet carries the message instead: this one is under it.
+        snackbarHost = { if (editing == null) RoomySnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.title_history)) },
@@ -298,7 +300,7 @@ fun HistoryScreen(
         }
     }
 
-    events.contentOrNull()?.firstOrNull { it.id == editingId }?.let { event ->
+    editing?.let { event ->
         EditEventSheet(
             event = event,
             services = services,
@@ -307,6 +309,7 @@ fun HistoryScreen(
                 viewModel.edit(event, watchedAt, service, review)
                 editingId = null
             },
+            snackbar = snackbarHostState,
         )
     }
 }

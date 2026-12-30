@@ -40,6 +40,9 @@ struct HistoryView: View {
                         editing = nil
                     }
                 }
+                // The sheet covers the tab's banner, so it carries its own:
+                // an earlier correction may be refused while it is open.
+                .undoBanner()
             }
         }
         .sheet(isPresented: $bringingHistory) { BringHistoryView() }

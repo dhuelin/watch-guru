@@ -125,8 +125,12 @@ final class HistoryModel {
     /// Run after a delete went through: the episode may be unwatched again.
     @ObservationIgnored var onDeleted: (() -> Void)?
 
-    /// How often each entry was corrected here.
-    @ObservationIgnored private var corrections: [Int64: Int] = [:]
+    /// The latest correction of each part of each entry.
+    @ObservationIgnored private var corrections: [CorrectedPart: UUID] = [:]
+
+    private enum CorrectedPart: Hashable {
+        case date(Int64), service(Int64), review(Int64)
+    }
 
     private let client: WatchGuruClient
     private let pages = HistoryPages()
@@ -263,8 +267,10 @@ final class HistoryModel {
     func edit(
         _ event: WatchEventResponse, watchedAt: Date? = nil, serviceId: Int64? = nil, review: ReviewWatch? = nil
     ) async {
-        let asked = (corrections[event.id] ?? 0) + 1
-        corrections[event.id] = asked
+        let asked = UUID()
+        if watchedAt != nil { corrections[.date(event.id)] = asked }
+        if serviceId != nil { corrections[.service(event.id)] = asked }
+        if review != nil { corrections[.review(event.id)] = asked }
         var failure: APIFailure?
         if watchedAt != nil || serviceId != nil {
             do {
@@ -284,9 +290,12 @@ final class HistoryModel {
         // Signed out meanwhile: nothing to tell whoever comes next.
         if let failure, failure != .unauthorised {
             undo?.refused(nil) { [self] in
-                // Not over a correction made since.
-                guard corrections[event.id] == asked else { return }
-                await edit(event, watchedAt: watchedAt, serviceId: serviceId, review: review)
+                // What was corrected again since is left out.
+                let date = corrections[.date(event.id)] == asked ? watchedAt : nil
+                let service = corrections[.service(event.id)] == asked ? serviceId : nil
+                let said = corrections[.review(event.id)] == asked ? review : nil
+                guard date != nil || service != nil || said != nil else { return }
+                await edit(event, watchedAt: date, serviceId: service, review: said)
             }
         }
         // Also after a refusal: the date may have gone through before it.

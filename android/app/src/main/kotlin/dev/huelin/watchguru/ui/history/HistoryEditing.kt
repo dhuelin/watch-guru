@@ -24,6 +24,7 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
@@ -47,6 +48,7 @@ import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.DatesUntil
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import dev.huelin.watchguru.ui.detail.MAX_NOTE
 import dev.huelin.watchguru.ui.detail.MOODS
 import dev.huelin.watchguru.ui.detail.MoodChips
@@ -253,6 +255,8 @@ fun EditEventSheet(
     services: List<StreamingServiceResponse>,
     onDismiss: () -> Unit,
     onSave: (Instant?, Long?, ReviewWatch?) -> Unit,
+    /** The screen's own sits under the sheet. */
+    snackbar: SnackbarHostState,
 ) {
     val zone = remember { ZoneId.systemDefault() }
     val originalDate = remember(event.id) { event.watchedAt.atZoneSameInstant(zone).toLocalDate() }
@@ -308,12 +312,13 @@ fun EditEventSheet(
                     service = it
                     pickingService = false
                 },
-                modifier = Modifier.padding(bottom = 24.dp),
+                modifier = Modifier.weight(1f, fill = false).padding(bottom = 24.dp),
                 onBack = { pickingService = false },
             )
         } else {
             Column(
                 modifier = Modifier
+                    .weight(1f, fill = false)
                     .fillMaxWidth()
                     .verticalScroll(rememberScrollState())
                     .padding(horizontal = 16.dp)
@@ -393,6 +398,8 @@ fun EditEventSheet(
                 }
             }
         }
+        // An earlier correction that was refused, while this one is open.
+        RoomySnackbarHost(snackbar)
     }
 
     if (pickingDate) {

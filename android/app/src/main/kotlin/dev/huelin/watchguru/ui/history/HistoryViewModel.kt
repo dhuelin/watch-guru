@@ -130,8 +130,10 @@ class HistoryViewModel @Inject constructor(
     private val _refused = MutableStateFlow<Refused?>(null)
     val refused: StateFlow<Refused?> = _refused.asStateFlow()
 
-    /** The latest correction asked for each entry. */
-    private val corrections = mutableMapOf<Long, Any>()
+    /** The latest correction of each part of each entry. */
+    private val corrections = mutableMapOf<Pair<Long, Part>, Any>()
+
+    private enum class Part { DATE, SERVICE, REVIEW }
 
     private val pages = HistoryPages()
 
@@ -286,16 +288,22 @@ class HistoryViewModel @Inject constructor(
      */
     fun edit(event: WatchEventResponse, watchedAt: Instant?, serviceId: Long?, review: ReviewWatch? = null) {
         val asked = Any()
-        corrections[event.id] = asked
+        if (watchedAt != null) corrections[event.id to Part.DATE] = asked
+        if (serviceId != null) corrections[event.id to Part.SERVICE] = asked
+        if (review != null) corrections[event.id to Part.REVIEW] = asked
         viewModelScope.launch {
             // NonCancellable, as a delete: leaving the screen must not drop a
             // note that was typed (#456).
             val result = withContext(NonCancellable) { send(event, watchedAt, serviceId, review) }
             if (result is ApiResult.Failure) {
-                // Tried again whole: repeating the half that went through does
-                // no harm. Not over a correction made since.
+                // Repeating the half that went through does no harm; what was
+                // corrected again since is left out.
                 _refused.value = Refused {
-                    if (corrections[event.id] === asked) edit(event, watchedAt, serviceId, review)
+                    fun <T> T.ifLatest(part: Part) = takeIf { corrections[event.id to part] === asked }
+                    val date = watchedAt.ifLatest(Part.DATE)
+                    val service = serviceId.ifLatest(Part.SERVICE)
+                    val said = review.ifLatest(Part.REVIEW)
+                    if (date != null || service != null || said != null) edit(event, date, service, said)
                 }.after(_refused.value)
             }
             // Also after a refusal: the date may have gone through before it.
