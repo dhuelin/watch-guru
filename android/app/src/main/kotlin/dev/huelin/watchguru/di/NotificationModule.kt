@@ -10,8 +10,10 @@ import dev.huelin.watchguru.data.LocalDataCleaner
 import dev.huelin.watchguru.data.PushTokens
 import dev.huelin.watchguru.data.SessionEnd
 import dev.huelin.watchguru.data.SessionRepository
+import dev.huelin.watchguru.data.SessionStart
 import dev.huelin.watchguru.data.TokenStore
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.offline.DataOwner
 import dev.huelin.watchguru.push.FirebasePushTokens
 import dev.huelin.watchguru.ui.notifications.NotificationAskPreferences
 import dev.huelin.watchguru.ui.notifications.NotificationAskStore
@@ -51,5 +53,14 @@ abstract class NotificationModule {
             localData::clear,
             CoroutineScope(SupervisorJob() + Dispatchers.Default),
         )
+
+        @Provides
+        @Singleton
+        fun sessionStart(
+            tokens: TokenStore,
+            sessionEnd: SessionEnd,
+            owner: DataOwner,
+            localData: LocalDataCleaner,
+        ) = SessionStart(tokens, sessionEnd, owner, localData::clear, Dispatchers.IO)
     }
 }

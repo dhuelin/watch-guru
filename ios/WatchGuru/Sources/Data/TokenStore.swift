@@ -27,6 +27,21 @@ struct Tokens: Codable, Equatable, Sendable {
         accessTokenExpiresAt.addingTimeInterval(-Self.expirySkew) <= now
     }
 
+    /// Whose session this is, as the server wrote it into the access token, or
+    /// nil when it cannot be read. Not checked: it only decides what stays on
+    /// this phone, never what the server allows.
+    var accountId: String? {
+        let parts = accessToken.split(separator: ".", omittingEmptySubsequences: false)
+        guard parts.count == 3 else { return nil }
+        var claims = parts[1].replacingOccurrences(of: "-", with: "+").replacingOccurrences(of: "_", with: "/")
+        claims += String(repeating: "=", count: (4 - claims.count % 4) % 4)
+        guard let data = Data(base64Encoded: claims),
+              let fields = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let subject = fields["sub"] as? String, !subject.isEmpty
+        else { return nil }
+        return subject
+    }
+
     init(accessToken: String, refreshToken: String, accessTokenExpiresAt: Date) {
         self.accessToken = accessToken
         self.refreshToken = refreshToken

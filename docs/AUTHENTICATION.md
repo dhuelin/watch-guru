@@ -311,6 +311,10 @@ the person changed their Apple password: Apple answers that revocation with a
   leak the previous user's watch history. Android writes the sign-out down
   before it waits for anything, and finishes at the next start one that the app
   was closed in the middle of (`SessionEnd`).
+- A session that ends by itself keeps the local data: changes made without a
+  signal are sent once the same person is back. Whose it is, the `sub` of the
+  access token, is written beside it (`DataOwner`), and a sign-in to another
+  account clears it before the new session is saved.
 - Offer account deletion (`DELETE /api/v1/me`) — both app stores require it for
   any app that supports account creation, and it is a real cascading delete.
 

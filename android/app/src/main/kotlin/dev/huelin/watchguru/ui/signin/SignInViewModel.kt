@@ -26,6 +26,7 @@ import dev.huelin.watchguru.data.PendingAppleSignIn
 import dev.huelin.watchguru.data.SessionEnd
 import dev.huelin.watchguru.data.SessionEvents
 import dev.huelin.watchguru.data.SessionRepository
+import dev.huelin.watchguru.data.SessionStart
 import dev.huelin.watchguru.data.SignInNonce
 import dev.huelin.watchguru.data.TokenStore
 import dev.huelin.watchguru.data.UsageEvent
@@ -73,6 +74,7 @@ class SignInViewModel @Inject constructor(
     private val localData: LocalDataCleaner,
     private val devices: DeviceRegistrar,
     private val sessionEnd: SessionEnd,
+    private val sessionStart: SessionStart,
     private val analytics: Analytics,
     private val appleCallbacks: AppleCallbacks,
     appUpdate: AppUpdate,
@@ -106,7 +108,10 @@ class SignInViewModel @Inject constructor(
         // reissue tokens without telling the app, so the only reliable policy
         // is to send whatever this device has each time. The server treats a
         // token it already knows as the same device.
-        if (_state.value == AuthState.SignedIn) registerDevice()
+        if (_state.value == AuthState.SignedIn) {
+            sessionStart.resume()
+            registerDevice()
+        }
 
         // However the last session ended, also one refused in the background
         // before the app was closed for good: nothing of it is shown now, nor
@@ -117,6 +122,8 @@ class SignInViewModel @Inject constructor(
         // (#417). Said now, and acknowledged: left standing, it would be
         // reported over the next session.
         if (_state.value == AuthState.SignedOut && sessionEvents.expired.value) {
+            // As below, for a session that ends with the screen open.
+            analytics.signedOut()
             localData.forgetSession()
             _state.value = AuthState.Failed(R.string.signin_session_expired)
             sessionEvents.acknowledge()
@@ -267,8 +274,7 @@ class SignInViewModel @Inject constructor(
     ): AuthState =
         when (val result = sessions.exchange(providerToken, nonce.raw, authorizationCode)) {
             is ApiResult.Success -> {
-                sessionEnd.finished()
-                tokens.save(result.value.tokens)
+                sessionStart.begin(result.value.tokens)
                 registerDevice()
                 analytics.signedIn(method = method, newAccount = result.value.newAccount)
                 AuthState.SignedIn
@@ -335,8 +341,7 @@ class SignInViewModel @Inject constructor(
     fun openEmailSignIn() {
         if (_state.value == AuthState.SigningIn) return
         _emailSignIn.value = EmailSignIn(sessions, viewModelScope, now = SystemClock::elapsedRealtime) { signedIn ->
-            sessionEnd.finished()
-            tokens.save(signedIn.tokens)
+            sessionStart.begin(signedIn.tokens)
             registerDevice()
             analytics.signedIn(method = UsageEvent.SignInMethod.EMAIL, newAccount = signedIn.newAccount)
             _emailSignIn.value = null

@@ -8,6 +8,7 @@ import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.analytics.CrashReporting
 import dev.huelin.watchguru.data.ApiFailureReporter
 import dev.huelin.watchguru.data.SessionEnd
+import dev.huelin.watchguru.data.SessionStart
 import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.push.EpisodeNotifications
 import dev.huelin.watchguru.widget.HomeScreenWidgets
@@ -22,6 +23,7 @@ class WatchGuruApplication : Application() {
     @Inject lateinit var analytics: Analytics
     @Inject lateinit var crashReporting: CrashReporting
     @Inject lateinit var sessionEnd: Lazy<SessionEnd>
+    @Inject lateinit var sessionStart: Lazy<SessionStart>
     @Inject lateinit var widgets: Lazy<HomeScreenWidgets>
 
     override fun onCreate() {
@@ -36,16 +38,19 @@ class WatchGuruApplication : Application() {
         analytics.setProperty(UsageEvent.UserProperty.APP_LANGUAGE, getString(R.string.content_language))
         // At every start, so its name in Android's settings follows the language.
         EpisodeNotifications.createChannel(this)
-        finishSignOut()
+        settleSession()
     }
 
     /**
+     * Finishes a sign-out that was cut off, or notes whose the data of the
+     * session is, before a widget can find that session over.
+     *
      * Also when only a widget or a notification has started the app: neither
      * may go on showing whoever signed out. Off the main thread, since the
      * session is read from the Keystore; the app's own screen does not wait
      * for this one (SignInViewModel).
      */
-    private fun finishSignOut() {
+    private fun settleSession() {
         CoroutineScope(Dispatchers.Default).launch {
             try {
                 if (sessionEnd.get().finishIfCutOff()) widgets.get().signedOut()
@@ -54,6 +59,8 @@ class WatchGuruApplication : Application() {
                 // The mark stays, and the next start tries again.
                 crashReporting.recordNonFatal("signout.unfinished", 0)
             }
+            // Fails with the same Keystore, and the app's screen asks again.
+            runCatching { sessionStart.get().resume() }
         }
     }
 }

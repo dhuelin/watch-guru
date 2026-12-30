@@ -19,6 +19,7 @@ import dev.huelin.watchguru.data.SessionEvents
 import dev.huelin.watchguru.data.SocialRepository
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.offline.AndroidFileStore
+import dev.huelin.watchguru.data.offline.DataOwner
 import dev.huelin.watchguru.data.offline.FileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.SnapshotCache
@@ -47,6 +48,7 @@ object AuthModule {
         offline: OfflineRepository,
         myServices: MyServices,
         social: SocialRepository,
+        owner: DataOwner,
     ): LocalDataCleaner = object : LocalDataCleaner {
         private val images = CoilDataCleaner(context)
 
@@ -58,6 +60,7 @@ object AuthModule {
         override suspend fun clear() {
             // First: it cannot fail, the others can.
             forgetSession()
+            owner.forget()
             // All three. The cached library is the previous user's watch
             // history in all but name, the queue may still hold changes that
             // would otherwise be replayed against whoever signs in next --
@@ -77,6 +80,10 @@ object AuthModule {
     @Provides
     @Singleton
     fun fileStore(@ApplicationContext context: Context): FileStore = AndroidFileStore(context)
+
+    @Provides
+    @Singleton
+    fun dataOwner(files: FileStore): DataOwner = DataOwner(files)
 
     @Provides
     @Singleton

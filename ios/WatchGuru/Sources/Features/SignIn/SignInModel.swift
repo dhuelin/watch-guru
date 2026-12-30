@@ -52,6 +52,11 @@ final class SignInModel {
     /// cannot be done once the token has gone.
     var onSigningOut: (@Sendable () async -> Void)?
 
+    /// Run with the new session before it is saved, so before any request can
+    /// be made with it: what another account left on this phone goes here.
+    @ObservationIgnored
+    var onStarting: (@MainActor (Tokens) async -> Void)?
+
     /// Run once a session exists, for work that needs one.
     var onSignedIn: (@Sendable () async -> Void)?
 
@@ -191,8 +196,7 @@ final class SignInModel {
     }
 
     private func completeEmailSignIn(_ session: Tokens, newAccount: Bool) async {
-        await ending?.value
-        tokens.save(session)
+        await begin(session)
         UsageAnalytics.signedIn(method: .email, newAccount: newAccount)
         state = .signedIn
         await onSignedIn?()
@@ -206,8 +210,7 @@ final class SignInModel {
         state = .signingIn
         do {
             let session = try await sessions.exchange(providerToken: providerToken, nonce: nonce.raw)
-            await ending?.value
-            tokens.save(session.tokens)
+            await begin(session.tokens)
         } catch {
             state = .failed("The local backend refused the test sign-in. Is tools/dev-backend.sh running? (\(error.localizedDescription))") // not copy
             return
@@ -236,14 +239,21 @@ final class SignInModel {
             let session = try await sessions.exchange(
                 providerToken: providerToken, nonce: nonce.raw, authorizationCode: authorizationCode
             )
-            await ending?.value
-            tokens.save(session.tokens)
+            await begin(session.tokens)
             return session.newAccount
         } catch {
             state = .failed(failure)
             UsageAnalytics.logOnceConsented(.errorShown(.signIn))
             return nil
         }
+    }
+
+    /// Every sign-in ends here: the last session is over, the phone holds
+    /// nothing of another account, and only then is there a new session.
+    private func begin(_ session: Tokens) async {
+        await ending?.value
+        await onStarting?(session)
+        tokens.save(session)
     }
 
     /// Google's sheet, reduced to the one string this app needs.
