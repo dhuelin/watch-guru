@@ -814,7 +814,7 @@ private extension TitleResponse {
         case .unknownDefaultOpenApi: []
         }
         if let date = releaseDate {
-            parts.append(date.formatted(.dateTime.year()))
+            parts.append(String(date.releaseYear))
         }
         return parts.joined(separator: " · ")
     }

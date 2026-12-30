@@ -150,14 +150,6 @@ struct FavouritesEditor: View {
     private static let pageSize = 100
     private static let maxPages = 20
 
-    /// Release dates arrive as midnight UTC; read in UTC, a 1 January
-    /// release stays in its own year west of Greenwich.
-    private static let utc: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(identifier: "UTC")! // not copy
-        return calendar
-    }()
-
     /// A title as the editor handles it, whichever list it came from.
     struct Choice: Identifiable, Hashable {
         let id: Int64
@@ -296,7 +288,7 @@ struct FavouritesEditor: View {
                         id: item.title.id,
                         title: item.title.primaryTitle,
                         posterUrl: item.title.posterUrl,
-                        year: date.map { Self.utc.component(.year, from: $0) })
+                        year: date?.releaseYear)
                 }
             library = choices.isEmpty ? .empty : .content(choices)
         } catch {

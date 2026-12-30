@@ -14,7 +14,7 @@ struct MonthlyWrapCard: View {
     nonisolated static let shownDays = 1...7
 
     nonisolated static func isShown(on date: Date, calendar: Calendar = .current) -> Bool {
-        shownDays.contains(calendar.component(.day, from: date))
+        shownDays.contains(calendar.gregorian.component(.day, from: date))
     }
 
     /// What a dismissal is remembered under: one month's card, not all.
@@ -22,8 +22,10 @@ struct MonthlyWrapCard: View {
         key(year: wrap.year, month: wrap.month)
     }
 
-    /// The month before `date` on this phone's calendar, as `key` writes it.
+    /// The month before `date` where this phone is, as `key` writes it: the
+    /// server's months are Gregorian.
     nonisolated static func previousMonthKey(_ date: Date, calendar: Calendar = .current) -> String {
+        let calendar = calendar.gregorian
         let previous = calendar.date(byAdding: .month, value: -1, to: date) ?? date
         let parts = calendar.dateComponents([.year, .month], from: previous)
         return key(year: parts.year ?? 0, month: parts.month ?? 0)
@@ -95,8 +97,11 @@ struct MonthlyWrapCard: View {
         components.year = wrap.year
         components.month = wrap.month
         components.day = 1
-        guard let date = Calendar.current.date(from: components) else { return "" }
-        return date.formatted(.dateTime.month(.wide))
+        let gregorian = Calendar.current.gregorian
+        guard let date = gregorian.date(from: components) else { return "" }
+        var month = Date.FormatStyle.dateTime.month(.wide)
+        month.calendar = gregorian
+        return date.formatted(month)
     }
 
     /// "12 h", or minutes under an hour.

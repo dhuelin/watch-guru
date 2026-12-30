@@ -399,7 +399,7 @@ struct TasteCardView: View {
     private var kindBadge: some View {
         HStack(spacing: 4) {
             Text(card.titleType == .movie ? "Film" : "Series")
-            if let year = card.releaseDate.map({ Calendar.current.component(.year, from: $0) }) {
+            if let year = card.releaseDate?.releaseYear {
                 Text(verbatim: "· \(year)")
             }
         }
