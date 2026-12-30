@@ -111,10 +111,12 @@ struct LibraryOpenProgressTests {
 
     @Test func aSeriesUnderWayShowsItsProgress() {
         #expect(series(.watching, watched: 3, aired: 10, next: (1, 4)).openProgress?.watchedEpisodes == 3)
+        #expect(!series(.watching, watched: 3, aired: 10, next: (1, 4)).hasNewEpisode)
     }
 
     @Test func aWatchedSeriesKeepsItsCheck() {
         #expect(series(.completed, watched: 10, aired: 10).openProgress == nil)
+        #expect(!series(.completed, watched: 10, aired: 10).hasNewEpisode)
     }
 
     @Test func aWatchedSeriesWithANewEpisodeShowsIt() {
@@ -122,6 +124,7 @@ struct LibraryOpenProgressTests {
 
         #expect(returned.openProgress?.airedEpisodes == 11)
         #expect(returned.openProgress?.hasNext == true)
+        #expect(returned.hasNewEpisode)
     }
 
     @Test func nothingAiredShowsNoProgress() {

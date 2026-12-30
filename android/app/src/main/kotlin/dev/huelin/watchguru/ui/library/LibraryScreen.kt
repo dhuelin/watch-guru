@@ -104,6 +104,7 @@ import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SelectionMark
 import dev.huelin.watchguru.ui.components.SelectionTopBar
 import dev.huelin.watchguru.ui.components.SkeletonList
+import dev.huelin.watchguru.ui.components.TagLabel
 import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.WatchedDialog
@@ -521,17 +522,17 @@ private fun LibraryPosterCell(
     ) {
         Box {
             Poster(url = item.title.posterUrl, title = item.title.primaryTitle, modifier = Modifier.fillMaxWidth())
-            if (selected != null) {
-                SelectionMark(
-                    selected = selected,
-                    onArtwork = true,
-                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
-                )
-            }
             val progress = item.openProgress()
-            // Not while a new episode waits (#401): then the strip and the
-            // episode under the poster say where it stands.
-            if (completed && progress == null) {
+            // Not while a new episode waits (#401): then the tag, the strip and
+            // the episode under the poster say where it stands.
+            if (item.hasNewEpisode()) {
+                TagLabel(
+                    stringResource(R.string.badge_new),
+                    Modifier.align(Alignment.TopEnd).padding(6.dp),
+                    color = Color.Black,
+                    background = Color.White,
+                )
+            } else if (completed) {
                 Icon(
                     imageVector = Icons.Filled.CheckCircle,
                     contentDescription = null,
@@ -550,6 +551,14 @@ private fun LibraryPosterCell(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .clip(RoundedCornerShape(bottomStart = 8.dp, bottomEnd = 8.dp)),
+                )
+            }
+            // Last, over a wide tag in a narrow cell.
+            if (selected != null) {
+                SelectionMark(
+                    selected = selected,
+                    onArtwork = true,
+                    modifier = Modifier.align(Alignment.TopStart).padding(6.dp),
                 )
             }
         }
@@ -609,7 +618,8 @@ private fun LibraryPosterCell(
  * 2. for a series under way, a bar of how far in with "watched/aired" at its
  *    end; otherwise what it is and when ("Film · 2019");
  * 3. where it stands, with a short fact on the right: episodes left, a film's
- *    running time, or the completed check.
+ *    running time, the completed check, or "New" for a Watched series with a
+ *    new episode.
  *
  * A line with nothing to say still holds its place, so a long name or a film
  * never makes a row taller than the next.
@@ -728,6 +738,8 @@ private fun LibraryRow(
                             tint = MaterialTheme.colorScheme.positive,
                             modifier = Modifier.size(16.dp),
                         )
+                        // "1 left" beside "Watched" would contradict it (#491).
+                        item.hasNewEpisode() -> TagLabel(stringResource(R.string.badge_new))
                         progress != null && progress.airedEpisodes > progress.watchedEpisodes -> Text(
                             text = (progress.airedEpisodes - progress.watchedEpisodes).let { left ->
                                 pluralStringResource(R.plurals.episodes_left, left, left)
@@ -777,6 +789,10 @@ internal fun WatchlistItemResponse.openProgress(): SeriesProgress? {
     if (status == WatchlistItemResponse.Status.COMPLETED && !aired.hasNext()) return null
     return aired
 }
+
+/** Whether something aired since the series was Watched. */
+internal fun WatchlistItemResponse.hasNewEpisode(): Boolean =
+    status == WatchlistItemResponse.Status.COMPLETED && openProgress() != null
 
 /** Whether the server named an episode to watch next. */
 internal fun SeriesProgress.hasNext(): Boolean = nextSeasonNumber != null && nextEpisodeNumber != null

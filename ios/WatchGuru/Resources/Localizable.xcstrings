@@ -19798,7 +19798,7 @@
       }
     },
     "New" : {
-      "comment" : "Tag on an Up Next series whose next episode aired within a week.",
+      "comment" : "Tag on an Up Next series whose next episode aired within a week, and in Library on a Watched series with a new episode.",
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
