@@ -2,6 +2,7 @@ package com.dhuelin.dev.watchguru.catalog.service;
 
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
@@ -14,6 +15,7 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
@@ -32,6 +34,11 @@ class FollowedSeriesRefreshJobTest {
     private final SimpleMeterRegistry meters = new SimpleMeterRegistry();
     private final FollowedSeriesRefreshJob job = new FollowedSeriesRefreshJob(
             titles, catalog, Clock.fixed(NOW, ZoneOffset.UTC), meters, 4);
+
+    @BeforeEach
+    void everySeasonArrives() {
+        when(catalog.refreshCurrentSeasons(anyLong())).thenReturn(true);
+    }
 
     private void due(List<Long> onAir, List<Long> longestWaiting) {
         when(titles.findFollowedSeriesOnAirFetchedBefore(BEFORE,
@@ -60,8 +67,9 @@ class FollowedSeriesRefreshJobTest {
     void theRestFillTheRun() {
         due(List.of(), List.of(1L, 2L, 3L, 4L));
         doThrow(new IllegalStateException("odd series")).when(catalog).refreshCurrentSeasons(2L);
+        when(catalog.refreshCurrentSeasons(1L)).thenReturn(false); // a season did not come
 
-        assertThat(job.refreshDue()).isEqualTo(3);
+        assertThat(job.refreshDue()).isEqualTo(2);
         verify(catalog).refreshCurrentSeasons(3L);
         verify(catalog).refreshCurrentSeasons(4L);
     }

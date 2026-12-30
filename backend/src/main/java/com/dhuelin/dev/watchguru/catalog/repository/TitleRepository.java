@@ -19,7 +19,7 @@ public interface TitleRepository extends JpaRepository<Title, Long> {
      * Series still being made that somebody follows, least recently refreshed
      * first, as ids.
      *
-     * <p>Feeds the nightly refresh behind Coming up and new-episode alerts.
+     * <p>Feeds the refresh twice a day behind Coming up and new-episode alerts.
      * Ended and cancelled series are left out: their episode list will not
      * change, and they are most of a long-standing library.
      */

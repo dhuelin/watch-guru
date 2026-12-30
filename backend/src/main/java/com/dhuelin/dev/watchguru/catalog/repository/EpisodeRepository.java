@@ -2,6 +2,7 @@ package com.dhuelin.dev.watchguru.catalog.repository;
 
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -17,6 +18,52 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
     Optional<Episode> findBySeasonIdAndEpisodeNumber(Long seasonId, Integer episodeNumber);
 
     List<Episode> findByTitleIdOrderBySeasonNumberAscEpisodeNumberAsc(Long titleId);
+
+    long countBySeasonIdAndAirDateIsNotNull(Long seasonId);
+
+    /**
+     * The episodes of a season other than these numbers, locked: a watch
+     * being written for one of them is waited for, and one that comes later
+     * waits. Without the lock, {@link #deleteUnused} could take away a viewing
+     * saved between its question and its answer.
+     *
+     * @param numbers the episode numbers to leave out, never empty
+     */
+    @Query(value = """
+            select id from episode
+            where season_id = :seasonId and episode_number not in (:numbers)
+            order by id
+            for update
+            """, nativeQuery = true)
+    List<Long> lockOthersOfSeason(@Param("seasonId") Long seasonId,
+                                  @Param("numbers") Collection<Integer> numbers);
+
+    /**
+     * Deletes those of these episodes that nobody has a viewing or an unwatched
+     * mark on. Everything that hangs on an episode goes with it, so the
+     * others must stay: see {@link #clearAirDates}.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(value = """
+            delete from episode e
+            where e.id in (:ids)
+              and not exists (select 1 from episode_watch w where w.episode_id = e.id)
+              and not exists (select 1 from watch_event v where v.episode_id = e.id)
+              and not exists (select 1 from unwatched_mark u where u.episode_id = e.id)
+            """, nativeQuery = true)
+    int deleteUnused(@Param("ids") Collection<Long> ids);
+
+    /**
+     * Takes the date off these episodes. Without one an episode has not aired
+     * as far as progress, Up Next, Coming up and alerts are concerned, while
+     * the viewings people have of it stay.
+     */
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            update versioned Episode e set e.airDate = null, e.updatedAt = instant
+            where e.id in :ids and e.airDate is not null
+            """)
+    int clearAirDates(@Param("ids") Collection<Long> ids);
 
     /**
      * Episodes that have already aired. Unaired episodes must not count towards
