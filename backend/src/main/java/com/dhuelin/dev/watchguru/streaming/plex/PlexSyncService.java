@@ -74,10 +74,10 @@ public class PlexSyncService {
      * No server's identifier starts with a tilde.
      *
      * @param at    when the viewing it stopped at was watched, in epoch seconds
-     * @param since when it first stopped there, or {@link #GIVEN_UP}
+     * @param since when it first stopped there, or {@link #OVER}
      */
     private record Held(long at, long since) {
-        static final long GIVEN_UP = 0;
+        static final long OVER = 0;
         static final String MARK = "~";
     }
 
@@ -523,7 +523,7 @@ public class PlexSyncService {
                 return false;
             }
             if (gaveUp.contains(serverKey)) {
-                held.put(serverKey, new Held(at, Held.GIVEN_UP));
+                held.put(serverKey, new Held(at, Held.OVER));
                 return false;
             }
             long now = clock.instant().getEpochSecond();
@@ -532,16 +532,38 @@ public class PlexSyncService {
                 here = new Held(at, now);
                 held.put(serverKey, here);
             }
-            if (here.since() == Held.GIVEN_UP) {
+            if (here.since() == Held.OVER) {
                 return false;
             }
             if (now - here.since() >= properties.catalogueWait().toSeconds()) {
                 gaveUp.add(serverKey);
-                held.put(serverKey, new Held(at, Held.GIVEN_UP));
+                held.put(serverKey, new Held(at, Held.OVER));
                 return false;
             }
             waitingFor = title;
             return true;
+        }
+
+        /**
+         * A server's history was read to its end without stopping, so
+         * whatever it waited for has been answered or given up. The clock
+         * must not run on: the newest viewing is read again by every sync,
+         * and an outage weeks later would find its day long used up.
+         */
+        void waitOver(String serverKey) {
+            held.computeIfPresent(serverKey, (key, place) -> new Held(place.at(), Held.OVER));
+        }
+
+        /** Undoes what a read that broke off had decided about a server's wait. */
+        void backTo(String serverKey, Held place, boolean hadGivenUp) {
+            if (place == null) {
+                held.remove(serverKey);
+            } else {
+                held.put(serverKey, place);
+            }
+            if (!hadGivenUp) {
+                gaveUp.remove(serverKey);
+            }
         }
 
         void countTotal(Integer more) {
@@ -582,8 +604,15 @@ public class PlexSyncService {
 
         int processedBefore = tally.processed;
         for (URI address : addresses(server)) {
+            Held heldBefore = tally.held.get(key);
+            boolean gaveUpBefore = tally.gaveUp.contains(key);
+            boolean answered = false;
             try {
                 Page read = readFrom(account, key, address, serverToken, after, tally, counting);
+                answered = true;
+                if (read.end() == Read.DONE) {
+                    tally.waitOver(key);
+                }
                 if (read.newest() != null && (cursor == null || read.newest() > cursor)) {
                     cursors.put(key, read.newest());
                 }
@@ -594,6 +623,11 @@ public class PlexSyncService {
                 // The next address may work: a direct connection blocked by a
                 // router is exactly what the relay is for.
                 log.debug("Plex server {} did not answer at {}: {}", key, address.getHost(), e.toString());
+            } finally {
+                if (!answered) {
+                    // The cursor has not moved, so the wait has not either.
+                    tally.backTo(key, heldBefore, gaveUpBefore);
+                }
             }
         }
         return Read.UNREACHABLE;

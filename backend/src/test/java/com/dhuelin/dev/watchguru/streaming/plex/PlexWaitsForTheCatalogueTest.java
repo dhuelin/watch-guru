@@ -19,6 +19,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.cache.CacheManager;
 import org.springframework.context.annotation.Import;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.test.context.TestPropertySource;
@@ -31,6 +32,8 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -64,12 +67,14 @@ class PlexWaitsForTheCatalogueTest {
     @Autowired private TitleRepository titles;
     @Autowired private WatchEventRepository watchEvents;
     @Autowired private LinkedStreamingAccountRepository accounts;
+    @Autowired private CacheManager caches;
 
     private final List<PlexResponses.HistoryItem> onPlex = new ArrayList<>();
     private AppUser user;
     private Title known;
     private String missing;
     private boolean down;
+    private boolean breaksOff;
     private String serverId;
 
     @BeforeEach
@@ -92,8 +97,11 @@ class PlexWaitsForTheCatalogueTest {
         when(plex.history(any(), any(), any(), anyInt())).thenAnswer(call -> {
             Long after = call.getArgument(2);
             int start = call.getArgument(3);
+            if (breaksOff && start > 0) {
+                throw new PlexException("The server broke off", false);
+            }
             List<PlexResponses.HistoryItem> items = onPlex.stream()
-                    .filter(item -> after == null || item.viewedAt() > after).skip(start).toList();
+                    .filter(item -> after == null || item.viewedAt() > after).skip(start).limit(100).toList();
             return new PlexResponses.HistoryContainer(items.size(), items.size(), items);
         });
         when(provider.search(anyString(), anyInt(), any())).thenAnswer(call -> {
@@ -125,6 +133,18 @@ class PlexWaitsForTheCatalogueTest {
 
     private int viewings() {
         return watchEvents.findByUserIdOrderByWatchedAtDesc(user.getId(), PageRequest.of(0, 50)).getContent().size();
+    }
+
+    /** When the wait at the first server began. */
+    private long clockOf(LinkedStreamingAccount account) {
+        Matcher clock = Pattern.compile("\"~server-1@\\d+\":(\\d+)").matcher(reload(account).getLastSyncCursor());
+        assertThat(clock.find()).as("a clock in the cursor").isTrue();
+        return Long.parseLong(clock.group(1));
+    }
+
+    /** The provider's answers are kept for a minute; here, days pass between two syncs. */
+    private void forgetAnswers() {
+        caches.getCacheNames().forEach(name -> caches.getCache(name).clear());
     }
 
     /** As if the sync had started to wait this long ago. */
@@ -243,6 +263,66 @@ class PlexWaitsForTheCatalogueTest {
         assertThat(reload(account).getLastSyncError()).contains(missing + " Either");
         assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 90_000))
                 .contains("\"~server-1@" + (WATCHED + 90_000) + "\"").doesNotContain("@" + WATCHED + "\"");
+    }
+
+    @Test
+    @DisplayName("a wait the provider ended leaves no old clock for the next outage")
+    void nextOutageHasItsOwnDay() {
+        watched("1", missing, WATCHED);
+        LinkedStreamingAccount account = connect();
+        down = true;
+        sync.sync(account);
+        waitedFor(account, Duration.ofHours(48));
+        down = false;
+        forgetAnswers();
+        assertThat(sync.sync(account).orElseThrow().failed()).isEqualTo(1);
+
+        watched("2", missing + " Either", WATCHED + 7_200);
+        watched("3", known.getPrimaryTitle(), WATCHED + 90_000);
+        down = true;
+        forgetAnswers();
+        assertThat(sync.sync(account).orElseThrow().imported()).isZero();
+
+        assertThat(reload(account).getLastSyncError()).contains(missing + " Either").contains("carries on from there");
+        assertThat(reload(account).getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 7_200));
+    }
+
+    @Test
+    @DisplayName("a known title in the same second does not start the wait again")
+    void sameSecond() {
+        watched("1", known.getPrimaryTitle(), WATCHED);
+        watched("2", missing, WATCHED);
+        LinkedStreamingAccount account = connect();
+        down = true;
+        sync.sync(account);
+        waitedFor(account, Duration.ofHours(23));
+        sync.sync(account);
+        assertThat(reload(account).getLastSyncError()).contains("carries on from there");
+        assertThat(clockOf(account)).isLessThan(Instant.now().minus(Duration.ofHours(22)).getEpochSecond());
+
+        waitedFor(account, Duration.ofHours(25));
+        assertThat(sync.sync(account).orElseThrow().problems()).containsExactly(missing);
+    }
+
+    @Test
+    @DisplayName("a server that breaks off after a title was given up does not start the wait again")
+    void breaksOffAfterGivingUp() {
+        for (int number = 0; number < 100; number++) {
+            boolean known = number % 99 != 0;
+            watched("m" + number, known ? this.known.getPrimaryTitle() : missing + " " + number, WATCHED + number);
+        }
+        watched("9", film("Ronin " + TestIds.next()).getPrimaryTitle(), WATCHED + 90_000);
+        LinkedStreamingAccount account = connect();
+        down = true;
+        sync.sync(account);
+        waitedFor(account, Duration.ofHours(25));
+
+        breaksOff = true;
+        sync.sync(account);
+        assertThat(clockOf(account)).isPositive();
+        breaksOff = false;
+
+        assertThat(sync.sync(account).orElseThrow().imported()).isEqualTo(1);
     }
 
     @Test
