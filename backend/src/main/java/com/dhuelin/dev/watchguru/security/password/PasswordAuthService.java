@@ -352,17 +352,20 @@ public class PasswordAuthService {
 
     /**
      * Clears out codes past their time, nightly with the session cleanup.
-     * Without a transaction of its own: each statement lets go of its rows
-     * before the next one, so the cleanup never holds counters while it
-     * waits for codes that a request holds the other way round.
+     * Apart from the counters, so that neither cleanup holds rows of one
+     * while it waits for the other that a request holds the other way round.
      */
     @org.springframework.scheduling.annotation.Scheduled(cron = "${watch-guru.auth.session.cleanup-cron:0 15 4 * * *}")
     public int purgeExpiredCodes() {
         Instant now = Instant.now();
-        int codes = jdbc.sql("DELETE FROM email_code WHERE expires_at < ?")
+        return jdbc.sql("DELETE FROM email_code WHERE expires_at < ?")
                 .param(Timestamp.from(now.minus(Duration.ofHours(1)))).update();
-        counters.purge(now);
-        return codes;
+    }
+
+    /** Clears out the counters whose window is over, every hour: the shortest is a quarter of one. */
+    @org.springframework.scheduling.annotation.Scheduled(cron = "${watch-guru.auth.counter-cleanup-cron:0 25 * * * *}")
+    public int purgeCounters() {
+        return counters.purge(Instant.now());
     }
 
     // -- codes --------------------------------------------------------------
@@ -461,8 +464,8 @@ public class PasswordAuthService {
         return clients.ofCurrentRequest().orElse("none");
     }
 
-    private static String key(Limit limit, String email, String client) {
-        return hash(limit.name(), switch (limit.whose()) {
+    private String key(Limit limit, String email, String client) {
+        return counters.key(limit.name(), switch (limit.whose()) {
             case ADDRESS -> email;
             case ADDRESS_AND_CLIENT -> email + "|" + client;
             case CLIENT -> client;
@@ -474,7 +477,7 @@ public class PasswordAuthService {
      * address. What the client did to other addresses stays counted, or one
      * account of one's own would buy a new allowance.
      */
-    private static List<String> keysOfAddress(List<Limit> limits, String email, String client) {
+    private List<String> keysOfAddress(List<Limit> limits, String email, String client) {
         return limits.stream().filter(limit -> limit.whose() != Whose.CLIENT).map(limit -> key(limit, email, client)).toList();
     }
 
