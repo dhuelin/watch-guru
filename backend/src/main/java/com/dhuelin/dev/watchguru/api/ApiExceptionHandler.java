@@ -35,9 +35,11 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.context.request.RequestAttributes;
+import org.springframework.web.context.request.ServletWebRequest;
 import org.springframework.web.context.request.WebRequest;
 import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
+import org.springframework.web.util.DisconnectedClientHelper;
 
 import java.util.stream.Collectors;
 
@@ -286,12 +288,17 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     /**
      * What the base class answers with a 500, such as a response that cannot
-     * be written as JSON, it answers without a word in the log.
+     * be written as JSON, it answers without a word in the log. A phone that
+     * hung up is no failure, and half an answer is broken off, as above.
      */
     @Override
     protected org.springframework.http.ResponseEntity<Object> handleExceptionInternal(
             Exception e, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
-        if (status.is5xxServerError()) {
+        if (status.is5xxServerError() && !DisconnectedClientHelper.isClientDisconnectedException(e)) {
+            if (e instanceof RuntimeException failure && request instanceof ServletWebRequest web
+                    && web.getResponse() != null && web.getResponse().isCommitted()) {
+                throw failure;
+            }
             logFailure(e, request);
         }
         return super.handleExceptionInternal(e, body, headers, status, request);

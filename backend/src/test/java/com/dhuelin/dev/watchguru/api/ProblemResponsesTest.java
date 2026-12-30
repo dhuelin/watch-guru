@@ -10,6 +10,7 @@ import org.springframework.boot.test.system.CapturedOutput;
 import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.http.converter.HttpMessageNotWritableException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
@@ -72,6 +73,17 @@ class ProblemResponsesTest {
                     throw new IllegalStateException("a broken getter");
                 }
             });
+        }
+
+        @GetMapping("/half-written")
+        void halfWritten(HttpServletResponse response) throws IOException {
+            response.flushBuffer();
+            throw new HttpMessageNotWritableException("a broken getter");
+        }
+
+        @GetMapping("/gone")
+        void gone() {
+            throw new HttpMessageNotWritableException("Could not write", new IOException("Broken pipe"));
         }
 
         @GetMapping("/denied")
@@ -160,5 +172,13 @@ class ProblemResponsesTest {
     @DisplayName("half an answer is broken off, not ended as if it were whole")
     void halfAnAnswer() {
         assertThatThrownBy(() -> mvc.perform(get("/half"))).hasRootCauseMessage("the disk went");
+        assertThatThrownBy(() -> mvc.perform(get("/half-written"))).hasRootCauseMessage("a broken getter");
+    }
+
+    @Test
+    @DisplayName("a client that hung up is not a failure to look into")
+    void hungUp(CapturedOutput output) throws Exception {
+        mvc.perform(get("/gone"));
+        assertThat(output).doesNotContain("A request failed");
     }
 }
