@@ -216,6 +216,14 @@ fun EditSocialProfileScreen(
                             )
                         }
                     }
+                    if (form.visibility == Visibility.unknown_default_open_api) {
+                        Text(
+                            text = stringResource(R.string.social_visibility_choose),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
                     // Opening up answers every waiting request at once; say so
                     // before it happens rather than after.
                     val pending = state.value.profile?.pendingRequests ?: 0
@@ -363,11 +371,7 @@ fun EditSocialProfileScreen(
 
                     Button(
                         onClick = viewModel::save,
-                        enabled = !saving && form.handle.length >= 3 && form.name.isNotBlank() &&
-                            handleCheck != HandleCheckResponse.Result.TAKEN &&
-                            handleCheck != HandleCheckResponse.Result.NOT_ALLOWED &&
-                            handleCheck != HandleCheckResponse.Result.INVALID &&
-                            (!needsAgreement || form.accepted),
+                        enabled = !saving && form.complete(handleCheck) && (!needsAgreement || form.accepted),
                         modifier = Modifier.fillMaxWidth().padding(top = 24.dp),
                     ) {
                         if (saving) {

@@ -41,7 +41,17 @@ class EditSocialProfileViewModel @Inject constructor(
         val accepted: Boolean = false,
         val shareWatching: Boolean = false,
         val webProfile: Boolean = false,
-    )
+    ) {
+        /**
+         * Whether the server could take it as it stands. A visibility this
+         * build does not know (#438) cannot be sent: one has to be chosen.
+         */
+        fun complete(check: HandleCheckResponse.Result?): Boolean =
+            handle.length >= 3 && name.isNotBlank() && visibility != Visibility.unknown_default_open_api &&
+                check != HandleCheckResponse.Result.TAKEN &&
+                check != HandleCheckResponse.Result.NOT_ALLOWED &&
+                check != HandleCheckResponse.Result.INVALID
+    }
 
     private val _status = MutableStateFlow<UiState<SocialStatusResponse>>(UiState.Loading)
     val status: StateFlow<UiState<SocialStatusResponse>> = _status.asStateFlow()

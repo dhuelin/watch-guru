@@ -51,6 +51,8 @@ data class WatchedQuestion(val titles: Int, val name: String?, val episodes: Int
 
         private val underWay = setOf(
             LibraryEntry.Status.WATCHING, LibraryEntry.Status.ON_HOLD, LibraryEntry.Status.DROPPED,
+            // One this build does not know may well be (#438): better asked.
+            LibraryEntry.Status.unknown_default_open_api,
         ).map { it.value }
     }
 }

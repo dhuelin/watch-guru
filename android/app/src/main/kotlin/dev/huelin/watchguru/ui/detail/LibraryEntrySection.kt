@@ -101,6 +101,20 @@ fun LibraryEntrySection(
                 .padding(top = 8.dp)
                 .horizontalScroll(rememberScrollState()),
         ) {
+            // A status this build does not know (#438): said, though it cannot be chosen.
+            if (entry.status == LibraryEntry.Status.unknown_default_open_api) {
+                FilterChip(
+                    selected = true,
+                    enabled = false,
+                    onClick = {},
+                    colors = FilterChipDefaults.filterChipColors(
+                        disabledSelectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        disabledLabelColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                    ),
+                    label = { Text(stringResource(R.string.status_other)) },
+                    modifier = Modifier.padding(end = 8.dp),
+                )
+            }
             Statuses.forEach { status ->
                 FilterChip(
                     selected = entry.status.value == status.value,

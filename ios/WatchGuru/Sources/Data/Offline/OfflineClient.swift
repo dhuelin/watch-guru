@@ -451,6 +451,11 @@ actor OfflineClient {
     func addToLibrary(
         _ request: AddToWatchlist, forceStatus: Bool = false, source: UsageAnalytics.AddSource
     ) async -> Written {
+        // A kind this build does not know (#438): the server would refuse
+        // it, now or from the queue.
+        guard request.titleType != .unknownDefaultOpenApi else {
+            return .failed(.unexpected(status: nil, message: "unknown title type")) // not copy
+        }
         // The library changed, so the Coming up widget refetches at the next
         // chance rather than up to an hour later (#281).
         comingUpFetchedAt = nil

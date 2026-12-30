@@ -536,6 +536,7 @@
     <string name="social_visibility_everyone">Tout le monde</string>
     <string name="social_visibility_everyone_detail">Tout le monde peut vous trouver et vous suivre.</string>
     <string name="needs_update">Mettez à jour Watch Guru pour voir ceci</string>
+    <string name="social_visibility_choose">Cette version de Watch Guru ne connaît pas votre choix actuel. Choisissez-en un ici ou mettez l\'app à jour.</string>
     <string name="social_accept_guidelines">J\'accepte les règles de la communauté</string>
     <string name="social_read_guidelines">Lire les règles</string>
     <string name="social_error_handle_taken">Ce pseudo est déjà pris. Essayez-en un autre.</string>

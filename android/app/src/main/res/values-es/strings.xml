@@ -536,6 +536,7 @@
     <string name="social_visibility_everyone">Todos</string>
     <string name="social_visibility_everyone_detail">Cualquiera puede encontrarte y seguirte.</string>
     <string name="needs_update">Actualiza Watch Guru para ver esto</string>
+    <string name="social_visibility_choose">Esta versión de Watch Guru no conoce tu opción actual. Elige una aquí o actualiza la app.</string>
     <string name="social_accept_guidelines">Acepto las normas de la comunidad</string>
     <string name="social_read_guidelines">Leer las normas</string>
     <string name="social_error_handle_taken">Ese usuario ya está ocupado. Prueba con otro.</string>

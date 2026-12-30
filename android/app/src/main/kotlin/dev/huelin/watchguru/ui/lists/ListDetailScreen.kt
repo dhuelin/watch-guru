@@ -480,10 +480,12 @@ private fun ItemMenu(
 
 @Composable
 internal fun kindAndYear(item: ListItemResponse): String {
-    val kind = stringResource(
-        if (item.titleType == ListItemResponse.TitleType.MOVIE) R.string.title_type_film else R.string.title_type_series,
-    )
-    return item.year?.let { "$kind · $it" } ?: kind
+    val kind = when (item.titleType) {
+        ListItemResponse.TitleType.MOVIE -> stringResource(R.string.title_type_film)
+        ListItemResponse.TitleType.TV_SERIES -> stringResource(R.string.title_type_series)
+        ListItemResponse.TitleType.unknown_default_open_api -> null
+    }
+    return listOfNotNull(kind, item.year?.toString()).joinToString(" · ")
 }
 
 /** The note on one title of a list. */

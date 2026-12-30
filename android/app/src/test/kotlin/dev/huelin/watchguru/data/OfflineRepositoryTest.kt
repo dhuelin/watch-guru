@@ -2,6 +2,7 @@ package dev.huelin.watchguru.data
 
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
+import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.BulkMarkResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.MarkSeasonWatched
@@ -238,6 +239,15 @@ class OfflineRepositoryTest {
         repository.markEpisodeWatched(episodeId, titleId = 9, source = UsageEvent.EpisodeSource.UP_NEXT)
 
     // MARK: - In the order they were made
+
+    @Test
+    fun `a title of a kind this build does not know is neither sent nor queued`() = test {
+        val request = AddToWatchlist(providerId = 7, titleType = AddToWatchlist.TitleType.unknown_default_open_api)
+        server.online = false
+
+        assertTrue(newRepository().addToLibrary(request, UsageEvent.AddSource.FRIEND) is Written.Failed)
+        assertTrue(queue.pending().isEmpty())
+    }
 
     @Test
     fun `what waits is sent before a new change`() = test {

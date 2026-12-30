@@ -216,7 +216,6 @@ class WatchGuruRepositoryTest {
     private fun <T> errorResponse(code: Int): Response<T> =
         Response.error(code, "".toResponseBody("application/problem+json".toMediaType()))
 
-    /** A long import must not start over because others run at the same time (#520). */
     @Test
     fun `a search hit of a kind this build does not know is left out`() = runTest {
         // #438: it could neither be opened nor added.
@@ -231,6 +230,7 @@ class WatchGuruRepositoryTest {
         }
     }
 
+    /** A long import must not start over because others run at the same time (#520). */
     @Test
     fun `the next batch of an import is asked for again when the server is busy`() = runTest {
         var asked = 0

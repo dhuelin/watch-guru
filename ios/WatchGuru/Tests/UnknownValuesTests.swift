@@ -51,6 +51,35 @@ struct UnknownValuesTests {
         #expect(try await client.popularAnime().results.map(\.providerId) == [2])
     }
 
+    /// The server would refuse it, now or from the queue.
+    @Test func aTitleOfANewKindIsNeitherSentNorQueued() async {
+        server.answers { _ in .unreachable }
+        let folder = FileManager.default.temporaryDirectory.appending(path: "unknown-tests-\(UUID().uuidString)")
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        let offline = OfflineClient(
+            client: client,
+            cache: SnapshotCache(store: InMemoryOfflineStore()),
+            queue: queue,
+            feed: WidgetFeedStore(directory: folder),
+            comingUpFeed: ComingUpFeedStore(directory: folder),
+            artwork: WidgetArtwork(directory: folder.appending(path: "art")))
+
+        let written = await offline.addToLibrary(
+            AddToWatchlist(providerId: 7, titleType: .unknownDefaultOpenApi), source: .friend)
+
+        #expect(written == .failed(.unexpected(status: nil, message: "unknown title type")))
+        #expect(queue.pending().isEmpty)
+    }
+
+    /// The server would refuse every save, whatever else was changed.
+    @Test func aProfileIsNotSavedWithANewVisibility() {
+        func complete(_ visibility: WatchGuruAPI.Visibility) -> Bool {
+            EditSocialProfileView.complete(handle: "walt", check: nil, name: "Walt", visibility: visibility)
+        }
+        #expect(complete(.approved))
+        #expect(!complete(.unknownDefaultOpenApi))
+    }
+
     /// Saving the picks would send a new genre back under a name the server
     /// does not take, and lose all of them.
     @Test func aNewGenreIsNotSentBack() async throws {

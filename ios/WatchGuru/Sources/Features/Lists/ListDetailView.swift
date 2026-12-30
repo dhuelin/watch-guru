@@ -297,9 +297,12 @@ struct ListItemRow: View {
     }
 
     private var kindAndYear: String {
-        let kind = item.titleType == .movie ? String(localized: "Film") : String(localized: "TV series")
-        guard let year = item.year else { return kind }
-        return "\(kind) · \(year)"
+        let kind: String? = switch item.titleType {
+        case .movie: String(localized: "Film")
+        case .tvSeries: String(localized: "TV series")
+        case .unknownDefaultOpenApi: nil
+        }
+        return [kind, item.year.map { "\($0)" }].compactMap { $0 }.joined(separator: " · ")
     }
 }
 

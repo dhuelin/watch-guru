@@ -590,6 +590,10 @@ class OfflineRepository(
 
     /** @param source where the add was made, for analytics. */
     suspend fun addToLibrary(request: AddToWatchlist, source: UsageEvent.AddSource): Written {
+        // A kind this build does not know (#438): the server would refuse it, now or from the queue.
+        if (request.titleType == AddToWatchlist.TitleType.unknown_default_open_api) {
+            return Written.Failed(ApiResult.Failure.Unexpected(null, "unknown title type"))
+        }
         val type = UsageEvent.MediaType.of(request.titleType.value)
         // A plain add lands on the Watchlist; so does a quick "Watchlist".
         val onWatchlist = request.status == null || request.status == AddToWatchlist.Status.WATCHLIST

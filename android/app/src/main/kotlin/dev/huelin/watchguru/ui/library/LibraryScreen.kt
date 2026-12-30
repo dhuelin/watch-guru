@@ -490,9 +490,11 @@ private fun LibraryRow(
                         )
                     }
                 } else {
-                    val type = stringResource(
-                        if (item.title.titleType == TitleResponse.TitleType.MOVIE) R.string.title_type_film else R.string.title_type_series,
-                    )
+                    val type = when (item.title.titleType) {
+                        TitleResponse.TitleType.MOVIE -> stringResource(R.string.title_type_film)
+                        TitleResponse.TitleType.TV_SERIES -> stringResource(R.string.title_type_series)
+                        TitleResponse.TitleType.unknown_default_open_api -> null
+                    }
                     Text(
                         text = listOfNotNull(type, item.title.releaseDate?.year?.toString()).joinToString(" · "),
                         style = MaterialTheme.typography.bodyMedium,
