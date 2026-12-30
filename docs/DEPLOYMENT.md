@@ -131,7 +131,11 @@ half of the tables have no entity, so a clean start proves little). So:
 - An index on a big table locks it against writes while it is built: use
   `CREATE INDEX CONCURRENTLY` in a migration of its own. It runs outside a
   transaction, and waits for every open transaction, also only 20 seconds: a
-  long one, such as a backup, makes it fail. If it fails, drop the half-built index and delete its row
+  long one, such as a backup, makes it fail. For longer, begin the file with
+  `SET lock_timeout = '10min';` and end it with `SET lock_timeout = '20s';`,
+  because the connection goes back to the app, and put
+  `executeInTransaction=false` in a file beside it named like it plus `.conf`.
+  If it fails, drop the half-built index and delete its row
   (`DELETE FROM flyway_schema_history WHERE NOT success;`), or the next deploy
   is refused.
 - **Every migration has a version of its own, above everything on dev.** Two

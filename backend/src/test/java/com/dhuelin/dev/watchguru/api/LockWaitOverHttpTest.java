@@ -6,6 +6,7 @@ import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.support.TestIds;
+import com.dhuelin.dev.watchguru.taste.TasteStore;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
@@ -48,6 +49,7 @@ class LockWaitOverHttpTest {
     @Autowired private AppUserRepository users;
     @Autowired private TitleRepository titles;
     @Autowired private WatchlistItemRepository items;
+    @Autowired private TasteStore taste;
     @Autowired private TransactionTemplate transaction;
 
     private AppUser user;
@@ -81,6 +83,17 @@ class LockWaitOverHttpTest {
         send(mark).andExpect(status().isCreated());
     }
 
+    @Test
+    @Timeout(60)
+    @DisplayName("a swipe behind another one of the same card too, which waits in plain SQL")
+    void heldCard() throws Exception {
+        MockHttpServletRequestBuilder swipe = post("/api/v1/me/taste/swipes").content("""
+                {"titleType":"MOVIE","providerId":%d,"verdict":"NOT_INTERESTED","genreIds":[80],"title":"Film"}
+                """.formatted(film.getTmdbId()));
+        whileHeld(() -> taste.takeTurn(user.getId(), TitleType.MOVIE, film.getTmdbId()), swipe);
+        send(swipe).andExpect(status().isOk());
+    }
+
     private void whileHeld(Runnable lock, MockHttpServletRequestBuilder request) throws Exception {
         CountDownLatch held = new CountDownLatch(1);
         CountDownLatch asked = new CountDownLatch(1);
@@ -98,6 +111,7 @@ class LockWaitOverHttpTest {
             send(request)
                     .andExpect(status().isServiceUnavailable())
                     .andExpect(header().string(HttpHeaders.RETRY_AFTER, "5"))
+                    .andExpect(jsonPath("$.code").value("busy"))
                     .andExpect(jsonPath("$.status").value(503));
         } finally {
             asked.countDown();

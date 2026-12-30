@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.api;
 
+import com.dhuelin.dev.watchguru.common.DatabaseTrouble;
 import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderNotConfiguredException;
@@ -15,12 +16,14 @@ import com.dhuelin.dev.watchguru.streaming.trakt.TraktConnectionService;
 import com.dhuelin.dev.watchguru.streaming.trakt.TraktException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.jdbc.UncategorizedSQLException;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -218,16 +221,36 @@ public class ApiExceptionHandler {
 
     /**
      * A lock not won within {@code lock_timeout}, or a deadlock's loser: the
-     * same request may well go through in a moment (#500).
+     * same request may well go through in a moment (#500). The code and the
+     * header tell the apps this 503 from the one for a catalogue that is down.
      */
     @ExceptionHandler(PessimisticLockingFailureException.class)
     org.springframework.http.ResponseEntity<ProblemDetail> onLockNotWon(PessimisticLockingFailureException e) {
+        return busy(e);
+    }
+
+    /**
+     * The same from plain SQL: Spring does not know Postgres' state for a
+     * lock timeout and calls it uncategorized. Any other is rethrown to
+     * Spring's default handling.
+     */
+    @ExceptionHandler(UncategorizedSQLException.class)
+    org.springframework.http.ResponseEntity<ProblemDetail> onUncategorized(UncategorizedSQLException e) {
+        if (DatabaseTrouble.isLockTimeout(e)) {
+            return busy(e);
+        }
+        throw e;
+    }
+
+    private static org.springframework.http.ResponseEntity<ProblemDetail> busy(DataAccessException e) {
         // The class only: Postgres puts the row it waited for in its message.
         log.warn("A lock was not won: {}", e.getMostSpecificCause().getClass().getName());
+        ProblemDetail problem = ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
+                "Something else is still being saved. Please try again in a moment.");
+        problem.setProperty("code", "busy");
         return org.springframework.http.ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE)
                 .header(org.springframework.http.HttpHeaders.RETRY_AFTER, "5")
-                .body(ProblemDetail.forStatusAndDetail(HttpStatus.SERVICE_UNAVAILABLE,
-                        "Something else is still being saved. Please try again in a moment."));
+                .body(problem);
     }
 
     /**

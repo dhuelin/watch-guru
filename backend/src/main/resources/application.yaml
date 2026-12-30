@@ -15,8 +15,9 @@ spring:
     hikari:
       maximum-pool-size: 10
       # How long a statement waits for a lock somebody else holds (#500).
-      # Locks here are held for moments; the longest is a swipe that fetches
-      # its title first. Without a limit one stuck session would hold up every
+      # Locks are held for moments, except while a title is fetched: its row, and
+      # the card being swiped, stay locked until the provider has answered. On a
+      # bad day that is longer than this. Without a limit one stuck session would hold up every
       # change of the same title, each with one of the ten connections. Longer
       # waits end as a 503 the apps try again. Migrations run under it too:
       # docs/DEPLOYMENT.md, "Migrations".

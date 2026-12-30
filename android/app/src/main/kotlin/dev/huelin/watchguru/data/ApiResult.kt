@@ -87,7 +87,14 @@ suspend fun <T> apiCall(block: suspend () -> retrofit2.Response<T>): ApiResult<T
             if (status >= 500 && status != 502 && status != 503) {
                 ApiFailureReporter.report("api.server", status)
             }
-            failureFor(status, response.message())
+            val wait = response.headers()["Retry-After"]?.toLongOrNull()
+            if (status == 503 && wait != null) {
+                // Our own server, busy with something else, which says when to
+                // ask again; a catalogue that is down does not (#500).
+                ApiResult.Failure.Unexpected(status, response.message(), retryAfter = wait)
+            } else {
+                failureFor(status, response.message())
+            }
         }
     } catch (e: kotlinx.serialization.SerializationException) {
         // The API and the app disagree about a response's shape. Retrofit
