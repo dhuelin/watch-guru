@@ -77,7 +77,7 @@ struct LibraryEntryView: View {
                 Text("You are not tracking this yet.")
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
-                Button("Add to library", action: add)
+                Button("Add to Watchlist", action: add)
                     .prominentAction()
             }
         }

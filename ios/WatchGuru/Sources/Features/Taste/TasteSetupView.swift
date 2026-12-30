@@ -135,7 +135,7 @@ private struct TasteWelcomeStep: View {
             Text("Let's learn your taste")
                 .font(.largeTitle.bold())
                 .padding(.top, 24)
-            Text("Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next.")
+            Text("Swipe through a few series and films. Watch Guru fills your library and gets better at suggesting what to watch next.")
                 .font(.body)
                 .foregroundStyle(Color.textSecondary)
                 .padding(.top, 8)
@@ -145,7 +145,7 @@ private struct TasteWelcomeStep: View {
                 // whatever the language, so these arrows must not mirror.
                 GestureHint(systemImage: "arrow.right", tint: .positive, text: "Watched") // a11y: physical
                 GestureHint(systemImage: "arrow.up", tint: .accentColor, text: "Watchlist")
-                GestureHint(systemImage: "arrow.left", tint: .caution, text: "Not for me") // a11y: physical
+                GestureHint(systemImage: "arrow.left", tint: .caution, text: "Not interested") // a11y: physical
             }
             .padding(.top, 20)
             }
@@ -265,9 +265,9 @@ private struct TastePicksStep: View {
                         .foregroundStyle(Color.textSecondary)
                         .padding(.top, 6)
 
-                    Picker("Series or movies", selection: $model.kinds) {
+                    Picker("Series or films", selection: $model.kinds) {
                         Text("Series").tag(TastePreferences.Kinds.series)
-                        Text("Movies").tag(TastePreferences.Kinds.movies)
+                        Text("Films").tag(TastePreferences.Kinds.movies)
                         Text("Both").tag(TastePreferences.Kinds.both)
                     }
                     .pickerStyle(.segmented)
@@ -407,7 +407,7 @@ private struct TasteSummaryStep: View {
                         HStack(spacing: 10) {
                             CountTile(count: profile.seen, label: "Watched", tint: .positive)
                             CountTile(count: profile.want, label: "Watchlist", tint: .accentColor)
-                            CountTile(count: profile.notInterested, label: "Not for me", tint: .caution)
+                            CountTile(count: profile.notInterested, label: "Not interested", tint: .caution)
                         }
                         .padding(.top, 10)
 

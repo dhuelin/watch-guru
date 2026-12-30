@@ -16,7 +16,8 @@ object AccountIdentity {
      * provider gave no address -- under the reserved `.invalid` top-level
      * domain, which can never deliver mail -- and relay addresses that forward
      * to a hidden inbox, such as Apple's private relay. A 32-character hex
-     * string under the name reads as a bug, not as an identity.
+     * string under the name reads as a bug, not as an identity. Both come from
+     * Sign in with Apple: Google and email sign-in always give a real address.
      */
     fun isRelayAddress(email: String?): Boolean {
         val address = email?.trim()?.lowercase(Locale.ROOT).orEmpty()

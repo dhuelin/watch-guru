@@ -36,7 +36,7 @@
         <item quantity="one">Also mark the episode before %2$s?</item>
         <item quantity="other">Also mark the %1$d episodes before %2$s?</item>
     </plurals>
-    <string name="action_add_to_library">Add to library</string>
+    <string name="action_add_to_watchlist">Add to Watchlist</string>
     <string name="action_retry">Retry</string>
     <string name="action_ok">OK</string>
 
@@ -46,9 +46,8 @@
     <string name="title_history">History</string>
     <string name="empty_history">Nothing watched yet. Marking an episode will show it here.</string>
     <string name="empty_history_filtered">No viewing matches that search.</string>
-    <string name="action_view_history">Viewing history</string>
     <string name="empty_library">Nothing tracked yet. Search for a film or series to get started.</string>
-    <string name="empty_library_watchlist">Nothing on your watchlist</string>
+    <string name="empty_library_watchlist">Nothing on your Watchlist</string>
     <string name="empty_library_watching">Nothing you\'re watching</string>
     <string name="empty_library_watched">Nothing watched</string>
     <string name="empty_library_on_hold">Nothing on hold</string>
@@ -91,7 +90,7 @@
          trusted provider provisions one, so this screen only signs in. -->
     <string name="welcome_headline">Always know which episode you\'re on.</string>
     <string name="welcome_subtitle">Track films and series, see where to stream them, and share what you watch with friends.</string>
-    <string name="welcome_highlight_up_next">Up next</string>
+    <string name="welcome_highlight_up_next">Up Next</string>
     <string name="welcome_highlight_where">Where to watch</string>
     <string name="welcome_highlight_friends">Friends</string>
     <string name="sign_in_progress">Signing in…</string>
@@ -360,7 +359,7 @@
     <string name="state_expanded">Expanded</string>
     <string name="state_collapsed">Collapsed</string>
     <string name="import_summary_episodes">Episodes</string>
-    <string name="import_summary_shows">Across shows</string>
+    <string name="import_summary_shows">Across series</string>
     <string name="import_summary_titles">Titles</string>
     <string name="import_summary_watchlist">For your Watchlist</string>
     <string name="import_summary_lists">For your lists</string>
@@ -396,14 +395,14 @@
     <string name="detail_notify_new_episodes">Notify me about new episodes</string>
     <string name="notifications_unavailable">Notification settings could not be loaded.</string>
     <string name="widget_description">What to watch next, markable without opening the app.</string>
-    <string name="widget_up_next">Up next</string>
+    <string name="widget_up_next">Up Next</string>
     <string name="widget_signed_out">Sign in to see what is next.</string>
     <string name="widget_nothing_next">Nothing waiting. Tap to find something.</string>
     <string name="widget_offline">Offline. Tap to open Watch Guru.</string>
     <string name="widget_unavailable">Could not load this just now.</string>
     <string name="widget_episode_named">%1$s · %2$s</string>
     <!-- Coming up widget and the round Watched button (#281). -->
-    <string name="widget_coming_up">Coming up</string>
+    <string name="widget_coming_up">Coming Up</string>
     <string name="widget_coming_up_description">New episodes of the series you follow, by day.</string>
     <string name="widget_nothing_coming_up">Nothing coming up.</string>
     <string name="widget_cd_mark_watched">Mark %1$s of %2$s watched</string>
@@ -426,7 +425,7 @@
     <string name="season_progress">%1$d of %2$d watched</string>
     <string name="season_progress_specials">%1$d of %2$d watched · not counted towards progress</string>
     <string name="episode_airs_on">Airs %1$s</string>
-    <string name="episode_up_next_badge">Up next</string>
+    <string name="episode_up_next_badge">Up Next</string>
     <string name="state_selected">Selected</string>
     <string name="episode_not_aired">Not yet aired</string>
     <string name="title_episodes">Episodes</string>
@@ -453,7 +452,7 @@
     <string name="action_show_as_list">Show as list</string>
     <string name="action_show_as_grid">Show as grid</string>
     <string name="cd_in_library">%1$s is in your library</string>
-    <string name="cd_add_title_to_library">Add %1$s to your library</string>
+    <string name="cd_add_title_to_watchlist">Add %1$s to your Watchlist</string>
     <string name="title_up_next">Up Next</string>
     <!-- A change on the title screen that the server refused; the second names the episode ("S1 E3"). -->
     <string name="change_refused">Your change could not be applied.</string>
@@ -487,7 +486,7 @@
     <string name="profile_ad_privacy_detail">Change what you agreed to for ads</string>
     <string name="profile_connected">Connected</string>
     <string name="profile_not_connected">Not connected</string>
-    <string name="profile_signed_in_with_google">Signed in with Google</string>
+    <string name="profile_signed_in_with_apple">Signed in with Apple</string>
     <string name="server_name_plex">Plex</string>
     <string name="server_name_jellyfin">Jellyfin</string>
     <string name="server_name_emby">Emby</string>
@@ -857,11 +856,10 @@
     <string name="taste_profile_row_detail">Swipe through titles to sharpen suggestions</string>
     <string name="taste_skip_setup">Skip setup</string>
     <string name="taste_welcome_title">Let\'s learn your taste</string>
-    <string name="taste_welcome_body">Swipe through a few shows and movies. Watch Guru fills your library and gets better at suggesting what to watch next.</string>
+    <string name="taste_welcome_body">Swipe through a few series and films. Watch Guru fills your library and gets better at suggesting what to watch next.</string>
     <string name="taste_welcome_footer">Takes about two minutes. You can do it again in Profile.</string>
     <string name="taste_seen_it">Watched</string>
     <string name="taste_want_it">Watchlist</string>
-    <string name="taste_not_for_me">Not for me</string>
     <string name="taste_get_started">Get started</string>
     <string name="taste_close">Close</string>
     <string name="taste_no_preference">No preference</string>
@@ -872,9 +870,9 @@
     <string name="taste_picks_title">What do you watch?</string>
     <string name="taste_picks_body">A head start for your first cards. Optional.</string>
     <string name="taste_kind_series">Series</string>
-    <string name="taste_kind_movies">Movies</string>
+    <string name="taste_kind_movies">Films</string>
     <string name="taste_kind_both">Both</string>
-    <string name="taste_kind_movie">Movie</string>
+    <string name="taste_kind_movie">Film</string>
     <string name="taste_kind_one_series">Series</string>
     <string name="taste_genres_you_like">Genres you like</string>
     <string name="taste_start_swiping">Start swiping</string>
@@ -907,7 +905,7 @@
     <string name="taste_all_done_body">You have sorted every card we had. More arrive as new titles come out.</string>
     <string name="taste_see_your_taste">See your taste</string>
     <string name="taste_feedback_seen">Marked as watched</string>
-    <string name="taste_feedback_want">Added to your watchlist</string>
+    <string name="taste_feedback_want">Added to your Watchlist</string>
     <string name="taste_feedback_not_interested">Not for you. It can come back in a few months.</string>
     <string name="taste_feedback_skipped">Skipped</string>
     <string name="taste_feedback_hint">Drag the card, or use the buttons</string>
@@ -952,8 +950,7 @@
     <string name="profile_strip_hours_value">%1$s h</string>
     <string name="profile_strip_past_year">Past 12 months</string>
     <string name="profile_strip_streak">Day streak</string>
-    <string name="profile_diary">Diary</string>
-    <string name="profile_diary_all">See your whole diary</string>
+    <string name="profile_history_all">See your whole history</string>
     <string name="profile_diary_film">Film</string>
     <!-- Friends feed cards -->
     <string name="social_feed_person_recent">%1$s, watched in the last day</string>
@@ -962,8 +959,8 @@
         <item quantity="other">%d episodes</item>
     </plurals>
     <string name="social_feed_card_watched">watched · %1$s</string>
-    <string name="social_feed_want">Add to watchlist</string>
-    <string name="social_feed_want_added">Added to your watchlist</string>
+    <string name="social_feed_want">Add to Watchlist</string>
+    <string name="social_feed_want_added">Added to your Watchlist</string>
     <string name="social_feed_want_already">Already in your library</string>
     <string name="social_feed_recommends">%1$s recommends to you</string>
     <string name="social_feed_quote">“%1$s”</string>

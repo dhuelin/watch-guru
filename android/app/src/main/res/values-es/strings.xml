@@ -37,7 +37,7 @@
         <item quantity="many">¿Marcar también los %1$d de episodios anteriores a %2$s?</item>
         <item quantity="other">¿Marcar también los %1$d episodios anteriores a %2$s?</item>
     </plurals>
-    <string name="action_add_to_library">Añadir a la biblioteca</string>
+    <string name="action_add_to_watchlist">Añadir a Pendientes</string>
     <string name="action_retry">Reintentar</string>
     <string name="action_ok">OK</string>
 
@@ -47,7 +47,6 @@
     <string name="title_history">Historial</string>
     <string name="empty_history">Todavía no has visto nada. Al marcar un episodio, aparecerá aquí.</string>
     <string name="empty_history_filtered">Ningún visionado coincide con esa búsqueda.</string>
-    <string name="action_view_history">Historial de visionado</string>
     <string name="empty_library">Todavía no sigues nada. Busca una película o serie para empezar.</string>
     <string name="empty_library_watchlist">Nada en Pendientes</string>
     <string name="empty_library_watching">Nada que estés viendo</string>
@@ -459,7 +458,7 @@
     <string name="action_show_as_list">Mostrar como lista</string>
     <string name="action_show_as_grid">Mostrar como cuadrícula</string>
     <string name="cd_in_library">%1$s está en tu biblioteca</string>
-    <string name="cd_add_title_to_library">Añadir %1$s a tu biblioteca</string>
+    <string name="cd_add_title_to_watchlist">Añadir %1$s a Pendientes</string>
     <string name="title_up_next">A continuación</string>
     <string name="change_refused">Tu cambio no se pudo aplicar.</string>
     <string name="change_refused_episode">Tu cambio en %1$s no se pudo aplicar.</string>
@@ -492,7 +491,7 @@
     <string name="profile_ad_privacy_detail">Cambia lo que aceptaste para los anuncios</string>
     <string name="profile_connected">Conectado</string>
     <string name="profile_not_connected">No conectado</string>
-    <string name="profile_signed_in_with_google">Sesión iniciada con Google</string>
+    <string name="profile_signed_in_with_apple">Sesión iniciada con Apple</string>
     <string name="server_name_plex">Plex</string>
     <string name="server_name_jellyfin">Jellyfin</string>
     <string name="server_name_emby">Emby</string>
@@ -875,7 +874,6 @@
     <string name="taste_welcome_footer">Tarda unos dos minutos. Puedes repetirlo en Perfil.</string>
     <string name="taste_seen_it">Visto</string>
     <string name="taste_want_it">Pendientes</string>
-    <string name="taste_not_for_me">No es para mí</string>
     <string name="taste_get_started">Empezar</string>
     <string name="taste_close">Cerrar</string>
     <string name="taste_no_preference">Sin preferencia</string>
@@ -968,8 +966,7 @@
     <string name="profile_strip_hours_value">%1$s h</string>
     <string name="profile_strip_past_year">Últimos 12 meses</string>
     <string name="profile_strip_streak">Racha de días</string>
-    <string name="profile_diary">Diario</string>
-    <string name="profile_diary_all">Ver todo tu diario</string>
+    <string name="profile_history_all">Ver todo tu historial</string>
     <string name="profile_diary_film">Película</string>
     <!-- Friends feed cards -->
     <string name="social_feed_person_recent">%1$s, vio algo en las últimas 24 horas</string>
