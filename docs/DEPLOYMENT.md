@@ -126,10 +126,16 @@ half of the tables have no entity, so a clean start proves little). So:
 - The old version is serving meanwhile, and an `ALTER TABLE` that waits for one
   open query makes every later query wait behind it. Start a file that alters
   a busy table with `SET LOCAL lock_timeout = '5s';`: it then fails, the deploy
-  ends, and it can be run again.
+  ends, and it can be run again. Without that line a wait for a lock ends after
+  20 seconds (`connection-init-sql` in `application.yaml`).
 - An index on a big table locks it against writes while it is built: use
   `CREATE INDEX CONCURRENTLY` in a migration of its own. It runs outside a
-  transaction. If it fails, drop the half-built index and delete its row
+  transaction, and waits for every open transaction, also only 20 seconds: a
+  long one, such as a backup, makes it fail. For longer, begin the file with
+  `SET lock_timeout = '10min';` and end it with `SET lock_timeout = '20s';`,
+  because the connection goes back to the app, and put
+  `executeInTransaction=false` in a file beside it named like it plus `.conf`.
+  If it fails, drop the half-built index and delete its row
   (`DELETE FROM flyway_schema_history WHERE NOT success;`), or the next deploy
   is refused.
 - **Every migration has a version of its own, above everything on dev.** Two

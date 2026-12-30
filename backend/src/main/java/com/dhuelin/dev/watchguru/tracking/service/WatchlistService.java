@@ -139,6 +139,8 @@ public class WatchlistService {
     public boolean removeFromSync(Long userId, TitleType titleType, long tmdbId) {
         return titles.findByTmdbIdAndTitleType(tmdbId, titleType)
                 .flatMap(title -> items.findByUserIdAndTitleId(userId, title.getId()))
+                // As it is once a change of the person's at this moment is in.
+                .filter(this::inTurn)
                 .filter(item -> item.getStatus() == WatchStatus.WATCHLIST)
                 .map(item -> {
                     items.delete(item);
@@ -155,7 +157,7 @@ public class WatchlistService {
 
     @Transactional
     public WatchlistItem updateStatus(Long userId, Long itemId, WatchStatus status) {
-        WatchlistItem item = requireItem(userId, itemId);
+        WatchlistItem item = requireItemInTurn(userId, itemId);
         item.transitionTo(status);
         return items.save(item);
     }
@@ -163,14 +165,14 @@ public class WatchlistService {
     /** @param rating 0 to 10, or null to remove the rating */
     @Transactional
     public WatchlistItem rate(Long userId, Long itemId, BigDecimal rating) {
-        WatchlistItem item = requireItem(userId, itemId);
+        WatchlistItem item = requireItemInTurn(userId, itemId);
         item.setUserRating(rating);
         return items.save(item);
     }
 
     @Transactional
     public WatchlistItem setNotes(Long userId, Long itemId, String notes) {
-        WatchlistItem item = requireItem(userId, itemId);
+        WatchlistItem item = requireItemInTurn(userId, itemId);
         item.setNotes(notes);
         return items.save(item);
     }
@@ -467,6 +469,19 @@ public class WatchlistService {
         return item.getId() == null || items.lockAndRefresh(item);
     }
 
+    /**
+     * The person's own entry, for a change to it that a mark or a sync may
+     * meet: read before that one committed, the change failed on the entry's
+     * version and was lost (#500).
+     */
+    private WatchlistItem requireItemInTurn(Long userId, Long itemId) {
+        WatchlistItem item = requireItem(userId, itemId);
+        if (!inTurn(item)) {
+            throw NotFoundException.of("Watchlist item", itemId);
+        }
+        return item;
+    }
+
     /** Aired and watched episodes of a series' main run; zeroes when nothing has aired. */
     private SeriesProgressCounts mainRun(Long userId, Long titleId) {
         return episodes.progressForTitles(userId, List.of(titleId)).stream()
@@ -579,7 +594,7 @@ public class WatchlistService {
         BulkMarkResult result = new BulkMarkResult(titleId, newlyMarked, skipped,
                 (int) run.watchedEpisodes(), (int) run.airedEpisodes());
         // The person said Watched, so that is what it ends as, specials or not.
-        items.findByUserIdAndTitleId(userId, titleId).ifPresent(item -> {
+        items.findByUserIdAndTitleId(userId, titleId).filter(this::inTurn).ifPresent(item -> {
             if (item.getStatus() != WatchStatus.COMPLETED) {
                 item.transitionTo(WatchStatus.COMPLETED);
                 items.save(item);

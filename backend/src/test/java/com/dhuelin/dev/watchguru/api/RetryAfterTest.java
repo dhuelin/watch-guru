@@ -8,6 +8,7 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 
 /** How long a refused email sign-in step tells the caller to wait. */
 class RetryAfterTest {
@@ -27,6 +28,13 @@ class RetryAfterTest {
         assertThat(retryAfter(Duration.ofSeconds(900))).isEqualTo("900");
         assertThat(retryAfter(Duration.ofMillis(400))).isEqualTo("1");
         assertThat(retryAfter(Duration.ZERO)).isEqualTo("1");
+    }
+
+    @Test
+    @DisplayName("a row changed at the same moment is a conflict to try again, not a server error (#500)")
+    void versionConflict() {
+        assertThat(handler.onVersionConflict(new ObjectOptimisticLockingFailureException("item", 1L)).getStatus())
+                .isEqualTo(409);
     }
 
     @Test

@@ -380,6 +380,24 @@ class WatchGuruRepositoryTest {
     }
 
     @Test
+    fun `a server that says when to ask again is busy, not a catalogue that is down`() = runTest {
+        val busy = Response.error<SearchResponse>(
+            "{}".toResponseBody("application/problem+json".toMediaType()),
+            okhttp3.Response.Builder()
+                .request(okhttp3.Request.Builder().url("https://example.org/").build())
+                .protocol(okhttp3.Protocol.HTTP_1_1)
+                .code(503)
+                .message("Service Unavailable")
+                .header("Retry-After", "5")
+                .build(),
+        )
+        assertEquals(
+            ApiResult.Failure.Unexpected(503, "Service Unavailable", retryAfter = 5),
+            repositoryWith(titles = StubTitles { busy }).search("x"),
+        )
+    }
+
+    @Test
     fun `404 is its own case`() = runTest {
         assertEquals(ApiResult.Failure.NotFound, repositoryWith(titles = StubTitles { errorResponse(404) }).search("x"))
     }

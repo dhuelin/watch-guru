@@ -17,7 +17,8 @@ public interface WatchlistItemLocking {
      * Takes the entry's row lock for the rest of the transaction and reads the
      * entry again under it.
      *
-     * <p>Waits, without a limit, while another transaction holds the lock.
+     * <p>Waits while another transaction holds the lock, as long as
+     * {@code lock_timeout} allows (application.yaml).
      * Whatever follows then sees what that transaction committed, which
      * relies on Read Committed: under Repeatable Read the lock would have to
      * come before the transaction's first query.

@@ -21,8 +21,11 @@ public final class DatabaseTrouble {
      */
     private static final Set<String> SERVER_CLASSES = Set.of("08", "40", "53", "57", "58");
 
+    /** A lock not won in time. */
+    private static final String LOCK_NOT_AVAILABLE = "55P03";
+
     /** A lock not won in time, a server that takes no writes for now, and a transaction it cut off. */
-    private static final Set<String> SERVER_STATES = Set.of("55P03", "25006", "25P03", "25P04");
+    private static final Set<String> SERVER_STATES = Set.of(LOCK_NOT_AVAILABLE, "25006", "25P03", "25P04");
 
     private static final String VIEWING_KEY = "uq_watch_event_origin";
 
@@ -52,6 +55,11 @@ public final class DatabaseTrouble {
                 || e instanceof RecoverableDataAccessException
                 || e instanceof NonTransientDataAccessResourceException
                 || e instanceof TransactionException;
+    }
+
+    /** Whether a lock was not won within {@code lock_timeout}. */
+    public static boolean isLockTimeout(RuntimeException e) {
+        return LOCK_NOT_AVAILABLE.equals(sqlState(e));
     }
 
     /** Whether the row, or something it shares a key with, is there already: often somebody else, a moment ago. */
