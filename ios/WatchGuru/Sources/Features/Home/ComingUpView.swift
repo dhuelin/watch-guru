@@ -544,13 +544,7 @@ private struct ComingUpRow: View {
                         .foregroundStyle(Color.textSecondary)
                         .lineLimit(large ? 3 : 1)
                     if let badge = KindBadge.text(for: entry.kind) {
-                        Text(badge)
-                            .font(.caption2.weight(.heavy))
-                            .textCase(.uppercase)
-                            .padding(.horizontal, 7)
-                            .padding(.vertical, 2)
-                            .foregroundStyle(Color.accentColor)
-                            .background(Color.accentColor.opacity(0.14), in: RoundedRectangle(cornerRadius: 6))
+                        TagLabel(text: badge)
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)

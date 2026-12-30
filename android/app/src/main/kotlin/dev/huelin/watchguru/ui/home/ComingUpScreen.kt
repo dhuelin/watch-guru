@@ -67,6 +67,7 @@ import dev.huelin.watchguru.data.ComingUpLayout
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.TagLabel
 import dev.huelin.watchguru.ui.notifications.rememberListStateBelow
 import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.ui.theme.positive
@@ -600,17 +601,7 @@ private fun ComingUpRow(group: ComingUpGroup, showDate: Boolean, onOpen: () -> U
                 overflow = TextOverflow.Ellipsis,
             )
             badgeText(group.kind)?.let { badge ->
-                Text(
-                    text = badge.uppercase(LocalLocale.current.platformLocale),
-                    style = MaterialTheme.typography.labelSmall,
-                    fontWeight = FontWeight.ExtraBold,
-                    color = MaterialTheme.colorScheme.onTertiaryContainer,
-                    modifier = Modifier
-                        .padding(top = 3.dp)
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(MaterialTheme.colorScheme.tertiaryContainer)
-                        .padding(horizontal = 7.dp, vertical = 2.dp),
-                )
+                TagLabel(badge, Modifier.padding(top = 3.dp))
             }
         }
         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {

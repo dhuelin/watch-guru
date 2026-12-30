@@ -6398,6 +6398,10 @@
             "type" : "integer",
             "format" : "int64"
           },
+          "nextEpisodeAirDate" : {
+            "type" : "string",
+            "format" : "date"
+          },
           "nextEpisodeCode" : {
             "type" : "string"
           },

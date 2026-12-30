@@ -463,9 +463,6 @@ private struct UpNextRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// With the one just marked, which the server has not counted here yet.
-    private var watched: Int { entry.watched(with: done) }
-
     var body: some View {
         // At accessibility sizes the poster goes above the text rather than
         // beside it, and the lines may wrap: beside it, a title was cut to
@@ -484,7 +481,7 @@ private struct UpNextRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 selectable {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.primaryTitle).font(.headline).lineLimit(large ? 3 : 1)
+                        UpNextName(entry: entry)
 
                         Text(episodeLabel())
                             .font(.subheadline)
@@ -494,15 +491,7 @@ private struct UpNextRow: View {
 
                         // Always laid out, hidden when there is nothing to
                         // count, so every queue row is the same height.
-                        ProgressView(
-                            value: Double(watched),
-                            total: Double(max(entry.airedEpisodes, 1))
-                        )
-                        .opacity(entry.airedEpisodes > 0 ? 1 : 0)
-                        .accessibilityHidden(entry.airedEpisodes == 0)
-                        .accessibilityLabel(
-                            "\(watched) of \(entry.airedEpisodes) episodes watched"
-                        )
+                        UpNextProgress(entry: entry, done: done)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -753,14 +742,19 @@ private struct UpNextHeroCard: View {
                             }
                         }
                         .overlay(alignment: .topLeading) {
-                            Text(EpisodePlace.short(entry.nextEpisodeCode))
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
-                                .padding(12)
-                                .accessibilityHidden(true)
+                            HStack(spacing: 6) {
+                                badge
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+                                if entry.isNew() {
+                                    TagLabel(text: String(localized: "New"), colour: .black, background: .white).fixedSize()
+                                }
+                            }
+                            .padding(12)
+                            .accessibilityHidden(true)
                         }
                         .contentShape(Rectangle())
                         // A new picture with new words, faded in over the old
@@ -799,6 +793,13 @@ private struct UpNextHeroCard: View {
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
     }
 
+    /// The episode's place and how many are left.
+    private var badge: Text {
+        let place = Text(verbatim: EpisodePlace.short(entry.nextEpisodeCode))
+        let left = entry.left(with: done)
+        return left > 0 ? place + Text(verbatim: " · ") + Text("\(left) left") : place
+    }
+
     private var labels: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(entry.primaryTitle)
@@ -823,6 +824,9 @@ private struct UpNextHeroCard: View {
 
     private var accessibilityText: Text {
         var text = Text(entry.primaryTitle) + Text(verbatim: ", ") + Text(episodeLine)
+        if entry.isNew() {
+            text = text + Text(verbatim: ", ") + Text("New")
+        }
         if entry.airedEpisodes > 0 {
             text = text + Text(verbatim: ", ")
                 + Text("\(watched) of \(entry.airedEpisodes) episodes watched")
@@ -841,9 +845,6 @@ private struct UpNextQueueRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// With the one just marked, which the server has not counted here yet.
-    private var watched: Int { entry.watched(with: done) }
-
     /// The episode's place, read short or heard in full (#381), and its name.
     private func line(_ place: (String) -> String) -> String {
         entry.nextEpisodeName.map { "\(place(entry.nextEpisodeCode)) · \($0)" } ?? place(entry.nextEpisodeCode)
@@ -857,9 +858,7 @@ private struct UpNextQueueRow: View {
                         .frame(width: typeSize.isAccessibilitySize ? 64 : 46)
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.primaryTitle)
-                            .font(.headline)
-                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        UpNextName(entry: entry)
                         Text(line(EpisodePlace.short))
                             .font(.subheadline)
                             .foregroundStyle(Color.textSecondary)
@@ -867,15 +866,7 @@ private struct UpNextQueueRow: View {
                             .accessibilityLabel(line(EpisodePlace.spoken))
                         // Always laid out, hidden when there is nothing to
                         // count, so every queue row is the same height.
-                        ProgressView(
-                            value: Double(watched),
-                            total: Double(max(entry.airedEpisodes, 1))
-                        )
-                        .opacity(entry.airedEpisodes > 0 ? 1 : 0)
-                        .accessibilityHidden(entry.airedEpisodes == 0)
-                        .accessibilityLabel(
-                            "\(watched) of \(entry.airedEpisodes) episodes watched"
-                        )
+                        UpNextProgress(entry: entry, done: done)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -896,11 +887,56 @@ private struct UpNextQueueRow: View {
     }
 }
 
-private extension UpNextResponse {
+/// How far in, and how many episodes are left.
+private struct UpNextProgress: View {
+    let entry: UpNextResponse
+    let done: Bool
 
-    /// How many episodes are watched, counting the one just marked.
-    func watched(with done: Bool) -> Int {
-        done ? min(watchedEpisodes + 1, max(airedEpisodes, watchedEpisodes)) : watchedEpisodes
+    var body: some View {
+        let watched = entry.watched(with: done)
+        let left = entry.left(with: done)
+
+        HStack(spacing: 8) {
+            ProgressView(
+                value: Double(watched),
+                total: Double(max(entry.airedEpisodes, 1))
+            )
+            .opacity(entry.airedEpisodes > 0 ? 1 : 0)
+            .accessibilityHidden(entry.airedEpisodes == 0)
+            .accessibilityLabel("\(watched) of \(entry.airedEpisodes) episodes watched")
+            Text("\(left) left")
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
+                .monospacedDigit()
+                .lineLimit(1)
+                .fixedSize()
+                .opacity(left > 0 ? 1 : 0)
+                // The bar beside it says as much.
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The series' name, with a tag when its next episode is new.
+private struct UpNextName: View {
+    let entry: UpNextResponse
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let large = typeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+
+        layout {
+            Text(entry.primaryTitle)
+                .font(.headline)
+                .lineLimit(large ? 3 : 1)
+            if entry.isNew() {
+                TagLabel(text: String(localized: "New")).fixedSize()
+            }
+        }
     }
 }
 

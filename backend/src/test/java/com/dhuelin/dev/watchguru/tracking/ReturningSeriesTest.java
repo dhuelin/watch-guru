@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.tracking;
 
+import com.dhuelin.dev.watchguru.api.dto.ApiMapper;
 import com.dhuelin.dev.watchguru.catalog.domain.Episode;
 import com.dhuelin.dev.watchguru.catalog.domain.Season;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
@@ -67,6 +68,7 @@ class ReturningSeriesTest {
 
     @Autowired private WatchlistService watchlist;
     @Autowired private UpNextService upNext;
+    @Autowired private ApiMapper mapper;
     @Autowired private AppUserRepository users;
     @Autowired private TitleRepository titles;
     @Autowired private SeasonRepository seasons;
@@ -181,6 +183,16 @@ class ReturningSeriesTest {
         assertThat(item(show).getStatus()).isEqualTo(WatchStatus.WATCHING);
         assertThat(upNext()).singleElement()
                 .satisfies(entry -> assertThat(entry.nextEpisode().getId()).isEqualTo(newSecond.getId()));
+    }
+
+    @Test
+    @DisplayName("each entry says when its episode aired, so an app can mark a new one (#482)")
+    void saysWhenItAired() {
+        Title show = series("Weekly");
+        Episode episode = episode(show, 1, 1, daysAgo(2));
+        inLibrary(show, WatchStatus.WATCHING);
+
+        assertThat(mapper.toUpNext(upNext().getFirst()).nextEpisodeAirDate()).isEqualTo(episode.getAirDate());
     }
 
     @Test
