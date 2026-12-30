@@ -15,14 +15,14 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 
 ## How it behaves
 
-- **Caching.** Turning the page off must show within 5 minutes (docs/PRIVACY.md). The Worker never lets Cloudflare cache the API response, keeps a rendered page for 4 minutes in the edge cache and tells browsers 1 minute (`private`, so no shared proxy adds its own). 404s are not cached. Do not add `stale-while-revalidate` or a longer TTL anywhere.
+- **Caching.** Turning the page off must show within 5 minutes (docs/PRIVACY.md). The Worker never lets Cloudflare cache the API response, keeps a rendered page for 4 minutes in the edge cache and tells browsers 1 minute (`private`, so no shared proxy adds its own). 404s are not cached. Do not add `stale-while-revalidate` or a longer TTL to profiles. The icon and the share picture may be kept for a day (`public/_headers`); `styles.css` is asked for again each time, or a new page could meet old styles after a deploy.
 - **Rate limit.** Every request the Worker makes comes from Cloudflare's addresses, so it sends the secret `WEB_KEY` in `X-Watch-Guru-Web-Key` and the visitor's address in `X-Watch-Guru-Web-Client`. The backend budgets `/api/v1/public/` per visitor (IPv6 by /64) when the key matches its `WATCH_GURU_WEB_KEY` (60 a minute), per address otherwise.
-- **Safety.** Every value is HTML-escaped, posters must be `https://image.tmdb.org/t/p/` URLs, and the CSP allows nothing else (no scripts at all); `public/_headers` gives the static pages the same headers.
+- **Safety.** Every value is HTML-escaped, posters must be `https://image.tmdb.org/t/p/` URLs, and the CSP allows nothing else (no scripts at all; the profile's structured data is a data block, which a browser never runs); `public/_headers` gives the static pages the same headers.
 - **Language.** English only for now, so the cached page does not depend on `Accept-Language`.
 
 ## Privacy policy and community guidelines (#99)
 
-`docs/` stays the one source. After editing `docs/PRIVACY.md` or `docs/COMMUNITY-GUIDELINES*.md`, run `node tools/build-pages.js` here and commit `public/*.html` with it; the tests fail while they differ. Anchors keep their old ids (`/privacy#deleting-your-account-and-your-data`).
+`docs/` stays the one source. After editing `docs/PRIVACY.md` or `docs/COMMUNITY-GUIDELINES*.md`, run `node tools/build-pages.js` here and commit `public/*.html` and `public/sitemap.xml` with it; the tests fail while they differ. Anchors keep their old ids (`/privacy#deleting-your-account-and-your-data`).
 
 Order: deploy the website from `main` before the backend, so the guidelines link the backend hands out never points at a page that is not there yet. If a Fly secret overrides `watch-guru.social.guidelines-url` (`fly secrets list -a watch-guru-api`), remove it.
 
@@ -50,11 +50,11 @@ cd website && npm test
    - `fly secrets set WATCH_GURU_WEB_KEY='<key>' -a watch-guru-api`
    - `cd website && npx --yes wrangler@4.173.1 secret put WEB_KEY` (paste the same key)
 5. Uptime checks in `dhuelin/huelin-ops` `src/checks.ts`: `watchguru-web` asks for `/u/huelin_ops_check` (a reserved handle) and expects the Worker's 404 page, which needs a working API (502 otherwise); `watchguru-old-host` expects the 301 from `watchguru.huelin.dev`. `/` only redirects to moonwiselabs.com, so it proves little.
-6. When a store listing is public, set `PLAY_URL` or `APP_STORE_URL` in `wrangler.toml` (values are written there), and for the App Store also `APP_STORE_PROVIDER`: App Store Connect → Analytics → Campaigns → create a link, the number after `pt=`.
+6. When a store listing is public, change the button in `public/404.html` to "Get Watch Guru" (the tests ask for it) and set `PLAY_URL` or `APP_STORE_URL` in `wrangler.toml` (values are written there), and for the App Store also `APP_STORE_PROVIDER`: App Store Connect → Analytics → Campaigns → create a link, the number after `pt=`.
 
 ## What the install link counted
 
-Links to the app go through `/get?src=…`, never straight to a store: the profile and list pages do now, the share cards with #429. Each visit is one row in the Analytics Engine dataset `watchguru_get`, kept by Cloudflare for three months: `blob1` the source, `blob2` the phone (`ios`, `android`, `other`), `blob3` the country. No cookie, address or identifier. Link previews and crawlers are not counted. With an API token that has **Account Analytics: Read**:
+Links to the app go through `/get?src=…`, never straight to a store: the profile, list and 404 pages do now, the share cards with #429. Each visit is one row in the Analytics Engine dataset `watchguru_get`, kept by Cloudflare for three months: `blob1` the source, `blob2` the phone (`ios`, `android`, `other`), `blob3` the country. No cookie, address or identifier. Link previews and crawlers are not counted. With an API token that has **Account Analytics: Read**:
 
 ```sh
 curl "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/analytics_engine/sql" \

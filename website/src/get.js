@@ -5,7 +5,7 @@
 /** Where a /get link can stand. Anything else counts as "other". */
 export const SOURCES = [
   "card_stats", "card_favourites", "card_log", "card_wrap",
-  "profile", "list", "invite", "app_help", "reddit", "landing",
+  "profile", "list", "invite", "app_help", "reddit", "landing", "not_found",
 ];
 
 /** The `src` of a request, or "other": what is stored is always one of ours. */

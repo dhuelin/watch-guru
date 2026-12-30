@@ -7,12 +7,17 @@
 
 import { escape } from "./render.js";
 
-/** The documents, the page each becomes, and its language. */
+export const ORIGIN = "https://watchguru.moonwiselabs.com";
+
+/** The documents, the page each becomes, its language, and what a search result says under its title. */
 export const PAGES = [
-  { source: "PRIVACY.md", page: "privacy.html", lang: "en" },
+  { source: "PRIVACY.md", page: "privacy.html", lang: "en",
+    description: "What Watch Guru stores about you, why, who else sees it, and how to export or delete it." },
   { source: "COMMUNITY-GUIDELINES.md", page: "community-guidelines.html", lang: "en",
+    description: "What is welcome in Watch Guru’s Friends area, in names, notes and quizzes, what is not, and how to report it.",
     other: { href: "/community-guidelines.de", label: "Deutsch", lang: "de" } },
   { source: "COMMUNITY-GUIDELINES.de.md", page: "community-guidelines.de.html", lang: "de",
+    description: "Was im Bereich „Freunde“ von Watch Guru willkommen ist, in Namen, Notizen und Quiz, was nicht, und wie du etwas meldest.",
     other: { href: "/community-guidelines", label: "English", lang: "en" } },
 ];
 
@@ -90,8 +95,30 @@ export function markdown(source) {
   return { title, body: html.join("\n") };
 }
 
+/** Where a page is reached: the assets binding serves privacy.html as /privacy. */
+export function path({ page: file }) {
+  return `/${file.replace(/\.html$/, "")}`;
+}
+
+/** The pages for search engines. Profiles are not in it: they are their owners' to link. */
+export function sitemap() {
+  const urls = PAGES.map((entry) => `  <url><loc>${escape(ORIGIN + path(entry))}</loc></url>`);
+  return `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${urls.join("\n")}
+</urlset>
+`;
+}
+
 /** A whole page, in the site's look. */
-export function page(source, { lang, other }) {
+export function page(source, entry) {
+  const { lang, other, description } = entry;
+  const url = ORIGIN + path(entry);
+  // Each language names both, itself included, or search engines ignore them.
+  const languages = other
+    ? [[lang, url], [other.lang, ORIGIN + other.href]].sort()
+      .map(([code, href]) => `\n<link rel="alternate" hreflang="${escape(code)}" href="${escape(href)}">`).join("")
+    : "";
   const { title, body } = markdown(source);
   const switcher = other
     ? `<p class="lang"><a href="${escape(other.href)}" hreflang="${escape(other.lang)}" lang="${escape(other.lang)}">${escape(other.label)}</a></p>\n`
@@ -103,8 +130,20 @@ export function page(source, { lang, other }) {
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
 <title>${escape(title)}</title>
+<meta name="description" content="${escape(description)}">
+<link rel="canonical" href="${escape(url)}">${languages}
 <link rel="stylesheet" href="/styles.css">
 <link rel="icon" href="/icon.png">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Watch Guru">
+<meta property="og:title" content="${escape(title)}">
+<meta property="og:description" content="${escape(description)}">
+<meta property="og:url" content="${escape(url)}">
+<meta property="og:image" content="${ORIGIN}/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Watch Guru">
+<meta name="twitter:card" content="summary_large_image">
 </head>
 <body>
 <main class="document">

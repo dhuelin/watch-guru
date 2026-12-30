@@ -1,7 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { PAGES, inline, markdown, page, slug } from "../src/pages.js";
+import { existsSync, readFileSync } from "node:fs";
+import { SOURCES } from "../src/get.js";
+import { ORIGIN, PAGES, inline, markdown, page, path, sitemap, slug } from "../src/pages.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
@@ -32,4 +33,49 @@ test("lists, continued lines and inline marks", () => {
 test("only https links become links, and HTML is escaped", () => {
   assert.equal(inline("[x](javascript:alert(1))"), "[x](javascript:alert(1))");
   assert.equal(inline("<script>"), "&lt;script&gt;");
+});
+
+test("each page says to search engines what it is, and in which languages", () => {
+  for (const entry of PAGES) {
+    const html = read(`../public/${entry.page}`);
+    const [, description] = /<meta name="description" content="([^"]+)">/.exec(html);
+    assert.ok(description.length >= 50 && description.length <= 160, `${entry.page}: ${description.length}`);
+    assert.ok(html.includes(`<link rel="canonical" href="${ORIGIN}${path(entry)}">`), entry.page);
+  }
+  for (const file of ["community-guidelines.html", "community-guidelines.de.html"]) {
+    const html = read(`../public/${file}`);
+    assert.ok(html.includes(`<link rel="alternate" hreflang="de" href="${ORIGIN}/community-guidelines.de">`), file);
+    assert.ok(html.includes(`<link rel="alternate" hreflang="en" href="${ORIGIN}/community-guidelines">`), file);
+  }
+});
+
+test("the sitemap has every page, and robots.txt names it", () => {
+  assert.equal(read("../public/sitemap.xml"), sitemap());
+  assert.match(sitemap(), /<loc>https:\/\/watchguru\.moonwiselabs\.com\/privacy<\/loc>/);
+  assert.match(read("../public/robots.txt"), /^Sitemap: https:\/\/watchguru\.moonwiselabs\.com\/sitemap\.xml$/m);
+});
+
+test("the shared picture is small enough for chat apps", () => {
+  assert.ok(readFileSync(new URL("../public/og.jpg", import.meta.url)).length < 100_000);
+});
+
+test("every picture a page shares is a file of this site", () => {
+  const sources = ["../src/render.js", "../src/pages.js"].map(read).join("\n");
+  const names = [...sources.matchAll(/property="og:image" content="[^"]*\/([\w.-]+)">/g)].map((m) => m[1]);
+  assert.equal(names.length, 3);
+  for (const name of names) assert.ok(existsSync(new URL(`../public/${name}`, import.meta.url)), name);
+  assert.match(read("../public/_redirects"), /^\/og\.png \/og\.jpg 301$/m);
+});
+
+test("pictures may be kept for a day, pages and styles are asked for again", () => {
+  const rules = [...read("../public/_headers").matchAll(/^(\/\S+)\n {2}Cache-Control: (.+)$/gm)].map((m) => [m[1], m[2]]);
+  assert.deepEqual(rules, [["/icon.png", "public, max-age=86400"], ["/og.jpg", "public, max-age=86400"]]);
+});
+
+test("the 404 page leads to the app, and says Get only once a store has it", () => {
+  const config = read("../wrangler.toml");
+  const isPublic = /^(PLAY_URL|APP_STORE_URL) = "[^"]+"/m.test(config);
+  assert.ok(read("../public/404.html")
+    .includes(`<a class="button" href="/get?src=not_found">${isPublic ? "Get" : "See"} Watch Guru</a>`));
+  assert.ok(SOURCES.includes("not_found"));
 });

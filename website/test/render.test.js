@@ -53,7 +53,7 @@ test("shows stats, favourites, recent viewings, OG tags and the way to the app",
   const html = renderProfile(profile, env, origin);
   assert.match(html, /<title>Film &lt;Fan&gt; \(@film_fan\) on Watch Guru<\/title>/);
   assert.ok(html.includes('<link rel="canonical" href="https://watchguru.moonwiselabs.com/u/film_fan">'));
-  assert.ok(html.includes('content="https://watchguru.moonwiselabs.com/og.png"'));
+  assert.ok(html.includes('content="https://watchguru.moonwiselabs.com/og.jpg"'));
   assert.ok(html.includes("1 film, 2 episodes. Favourites: Heat"));
   assert.ok(html.includes("3 episodes"));
   assert.ok(html.includes("S02E03 · Who Is Alive?"));
@@ -98,4 +98,13 @@ test("an install is only offered once a store listing is public", () => {
   assert.ok(none.includes("See Watch Guru") && !none.includes("Get Watch Guru"));
   const play = renderProfile(profile, { ...env, PLAY_URL: "https://play.test" }, origin);
   assert.ok(play.includes("Free for Android, coming to iPhone.") && play.includes("Get Watch Guru"));
+});
+
+test("structured data names the person, and no name can end it", () => {
+  const html = renderProfile({ handle: "ann", name: "</script><b>Ann" }, {}, "https://watchguru.moonwiselabs.com");
+  const [, data] = /<script type="application\/ld\+json">(.*?)<\/script>/.exec(html);
+  const { "@type": type, url, mainEntity } = JSON.parse(data);
+  assert.equal(type, "ProfilePage");
+  assert.equal(url, "https://watchguru.moonwiselabs.com/u/ann");
+  assert.deepEqual(mainEntity, { "@type": "Person", name: "</script><b>Ann", alternateName: "@ann" });
 });
