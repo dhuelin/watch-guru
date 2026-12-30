@@ -191,13 +191,13 @@ private fun Block(modifier: Modifier, radius: Dp = 4.dp) {
  * episode-sized rows. Nothing moves when the title lands.
  */
 @Composable
-fun TitleDetailSkeleton(modifier: Modifier = Modifier) {
+fun TitleDetailSkeleton(modifier: Modifier = Modifier, backdropHeight: Dp = BACKDROP_HEIGHT) {
     val overlap = 150.dp
     SkeletonColumn(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Block(Modifier.fillMaxWidth().height(BACKDROP_HEIGHT), radius = 0.dp)
+        Block(Modifier.fillMaxWidth().height(backdropHeight), radius = 0.dp)
         // Lifted as the real poster is: laid out shorter than it is, since an
         // offset would leave its whole height as a gap below.
         Block(
