@@ -12,9 +12,10 @@ struct EmailSignInTests {
     private func model(
         _ sessions: any EmailSessions = SessionClient(baseURL: URL(string: "http://localhost:1")!),
         proof: DeviceProof = .make(),
+        resendPause: Int = 0,
         finish: @escaping @MainActor (Tokens, Bool) async -> Void = { _, _ in }
     ) -> EmailSignInModel {
-        EmailSignInModel(sessions: sessions, proof: proof, finish: finish)
+        EmailSignInModel(sessions: sessions, proof: proof, resendPause: resendPause, finish: finish)
     }
 
     @Test func signInNeedsAnAddressAndAPassword() {
@@ -75,6 +76,80 @@ struct EmailSignInTests {
         flow.code = "234567"
         #expect(flow.error == nil)
         #expect(flow.canSubmit)
+    }
+
+    // MARK: How long to wait (#506)
+
+    @Test func aWaitIsRoundedUp() {
+        #expect(EmailSignInModel.wait(1) == .minutes(1))
+        #expect(EmailSignInModel.wait(61) == .minutes(2))
+        #expect(EmailSignInModel.wait(14 * 60) == .minutes(15))
+        #expect(EmailSignInModel.wait(15 * 60) == .minutes(15))
+        #expect(EmailSignInModel.wait(56 * 60) == .hours(1))
+        #expect(EmailSignInModel.wait(61 * 60) == .hours(2))
+        #expect(EmailSignInModel.wait(24 * 3600) == .hours(24))
+    }
+
+    @Test func aPauseSaysHowLong() {
+        let codes = APIFailure.paused(code: "too_many_codes", seconds: 1200)
+        let tries = APIFailure.paused(code: "too_many_attempts", seconds: 900)
+        #expect(EmailSignInModel.message(for: codes, step: .signUp).contains("20"))
+        #expect(EmailSignInModel.message(for: tries, step: .signIn).contains("15"))
+        // Only on the code step is there a code that still works.
+        #expect(EmailSignInModel.message(for: codes, step: .verify).hasPrefix(
+            EmailSignInModel.message(for: codes, step: .signUp) + " "))
+        // A spent code is not a wait.
+        #expect(EmailSignInModel.message(for: tries, step: .verify)
+            == EmailSignInModel.message(for: .unexpected(status: 429, message: "too_many_attempts"), step: .verify))
+    }
+
+    @Test func theWaitIsReadFromTheAnswer() throws {
+        let body = Data(#"{"status":429,"code":"too_many_codes"}"#.utf8)
+        let url = try #require(URL(string: "https://example.invalid"))
+        func refusal(_ headers: [String: String]) -> APIFailure {
+            let response = HTTPURLResponse(url: url, statusCode: 429, httpVersion: nil, headerFields: headers)
+            return SessionClient.refusal(for: .error(429, body, response, CocoaError(.coderReadCorrupt)))
+        }
+        #expect(refusal(["Retry-After": "7200"]) == .paused(code: "too_many_codes", seconds: 7200))
+        #expect(refusal([:]) == .unexpected(status: 429, message: "too_many_codes"))
+    }
+
+    // MARK: The code step
+
+    @Test func theLastDigitConfirmsASignUpButNotAReset() async {
+        let flow = model(RecordingSessions())
+        flow.show(.signUp)
+        flow.email = "someone@example.com"
+        flow.password = "a long password"
+        await flow.submit()
+        flow.code = "12345"
+        #expect(!flow.isComplete(after: "1234"))
+        flow.code = "123456"
+        #expect(flow.isComplete(after: "12345"))
+        #expect(!flow.isComplete(after: "654321"))
+        flow.show(.reset)
+        flow.password = "a new password"
+        #expect(!flow.isComplete(after: "12345"))
+    }
+
+    @Test func anotherCodeWaitsAMomentUnlessTheLastOneIsSpent() async {
+        let flow = model(RecordingSessions(), resendPause: 30)
+        flow.show(.signUp)
+        flow.email = "someone@example.com"
+        flow.password = "a long password"
+        #expect(!flow.awaitsCode)
+        await flow.submit()
+        #expect(flow.awaitsCode)
+        #expect(flow.resendIn == 30)
+        #expect(!flow.canResend)
+        flow.refused(.unexpected(status: 429, message: "too_many_attempts"))
+        #expect(flow.canResend)
+    }
+
+    @Test func aWrongCodeAfterTwoMailsPointsAtTheNewest() {
+        let wrong = APIFailure.unexpected(status: 400, message: "invalid_code")
+        let once = EmailSignInModel.message(for: wrong, codesAsked: 1)
+        #expect(EmailSignInModel.message(for: wrong, codesAsked: 2).hasPrefix(once + " "))
     }
 
     // MARK: A code belongs to the flow that asked for it

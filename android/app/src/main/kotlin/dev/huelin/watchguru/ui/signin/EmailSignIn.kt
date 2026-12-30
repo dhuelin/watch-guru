@@ -1,11 +1,14 @@
 package dev.huelin.watchguru.ui.signin
 
+import androidx.annotation.PluralsRes
 import androidx.annotation.StringRes
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.DeviceProof
 import dev.huelin.watchguru.data.SessionRepository
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -29,6 +32,8 @@ class EmailSignIn(
     private val sessions: SessionRepository,
     private val scope: CoroutineScope,
     private val proof: DeviceProof = DeviceProof.make(),
+    /** Seconds before another code can be asked for: an address is sent only a few. */
+    private val resendPause: Int = 30,
     private val finish: suspend (SessionRepository.SignedIn) -> Unit,
 ) {
 
@@ -46,20 +51,35 @@ class EmailSignIn(
         RESET,
     }
 
+    /**
+     * A refusal in the app's words.
+     *
+     * @param count set when [text] is a plural, for its number
+     * @param more a second sentence
+     */
+    data class Message(val text: Int, val count: Int? = null, @StringRes val more: Int? = null)
+
     data class State(
         val step: Step = Step.SIGN_IN,
         val email: String = "",
         val password: String = "",
         val code: String = "",
         val busy: Boolean = false,
-        @StringRes val error: Int? = null,
+        val error: Message? = null,
         /** A quiet confirmation, such as a code sent again. */
         @StringRes val notice: Int? = null,
+        /** How many codes were asked for in this flow. */
+        val codesAsked: Int = 0,
+        /** Seconds until another code can be asked for. */
+        val resendIn: Int = 0,
         /** Set once a session arrived, just before the dialog closes. */
         val signedIn: Boolean = false,
     ) {
         val trimmedEmail: String get() = email.trim()
         private val digits: String get() = code.filter(Char::isDigit)
+
+        /** Whether a code is on its way, good only as long as this flow is open. */
+        val awaitsCode: Boolean get() = step == Step.VERIFY || step == Step.RESET
 
         /** Whether the main button can do anything yet. */
         val canSubmit: Boolean
@@ -72,11 +92,12 @@ class EmailSignIn(
             }
 
         /** Whether asking for another code can do anything. */
-        val canResend: Boolean get() = !busy
+        val canResend: Boolean get() = !busy && resendIn == 0
     }
 
     private val _state = MutableStateFlow(State())
     val state: StateFlow<State> = _state.asStateFlow()
+    private var countdown: Job? = null
 
     fun onEmail(value: String) = _state.update { it.copy(email = value, error = null) }
 
@@ -84,6 +105,14 @@ class EmailSignIn(
 
     /** Digits only, at most six: what a pasted or autofilled code reduces to. */
     fun onCode(value: String) = _state.update { it.copy(code = value.filter(Char::isDigit).take(6), error = null) }
+
+    /** The code as it is typed or filled in: the last digit confirms it, where nothing else is asked for. */
+    fun enterCode(value: String) {
+        val before = _state.value.code.length
+        onCode(value)
+        val now = _state.value
+        if (now.step == Step.VERIFY && before < 6 && now.code.length == 6) submit()
+    }
 
     fun show(step: Step) = _state.update {
         it.copy(
@@ -121,12 +150,38 @@ class EmailSignIn(
             } else {
                 sessions.requestPasswordReset(current.trimmedEmail, proof)
             }
-            _state.update {
-                when (result) {
-                    is ApiResult.Success -> it.copy(busy = false, notice = R.string.email_signin_code_resent)
-                    is ApiResult.Failure -> it.copy(busy = false, error = message(result, current.step))
+            when (result) {
+                is ApiResult.Success -> {
+                    _state.update { it.copy(busy = false, notice = R.string.email_signin_code_resent) }
+                    codeSent()
                 }
+                is ApiResult.Failure -> refused(result)
             }
+        }
+    }
+
+    /** One more code is on its way. */
+    private fun codeSent() {
+        countdown?.cancel()
+        _state.update { it.copy(codesAsked = it.codesAsked + 1, resendIn = resendPause) }
+        countdown = scope.launch {
+            while (_state.value.resendIn > 0) {
+                delay(1_000)
+                _state.update { it.copy(resendIn = maxOf(0, it.resendIn - 1)) }
+            }
+        }
+    }
+
+    private fun refused(failure: ApiResult.Failure) {
+        val spent = _state.value.awaitsCode && (failure as? ApiResult.Failure.Unexpected)?.message == "too_many_attempts"
+        // Told to ask for a new code: then it must be possible.
+        if (spent) countdown?.cancel()
+        _state.update {
+            it.copy(
+                busy = false,
+                error = message(failure, it.step, it.codesAsked),
+                resendIn = if (spent) 0 else it.resendIn,
+            )
         }
     }
 
@@ -139,21 +194,24 @@ class EmailSignIn(
                 finish(result.value)
                 _state.update { it.copy(busy = false) }
             }
-            is ApiResult.Failure -> _state.update { it.copy(busy = false, error = message(result, it.step)) }
+            is ApiResult.Failure -> refused(result)
         }
     }
 
     private fun moveOn(result: ApiResult<Unit>, next: Step, clearPassword: Boolean = false) {
-        _state.update {
-            when (result) {
-                is ApiResult.Success -> it.copy(
-                    busy = false,
-                    step = next,
-                    code = "",
-                    password = if (clearPassword) "" else it.password,
-                )
-                is ApiResult.Failure -> it.copy(busy = false, error = message(result, it.step))
+        when (result) {
+            is ApiResult.Success -> {
+                _state.update {
+                    it.copy(
+                        busy = false,
+                        step = next,
+                        code = "",
+                        password = if (clearPassword) "" else it.password,
+                    )
+                }
+                codeSent()
             }
+            is ApiResult.Failure -> refused(result)
         }
     }
 
@@ -162,26 +220,54 @@ class EmailSignIn(
         const val MIN_LENGTH = 8
 
         /** The server's reason in the app's words. */
-        @StringRes
-        fun message(failure: ApiResult.Failure, step: Step = Step.VERIFY): Int = when (failure) {
-            ApiResult.Failure.Offline -> R.string.error_offline
-            is ApiResult.Failure.Unexpected -> when (failure.message) {
-                "invalid_email" -> R.string.email_signin_error_invalid_email
-                "weak_password" -> R.string.email_signin_error_weak_password
-                "invalid_code" -> R.string.email_signin_error_invalid_code
-                "invalid_credentials" -> R.string.email_signin_error_invalid_credentials
+        fun message(failure: ApiResult.Failure, step: Step = Step.VERIFY, codesAsked: Int = 1): Message {
+            if (failure is ApiResult.Failure.Offline) return Message(R.string.error_offline)
+            val refusal = failure as? ApiResult.Failure.Unexpected
+            return when (refusal?.message) {
+                "invalid_email" -> Message(R.string.email_signin_error_invalid_email)
+                "weak_password" -> Message(R.string.email_signin_error_weak_password)
+                "invalid_code" -> Message(
+                    R.string.email_signin_error_invalid_code,
+                    more = if (codesAsked > 1) R.string.email_signin_newest_code else null,
+                )
+                "invalid_credentials" -> Message(R.string.email_signin_error_invalid_credentials)
                 // Wrong passwords pause signing in; wrong codes spend the code.
                 "too_many_attempts" -> if (step == Step.SIGN_IN) {
-                    R.string.email_signin_error_too_many_sign_in
+                    later(
+                        refusal.retryAfter,
+                        R.string.email_signin_error_too_many_sign_in,
+                        R.plurals.email_signin_error_too_many_sign_in_minutes,
+                        R.plurals.email_signin_error_too_many_sign_in_hours,
+                    )
                 } else {
-                    R.string.email_signin_error_too_many_attempts
+                    Message(R.string.email_signin_error_too_many_attempts)
                 }
                 // The address has been sent its share of codes for now. A code already here still works.
-                "too_many_codes" -> R.string.email_signin_error_too_many_codes
-                "account_conflict" -> R.string.email_signin_error_account_conflict
-                else -> R.string.email_signin_error_generic
+                "too_many_codes" -> later(
+                    refusal.retryAfter,
+                    R.string.email_signin_error_too_many_codes,
+                    R.plurals.email_signin_error_too_many_codes_minutes,
+                    R.plurals.email_signin_error_too_many_codes_hours,
+                ).copy(more = if (step == Step.VERIFY || step == Step.RESET) R.string.email_signin_code_still_works else null)
+                "account_conflict" -> Message(R.string.email_signin_error_account_conflict)
+                else -> Message(R.string.email_signin_error_generic)
             }
-            else -> R.string.email_signin_error_generic
+        }
+
+        /** Rounded up, so that nobody is sent back too early: to a minute, five minutes or an hour. */
+        private fun later(
+            seconds: Long?,
+            @StringRes unknown: Int,
+            @PluralsRes inMinutes: Int,
+            @PluralsRes inHours: Int,
+        ): Message {
+            if (seconds == null) return Message(unknown)
+            val minutes = (seconds + 59) / 60
+            return when {
+                minutes <= 5 -> Message(inMinutes, count = minutes.toInt())
+                minutes <= 55 -> Message(inMinutes, count = ((minutes + 4) / 5 * 5).toInt())
+                else -> Message(inHours, count = ((minutes + 59) / 60).toInt())
+            }
         }
     }
 }

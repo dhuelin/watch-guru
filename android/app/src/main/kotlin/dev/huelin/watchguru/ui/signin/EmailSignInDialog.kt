@@ -17,6 +17,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -33,13 +34,17 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalAutofillManager
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
@@ -77,8 +82,11 @@ fun EmailSignInDialog(flow: EmailSignIn, onClose: () -> Unit) {
             if (flow.state.value.signedIn) autofill?.commit() else autofill?.cancel()
         }
     }
+    // A code is good only here: closing the step by accident would waste it.
+    var asksToDiscard by rememberSaveable { mutableStateOf(false) }
+    val leave = { if (state.awaitsCode) asksToDiscard = true else onClose() }
     Dialog(
-        onDismissRequest = { if (!state.busy) onClose() },
+        onDismissRequest = { if (!state.busy) leave() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
@@ -91,7 +99,7 @@ fun EmailSignInDialog(flow: EmailSignIn, onClose: () -> Unit) {
                     TopAppBar(
                         title = { Text(stringResource(title(state.step))) },
                         navigationIcon = {
-                            IconButton(onClick = onClose, enabled = !state.busy) {
+                            IconButton(onClick = leave, enabled = !state.busy) {
                                 Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.taste_close))
                             }
                         },
@@ -109,13 +117,33 @@ fun EmailSignInDialog(flow: EmailSignIn, onClose: () -> Unit) {
                 }
             }
         }
+        if (asksToDiscard) {
+            DiscardCode(onDiscard = onClose, onKeep = { asksToDiscard = false })
+        }
     }
+}
+
+@Composable
+private fun DiscardCode(onDiscard: () -> Unit, onKeep: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onKeep,
+        title = { Text(stringResource(R.string.email_signin_discard_title)) },
+        text = { Text(stringResource(R.string.email_signin_discard_text)) },
+        confirmButton = {
+            TextButton(onClick = onDiscard) { 
+                Text(stringResource(R.string.email_signin_discard), color = MaterialTheme.colorScheme.error)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onKeep) { Text(stringResource(R.string.email_signin_keep)) }
+        },
+    )
 }
 
 @Composable
 private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
     val first = remember { FocusRequester() }
-    val codeStep = state.step == Step.VERIFY || state.step == Step.RESET
+    val codeStep = state.awaitsCode
     LaunchedEffect(state.step) { runCatching { first.requestFocus() } }
 
     Column(
@@ -151,7 +179,7 @@ private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
         if (codeStep) {
             OutlinedTextField(
                 value = state.code,
-                onValueChange = flow::onCode,
+                onValueChange = flow::enterCode,
                 label = { Text(stringResource(R.string.email_signin_code)) },
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
@@ -191,7 +219,7 @@ private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
 
         state.error?.let {
             Text(
-                text = stringResource(it),
+                text = words(it),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 // Announced when it appears, as on the welcome screen.
@@ -228,21 +256,34 @@ private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
 
         when (state.step) {
             Step.SIGN_IN -> {
-                Link(R.string.email_signin_forgot) { flow.show(Step.FORGOT) }
-                Link(R.string.email_signin_to_sign_up) { flow.show(Step.SIGN_UP) }
+                Link(stringResource(R.string.email_signin_forgot)) { flow.show(Step.FORGOT) }
+                Link(stringResource(R.string.email_signin_to_sign_up)) { flow.show(Step.SIGN_UP) }
             }
-            Step.SIGN_UP -> Link(R.string.email_signin_to_sign_in) { flow.show(Step.SIGN_IN) }
-            Step.VERIFY, Step.RESET -> Link(R.string.email_signin_resend, enabled = state.canResend) { flow.resendCode() }
-            Step.FORGOT -> Link(R.string.email_signin_back) { flow.show(Step.SIGN_IN) }
+            Step.SIGN_UP -> Link(stringResource(R.string.email_signin_to_sign_in)) { flow.show(Step.SIGN_IN) }
+            Step.VERIFY, Step.RESET -> Link(
+                if (state.resendIn > 0) {
+                    stringResource(R.string.email_signin_resend_in, state.resendIn)
+                } else {
+                    stringResource(R.string.email_signin_resend)
+                },
+                enabled = state.canResend,
+            ) { flow.resendCode() }
+            Step.FORGOT -> Link(stringResource(R.string.email_signin_back)) { flow.show(Step.SIGN_IN) }
         }
     }
 }
 
 @Composable
-private fun Link(label: Int, enabled: Boolean = true, onClick: () -> Unit) {
+private fun Link(label: String, enabled: Boolean = true, onClick: () -> Unit) {
     TextButton(onClick = onClick, enabled = enabled, modifier = Modifier.fillMaxWidth()) {
-        Text(stringResource(label))
+        Text(label)
     }
+}
+
+@Composable
+private fun words(message: EmailSignIn.Message): String {
+    val first = message.count?.let { pluralStringResource(message.text, it, it) } ?: stringResource(message.text)
+    return message.more?.let { "$first ${stringResource(it)}" } ?: first
 }
 
 @Composable

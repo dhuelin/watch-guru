@@ -35,21 +35,31 @@ final class EmailSignInModel {
     private(set) var error: String?
     /// A quiet confirmation, such as a code sent again.
     private(set) var notice: String?
+    /// How many codes were asked for in this flow.
+    private(set) var codesAsked = 0
+    /// Seconds until another code can be asked for.
+    private(set) var resendIn = 0
 
     /// The shortest password the server takes; it checks again.
     static let minimumLength = 8
 
     @ObservationIgnored private let sessions: any EmailSessions
     @ObservationIgnored private let proof: DeviceProof
+    @ObservationIgnored private let resendPause: Int
+    @ObservationIgnored private var countdown: Task<Void, Never>?
     @ObservationIgnored private let finish: @MainActor (Tokens, Bool) async -> Void
 
+    /// - Parameter resendPause: seconds before another code can be asked for;
+    ///   an address is sent only a few.
     init(
         sessions: any EmailSessions,
         proof: DeviceProof = .make(),
+        resendPause: Int = 30,
         finish: @escaping @MainActor (Tokens, Bool) async -> Void
     ) {
         self.sessions = sessions
         self.proof = proof
+        self.resendPause = resendPause
         self.finish = finish
     }
 
@@ -70,7 +80,16 @@ final class EmailSignInModel {
     }
 
     /// Whether asking for another code can do anything.
-    var canResend: Bool { !busy }
+    var canResend: Bool { !busy && resendIn == 0 }
+
+    /// Whether a code is on its way, good only as long as this flow is open.
+    var awaitsCode: Bool { step == .verify || step == .reset }
+
+    /// Whether the last digit has just been typed or filled in, and nothing
+    /// else is asked for: the code is then sent without a tap.
+    func isComplete(after old: String) -> Bool {
+        step == .verify && old.filter(\.isNumber).count < 6 && canSubmit
+    }
 
     func show(_ next: Step) {
         error = nil
@@ -96,6 +115,7 @@ final class EmailSignInModel {
                 try await sessions.signUp(email: email, password: password, proof: proof)
                 self.code = ""
                 step = .verify
+                codeSent()
             case .verify:
                 let session = try await sessions.verifyEmail(
                     email: email, code: code, password: password, proof: proof)
@@ -105,6 +125,7 @@ final class EmailSignInModel {
                 self.code = ""
                 password = ""
                 step = .reset
+                codeSent()
             case .reset:
                 let session = try await sessions.resetPassword(
                     email: email, code: code, password: password, proof: proof)
@@ -117,7 +138,25 @@ final class EmailSignInModel {
 
     /// Shows a refusal in the app's words.
     func refused(_ failure: APIFailure) {
-        error = Self.message(for: failure, step: step)
+        error = Self.message(for: failure, step: step, codesAsked: codesAsked)
+        if awaitsCode, case .unexpected(_, "too_many_attempts") = failure {
+            // Told to ask for a new code: then it must be possible.
+            countdown?.cancel()
+            resendIn = 0
+        }
+    }
+
+    /// One more code is on its way.
+    private func codeSent() {
+        codesAsked += 1
+        resendIn = resendPause
+        countdown?.cancel()
+        countdown = Task { [weak self] in
+            while let left = self?.resendIn, left > 0 {
+                do { try await Task.sleep(for: .seconds(1)) } catch { return }
+                self?.resendIn = left - 1
+            }
+        }
     }
 
     /// Mails the code again: for signing up with the password still in hand,
@@ -135,6 +174,7 @@ final class EmailSignInModel {
                 try await sessions.requestPasswordReset(email: trimmedEmail, proof: proof)
             }
             notice = String(localized: "We sent a new code.")
+            codeSent()
         } catch {
             refused(error)
         }
@@ -142,8 +182,21 @@ final class EmailSignInModel {
 
     /// The server's reason in the app's words; the codes are in
     /// docs/AUTHENTICATION.md.
-    nonisolated static func message(for failure: APIFailure, step: Step = .verify) -> String {
+    nonisolated static func message(
+        for failure: APIFailure, step: Step = .verify, codesAsked: Int = 1
+    ) -> String {
         switch failure {
+        case .paused("too_many_codes", let seconds):
+            return tooManyCodes(wait(seconds), step: step)
+        case .paused("too_many_attempts", let seconds) where step == .signIn:
+            return switch wait(seconds) {
+            case .minutes(let minutes):
+                String(localized: "Too many tries. Try again in about \(minutes) minutes, or reset your password.")
+            case .hours(let hours):
+                String(localized: "Too many tries. Try again in about \(hours) hours, or reset your password.")
+            }
+        case .paused(let code, _):
+            return message(for: .unexpected(status: 429, message: code), step: step, codesAsked: codesAsked)
         case .offline:
             return failure.message
         case .unexpected(_, let code?):
@@ -153,7 +206,8 @@ final class EmailSignInModel {
             case "weak_password":
                 return String(localized: "Use a password of 8 to 64 characters.")
             case "invalid_code":
-                return String(localized: "That code isn't right or has expired.")
+                let wrong = String(localized: "That code isn't right or has expired.")
+                return codesAsked > 1 ? wrong + " " + String(localized: "Use the code from the newest email.") : wrong
             case "invalid_credentials":
                 return String(localized: "That email and password don't match.")
             case "too_many_attempts":
@@ -162,9 +216,7 @@ final class EmailSignInModel {
                     ? String(localized: "Too many tries. Try again later, or reset your password.")
                     : String(localized: "Too many wrong codes. Ask for a new one.")
             case "too_many_codes":
-                // The address has been sent its share of codes for now. A
-                // code already here still works.
-                return String(localized: "Too many codes were sent to this address. Try again later.")
+                return tooManyCodes(nil, step: step)
             case "account_conflict":
                 return String(localized: "This email already has an account. Sign in with Apple or Google, the way you first did.")
             default:
@@ -174,6 +226,35 @@ final class EmailSignInModel {
             break
         }
         return String(localized: "Couldn't sign in. Please try again.")
+    }
+
+    /// The address has been sent its share of codes for now. A code already
+    /// here still works.
+    private nonisolated static func tooManyCodes(_ wait: Wait?, step: Step) -> String {
+        let refusal = switch wait {
+        case .minutes(let minutes):
+            String(localized: "Too many codes were sent to this address. Try again in about \(minutes) minutes.")
+        case .hours(let hours):
+            String(localized: "Too many codes were sent to this address. Try again in about \(hours) hours.")
+        case nil:
+            String(localized: "Too many codes were sent to this address. Try again later.")
+        }
+        guard step == .verify || step == .reset else { return refusal }
+        return refusal + " " + String(localized: "A code you already received still works.")
+    }
+
+    enum Wait: Equatable {
+        case minutes(Int)
+        case hours(Int)
+    }
+
+    /// Rounded up, so that nobody is sent back too early: to a minute, five
+    /// minutes or an hour.
+    nonisolated static func wait(_ seconds: Int) -> Wait {
+        let minutes = (seconds + 59) / 60
+        if minutes <= 5 { return .minutes(minutes) }
+        if minutes <= 55 { return .minutes((minutes + 4) / 5 * 5) }
+        return .hours((minutes + 59) / 60)
     }
 }
 
