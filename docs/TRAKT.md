@@ -112,6 +112,9 @@ How the history is read, for whoever changes it (#410):
 - **Matched by IMDb id where there is one.** Trakt carries the film's own id
   and, for an episode, the *show's*, which is exactly what this catalogue holds.
   That makes a match exact rather than a guess from a name and a year.
+- **What you set aside stays there.** Viewings from before you dropped a title
+  or put it on hold are added to its history and leave it there; a later one
+  takes it up again.
 - **Every viewing, including rewatches.** A viewing is identified by Trakt's own
   history id, which is unique for ever, so re-reading an overlapping window
   writes nothing twice while a genuine second viewing still counts. Two plays

@@ -823,6 +823,67 @@ class ReturningSeriesTest {
         assertThat(items.findByUserIdAndTitleId(user.getId(), film.getId())).isEmpty();
     }
 
+    // --- what the person set aside (#479) -------------------------------------
+
+    private void synced(Episode episode, Instant watchedAt) {
+        watchlist.logEpisodeWatched(user.getId(), episode.getId(), watchedAt, null,
+                WatchOrigin.STREAMING_SYNC, "sync-" + System.nanoTime());
+    }
+
+    @Test
+    @DisplayName("a sync's viewing from before a series was dropped or put on hold ticks it and leaves it there")
+    void historyDoesNotBringBackWhatWasSetAside() {
+        for (WatchStatus aside : List.of(WatchStatus.DROPPED, WatchStatus.ON_HOLD)) {
+            Title show = series("Set aside " + aside);
+            Episode first = episode(show, 1, 1, daysAgo(300));
+            episode(show, 1, 2, daysAgo(293));
+            inLibrary(show, aside);
+
+            synced(first, Instant.now().minus(200, ChronoUnit.DAYS));
+
+            assertThat(item(show).getStatus()).isEqualTo(aside);
+            assertThat(episodeWatches.countByUserIdAndTitleId(user.getId(), show.getId())).isEqualTo(1);
+            assertThat(upNext()).noneMatch(next -> next.title().getId().equals(show.getId()));
+        }
+    }
+
+    @Test
+    @DisplayName("an episode watched after that takes the series up again, from a sync and by hand")
+    void watchingAgainTakesItUp() {
+        Title onPlex = series("Dropped, then watched on Plex");
+        Episode there = episode(onPlex, 1, 1, daysAgo(300));
+        episode(onPlex, 1, 2, daysAgo(293));
+        inLibrary(onPlex, WatchStatus.DROPPED);
+        Title byHand = series("Dropped, then ticked for last year");
+        Episode ticked = episode(byHand, 1, 1, daysAgo(300));
+        episode(byHand, 1, 2, daysAgo(293));
+        inLibrary(byHand, WatchStatus.DROPPED);
+
+        synced(there, Instant.now().plusSeconds(1));
+        watchlist.logEpisodeWatched(user.getId(), ticked.getId(), Instant.now().minus(200, ChronoUnit.DAYS), null);
+
+        assertThat(item(onPlex).getStatus()).isEqualTo(WatchStatus.WATCHING);
+        assertThat(item(byHand).getStatus()).isEqualTo(WatchStatus.WATCHING);
+    }
+
+    @Test
+    @DisplayName("a file never takes up what was set aside, and neither does an old viewing of a film")
+    void filesAndFilmsLeaveItAsWell() {
+        Title show = series("Dropped, then imported");
+        Episode first = episode(show, 1, 1, daysAgo(300));
+        inLibrary(show, WatchStatus.DROPPED);
+        Title film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Not to the end"));
+        inLibrary(film, WatchStatus.DROPPED);
+
+        watchlist.logEpisodeWatched(user.getId(), first.getId(), Instant.now().plusSeconds(1), null,
+                WatchOrigin.FILE_IMPORT, "file-" + System.nanoTime());
+        watchlist.logMovieWatched(user.getId(), film.getId(), Instant.now().minus(200, ChronoUnit.DAYS), null,
+                WatchOrigin.STREAMING_SYNC, "sync-" + System.nanoTime());
+
+        assertThat(item(show).getStatus()).isEqualTo(WatchStatus.DROPPED);
+        assertThat(item(film).getStatus()).isEqualTo(WatchStatus.DROPPED);
+    }
+
     // --- deleting a viewing of a film (#411) ---------------------------------
 
     @Test

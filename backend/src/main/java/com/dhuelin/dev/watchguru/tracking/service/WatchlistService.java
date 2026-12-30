@@ -256,6 +256,9 @@ public class WatchlistService {
         if (item == null) {
             return event;
         }
+        if (setAside(item) && !outweighsSettingAside(origin, event.getWatchedAt(), item)) {
+            return event;
+        }
         if (item.getId() == null || origin == WatchOrigin.MANUAL || item.getStatus() != WatchStatus.COMPLETED) {
             // A sync replaying a film already Watched leaves it as it is, so
             // the date it was finished stays the person's own (#187).
@@ -341,7 +344,7 @@ public class WatchlistService {
         event.setOriginRef(originRef);
         watchEvents.save(event);
 
-        advanceSeriesStatus(userId, episode.getTitle(), origin, episode);
+        advanceSeriesStatus(userId, episode.getTitle(), origin, episode, when);
         return event;
     }
 
@@ -355,7 +358,8 @@ public class WatchlistService {
      * else a sync, a webhook or an import brings -- a rewatch, a full sync
      * replaying old history, a special, an episode of a series set to Watched
      * without ticking its episodes -- never takes a title out of Watched
-     * (#187).
+     * (#187). Nor does it bring back what the person put on hold or dropped,
+     * see {@link #outweighsSettingAside}.
      *
      * <p>A series that is not in the library yet is added by the first
      * episode somebody marks by hand (#407). Marking an episode is the most
@@ -368,9 +372,11 @@ public class WatchlistService {
      * viewing, so they neither hold a series back from Watched nor complete
      * it early, the same as for progress and Up Next.
      *
-     * @param episode the episode just logged, or null for a bulk mark
+     * @param episode   the episode just logged, or null for a bulk mark
+     * @param watchedAt when it was watched
      */
-    private void advanceSeriesStatus(Long userId, Title title, WatchOrigin origin, Episode episode) {
+    private void advanceSeriesStatus(Long userId, Title title, WatchOrigin origin, Episode episode,
+                                     Instant watchedAt) {
         WatchlistItem item = items.findByUserIdAndTitleId(userId, title.getId()).filter(this::inTurn).orElse(null);
         if (item == null) {
             if (origin != WatchOrigin.MANUAL) {
@@ -385,6 +391,9 @@ public class WatchlistService {
                 && !airedAfterFinishing(episode, item)) {
             return;
         }
+        if (setAside(item) && !outweighsSettingAside(origin, watchedAt, item)) {
+            return;
+        }
         WatchStatus next = finishedMainRun(userId, title.getId()) ? WatchStatus.COMPLETED : WatchStatus.WATCHING;
         // Only on a change: a rewatch of a finished series must not move the
         // day it was finished, which is what tells its new episodes apart.
@@ -397,6 +406,32 @@ public class WatchlistService {
             item.setStartedAt(Instant.now());
             items.save(item);
         }
+    }
+
+    private static boolean setAside(WatchlistItem item) {
+        return item.getStatus() == WatchStatus.ON_HOLD || item.getStatus() == WatchStatus.DROPPED;
+    }
+
+    /**
+     * Whether a viewing is a reason to take a title off hold, or to start one
+     * again that was dropped (#479).
+     *
+     * <p>What the person does by hand always is. A viewing a linked service
+     * reports is one when it happened after that: they are watching it again.
+     * One from before is history the person knew about, such as a first sync
+     * filling in the episodes watched before the series was dropped. A file is
+     * history, all of it.
+     *
+     * <p>When the title was set aside is not kept; the entry's last change
+     * stands in for it. A rating or a note added later moves that on, which at worst
+     * leaves a title where the person put it.
+     */
+    private static boolean outweighsSettingAside(WatchOrigin origin, Instant watchedAt, WatchlistItem item) {
+        return switch (origin) {
+            case MANUAL -> true;
+            case FILE_IMPORT -> false;
+            default -> watchedAt.isAfter(item.getUpdatedAt());
+        };
     }
 
     /**
@@ -602,7 +637,7 @@ public class WatchlistService {
         // nothing aired) says nothing about the series: it neither adds it
         // to the library nor starts it.
         if (!upTo.isEmpty()) {
-            advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, null);
+            advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, null, when);
         }
 
         SeriesProgressCounts run = mainRun(userId, title.getId());

@@ -16,15 +16,18 @@ import com.dhuelin.dev.watchguru.imports.service.ImportService;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.lists.ListStore;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
+import com.dhuelin.dev.watchguru.tracking.service.WatchlistService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.annotation.Import;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
@@ -67,6 +70,10 @@ class ImportIntegrationTest {
     private WatchlistItemRepository items;
     @Autowired
     private ListStore lists;
+    @Autowired
+    private WatchlistService watchlist;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private AppUser user;
     private Title film;
@@ -201,6 +208,75 @@ class ImportIntegrationTest {
         assertThat(second.imported()).isZero();
         assertThat(second.skipped()).isEqualTo(1);
         assertThat(eventCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("what the person unwatched stays so when the file comes again; a later viewing counts (#479)")
+    void reimportLeavesTheUnwatchedAlone() {
+        String dated = "Title,Date\n\"" + seriesName + ": Season 5: Ozymandias\",9/16/13\n";
+        String undated = "title,year,type\n" + filmName + ",1996,movie\n";
+        imports.commit(user, accepted(imports.preview(user, dated, 0)));
+        imports.commit(user, accepted(imports.preview(user, undated, 0)));
+        assertThat(eventCount()).isEqualTo(2);
+        watchlist.unmarkEpisode(user.getId(), ozymandias.getId());
+        watchlist.deleteWatchEvent(user.getId(), watchEvents.findByUserIdOrderByWatchedAtDesc(
+                user.getId(), org.springframework.data.domain.PageRequest.of(0, 1)).getContent().getFirst().getId());
+        // As if removed last week: only then is "today", which a row without
+        // a date is filed under, after it.
+        jdbc.update("update unwatched_mark set unwatched_at = now() - interval '7 days' where user_id = ?", user.getId());
+
+        ImportService.Result again = imports.commit(user, accepted(imports.preview(user, dated, 0)));
+        ImportService.Result undatedAgain = imports.commit(user, accepted(imports.preview(user, undated, 0)));
+
+        assertThat(again.imported()).isZero();
+        assertThat(again.failed()).isZero();
+        assertThat(undatedAgain.imported()).isZero();
+        assertThat(eventCount()).isZero();
+
+        String yesterday = LocalDate.now().minusDays(1).toString();
+        ImportService.Result later = imports.commit(user, accepted(imports.preview(user,
+                "title,year,type,watched_at\n" + filmName + ",1996,movie," + yesterday + "\n", 0)));
+        assertThat(later.imported()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("one of two viewings that was deleted does not come back with the file (#479)")
+    void oneDeletedViewingStaysDeleted() {
+        String csv = "title,year,type,watched_at\n"
+                + filmName + ",1996,movie,2024-01-15\n" + filmName + ",1996,movie,2025-02-20\n";
+        imports.commit(user, accepted(imports.preview(user, csv, 0)));
+        assertThat(eventCount()).isEqualTo(2);
+        watchlist.deleteWatchEvent(user.getId(), watchEvents.findByUserIdOrderByWatchedAtDesc(
+                user.getId(), org.springframework.data.domain.PageRequest.of(0, 1)).getContent().getFirst().getId());
+
+        imports.commit(user, accepted(imports.preview(user, csv, 0)));
+
+        assertThat(eventCount()).isEqualTo(1);
+        assertThat(items.findByUserIdAndTitleId(user.getId(), film.getId()).orElseThrow().getStatus())
+                .isEqualTo(WatchStatus.COMPLETED);
+    }
+
+    @Test
+    @DisplayName("an episode or film that is Watched again after it was unwatched takes its day from the file (#479)")
+    void watchedAgainTakesTheDay() {
+        String csv = "title,year,type,watched_at,season,episode\n"
+                + filmName + ",1996,movie,2024-01-15,,\n" + seriesName + ",,series,2024-01-16,5,14\n";
+        watchlist.logEpisodeWatched(user.getId(), ozymandias.getId(), null, null);
+        watchlist.logMovieWatched(user.getId(), film.getId(), null, null);
+        watchlist.unmarkEpisode(user.getId(), ozymandias.getId());
+        watchlist.deleteWatchEvent(user.getId(), watchEvents.findByUserIdOrderByWatchedAtDesc(
+                user.getId(), org.springframework.data.domain.PageRequest.of(0, 1)).getContent().getFirst().getId());
+        for (Title title : List.of(series, film)) {
+            watchlist.markWatched(user.getId(),
+                    items.findByUserIdAndTitleId(user.getId(), title.getId()).orElseThrow().getId());
+        }
+        assertThat(eventCount()).isZero();
+
+        List<MatchedRow> rows = accepted(imports.preview(user, csv, 0));
+        assertThat(rows).hasSize(2);
+        imports.commit(user, rows);
+
+        assertThat(eventCount()).isEqualTo(2);
     }
 
     @Test
