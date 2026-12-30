@@ -348,9 +348,17 @@ class SignInViewModel @Inject constructor(
         if (_deletingAccount.value) return
         _deletingAccount.value = true
         viewModelScope.launch {
-            when (repository.deleteAccount()) {
-                is ApiResult.Success -> signOut()
-                is ApiResult.Failure -> _accountError.value = R.string.error_account_delete
+            val account = tokens.tokens()?.accountId
+            val result = repository.deleteAccount()
+            // The session can end on its own meanwhile, and somebody else
+            // sign in: theirs stays.
+            val now = tokens.tokens()
+            when (result) {
+                is ApiResult.Success -> if (now == null || now.accountId == account) signOut()
+                // Not for the next session: whoever is signed out reads that.
+                is ApiResult.Failure -> if (_state.value == AuthState.SignedIn && now?.accountId == account) {
+                    _accountError.value = R.string.error_account_delete
+                }
             }
             _deletingAccount.value = false
         }

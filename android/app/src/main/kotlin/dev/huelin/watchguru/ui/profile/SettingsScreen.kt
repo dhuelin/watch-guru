@@ -34,6 +34,7 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -313,8 +314,7 @@ fun SettingsScreen(
                         // then has less to say.
                         if (unsynced > 0) sync.syncNow()
                     },
-                    // The end of the deletion signs out, and it must not be
-                    // whoever signs in next.
+                    // The end of the deletion signs out anyway.
                     enabled = !deletingAccount,
                     content = { Text(stringResource(R.string.action_sign_out)) },
                 )
@@ -324,7 +324,7 @@ fun SettingsScreen(
                         Icon(
                             imageVector = Icons.Outlined.DeleteForever,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
+                            tint = if (deletingAccount) LocalContentColor.current else MaterialTheme.colorScheme.error,
                         )
                     },
                     trailingContent = if (deletingAccount) {

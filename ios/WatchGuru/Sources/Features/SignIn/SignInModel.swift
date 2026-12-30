@@ -1,3 +1,4 @@
+import Accessibility
 import AuthenticationServices
 import Foundation
 import GoogleSignIn
@@ -346,10 +347,20 @@ final class SignInModel {
         guard !isDeletingAccount else { return }
         isDeletingAccount = true
         defer { isDeletingAccount = false }
+        var spoken = AttributedString(String(localized: "Deleting your account…"))
+        // VoiceOver is still reading the button that was pressed.
+        spoken.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(spoken).post()
+        let account = tokens.tokens()?.accountId
         do {
             try await client.deleteAccount()
+            // The session can end on its own meanwhile, and somebody else
+            // sign in: theirs stays.
+            if let now = tokens.tokens(), now.accountId != account { return }
             signOut()
         } catch {
+            // Not for the next session: whoever is signed out reads that.
+            guard state == .signedIn, tokens.tokens()?.accountId == account else { return }
             accountError = error.message
         }
     }

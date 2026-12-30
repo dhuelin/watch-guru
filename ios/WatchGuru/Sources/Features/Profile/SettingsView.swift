@@ -202,8 +202,7 @@ struct SettingsView: View {
                     // has less to say.
                     if session.pendingChanges > 0 { Task { await session.offline.sync() } }
                 }
-                // The end of the deletion signs out, and it must not be
-                // whoever signs in next.
+                // The end of the deletion signs out anyway.
                 .disabled(session.signIn.isDeletingAccount)
                 .confirmationDialog(
                     "Sign out?", isPresented: $confirmingSignOut, titleVisibility: .visible

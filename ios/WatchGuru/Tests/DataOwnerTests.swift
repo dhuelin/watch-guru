@@ -132,6 +132,42 @@ struct DataOwnerTests {
         #expect(keptLibrary == nil)
     }
 
+    @Test("a deletion that fails is over, and leaves the account signed in")
+    func deletionRefused() async {
+        await signIn(as: "anna")
+        server.answers { _ in .status(500) }
+
+        await signIn.deleteAccount()
+
+        #expect(!signIn.isDeletingAccount)
+        #expect(signIn.accountError != nil)
+        #expect(signIn.state == .signedIn)
+        #expect(tokens.tokens()?.accountId == "anna")
+    }
+
+    @Test("a deletion that ends late does not sign out who came next")
+    func deletionEndsLate() async {
+        await signIn(as: "anna")
+        let gate = Gate()
+        server.answers { _ in
+            await gate.pass()
+            return .done
+        }
+        let deletion = Task { await signIn.deleteAccount() }
+        await gate.reached()
+        #expect(signIn.isDeletingAccount)
+        tokens.clear()
+        signIn.sessionExpired()
+
+        await signIn(as: "ben")
+        gate.open()
+        await deletion.value
+
+        #expect(!signIn.isDeletingAccount)
+        #expect(signIn.state == .signedIn)
+        #expect(tokens.tokens()?.accountId == "ben")
+    }
+
     @Test("the account is read from the token, and only from one that has it")
     func accountOfAToken() {
         func account(_ token: String) -> String? {
