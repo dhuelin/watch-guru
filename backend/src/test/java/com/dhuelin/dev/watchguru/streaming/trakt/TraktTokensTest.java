@@ -15,7 +15,7 @@ class TraktTokensTest {
 
     private static TraktTokens lasting(Duration life) {
         return TraktTokens.from(
-                new TraktResponses.Token("access", "refresh", life.toSeconds(), null, "public", "bearer"), NOW);
+                new TraktResponses.Token("access", "refresh", life.toSeconds(), null, "public", "bearer"), null, NOW);
     }
 
     @Test
@@ -51,7 +51,7 @@ class TraktTokensTest {
     @DisplayName("a token nobody gave a lifetime is renewed at the next sync")
     void noLifetimeMeansRenewNext() {
         TraktTokens tokens = TraktTokens.from(
-                new TraktResponses.Token("access", "refresh", null, null, null, null), NOW);
+                new TraktResponses.Token("access", "refresh", null, null, null, null), null, NOW);
 
         assertThat(tokens.expiresAt()).isEqualTo(NOW);
         assertThat(tokens.needsRenewal(NOW)).isTrue();

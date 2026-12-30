@@ -10,9 +10,14 @@ import java.time.Instant;
  * <p>An absolute {@link #expiresAt} rather than the {@code expires_in} Trakt
  * sends: a duration only means something next to the moment it was issued, and
  * that moment is precisely what is lost once a row is written.
+ *
+ * @param account which Trakt account the tokens are for, as
+ *                {@link TraktClient#account} names it: compared when somebody
+ *                connects again (#501). Null when Trakt did not say, and for
+ *                a connection sealed before this was kept
  */
 @JsonIgnoreProperties(ignoreUnknown = true)
-public record TraktTokens(String accessToken, String refreshToken, Instant expiresAt) {
+public record TraktTokens(String accessToken, String refreshToken, Instant expiresAt, String account) {
 
     /**
      * Renews well before the end. Syncs run every couple of hours, so with a
@@ -27,9 +32,9 @@ public record TraktTokens(String accessToken, String refreshToken, Instant expir
      *              taken to need renewing at the next sync: asking once too
      *              often is cheap, trusting a lifetime nobody stated is not.
      */
-    public static TraktTokens from(TraktResponses.Token token, Instant now) {
+    public static TraktTokens from(TraktResponses.Token token, String account, Instant now) {
         long lifetime = token.expiresIn() == null ? 0 : Math.max(token.expiresIn(), 0);
-        return new TraktTokens(token.accessToken(), token.refreshToken(), now.plusSeconds(lifetime));
+        return new TraktTokens(token.accessToken(), token.refreshToken(), now.plusSeconds(lifetime), account);
     }
 
     public boolean needsRenewal(Instant now) {

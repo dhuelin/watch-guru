@@ -61,7 +61,7 @@ class TraktRenewalStoreTest {
         when(account.getCredentialRef()).thenReturn("ref-1");
         // One hour left: inside the renewal window, and still usable.
         when(credentials.read("ref-1")).thenReturn(Optional.of(json.writeValueAsString(
-                new TraktTokens("access-1", "refresh-1", NOW.plus(Duration.ofHours(1))))));
+                new TraktTokens("access-1", "refresh-1", NOW.plus(Duration.ofHours(1)), "uuid:one"))));
         when(trakt.refresh(eq("refresh-1"), any())).thenReturn(new TraktResponses.Token(
                 "access-2", "refresh-2", Duration.ofDays(7).toSeconds(), null, "public", "bearer"));
     }
@@ -94,7 +94,7 @@ class TraktRenewalStoreTest {
     }
 
     @Test
-    @DisplayName("what is stored is the new pair, with the moment it ends")
+    @DisplayName("what is stored is the new pair, with the moment it ends and whose it is")
     void storesTheNewPair() {
         doNothing().when(credentials).replace(eq("ref-1"), any());
 
@@ -103,7 +103,8 @@ class TraktRenewalStoreTest {
         verify(credentials).replace(eq("ref-1"), org.mockito.ArgumentMatchers.argThat(sealed -> {
             TraktTokens kept = json.readValue(sealed, TraktTokens.class);
             return "access-2".equals(kept.accessToken()) && "refresh-2".equals(kept.refreshToken())
-                    && NOW.plus(Duration.ofDays(7)).equals(kept.expiresAt());
+                    && NOW.plus(Duration.ofDays(7)).equals(kept.expiresAt())
+                    && "uuid:one".equals(kept.account());
         }));
     }
 }

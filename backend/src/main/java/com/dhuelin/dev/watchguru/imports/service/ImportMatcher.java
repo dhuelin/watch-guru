@@ -82,6 +82,8 @@ public class ImportMatcher {
         final Set<Long> unreachableSeries = new HashSet<>();
         /** Titles by type and provider id that could not be saved: not tried again for every row. */
         final Set<String> unsaved = new HashSet<>();
+        /** Titles by type and provider id that the provider no longer has: looked up by their other id. */
+        final Set<String> gone = new HashSet<>();
     }
 
     /**
@@ -221,7 +223,8 @@ public class ImportMatcher {
         int firstRefused = -1;
         boolean stops = moreCalls;
 
-        for (ImportRow originalRow : rows) {
+        for (int next = 0; next < rows.size(); next++) {
+            ImportRow originalRow = withoutGoneId(rows.get(next), learnt);
             if (stops && !matched.isEmpty() && (firstRefused >= 0 || pass.pastDeadline())) {
                 if (firstRefused >= 0 && matched.size() > refusedRows.size()) {
                     break;
@@ -336,6 +339,13 @@ public class ImportMatcher {
                         pass.byProviderId.put(row.titleType() + ":" + row.tmdbId(), Optional.of(local));
                     } catch (MetadataProviderException e) {
                         log.warn("Provider lookup by id failed for \"{}\": {}", row.titleText(), e.getMessage());
+                        if (!e.isTemporary() && originalRow.tmdbId() != null && externalKey(originalRow) != null) {
+                            // The provider merged or removed that entry, which the
+                            // source has not noticed: the same row again, by its other id.
+                            learnt.gone.add(providerKey(originalRow));
+                            next--;
+                            continue;
+                        }
                         // Pending for a batched import only; see above.
                         refusedRows.add(matched.size());
                         if (e.isTemporary()) {
@@ -630,6 +640,15 @@ public class ImportMatcher {
             }
         }
         return episode;
+    }
+
+    private static String providerKey(ImportRow row) {
+        return row.titleType() + ":" + row.tmdbId();
+    }
+
+    private static ImportRow withoutGoneId(ImportRow row, Learnt learnt) {
+        return row.tmdbId() != null && externalKey(row) != null && learnt.gone.contains(providerKey(row))
+                ? row.withIds(null, null) : row;
     }
 
     /**

@@ -67,7 +67,7 @@ public final class TraktHistory {
         }
         return Optional.of(new ImportRow(
                 ref, movie.title().trim(), movie.year(), imdbId(movie.ids()), TitleType.MOVIE,
-                null, null, null, item.watchedAt().atZone(zone).toLocalDate(), null));
+                null, null, null, item.watchedAt().atZone(zone).toLocalDate(), null, tmdbId(movie.ids())));
     }
 
     private static Optional<ImportRow> episodeRow(TraktResponses.HistoryItem item, String ref, ZoneId zone) {
@@ -77,13 +77,13 @@ public final class TraktHistory {
                 || episode.season() == null) {
             return Optional.empty();
         }
-        // The show's year and the show's IMDb id, both of which are the
+        // The show's year and the show's ids, all of which are the
         // series' own -- so an episode row identifies its series as exactly as
         // a movie row identifies its film.
         return Optional.of(new ImportRow(
                 ref, show.title().trim(), show.year(), imdbId(show.ids()), TitleType.TV_SERIES,
                 episode.season(), episode.number(), blankToNull(episode.title()),
-                item.watchedAt().atZone(zone).toLocalDate(), null));
+                item.watchedAt().atZone(zone).toLocalDate(), null, tmdbId(show.ids())));
     }
 
     private static String imdbId(TraktResponses.Ids ids) {
@@ -91,6 +91,15 @@ public final class TraktHistory {
             return null;
         }
         return ids.imdb();
+    }
+
+    /**
+     * The catalogue provider's own id, so that a title new to the catalogue
+     * is fetched outright: without it there is a lookup by IMDb id first, and
+     * by name and year for a title that has none (#501).
+     */
+    private static Long tmdbId(TraktResponses.Ids ids) {
+        return ids == null || ids.tmdb() == null || ids.tmdb() <= 0 ? null : ids.tmdb();
     }
 
     private static String blankToNull(String value) {

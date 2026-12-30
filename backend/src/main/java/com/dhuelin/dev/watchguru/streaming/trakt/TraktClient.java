@@ -18,6 +18,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 
 /**
  * Trakt's HTTP API, in the calls this service makes.
@@ -146,6 +147,34 @@ public class TraktClient {
         Map<String, String> body = application();
         body.put("token", accessToken);
         return body;
+    }
+
+    /**
+     * Which Trakt account a token is for, as a name to compare with and not
+     * to show.
+     *
+     * @return empty when Trakt did not say, whatever the reason: the caller
+     *         has a connection that works and must not lose it over this
+     */
+    public Optional<String> account(String accessToken) {
+        try {
+            TraktResponses.Settings settings = client.get()
+                    .uri("/users/settings")
+                    .header(HttpHeaders.AUTHORIZATION, "Bearer " + accessToken)
+                    .retrieve()
+                    .body(TraktResponses.Settings.class);
+            TraktResponses.UserIds ids = settings == null || settings.user() == null ? null : settings.user().ids();
+            if (ids != null && ids.uuid() != null && !ids.uuid().isBlank()) {
+                return Optional.of("uuid:" + ids.uuid());
+            }
+            if (ids != null && ids.slug() != null && !ids.slug().isBlank()) {
+                return Optional.of("slug:" + ids.slug());
+            }
+            log.warn("Trakt did not say which account a new connection is for");
+        } catch (RestClientException e) {
+            log.warn("Could not ask Trakt which account a new connection is for: {}", e.toString());
+        }
+        return Optional.empty();
     }
 
     /**
