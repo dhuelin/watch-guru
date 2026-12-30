@@ -177,6 +177,8 @@ class HistoryViewModel @Inject constructor(
 
     /** The first page, as the filters stand now: a pull, a filter, a retry. */
     fun refresh() {
+        // A pull before the pause in typing is over is that search already.
+        if (askedQuery != null && words != askedQuery) rearranging = true
         askedQuery = words
         val asked = asked()
         load { pages.first(asked) }
@@ -204,8 +206,7 @@ class HistoryViewModel @Inject constructor(
             _events.value = when (val current = _events.value) {
                 is UiState.Content -> UiState.Refreshing(current.value)
                 // A second load while the first is on its way keeps the rows
-                // too: the skeleton would take the search box, and with it
-                // the keyboard, from somebody still typing.
+                // too: the skeleton would flash with every pause in typing.
                 is UiState.Refreshing -> current
                 else -> UiState.Loading
             }

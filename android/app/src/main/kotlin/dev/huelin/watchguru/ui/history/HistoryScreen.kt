@@ -130,7 +130,8 @@ fun HistoryScreen(
     BackHandler(enabled = searching, onBack = closeSearch)
 
     val listState = rememberLazyListState()
-    val arrangement by viewModel.arrangement.collectAsStateWithLifecycle()
+    // Read here, not in the effect: that alone would not run it again.
+    val arrangement = viewModel.arrangement.collectAsStateWithLifecycle().value
     var arrangedAs by rememberSaveable { mutableIntStateOf(arrangement) }
     SideEffect {
         if (arrangedAs != arrangement) {
@@ -248,6 +249,8 @@ fun HistoryScreen(
                 )
             }
 
+            // Clear of the keyboard, which covers the lower half.
+            val messageAt = if (searching) Arrangement.Top else Arrangement.Center
             PullToRefresh(
                 state = events,
                 onRefresh = viewModel::refresh,
@@ -336,6 +339,7 @@ fun HistoryScreen(
                         ErrorView(
                             failure = (events as UiState.Error).failure,
                             onRetry = viewModel::refresh,
+                            verticalArrangement = messageAt,
                         )
                     }
 
@@ -348,6 +352,7 @@ fun HistoryScreen(
                                 searching = false
                                 viewModel.showAll()
                             },
+                            verticalArrangement = messageAt,
                         )
                     }
 

@@ -331,6 +331,8 @@ fun LibraryScreen(
                         gridState.requestScrollToItem(0)
                     }
                 }
+                // Clear of the keyboard, which covers the lower half.
+                val messageAt = if (query != null) Arrangement.Top else Arrangement.Center
                 when {
                     content != null && layout == CollectionLayout.LIST -> LazyColumn(
                         // A readable width on a tablet, centred, rather than rows
@@ -376,6 +378,7 @@ fun LibraryScreen(
                         ErrorView(
                             failure = (items as UiState.Error).failure,
                             onRetry = viewModel::refresh,
+                            verticalArrangement = messageAt,
                         )
                     }
 
@@ -387,6 +390,7 @@ fun LibraryScreen(
                                 message = stringResource(R.string.empty_search, searched),
                                 actionLabel = stringResource(R.string.action_clear_search),
                                 onAction = { viewModel.search("") },
+                                verticalArrangement = messageAt,
                             )
                         } else if (animeOnly) {
                             // The library has titles, just no anime among them.
