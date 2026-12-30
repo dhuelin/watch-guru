@@ -460,9 +460,13 @@ class WatchGuruRepository(
         return call { imports.previewImport(request) }
     }
 
-    /** Matches the next batch of a file the server is holding from a stepwise preview. */
+    /**
+     * Matches the next batch of a file the server is holding from a stepwise
+     * preview. Waits when the server is busy: giving up would cost the batches
+     * already matched.
+     */
     suspend fun continueImportPreview(continuation: String): ApiResult<ImportPreviewResponse> =
-        call { imports.continueImportPreview(continuation) }
+        call { whenNotBusy { imports.continueImportPreview(continuation) } }
 
     /** Writes the rows the user accepted, and nothing else. */
     suspend fun commitImport(request: CommitImport): ApiResult<ImportResultResponse> =

@@ -135,7 +135,7 @@ class SessionRepository(
                 ApiResult.Failure.Unexpected(
                     response.code(),
                     code,
-                    retryAfter = response.headers()["Retry-After"]?.trim()?.toLongOrNull()?.takeIf { it > 0 },
+                    retryAfter = response.retryAfterSeconds(),
                 )
             } else {
                 apiCall { response }

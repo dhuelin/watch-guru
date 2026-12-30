@@ -850,9 +850,15 @@ actor WatchGuruClient {
     }
 
     /// Matches the next batch of a file the server is holding from a preview.
+    ///
+    /// Waits when the server is busy: giving up would cost the batches already
+    /// matched.
     func continueImportPreview(continuation: String) async throws(APIFailure) -> ImportPreviewResponse {
-        try await run {
-            try await ImportControllerAPI.continueImportPreview(continuation: continuation, apiConfiguration: $0)
+        try await run { configuration in
+            try await RetryAfter.whenNotBusy {
+                try await ImportControllerAPI.continueImportPreview(
+                    continuation: continuation, apiConfiguration: configuration)
+            }
         }
     }
 
