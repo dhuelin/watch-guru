@@ -1098,6 +1098,8 @@
     <string name="plex_watchlist_notice_unmatched">Einige Titel konnten zwischen Plex und Watch Guru nicht zugeordnet werden und wurden ausgelassen.</string>
     <string name="plex_watchlist_notice_failed">Die letzte Synchronisierung der Merkliste mit Plex hat nicht geklappt. Die nächste versucht es erneut.</string>
     <string name="filter_anime">Anime</string>
+    <string name="search_recent">Zuletzt gesucht</string>
+    <string name="search_recent_clear">Letzte Suchen löschen</string>
     <string name="search_popular_anime">Beliebte Anime</string>
     <string name="empty_search_anime">Keine Anime für „%1$s“.</string>
     <string name="empty_library_anime">Hier noch keine Anime.</string>

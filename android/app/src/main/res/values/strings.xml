@@ -1161,6 +1161,8 @@
     <string name="plex_watchlist_notice_unmatched">Some titles could not be matched between Plex and Watch Guru and were left out.</string>
     <string name="plex_watchlist_notice_failed">The last Watchlist sync with Plex did not work. The next sync tries again.</string>
     <string name="filter_anime">Anime</string>
+    <string name="search_recent">Recent</string>
+    <string name="search_recent_clear">Clear recent searches</string>
     <string name="search_popular_anime">Popular anime</string>
     <string name="empty_search_anime">No anime for \"%1$s\".</string>
     <string name="empty_library_anime">No anime here yet.</string>

@@ -1191,6 +1191,8 @@
     <string name="plex_watchlist_notice_unmatched">Algunos títulos no se pudieron emparejar entre Plex y Watch Guru y se omitieron.</string>
     <string name="plex_watchlist_notice_failed">La última sincronización de Pendientes con Plex no funcionó. La próxima lo volverá a intentar.</string>
     <string name="filter_anime">Anime</string>
+    <string name="search_recent">Recientes</string>
+    <string name="search_recent_clear">Borrar búsquedas recientes</string>
     <string name="search_popular_anime">Anime populares</string>
     <string name="empty_search_anime">No hay anime para «%1$s».</string>
     <string name="empty_library_anime">Todavía no hay anime aquí.</string>
