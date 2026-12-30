@@ -61,6 +61,16 @@ public class TasteStore {
         return jdbc.query("SELECT * FROM taste_swipe WHERE user_id = ? ORDER BY swiped_at DESC", SWIPE, userId);
     }
 
+    /**
+     * Gives the caller its turn at one card (#591): whatever else swipes it for
+     * the same person, or takes a swipe back, waits until this transaction ends.
+     */
+    public void takeTurn(long userId, TitleType type, long tmdbId) {
+        // Two cards that share a hash only wait for each other needlessly.
+        jdbc.queryForList("SELECT pg_advisory_xact_lock(hashtextextended(?, 591))",
+                "swipe " + userId + " " + type.name() + " " + tmdbId);
+    }
+
     public Optional<Swipe> swipe(long userId, TitleType type, long tmdbId) {
         return jdbc.query("SELECT * FROM taste_swipe WHERE user_id = ? AND title_type = ? AND tmdb_id = ?",
                 SWIPE, userId, type.name(), tmdbId).stream().findFirst();

@@ -177,7 +177,9 @@ public class WatchlistService {
 
     @Transactional
     public void remove(Long userId, Long itemId) {
-        items.delete(requireItem(userId, itemId));
+        WatchlistItem item = requireItem(userId, itemId);
+        // One that goes at this very moment is answered like one that is gone.
+        items.delete(items.lockAndRefresh(item) ? item : requireItem(userId, itemId));
     }
 
     /**
