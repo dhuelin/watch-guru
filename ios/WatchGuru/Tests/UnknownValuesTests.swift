@@ -29,6 +29,18 @@ struct UnknownValuesTests {
         #expect(entries.map(\.status) == [.unknownDefaultOpenApi, .watching])
     }
 
+    /// The row in the history leaves a mood it has no word for out.
+    @Test func aViewingWithANewMoodKeepsItsRating() throws {
+        let row = #"{"id":1,"primaryTitle":"Severance","rewatch":false,"titleId":7,"watchedAt":"2026-12-30T20:00:00Z","rating":8,"mood":"#
+        let new = try decoded(WatchEventResponse.self, row + #""BORED"}"#)
+        #expect(new.moodText == nil)
+        #expect(new.reviewHeard.count == 1)
+
+        let known = try decoded(WatchEventResponse.self, row + #""MIND_BLOWN"}"#)
+        #expect(known.moodText?.emoji == "🤯")
+        #expect(known.reviewHeard.count == 2)
+    }
+
     @Test func anEnumOnItsOwnOrInAListReadsToo() throws {
         #expect(try decoded([Visibility].self, #"["FRIENDS_OF_FRIENDS","EVERYONE"]"#)
             == [.unknownDefaultOpenApi, .everyone])

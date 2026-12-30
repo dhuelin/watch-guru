@@ -37,6 +37,8 @@ import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchStats
 import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.Poster
+import dev.huelin.watchguru.ui.components.ViewingReview
+import dev.huelin.watchguru.ui.components.reviewHeard
 import dev.huelin.watchguru.ui.theme.card
 import java.text.NumberFormat
 import java.time.ZoneId
@@ -151,7 +153,10 @@ fun DiaryRow(event: WatchEventResponse, onOpenTitle: (Long) -> Unit) {
             ?: stringResource(R.string.profile_diary_film),
         stringResource(R.string.social_feed_rewatch).takeIf { event.rewatch },
     ).joinToString(" · ")
-    val spoken = listOf(event.primaryTitle, detail.replace(" · ", ", "), local.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))).joinToString(", ")
+    val spoken = (
+        listOf(event.primaryTitle, detail.replace(" · ", ", "), local.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.LONG))) +
+            reviewHeard(event) + listOfNotNull(event.note)
+        ).joinToString(", ")
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -192,6 +197,7 @@ fun DiaryRow(event: WatchEventResponse, onOpenTitle: (Long) -> Unit) {
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+            ViewingReview(event)
         }
     }
 }

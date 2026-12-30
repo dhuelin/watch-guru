@@ -469,7 +469,8 @@ private struct MoodChips: View {
         .sensoryFeedback(.selection, trigger: mood)
     }
 
-    static func emoji(_ mood: ReviewWatch.Mood) -> String {
+    // nonisolated: a viewing is described off the main actor too.
+    nonisolated static func emoji(_ mood: ReviewWatch.Mood) -> String {
         switch mood {
         case .hooked: "🍿"
         case .mindBlown: "🤯"
@@ -481,7 +482,7 @@ private struct MoodChips: View {
         }
     }
 
-    static func label(_ mood: ReviewWatch.Mood) -> String {
+    nonisolated static func label(_ mood: ReviewWatch.Mood) -> String {
         switch mood {
         case .hooked: String(localized: "Hooked")
         case .mindBlown: String(localized: "Mind-blown")
@@ -491,5 +492,69 @@ private struct MoodChips: View {
         case .meh: String(localized: "Meh")
         case .unknownDefaultOpenApi: ""
         }
+    }
+}
+
+/// What was said about one viewing on the sheet above, read back in the
+/// history and the diary (#456): the rating and the mood on one line, the
+/// note under them. Nothing where nothing was said.
+struct ViewingReview: View {
+    let event: WatchEventResponse
+
+    var body: some View {
+        if event.rating != nil || event.moodText != nil {
+            // Under each other where large text leaves no room side by side.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 6) { rating; mood }.lineLimit(1)
+                VStack(alignment: .leading, spacing: 2) { rating; mood }
+            }
+            .font(.caption)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(Text(verbatim: event.reviewHeard.joined(separator: ", ")))
+        }
+        if let note = event.note {
+            // Two lines of the note, not of the breaks in it.
+            Text(verbatim: note.split(whereSeparator: \.isNewline).joined(separator: " "))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .lineLimit(2)
+                .accessibilityLabel(Text(verbatim: note))
+        }
+    }
+
+    @ViewBuilder
+    private var rating: some View {
+        if let rating = event.rating {
+            HStack(spacing: 3) {
+                Image(systemName: "star.fill").imageScale(.small)
+                Text("\(rating) / 10").monospacedDigit()
+            }
+            .fontWeight(.semibold)
+            // Accent, as on the sheet: their own opinion, not TMDB's.
+            .foregroundStyle(Color.accentColor)
+        }
+    }
+
+    @ViewBuilder
+    private var mood: some View {
+        if let mood = event.moodText {
+            Text(verbatim: "\(mood.emoji) \(mood.label)").foregroundStyle(.secondary)
+        }
+    }
+}
+
+extension WatchEventResponse {
+    /// The mood as the sheet offers it; nil for none, and for one that a
+    /// newer server knows and this app does not.
+    var moodText: (emoji: String, label: String)? {
+        guard let mood, mood != .unknownDefaultOpenApi,
+              let known = ReviewWatch.Mood(rawValue: mood.rawValue)
+        else { return nil }
+        return (MoodChips.emoji(known), MoodChips.label(known))
+    }
+
+    /// The rating and the mood as VoiceOver says them.
+    var reviewHeard: [String] {
+        [rating.map { String(localized: "\($0) out of 10") }, moodText?.label].compactMap { $0 }
     }
 }

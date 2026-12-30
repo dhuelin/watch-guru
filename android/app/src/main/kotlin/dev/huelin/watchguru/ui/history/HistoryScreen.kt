@@ -66,6 +66,7 @@ import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.components.ViewingReview
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import java.time.ZoneId
@@ -400,6 +401,7 @@ private fun HistoryRow(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                ViewingReview(event)
             }
 
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
