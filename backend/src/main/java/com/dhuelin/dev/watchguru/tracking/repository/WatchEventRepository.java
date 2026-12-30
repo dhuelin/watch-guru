@@ -141,15 +141,22 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
     @Query("select max(e.watchedAt) from WatchEvent e where e.user.id = :userId")
     Instant lastWatchedAt(@Param("userId") Long userId);
 
-    /** Rows of {@code [year, month, viewings, minutes]}, oldest first. */
-    @Query("""
-            select year(e.watchedAt), month(e.watchedAt), count(e), coalesce(sum(e.minutesWatched), 0)
-            from WatchEvent e
-            where e.user.id = :userId and e.watchedAt >= :from
-            group by year(e.watchedAt), month(e.watchedAt)
-            order by year(e.watchedAt), month(e.watchedAt)
-            """)
-    List<Object[]> monthlyTotals(@Param("userId") Long userId, @Param("from") Instant from);
+    /**
+     * Rows of {@code [year, month, viewings, minutes]}, oldest first, months
+     * taken in the user's time zone like the days below (#477).
+     */
+    @Query(value = """
+            select extract(year from e.watched_at at time zone :zone) as year,
+                   extract(month from e.watched_at at time zone :zone) as month,
+                   count(*) as viewings,
+                   coalesce(sum(e.minutes_watched), 0) as minutes
+            from watch_event e
+            where e.user_id = :userId and e.watched_at >= :from
+            group by 1, 2
+            order by 1, 2
+            """, nativeQuery = true)
+    List<Object[]> monthlyTotals(@Param("userId") Long userId, @Param("zone") String zone,
+                                 @Param("from") Instant from);
 
     /** Rows of {@code [genreName, viewings, minutes]}, largest first. */
     @Query("""
