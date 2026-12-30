@@ -564,8 +564,9 @@ the screen treats it as done (#14). The rules, the same in both apps (#412;
   sent in order. Only with nothing waiting is a change sent directly, so
   that a refusal shows on the screen it was made on.
 - **When.** On every return to the app, when the connection comes back while
-  the app is open, and when a change joins others that wait. Never on a
-  timer.
+  the app is open, when a change joins others that wait, and when Up Next or
+  the Library has loaded, which shows that there is a connection. Not the last
+  for a change the server has failed on. Never on a timer.
 - **Not for ever.** A change waits 15 seconds for the server's answer and is
   queued if none comes. Leaving the screen or the app does not cut a change
   off: it is sent or kept first (on iOS with the time the system grants for
@@ -626,14 +627,6 @@ Known costs of these rules, accepted for now:
 - Offline, Up Next offers one episode per series: the card goes when its
   episode is marked, and only the server can say what comes next.
 - The notice says how many changes were given up, not which.
-- "Saved. It will be sent when you are back online." is also what a change
-  says that waits behind others while the phone is online: for a second or
-  two after a tunnel, or for as long as the server keeps failing on an
-  older change.
-- A change that got no answer in time, or whose connection failed on the
-  way, is not tried again until the next return to the app, the next return
-  of the connection or the next change, although a list that loads
-  meanwhile shows that there is a connection.
 - On iOS the 15 seconds can become a minute when the session has to be
   renewed first and the connection stalls just then. The change is queued
   all the same.
@@ -641,10 +634,6 @@ Known costs of these rules, accepted for now:
   for before the mark was accepted, also when the server made that list
   after it and it already offers the right episode. The reload after every
   accepted mark brings the series back.
-- On iOS the app and its widget keep the queue in one file with no lock
-  between them. In the seconds the app goes on sending after it was left, a
-  mark made on the widget can be lost, or a change that was sent can be
-  sent once more (which does no harm).
 
 While the app is closed: on Android a mark made on the widget goes as soon as
 there is a connection, and whatever else waits goes along every few hours while

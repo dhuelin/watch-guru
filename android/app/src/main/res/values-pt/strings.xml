@@ -265,7 +265,7 @@
     <string name="film_logged_on">Adicionado ao seu histórico em %1$s.</string>
     <!-- Deliberately different from the sent case: on a train the honest
          answer is that the record is still on the phone. -->
-    <string name="film_log_queued">Salvo para %1$s. Será enviado quando você voltar a ficar online.</string>
+    <string name="film_log_queued">Salvo para %1$s. Será enviado assim que possível.</string>
 
     <string name="tmdb_attribution">Este produto usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.</string>
 
@@ -967,7 +967,7 @@
     <string name="log_series_watched">Você assistiu à série inteira</string>
     <string name="log_watched">Assistido</string>
     <string name="log_when">%1$s · Hoje, %2$s</string>
-    <string name="log_queued">Salvo. Será enviado quando você voltar a ficar online.</string>
+    <string name="log_queued">Salvo. Será enviado assim que possível.</string>
     <string name="log_next">Próximo: %1$s %2$s</string>
     <plurals name="log_streak">
         <item quantity="one">Sequência de %d dia</item>

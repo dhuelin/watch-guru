@@ -1129,7 +1129,7 @@ struct MarksAtOnceTests {
     func libraryWithWaiting() async throws {
         server.answers {
             $0.path == "/api/v1/me/watchlist"
-                ? .json([Self.item(1, .watching), Self.item(2, .watching), Self.item(3, .watching)]) : .done
+                ? .json([Self.item(1, .watching), Self.item(2, .watching), Self.item(3, .watching)]) : .unreachable
         }
         queue.enqueue { .removeFromLibrary(id: $0, itemId: 1) }
         queue.enqueue { .updateLibraryItem(id: $0, itemId: 2, status: "ON_HOLD", rating: 9, clearRating: nil) }

@@ -208,6 +208,7 @@ class OfflineRepository(
             network.library(status, page, LIBRARY_PAGE_SIZE)
         }
         if (result is ApiResult.Success) {
+            if (generation == started) serverAnswered()
             // Only the unfiltered list is worth caching: it is what the app
             // opens on, and caching every filter would store several
             // overlapping copies of the same rows.
@@ -327,6 +328,7 @@ class OfflineRepository(
         val asked = recent.moment()
         val result = network.upNext(limit)
         if (result is ApiResult.Success) {
+            if (generation == started) serverAnswered()
             // What waits is read first. A mark leaves the queue only after
             // it has been noted as accepted, so read in this order it is in
             // one of the two, never in neither.
@@ -750,7 +752,8 @@ class OfflineRepository(
      * Sends whatever is queued.
      *
      * Called when the app comes to the foreground, when the network comes
-     * back, and when a change has joined others that wait, not on a timer --
+     * back, when a change has joined others that wait, and when a list that
+     * loaded has shown that there is a connection. Not on a timer --
      * a timer would either be too slow to feel immediate or too fast to be
      * polite.
      */
@@ -791,6 +794,22 @@ class OfflineRepository(
                 drain()
             }
         }
+    }
+
+    /**
+     * A list has come from the server, so there is a connection: what waits
+     * goes out now, not at the next return to the app (#533). A change that
+     * got no answer is queued without a run of its own, and somebody who
+     * stays and only reads would see it wait beside lists that load.
+     *
+     * Not while a change or a run is on its way. Nor for a change the server
+     * has failed on: that one has its connection, and Up Next, read every two
+     * minutes, would use up its tries in ten.
+     */
+    private fun serverAnswered() {
+        if (turn.isLocked) return
+        val next = queue.pending().firstOrNull() ?: return
+        if (queue.attemptsOf(next.id) == null) kick()
     }
 
     /**

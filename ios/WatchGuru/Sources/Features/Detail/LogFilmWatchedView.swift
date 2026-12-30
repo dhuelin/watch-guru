@@ -109,7 +109,7 @@ struct LogFilmWatchedView: View {
         case .logged(let day) where Calendar.current.isDateInToday(day):
             String(localized: "Added to your history for today.")
         case .queued(let day) where Calendar.current.isDateInToday(day):
-            String(localized: "Saved for today. It will be sent when you are back online.")
+            String(localized: "Saved for today. It will be sent as soon as possible.")
         case .logged(let day):
             String(localized:
                 "Added to your history for \(day.formatted(date: .abbreviated, time: .omitted)).")
@@ -118,7 +118,7 @@ struct LogFilmWatchedView: View {
             // date where its language puts it, and a sentence split in half
             // cannot be reordered.
             String(localized:
-                "Saved for \(day.formatted(date: .abbreviated, time: .omitted)). It will be sent when you are back online.")
+                "Saved for \(day.formatted(date: .abbreviated, time: .omitted)). It will be sent as soon as possible.")
         case .failed(let failure):
             failure.message
         }
