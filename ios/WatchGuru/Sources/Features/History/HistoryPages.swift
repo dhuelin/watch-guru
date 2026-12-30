@@ -194,9 +194,11 @@ final class HistoryPages {
     }
 
     /// The server's answer to a correction, in its row at once: the reload
-    /// after it can take a while, and may fail.
+    /// after it can take a while, and may fail. In the server's order too, as
+    /// another date moves the row within its day. Whether it still fits the
+    /// filters is the reload's to say, and so is where the next page starts.
     func correct(_ row: WatchEventResponse) {
-        rows = rows.map { $0.id == row.id ? row : $0 }
+        rows = rows.map { $0.id == row.id ? row : $0 }.sorted { $0.watchedAt > $1.watchedAt }
     }
 
     /// Takes a row off the screen; see `shown`.
@@ -229,7 +231,7 @@ final class HistoryPages {
         return .done
     }
 
-    /// A reload that failed leaves the rows and their depth alone.
+    /// A refresh or a reload that failed leaves the rows and their depth alone.
     private func kept(_ mine: Int, _ failure: APIFailure) -> Loaded {
         guard mine == generation else { return .replaced }
         replacing = false

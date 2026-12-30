@@ -249,6 +249,18 @@ class HistoryPagesTest {
     }
 
     @Test
+    fun `a corrected date moves its row, and the next page goes on as before`() = runTest {
+        pages.first(history(1, 2, 3, 4))
+        val newest = pages.rows[0].watchedAt
+
+        pages.correct(pages.rows[1].copy(watchedAt = newest.plusHours(1)))
+        assertEquals(listOf(2L, 1L), ids())
+
+        pages.more()
+        assertEquals(listOf(2L, 1L, 3L, 4L), ids())
+    }
+
+    @Test
     fun `a reload of a single page that fails keeps that page`() = runTest {
         var offline = false
         val source = history(1, 2, 3)

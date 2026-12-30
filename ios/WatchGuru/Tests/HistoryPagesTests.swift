@@ -360,6 +360,19 @@ struct HistoryPagesTests {
         #expect(pages.rows[1] == corrected)
     }
 
+    @Test func aCorrectedDateMovesItsRowAndTheNextPageGoesOnAsBefore() async {
+        let pages = HistoryPages(pageSize: 2)
+        _ = await pages.first(history([1, 2, 3, 4]))
+        var moved = pages.rows[1]
+        moved.watchedAt = pages.rows[0].watchedAt.addingTimeInterval(3600)
+
+        pages.correct(moved)
+        #expect(ids(pages) == [2, 1])
+
+        _ = await pages.more()
+        #expect(ids(pages) == [2, 1, 3, 4])
+    }
+
     @Test func aReloadOfASinglePageThatFailsKeepsThatPage() async {
         let source = history([1, 2, 3])
         let offline = Switch()

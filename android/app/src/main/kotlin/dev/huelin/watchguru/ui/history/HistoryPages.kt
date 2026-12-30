@@ -206,10 +206,12 @@ internal class HistoryPages(private val pageSize: Int = PAGE) {
 
     /**
      * The server's answer to a correction, in its row at once: the reload
-     * after it can take a while, and may fail.
+     * after it can take a while, and may fail. In the server's order too, as
+     * another date moves the row within its day. Whether it still fits the
+     * filters is the reload's to say, and so is where the next page starts.
      */
     fun correct(row: WatchEventResponse) {
-        rows = rows.map { if (it.id == row.id) row else it }
+        rows = rows.map { if (it.id == row.id) row else it }.sortedByDescending { it.watchedAt.toInstant() }
     }
 
     /** Takes a row off the screen; see [shown]. */
