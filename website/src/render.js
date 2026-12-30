@@ -129,6 +129,9 @@ function structuredData(profile, url) {
   return `<script type="application/ld+json">${JSON.stringify(data).replaceAll("<", "\\u003c")}</script>`;
 }
 
+/** Asked for word for word wherever TMDB's data is shown (developer.themoviedb.org/docs/faq). */
+const TMDB_NOTICE = "This product uses the TMDB API but is not endorsed or certified by TMDB.";
+
 /** The whole page. `origin` is the site's own origin, for canonical and OG URLs. */
 export function renderProfile(profile, env, origin) {
   const handle = escape(profile.handle);
@@ -136,6 +139,7 @@ export function renderProfile(profile, env, origin) {
   const stats = profile.stats ?? {};
   const favourites = (profile.favourites ?? []).slice(0, 4);
   const recent = profile.recent ?? [];
+  const withPosters = [...favourites, ...recent].some((title) => poster(title.posterUrl));
   const url = `${origin}/u/${encodeURIComponent(profile.handle)}`;
   const deepLink = `watchguru://profiles/${encodeURIComponent(profile.handle)}`;
 
@@ -214,7 +218,9 @@ ${structuredData(profile, url)}
   ${favouriteSection}
   ${recentSection}
 </main>
-<footer><a href="https://moonwiselabs.com/watch-guru">Watch Guru</a> · <a href="https://moonwiselabs.com">Moonwise Labs</a></footer>
+<footer>${favourites.length + recent.length === 0 ? "" : `
+  <p>Titles${withPosters ? " and posters" : ""} from <a href="https://www.themoviedb.org/">TMDB</a>. ${TMDB_NOTICE}</p>
+  `}<a href="https://moonwiselabs.com/watch-guru">Watch Guru</a> · <a href="https://moonwiselabs.com">Moonwise Labs</a></footer>
 </body>
 </html>`;
 }
@@ -277,7 +283,7 @@ ${picture}
   </aside>
 </main>
 <footer>
-  <p>Title information${art ? " and poster" : ""} from <a href="https://www.themoviedb.org/${kind}/${id}">TMDB</a>. This product uses the TMDB API but is not endorsed or certified by TMDB.</p>
+  <p>Title information${art ? " and poster" : ""} from <a href="https://www.themoviedb.org/${kind}/${id}">TMDB</a>. ${TMDB_NOTICE}</p>
   <a href="https://moonwiselabs.com/watch-guru">Watch Guru</a> · <a href="https://moonwiselabs.com">Moonwise Labs</a>
 </footer>
 </body>
