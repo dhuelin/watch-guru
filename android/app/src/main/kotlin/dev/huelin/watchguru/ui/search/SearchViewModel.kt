@@ -27,6 +27,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.debounce
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
@@ -96,12 +97,10 @@ class SearchViewModel @Inject constructor(
         val before = animeOnly
         _scope.value = scope
         // Films and series are picked out of the results that are there.
-        if (animeOnly == before) return
-        if (animeOnly && !animeLoaded) loadAnime()
-        // A typed query is asked again: the server finds anime past the
-        // first page of a mixed search, which narrowing what is shown cannot.
-        val text = _query.value.trim()
-        if (text.length >= MIN_QUERY_LENGTH) viewModelScope.launch { runSearch(text) }
+        // A switch to or from anime asks a typed query again (see init): the
+        // server finds anime past the first page of a mixed search, which
+        // narrowing what is shown cannot.
+        if (animeOnly && !before && !animeLoaded) loadAnime()
     }
 
     /** Whether the box holds enough to have searched for anything. */
@@ -141,21 +140,40 @@ class SearchViewModel @Inject constructor(
     private val _openTitle = Channel<TitleId>(Channel.BUFFERED)
     val openTitle: Flow<TitleId> = _openTitle.receiveAsFlow()
 
+    /** The recent search last picked. */
+    private var picked: String? = null
+
+    /** Raised to ask the same question again. */
+    private val retries = MutableStateFlow(0)
+
     init {
         loadTrending()
 
         @OptIn(FlowPreview::class)
         viewModelScope.launch {
-            _query
-                .debounce(DEBOUNCE_MS)
+            // Everything that asks, in one place, so that only the newest
+            // question has an answer on its way.
+            combine(
+                // A recent search is whole already: nothing to wait for.
+                _query.debounce { if (it == picked) 0L else DEBOUNCE_MS }.map { it.trim() },
+                _scope.map { it == SearchScope.ANIME },
+                retries,
+            ) { text, anime, retry -> Triple(text, anime, retry) }
                 .distinctUntilChanged()
                 // collectLatest, so a slow response for "brea" is cancelled the
                 // moment "break" arrives and cannot overwrite newer results.
-                .collectLatest { text -> runSearch(text.trim()) }
+                .collectLatest { (text, anime, _) -> runSearch(text, anime) }
         }
     }
 
+    fun pickRecent(text: String) {
+        picked = text
+        _query.value = text
+        rememberSearch()
+    }
+
     fun onQueryChanged(text: String) {
+        picked = null
         _query.value = text
     }
 
@@ -219,7 +237,7 @@ class SearchViewModel @Inject constructor(
     fun retry() {
         viewModelScope.launch {
             when {
-                _query.value.trim().length >= MIN_QUERY_LENGTH -> runSearch(_query.value.trim())
+                _query.value.trim().length >= MIN_QUERY_LENGTH -> retries.value += 1
                 animeOnly -> loadAnime()
                 else -> loadTrending()
             }
@@ -285,7 +303,7 @@ class SearchViewModel @Inject constructor(
         }
     }
 
-    private suspend fun runSearch(text: String) {
+    private suspend fun runSearch(text: String, anime: Boolean) {
         if (text.length < MIN_QUERY_LENGTH) {
             // Not an error: an empty search box is the screen's resting state,
             // and one character is on the way to a real query.
@@ -299,11 +317,7 @@ class SearchViewModel @Inject constructor(
         }
 
         openedResults.clear()
-        val anime = animeOnly
-        val result = repository.search(text, anime = anime)
-        // Anime was switched meanwhile, which asked again.
-        if (anime != animeOnly) return
-        _results.value = when (result) {
+        _results.value = when (val result = repository.search(text, anime = anime)) {
             is ApiResult.Success -> {
                 analytics.log(UsageEvent.search(result.value.results.size))
                 result.value.results.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }

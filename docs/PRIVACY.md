@@ -104,7 +104,9 @@ list the Plex servers you own and read your own viewing history on them.
 **What you type into search.** It is sent to the service and passed on to TMDB
 to find matching titles, without your identity. It is not stored: the service
 keeps it in memory for at most a minute, keyed by the words alone, so that
-repeated keystrokes do not repeat the request.
+repeated keystrokes do not repeat the request. The app keeps your last eight
+searches on your device only, to offer them again; you can clear them, and
+signing out deletes them.
 
 **Friends, only if you join it.** A profile you create yourself: a @handle, a
 name (which does not have to be your real one, and is never taken from your

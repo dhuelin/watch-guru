@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -69,6 +70,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
@@ -294,8 +296,7 @@ fun SearchScreen(
                 RecentList(
                     recents = recents,
                     onPick = { recent ->
-                        viewModel.onQueryChanged(recent)
-                        viewModel.rememberSearch()
+                        viewModel.pickRecent(recent)
                         hideKeyboard()
                     },
                     onClear = viewModel::clearRecents,
@@ -304,9 +305,11 @@ fun SearchScreen(
             }
 
             val content = state.contentOrNull()
-            // Another scope starts at its first title, not at the one that was on top.
-            val gridState = key(scope) { rememberLazyGridState() }
-            val listState = key(scope) { rememberLazyListState() }
+            // Another scope or search starts at its first title, not where the
+            // one before it was left.
+            val searched = if (isSearching) query.trim() else ""
+            val gridState = key(scope, searched) { rememberLazyGridState() }
+            val listState = key(scope, searched) { rememberLazyListState() }
             when {
                 content != null && layout == CollectionLayout.GRID -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 96.dp),
@@ -407,20 +410,22 @@ private fun hitKey(hit: SearchHit): String = "${hit.titleType}-${hit.providerId}
 @Composable
 private fun RecentList(recents: List<String>, onPick: (String) -> Unit, onClear: () -> Unit) {
     LazyColumn(
-        modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
+        // The keyboard is up while this shows; the list ends above it.
+        modifier = Modifier.imePadding().fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
         contentPadding = PaddingValues(vertical = 8.dp),
     ) {
-        item(key = "recent-header") {
+        item(key = "header") {
             ShelfTitle(
                 text = stringResource(R.string.search_recent),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
             )
         }
+        // The prefix keeps a search for "clear" apart from the button's key.
         items(recents, key = { "recent-$it" }) { recent ->
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clickable { onPick(recent) }
+                    .clickable(role = Role.Button) { onPick(recent) }
                     .heightIn(min = 48.dp)
                     .padding(horizontal = 16.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -434,7 +439,7 @@ private fun RecentList(recents: List<String>, onPick: (String) -> Unit, onClear:
                 Text(recent, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
             }
         }
-        item(key = "recent-clear") {
+        item(key = "clear") {
             TextButton(onClick = onClear, modifier = Modifier.padding(horizontal = 4.dp)) {
                 Text(stringResource(R.string.search_recent_clear))
             }
