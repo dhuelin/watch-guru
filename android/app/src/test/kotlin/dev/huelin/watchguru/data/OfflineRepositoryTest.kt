@@ -801,6 +801,27 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `a list that loads shows a connection, and what waits goes out`() = test {
+        for (read in listOf<suspend (OfflineRepository) -> Unit>({ it.upNextNow() }, { it.library() })) {
+            val repository = newRepository()
+            server.calls.clear()
+            queue.enqueue { PendingMutation.UnmarkEpisode(it, 1) }
+
+            // No proof of anything.
+            server.online = false
+            read(repository)
+            advanceUntilIdle()
+            assertEquals(1, queue.pending().size)
+
+            server.online = true
+            read(repository)
+            advanceUntilIdle()
+            assertEquals(listOf("unmark 1"), server.calls)
+            assertEquals(emptyList<PendingMutation>(), queue.pending())
+        }
+    }
+
+    @Test
     fun `changes that join the queue together are sent by one run`() = test {
         server.online = false
         repository.unmarkEpisode(1)

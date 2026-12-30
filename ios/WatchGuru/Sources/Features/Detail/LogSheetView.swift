@@ -163,7 +163,7 @@ struct LogSheetView: View {
                 .foregroundStyle(Color.textSecondary)
 
             if logged.queued {
-                Label("Saved. It will be sent when you are back online.", systemImage: "icloud.slash")
+                Label("Saved. It will be sent as soon as possible.", systemImage: "icloud.and.arrow.up")
                     .font(.footnote)
                     .foregroundStyle(Color.textSecondary)
                     .padding(.top, 4)

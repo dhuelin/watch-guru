@@ -208,6 +208,7 @@ class OfflineRepository(
             network.library(status, page, LIBRARY_PAGE_SIZE)
         }
         if (result is ApiResult.Success) {
+            if (generation == started) serverAnswered()
             // Only the unfiltered list is worth caching: it is what the app
             // opens on, and caching every filter would store several
             // overlapping copies of the same rows.
@@ -327,6 +328,7 @@ class OfflineRepository(
         val asked = recent.moment()
         val result = network.upNext(limit)
         if (result is ApiResult.Success) {
+            if (generation == started) serverAnswered()
             // What waits is read first. A mark leaves the queue only after
             // it has been noted as accepted, so read in this order it is in
             // one of the two, never in neither.
@@ -791,6 +793,18 @@ class OfflineRepository(
                 drain()
             }
         }
+    }
+
+    /**
+     * A list has come from the server, so there is a connection: what waits
+     * goes out now, not at the next return to the app (#533). A change that
+     * got no answer is queued without a run of its own, and somebody who
+     * stays and only reads would see it wait beside lists that load.
+     *
+     * Not while a change or a run is on its way, which deals with it.
+     */
+    private fun serverAnswered() {
+        if (!turn.isLocked && queue.pending().isNotEmpty()) kick()
     }
 
     /**

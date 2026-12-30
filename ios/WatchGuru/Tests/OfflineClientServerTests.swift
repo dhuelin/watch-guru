@@ -125,6 +125,22 @@ struct OfflineClientServerTests {
         #expect(queue.pending().isEmpty)
     }
 
+    @Test("a list that loads shows a connection, and what waits goes out", arguments: [true, false])
+    func sentAfterARead(_ upNext: Bool) async throws {
+        server.answers { request in
+            request.line == "GET /api/v1/me/watchlist"
+                ? StubServer.Answer(status: 200, body: Data("[]".utf8)) : StubServer.usual(request)
+        }
+        queue.enqueue { .unmarkEpisode(id: $0, episodeId: 1) }
+
+        if upNext { _ = try await offline.upNext() } else { _ = try await offline.library() }
+
+        while !queue.pending().isEmpty {
+            do { try await Task.sleep(for: .milliseconds(5)) } catch { break }
+        }
+        #expect(server.changes == [Path.unmark(1)])
+    }
+
     @Test("a change made while the server fails on an older one waits behind it")
     func behindAFailure() async {
         server.answers { $0.line == Path.unmark(1) ? .status(500) : .done }

@@ -139,6 +139,7 @@ actor OfflineClient {
             }
             // Signed out while this was in flight: hand it back, keep nothing.
             guard generation == started else { return ListRead(rows: read, isKeptCopy: false) }
+            serverAnswered()
             // A change the server took while the pages were on their way may
             // not be in them.
             let items = Self.changed(read, by: Array(libraryChanges.dropFirst(known)))
@@ -239,6 +240,7 @@ actor OfflineClient {
             let entries = try await client.upNext(limit: limit)
             // Signed out while this was in flight: hand it back, keep nothing.
             guard generation == started else { return ListRead(rows: entries, isKeptCopy: false) }
+            serverAnswered()
             // A mark the server took while this list was on its way may not
             // be in it: the list was perhaps made first.
             let current = recent.without(
@@ -721,6 +723,17 @@ actor OfflineClient {
         guard !kicked else { return }
         kicked = true
         Task { _ = await run(kicked: true) }
+    }
+
+    /// A list has come from the server, so there is a connection: what waits
+    /// goes out now, not at the next return to the app (#533). A change that
+    /// got no answer is queued without a run of its own, and somebody who
+    /// stays and only reads would see it wait beside lists that load.
+    ///
+    /// Not while a change or a run is on its way, which deals with it.
+    private func serverAnswered() {
+        guard !busy, !queue.pending().isEmpty else { return }
+        kick()
     }
 
     /// One run through the queue. Only ever called by whoever holds the turn.

@@ -73,7 +73,7 @@ struct LibraryEntryView: View {
                 Label("Watchlist", systemImage: "checkmark")
                     .font(.subheadline.weight(.semibold))
                 if adding == .waiting {
-                    Text("Saved. It will be sent when you are back online.")
+                    Text("Saved. It will be sent as soon as possible.")
                         .font(.footnote)
                         .foregroundStyle(Color.textSecondary)
                 }
