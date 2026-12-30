@@ -13,6 +13,7 @@ import dev.huelin.watchguru.data.CoilDataCleaner
 import dev.huelin.watchguru.data.GoogleSignIn
 import dev.huelin.watchguru.data.LocalDataCleaner
 import dev.huelin.watchguru.data.MyServices
+import dev.huelin.watchguru.data.RecentSearches
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.SessionEvents
@@ -47,6 +48,7 @@ object AuthModule {
         @ApplicationContext context: Context,
         offline: OfflineRepository,
         myServices: MyServices,
+        recentSearches: RecentSearches,
         social: SocialRepository,
         owner: DataOwner,
     ): LocalDataCleaner = object : LocalDataCleaner {
@@ -61,7 +63,7 @@ object AuthModule {
             // First: it cannot fail, the others can.
             forgetSession()
             owner.forget()
-            // All three. The cached library is the previous user's watch
+            // All of them. The cached library is the previous user's watch
             // history in all but name, the queue may still hold changes that
             // would otherwise be replayed against whoever signs in next --
             // attributing one person's viewing to another's account -- and
@@ -69,6 +71,7 @@ object AuthModule {
             // about the phone.
             offline.clearLocalData()
             myServices.clear()
+            recentSearches.clear()
             images.clear()
         }
     }
