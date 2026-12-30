@@ -255,7 +255,7 @@ public final class ImportParser {
     }
 
     private static Parsed readZip(Map<String, String> files, ImportLimits limits) {
-        if (!TvTimeExport.holds(files)) {
+        if (!TvTimeExport.holds(files) || TvTimeExport.holdsByNameOnly(files) && holdsLetterboxdToo(files)) {
             return LetterboxdZip.parse(files, limits);
         }
         Parsed tvTime = TvTimeExport.parse(files, limits);

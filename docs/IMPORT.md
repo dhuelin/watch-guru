@@ -51,8 +51,11 @@ file does not mean quite what it appears to.
   carry an IMDb id in TV Time Out's file and no id at all in TV Time's own
   export, where they are matched by name and year. Specials are left out:
   TheTVDB and TMDB number them differently. Rewatches are imported once.
-  Favourites and TV Time's show status (stopped, up to date) are not brought
-  across. Dates are UTC, so a late-evening viewing can land on the next day.
+  Favourites, ratings, comments, lists and TV Time's show status (stopped, up
+  to date) are not brought across. A season ticked in one tap has the time of
+  that tap on every episode; from ten episodes of one series on a day the
+  preview says so. Dates are UTC, so a late-evening viewing can land on the
+  next day.
 - **TodoMovies does not record when you watched a movie.** The date you added
   it to TodoMovies (in UTC) is the closest date the file has, and that is what
   gets imported. Movies are often added in bulk, so the preview says how many

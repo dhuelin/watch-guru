@@ -83,6 +83,7 @@ final class TvTimeParser {
                 counts.duplicates++;
             }
         }
+        counts.together(unique);
         return new ImportParser.Parsed(ImportSource.TV_TIME, unique, problems, counts.notes());
     }
 
@@ -237,11 +238,31 @@ final class TvTimeParser {
      * says them in the same words.
      */
     static final class Counts {
+        /** More of one series on a day than most people watch. */
+        static final int MANY_A_DAY = 10;
+
         int specials;
         int rewatches;
         int watchlistMovies;
         int watchlistSeries;
         int duplicates;
+        private int together;
+
+        /**
+         * Counts the viewings on a day that has {@link #MANY_A_DAY} or more
+         * episodes of one series. TV Time ticked a whole season with one tap
+         * and gave every episode the time of that tap.
+         */
+        void together(List<ImportRow> rows) {
+            java.util.Map<List<Object>, Integer> days = new java.util.HashMap<>();
+            for (ImportRow row : rows) {
+                if (row.episodeNumber() != null && row.watchedAt() != null) {
+                    Object series = row.tvdbId() != null ? row.tvdbId() : row.titleText();
+                    days.merge(List.of(series, row.watchedAt()), 1, Integer::sum);
+                }
+            }
+            together = days.values().stream().filter(count -> count >= MANY_A_DAY).mapToInt(count -> count).sum();
+        }
 
         List<String> notes() {
             List<String> notes = new ArrayList<>();
@@ -256,6 +277,9 @@ final class TvTimeParser {
             }
             if (duplicates > 0) {
                 notes.add(Words.say("import.tv_time.duplicates", duplicates));
+            }
+            if (together > 0) {
+                notes.add(Words.say("import.tv_time.together", together, MANY_A_DAY));
             }
             notes.add(Words.say("import.tv_time.not_imported"));
             return notes;
