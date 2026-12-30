@@ -5,6 +5,8 @@ import Observation
 /// `/episodes/{id}` (#225, #226), `watchguru://lists/shared/{token}`, a
 /// list somebody shared (#295), also as its web address
 /// `https://watchguru.moonwiselabs.com/l/{token}` (a Universal Link, #256),
+/// `https://watchguru.moonwiselabs.com/t/{movie|tv}/{TMDB number}`, a title
+/// somebody shared (#466),
 /// `watchguru://profiles/{handle}`, a Friends profile, from its page on the
 /// web (#428), and `watchguru://coming-up`, the release calendar on Home, from the
 /// Coming up widget (#281).
@@ -24,6 +26,9 @@ final class DeepLinks {
     var pendingTitleId: Int64?
     /// A shared list waiting to be shown, cleared by whoever shows it.
     var pendingSharedList: SharedListLink?
+    /// A title somebody shared, by TMDB's number, cleared by Search when it
+    /// shows it.
+    var pendingSharedTitle: ProviderTitle?
     /// The handle of a Friends profile waiting to be shown, cleared by Friends
     /// when it shows it.
     var pendingProfile: String?
@@ -35,15 +40,20 @@ final class DeepLinks {
     /// Whether a URL is one of ours. True even if its title id is malformed,
     /// so the caller does not hand it to another handler.
     nonisolated static func isOurs(_ url: URL) -> Bool {
-        url.scheme == "watchguru" || isSharedListPage(url)
+        url.scheme == "watchguru" || isSharedListPage(url) || isTitlePage(url)
     }
 
-    /// The web host of shared lists, whose `/l/` pages iOS hands to the app.
+    /// The web host of shared lists and titles, whose `/l/` and `/t/` pages iOS hands to the app.
     nonisolated static let webHost = "watchguru.moonwiselabs.com"
 
     /// Whether a URL is a shared list's web page, `https://…/l/{token}`.
     nonisolated static func isSharedListPage(_ url: URL) -> Bool {
         url.scheme == "https" && url.host()?.lowercased() == webHost && url.path().hasPrefix("/l/")
+    }
+
+    /// Whether a URL is a title's web page, `https://…/t/{movie|tv}/{number}`.
+    nonisolated static func isTitlePage(_ url: URL) -> Bool {
+        url.scheme == "https" && url.host()?.lowercased() == webHost && url.path().hasPrefix("/t/")
     }
 
     /// Queues the title a link points to. - Returns: whether it was understood.
@@ -55,6 +65,10 @@ final class DeepLinks {
         }
         if let token = Self.sharedListToken(in: url) {
             pendingSharedList = SharedListLink(token: token)
+            return true
+        }
+        if let title = Self.sharedTitle(in: url) {
+            pendingSharedTitle = title
             return true
         }
         if let handle = Self.profileHandle(in: url) {
@@ -88,6 +102,25 @@ final class DeepLinks {
     /// The web address that hands a shared list over to the app (website/).
     nonisolated static func sharedListURL(token: String) -> URL? {
         URL(string: "https://\(webHost)/l/" + token)
+    }
+
+    /// The title in `https://watchguru.moonwiselabs.com/t/{movie|tv}/{number}`,
+    /// or nil. TMDB's number, not one of ours.
+    nonisolated static func sharedTitle(in url: URL) -> ProviderTitle? {
+        guard isTitlePage(url) else { return nil }
+        let parts = url.pathComponents.filter { $0 != "/" }
+        guard parts.count == 3, let number = Int64(parts[2]), number > 0 else { return nil }
+        switch parts[1] {
+        case "movie": return ProviderTitle(providerId: number, titleType: .movie)
+        case "tv": return ProviderTitle(providerId: number, titleType: .tvSeries)
+        default: return nil
+        }
+    }
+
+    /// The page a title is shared as (website/, #466). Android builds the same
+    /// address in TitleSharing.kt.
+    nonisolated static func titleURL(isSeries: Bool, providerId: Int64) -> URL? {
+        URL(string: "https://\(webHost)/t/\(isSeries ? "tv" : "movie")/\(providerId)")
     }
 
     /// The handle in `watchguru://profiles/{handle}`, or nil: letters, digits

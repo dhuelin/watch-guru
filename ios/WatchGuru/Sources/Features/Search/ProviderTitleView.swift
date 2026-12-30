@@ -18,6 +18,12 @@ struct ProviderTitle: Hashable {
         titleType = hit.titleType
     }
 
+    /// A title somebody shared (#466).
+    init(providerId: Int64, titleType: SearchHit.TitleType) {
+        self.providerId = providerId
+        self.titleType = titleType
+    }
+
     /// A card of the taste deck, which is a provider title too.
     init(_ card: TasteCard) {
         providerId = card.providerId

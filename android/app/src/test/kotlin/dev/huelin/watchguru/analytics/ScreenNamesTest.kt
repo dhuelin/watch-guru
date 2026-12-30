@@ -27,6 +27,11 @@ class ScreenNamesTest {
     }
 
     @Test
+    fun `a shared title counts once, on its own screen`() {
+        assertNull(ScreenNames.forRoute(Routes.LINKED_TITLE))
+    }
+
+    @Test
     fun `other screens`() {
         assertEquals("stats", ScreenNames.forRoute(Routes.STATS))
         assertEquals("server", ScreenNames.forRoute(Routes.MEDIA_SERVER))

@@ -22,7 +22,11 @@ const ANDROID_PACKAGE = "dev.huelin.watchguru";
 export function appleAppSiteAssociation() {
   return {
     applinks: {
-      details: [{ appIDs: [IOS_APP_ID], components: [{ "/": "/l/*", comment: "A shared list" }] }],
+      details: [{ appIDs: [IOS_APP_ID], components: [
+        { "/": "/l/*", comment: "A shared list" },
+        { "/": "/t/movie/*", comment: "A shared film" },
+        { "/": "/t/tv/*", comment: "A shared series" },
+      ] }],
     },
   };
 }

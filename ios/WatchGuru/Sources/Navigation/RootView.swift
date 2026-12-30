@@ -106,6 +106,11 @@ struct RootView: View {
         .onChange(of: DeepLinks.shared.pendingSharedList, initial: true) { _, link in
             if link != nil { tab = .library }
         }
+        // A title somebody shared (#466) opens in Search, where a title known
+        // only by TMDB's number is opened anyway.
+        .onChange(of: DeepLinks.shared.pendingSharedTitle, initial: true) { _, title in
+            if title != nil { tab = .search }
+        }
         // A Friends profile, from its page on the web (#428).
         .onChange(of: DeepLinks.shared.pendingProfile, initial: true) { _, handle in
             if handle != nil { tab = .friends }

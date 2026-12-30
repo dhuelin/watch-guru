@@ -17,6 +17,8 @@ struct LibraryView: View {
     /// The title a list row opened. A button rather than a link, so the card
     /// can show it is pressed (see `PressableCardStyle`).
     @State private var opened: Int64?
+    /// A list somebody shared, open from its link (#295).
+    @State private var sharedList: SharedListLink?
     /// Multi-select (#159): whether a tap ticks rather than opens, and what
     /// is ticked, by library item id.
     @State private var selecting = false
@@ -251,11 +253,14 @@ struct LibraryView: View {
                 .zoomTransition(from: titleId, in: zoom, enabled: openedFromPreview)
         }
         // A list somebody shared (#295), from watchguru://lists/shared/{token}.
-        .navigationDestination(item: Binding(
-            get: { DeepLinks.shared.pendingSharedList },
-            set: { DeepLinks.shared.pendingSharedList = $0 }
-        )) { link in
-            SharedListView(token: link.token)
+        // Taken at once, so the same link tapped again later is a new one.
+        .onChange(of: DeepLinks.shared.pendingSharedList, initial: true) { _, link in
+            guard let link else { return }
+            DeepLinks.shared.pendingSharedList = nil
+            sharedList = link
+        }
+        .navigationDestination(item: $sharedList) { link in
+            SharedListView(token: link.token).id(link)
         }
         // A swipe is easy to make by accident, and a removal takes the rating
         // and status with it, so it asks first.

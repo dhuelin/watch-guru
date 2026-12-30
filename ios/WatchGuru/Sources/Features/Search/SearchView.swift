@@ -211,8 +211,19 @@ struct SearchView: View {
                     model.opened(title)
                 }
         }
+        // A title somebody shared (#466), from its page on the web. Taken at
+        // once, so the same link tapped again later is a new one.
+        .onChange(of: DeepLinks.shared.pendingSharedTitle, initial: true) { _, title in
+            guard let title else { return }
+            DeepLinks.shared.pendingSharedTitle = nil
+            openedFromPreview = false
+            opened = title
+        }
         .navigationDestination(item: $opened) { title in
             ProviderTitleView(title: title)
+                // A link can replace the title that is open (#466): a new
+                // screen then, not one still showing the last title.
+                .id(title)
                 .zoomTransition(from: title, in: zoom, enabled: openedFromPreview)
                 .onAppear {
                     remember(model.query)

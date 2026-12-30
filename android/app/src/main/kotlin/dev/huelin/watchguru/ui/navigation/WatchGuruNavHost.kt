@@ -23,6 +23,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.navigation
 import androidx.navigation.navArgument
 import androidx.navigation.navDeepLink
+import dev.huelin.watchguru.ui.detail.LinkedTitleScreen
 import dev.huelin.watchguru.ui.detail.TitleDetailScreen
 import dev.huelin.watchguru.ui.diagnostics.DiagnosticsScreen
 import dev.huelin.watchguru.ui.history.HistoryScreen
@@ -120,6 +121,27 @@ fun WatchGuruNavHost(
         ) {
             composable(TopLevelDestination.SEARCH.rootRoute) {
                 SearchScreen(onOpenTitle = { navController.openTitle(TopLevelDestination.SEARCH, it) })
+            }
+            composable(
+                route = Routes.LINKED_TITLE,
+                arguments = listOf(
+                    navArgument(Routes.ARG_TITLE_KIND) { type = NavType.StringType },
+                    navArgument(Routes.ARG_PROVIDER_ID) { type = NavType.LongType },
+                ),
+                deepLinks = listOf(
+                    navDeepLink { uriPattern = Routes.TITLE_WEB_LINK },
+                    navDeepLink { uriPattern = Routes.TITLE_WEB_LINK_SLASH },
+                ),
+            ) {
+                LinkedTitleScreen(
+                    onBack = { navController.popBackStack() },
+                    // In its place, so Back does not come through here again.
+                    onOpenTitle = { title ->
+                        navController.navigate(Routes.titleDetail(TopLevelDestination.SEARCH, title)) {
+                            popUpTo(Routes.LINKED_TITLE) { inclusive = true }
+                        }
+                    },
+                )
             }
             titleDetail(TopLevelDestination.SEARCH, navController)
         }

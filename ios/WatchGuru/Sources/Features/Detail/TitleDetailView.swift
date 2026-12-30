@@ -48,10 +48,9 @@ struct TitleDetailView: View {
     /// current state from the list and a mark made in it shows at once.
     @State private var openEpisode: EpisodeRoute?
 
-    /// The title's TMDB page, for Share.
+    /// The title's own page on the web (#466), for Share.
     static func shareURL(for title: TitleResponse) -> URL? {
-        let kind = title.titleType == .tvSeries ? "tv" : "movie"
-        return URL(string: "https://www.themoviedb.org/\(kind)/\(title.providerId)")
+        DeepLinks.titleURL(isSeries: title.titleType == .tvSeries, providerId: title.providerId)
     }
 
     var body: some View {
@@ -94,8 +93,8 @@ struct TitleDetailView: View {
                     }
                 }
             }
-            // Share, as the TV app offers on every title (#234). TMDB's page,
-            // the one public page every title has. Last, as the HIG places Share.
+            // Share, as the TV app offers on every title (#234). Last,
+            // as the HIG places Share.
             if case .content(let title) = model?.state, let url = Self.shareURL(for: title) {
                 ToolbarItem(placement: .primaryAction) {
                     Button("Share", systemImage: "square.and.arrow.up") {
