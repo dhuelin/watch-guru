@@ -22,7 +22,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items as gridItems
+import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -56,6 +58,7 @@ import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -74,6 +77,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
@@ -127,6 +131,10 @@ fun LibraryScreen(
     val layout = viewModel.layout.collectAsStateWithLifecycle().value ?: CollectionLayout.GRID
     val sort by viewModel.sort.collectAsStateWithLifecycle()
     val query by viewModel.query.collectAsStateWithLifecycle()
+    val listState = rememberLazyListState()
+    val gridState = rememberLazyGridState()
+    // The search button was tapped, and the box has not taken the keyboard yet.
+    var openingSearch by remember { mutableStateOf(false) }
     // Ticked items while selecting (#159), else null.
     val selection by viewModel.selection.collectAsStateWithLifecycle()
 
@@ -196,7 +204,12 @@ fun LibraryScreen(
                         if (text == null) {
                             Text(stringResource(R.string.tab_library))
                         } else {
-                            LibrarySearchField(text, onChange = viewModel::search)
+                            LibrarySearchField(
+                                text = text,
+                                takeFocus = openingSearch,
+                                onFocusTaken = { openingSearch = false },
+                                onChange = viewModel::search,
+                            )
                         }
                     },
                     navigationIcon = {
@@ -213,8 +226,11 @@ fun LibraryScreen(
                         // The box takes the bar's width; the rest comes back
                         // with the title.
                         if (query != null) return@TopAppBar
-                        if (!items.contentOrNull().isNullOrEmpty()) {
-                            IconButton(onClick = { viewModel.search("") }) {
+                        if (items !is UiState.Empty || filter != null) {
+                            IconButton(onClick = {
+                                openingSearch = true
+                                viewModel.search("")
+                            }) {
                                 Icon(Icons.Outlined.Search, contentDescription = stringResource(R.string.favourites_search))
                             }
                         }
@@ -278,11 +294,27 @@ fun LibraryScreen(
                     all?.arranged(sort, searched, animeOnly)
                 }
                 val content = shown?.takeUnless { it.isEmpty() }
+                // Another order or search starts at its first title: the list
+                // would otherwise stay with the title it had on top. Compared
+                // with the last one, so that coming back from a title keeps
+                // the place.
+                val arrangement = "${sort.name} $filter $animeOnly $searched"
+                var arrangedAs by rememberSaveable { mutableStateOf(arrangement) }
+                SideEffect {
+                    if (arrangedAs != arrangement) {
+                        arrangedAs = arrangement
+                        // Asked for before the list is measured, so it never
+                        // shows the wrong place; the hidden layout moves too.
+                        listState.requestScrollToItem(0)
+                        gridState.requestScrollToItem(0)
+                    }
+                }
                 when {
                     content != null && layout == CollectionLayout.LIST -> LazyColumn(
                         // A readable width on a tablet, centred, rather than rows
                         // with a bar running across the whole screen.
                         modifier = Modifier.fillMaxSize().wrapContentWidth().widthIn(max = 720.dp),
+                        state = listState,
                         contentPadding = RowCardList.contentPadding,
                         verticalArrangement = RowCardList.spacing,
                     ) {
@@ -300,6 +332,7 @@ fun LibraryScreen(
                     // as fit on a tablet. Posters are what people recognise a title by.
                     content != null -> LazyVerticalGrid(
                         columns = GridCells.Adaptive(minSize = 96.dp),
+                        state = gridState,
                         modifier = Modifier.fillMaxSize(),
                         contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),
                         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -369,20 +402,28 @@ fun LibraryScreen(
 
 /** The search box in the bar's place, ready to type into (#461). */
 @Composable
-private fun LibrarySearchField(text: String, onChange: (String) -> Unit) {
+private fun LibrarySearchField(
+    text: String,
+    takeFocus: Boolean,
+    onFocusTaken: () -> Unit,
+    onChange: (String) -> Unit,
+) {
     val focus = remember { FocusRequester() }
     val keyboard = LocalSoftwareKeyboardController.current
-    // Once, when it opens: not again after a rotation with results on screen.
-    var opened by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(Unit) {
-        if (!opened) focus.requestFocus()
-        opened = true
+    // Only from the button: not again after a rotation or a selection, over
+    // the results.
+    LaunchedEffect(takeFocus) {
+        if (!takeFocus) return@LaunchedEffect
+        focus.requestFocus()
+        onFocusTaken()
     }
     TextField(
         value = text,
         onValueChange = onChange,
         placeholder = { Text(stringResource(R.string.favourites_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
         singleLine = true,
+        // The bar would lend it the size of a title.
+        textStyle = MaterialTheme.typography.bodyLarge,
         trailingIcon = {
             if (text.isNotEmpty()) {
                 IconButton(onClick = { onChange("") }) {
@@ -412,8 +453,10 @@ private fun ViewOptions(
     onSort: (LibrarySort) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
+    val order = stringResource(sort.label())
     Box {
-        IconButton(onClick = { open = true }) {
+        // The order is heard on the button, as on iOS.
+        IconButton(onClick = { open = true }, modifier = Modifier.semantics { stateDescription = order }) {
             Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.library_view_options))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {

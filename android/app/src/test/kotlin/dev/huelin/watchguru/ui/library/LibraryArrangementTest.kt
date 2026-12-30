@@ -57,6 +57,10 @@ class LibraryArrangementTest {
         assertEquals(listOf(2L, 3L, 1L), ids(LibrarySort.TITLE))
 
     @Test
+    fun `a sequel's number is read as a number`() =
+        assertEquals(listOf(2L, 1L), ids(LibrarySort.TITLE, of = listOf(item(1, "Rocky 10"), item(2, "Rocky 2"))))
+
+    @Test
     fun `rated first, highest first, then unrated`() = assertEquals(listOf(1L, 3L, 2L), ids(LibrarySort.RATING))
 
     @Test

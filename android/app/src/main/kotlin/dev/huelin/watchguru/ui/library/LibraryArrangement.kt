@@ -32,7 +32,10 @@ internal fun List<WatchlistItemResponse>.arranged(
         LibrarySort.RECENTLY_ADDED -> matching
         LibrarySort.TITLE -> {
             val names = Collator.getInstance(locale).apply { strength = Collator.SECONDARY }
-            matching.sortedWith { a, b -> names.compare(a.title.primaryTitle, b.title.primaryTitle) }
+            matching
+                .map { it to names.getCollationKey(it.title.primaryTitle.withNumbersAligned()) }
+                .sortedBy { (_, key) -> key }
+                .map { (item, _) -> item }
         }
         // Rated first, highest first; then the others.
         LibrarySort.RATING -> matching.sortedWith(compareBy(nullsLast(reverseOrder())) { it.userRating })
@@ -45,4 +48,8 @@ internal fun List<WatchlistItemResponse>.arranged(
 private fun String.folded(locale: Locale): String =
     Normalizer.normalize(this, Normalizer.Form.NFD).replace(MARKS, "").lowercase(locale)
 
+/** Digits filled up with zeros, so that "Rocky 2" comes before "Rocky 10", as on iOS. */
+private fun String.withNumbersAligned(): String = replace(DIGITS) { it.value.padStart(12, '0') }
+
+private val DIGITS = Regex("\\d+")
 private val MARKS = Regex("\\p{Mn}+")
