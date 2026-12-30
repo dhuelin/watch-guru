@@ -29,6 +29,7 @@ class TraktHistoryTest {
         assertThat(row.titleText()).isEqualTo("Heat");
         assertThat(row.year()).isEqualTo(1995);
         assertThat(row.imdbId()).isEqualTo("tt0113277");
+        assertThat(row.tmdbId()).isEqualTo(949L);
         assertThat(row.titleType()).isEqualTo(TitleType.MOVIE);
         assertThat(row.sourceRef()).isEqualTo("trakt:981231");
     }
@@ -71,6 +72,7 @@ class TraktHistoryTest {
                 null, null), ZURICH).orElseThrow();
 
         assertThat(row.imdbId()).isNull();
+        assertThat(row.tmdbId()).isEqualTo(949L);
     }
 
     @Test

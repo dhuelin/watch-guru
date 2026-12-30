@@ -96,8 +96,10 @@ start, so there it is issued when you sign in, until you turn them off.
 **Connections you set up yourself.** If you connect a media server (Plex,
 Jellyfin, Emby) the service stores the webhook address it calls, which is
 secret and should be treated as one. If you connect Trakt, the service stores
-an access token for your Trakt account, encrypted with AES-GCM under a key held
-in the server's configuration and not in its database. If you sign in with Plex, the
+an access token for your Trakt account and Trakt's id for that account, both
+encrypted with AES-GCM under a key held in the server's configuration and not
+in its database. The id tells the service whether you connect the same account
+again. If you sign in with Plex, the
 service stores the access token Plex issues the same way, and uses it only to
 list the Plex servers you own and read your own viewing history on them.
 

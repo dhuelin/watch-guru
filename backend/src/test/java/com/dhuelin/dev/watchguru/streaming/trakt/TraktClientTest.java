@@ -106,6 +106,35 @@ class TraktClientTest {
     }
 
     @Test
+    @DisplayName("the account of a token is read from the API host, by the id that stays")
+    void readsWhoseTokenItIs() {
+        server.expect(requestTo(API + "/users/settings"))
+                .andExpect(method(HttpMethod.GET))
+                .andExpect(header("Authorization", "Bearer access-1"))
+                .andRespond(withSuccess("""
+                        {"user":{"username":"sean","ids":{"slug":"sean","uuid":"b6589fc6"},"vip":true},
+                         "account":{"timezone":"Europe/Zurich"}}""", MediaType.APPLICATION_JSON));
+
+        assertThat(client.account("access-1")).contains("uuid:b6589fc6");
+        server.verify();
+    }
+
+    @Test
+    @DisplayName("an account Trakt does not name, or does not answer about, is no failure")
+    void doesNotKnowWhoseTokenItIs() {
+        server.expect(requestTo(API + "/users/settings"))
+                .andRespond(withSuccess("{\"user\":{\"ids\":{\"slug\":\"sean\"}}}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(API + "/users/settings"))
+                .andRespond(withSuccess("{}", MediaType.APPLICATION_JSON));
+        server.expect(requestTo(API + "/users/settings"))
+                .andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        assertThat(client.account("access-1")).contains("slug:sean");
+        assertThat(client.account("access-1")).isEmpty();
+        assertThat(client.account("access-1")).isEmpty();
+    }
+
+    @Test
     @DisplayName("a token is revoked on the sign-in host")
     void revokesOnTheSignInHost() {
         server.expect(requestTo(AUTH + "/oauth/revoke"))
@@ -330,7 +359,7 @@ class TraktClientTest {
         assertThat(token.expiresIn()).isNull();
         // Kept, and renewed at the next sync, since nobody said how long it lasts.
         Instant now = Instant.parse("2026-12-26T12:00:00Z");
-        TraktTokens kept = TraktTokens.from(token, now);
+        TraktTokens kept = TraktTokens.from(token, null, now);
         assertThat(kept.refreshToken()).isEqualTo("refresh-2");
         assertThat(kept.needsRenewal(now)).isTrue();
     }

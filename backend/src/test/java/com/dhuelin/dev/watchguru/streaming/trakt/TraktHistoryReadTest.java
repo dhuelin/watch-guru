@@ -8,6 +8,8 @@ import com.dhuelin.dev.watchguru.catalog.repository.EpisodeRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.SeasonRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.imports.service.ImportMatcher;
+import com.dhuelin.dev.watchguru.provider.model.ProviderTitleSummary;
+import com.dhuelin.dev.watchguru.provider.model.ProviderTitleDetail;
 import com.dhuelin.dev.watchguru.provider.MetadataProvider;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage;
@@ -52,6 +54,7 @@ import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -68,6 +71,8 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.anyList;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doAnswer;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.atLeastOnce;
 import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
@@ -1065,6 +1070,166 @@ class TraktHistoryReadTest {
         connectAgain();
 
         assertThat(sync.sync(account).orElseThrow().imported()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("connected again without a disconnect, the same Trakt account is read on from where it was")
+    void sameAccountKeepsItsPlace() {
+        when(trakt.account(any())).thenReturn(Optional.of("uuid:one"));
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        sync.sync(account).orElseThrow();
+        watchlistSync.setEnabled(reload(account), true);
+        String place = reload(account).getLastSyncCursor();
+
+        connectAgain();
+
+        assertThat(reload(account).getLastSyncCursor()).isNotNull().isEqualTo(place);
+        assertThat(watchlistSync.stateOf(reload(account)).isEnabled()).isTrue();
+        verify(trakt, never()).revoke(any());
+    }
+
+    @Test
+    @DisplayName("connected again as somebody else on Trakt, that history is read whole and that watchlist left alone (#501)")
+    void anotherAccountWithoutADisconnect() {
+        when(trakt.account("access-token-1")).thenReturn(Optional.of("uuid:one"));
+        when(trakt.account("access-token-2")).thenReturn(Optional.of("uuid:two"));
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        onTrakt.removeLast();
+        sync.sync(account).orElseThrow();
+        watchlistSync.setEnabled(reload(account), true);
+        onTrakt.clear();
+        onTrakt.add(episode(20, NEWEST.minus(Duration.ofDays(400))));
+
+        connectAgain();
+
+        assertThat(watchlistSync.stateOf(reload(account)).isEnabled()).isFalse();
+        verify(trakt).revoke("access-token-1");
+        assertThat(sync.sync(reload(account)).orElseThrow().imported()).isEqualTo(1);
+        assertThat(recorded()).isEqualTo(refs(1, 20));
+    }
+
+    @Test
+    @DisplayName("the previous account's access ends only once the new connection is stored")
+    void revokesAfterTheCommit() {
+        when(trakt.account("access-token-1")).thenReturn(Optional.of("uuid:one"));
+        when(trakt.account("access-token-2")).thenReturn(Optional.of("uuid:two"));
+        LinkedStreamingAccount account = connect();
+        List<String> seenByOthers = new CopyOnWriteArrayList<>();
+        doAnswer(call -> {
+            // As a sync on another thread would find the link at that moment.
+            seenByOthers.add(CompletableFuture.supplyAsync(() -> reload(account).getCredentialRef()).join());
+            return null;
+        }).when(trakt).revoke("access-token-1");
+
+        connectAgain();
+
+        assertThat(seenByOthers).containsExactly(reload(account).getCredentialRef())
+                .doesNotContain(account.getCredentialRef());
+    }
+
+    @Test
+    @DisplayName("a run refused with its old token after the link was connected again, with no disconnect, says nothing on it")
+    void connectedAgainWithoutADisconnectWhileReading() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        beforeAnswer = call -> {
+            if (call == 3) {
+                connectAgain();
+                throw answered(HttpStatus.UNAUTHORIZED);
+            }
+        };
+
+        sync.sync(account);
+
+        LinkedStreamingAccount after = reload(account);
+        assertThat(after.getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(after.getLastSyncError()).isNull();
+        assertThat(after.getLastSyncCursor()).isNull();
+    }
+
+    @Test
+    @DisplayName("when Trakt does not say who connected again, it is taken for somebody else, and no access is ended")
+    void unknownAccountIsReadFromTheStart() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        sync.sync(account).orElseThrow();
+        watchlistSync.setEnabled(reload(account), true);
+
+        connectAgain();
+
+        assertThat(reload(account).getLastSyncCursor()).isNull();
+        assertThat(watchlistSync.stateOf(reload(account)).isEnabled()).isFalse();
+        verify(trakt, never()).revoke(any());
+        assertThat(sync.sync(reload(account)).orElseThrow().imported()).isZero();
+        assertThat(recorded()).hasSize(20);
+    }
+
+    @Test
+    @DisplayName("a film new to the catalogue is fetched by the id Trakt sends, with one lookup")
+    void fetchesByTheProvidersId() {
+        long id = TestIds.next();
+        providerHolds(id, "Fetched " + seed);
+        LinkedStreamingAccount account = connect();
+        onTrakt.add(film(1, id, "tt8" + seed));
+
+        assertThat(sync.sync(account).orElseThrow().imported()).isEqualTo(1);
+
+        assertThat(titles.findByTmdbIdAndTitleType(id, TitleType.MOVIE)).isPresent();
+        verify(provider, never()).findByExternalId(any(), any(), anyString());
+    }
+
+    @Test
+    @DisplayName("an id the provider no longer has gives way to the IMDb id, asked about once for all of its viewings")
+    void anIdThatIsGone() {
+        long gone = TestIds.next();
+        long id = TestIds.next();
+        providerHolds(id, "Merged " + seed);
+        when(provider.fetchDetail(eq(TitleType.MOVIE), eq(gone), any()))
+                .thenThrow(new MetadataProviderException("TMDB detail request failed: 404"));
+        when(provider.findByExternalId(TitleType.MOVIE, MetadataProvider.ExternalSource.IMDB, "tt8" + seed))
+                .thenReturn(Optional.of(id));
+        LinkedStreamingAccount account = connect();
+        onTrakt.add(film(1, gone, "tt8" + seed));
+        onTrakt.add(film(2, gone, "tt8" + seed));
+
+        TraktSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.failed()).isZero();
+        assertThat(recorded()).isEqualTo(refs(1, 2));
+        verify(provider, times(1)).fetchDetail(eq(TitleType.MOVIE), eq(gone), any());
+    }
+
+    @Test
+    @DisplayName("an id the provider no longer has, with no IMDb id beside it, gives way to name and year")
+    void anIdThatIsGoneAndNoOther() {
+        long gone = TestIds.next();
+        Title known = new Title(TestIds.next(), TitleType.MOVIE, "As Trakt Calls It " + seed);
+        known.setReleaseDate(java.time.LocalDate.of(1977, 5, 25));
+        titles.save(known);
+        when(provider.fetchDetail(eq(TitleType.MOVIE), eq(gone), any()))
+                .thenThrow(new MetadataProviderException("TMDB detail request failed: 404"));
+        LinkedStreamingAccount account = connect();
+        onTrakt.add(film(1, gone, null));
+
+        assertThat(sync.sync(account).orElseThrow().imported()).isEqualTo(1);
+    }
+
+    private void providerHolds(long id, String name) {
+        when(provider.fetchDetail(eq(TitleType.MOVIE), eq(id), any())).thenReturn(new ProviderTitleDetail(
+                new ProviderTitleSummary(id, TitleType.MOVIE, name,
+                        null, null, null, null, null, "en", null, null, null, false, List.of()),
+                null, null, null, "Released", 90, null, null, null, List.of(), List.of()));
+    }
+
+    /** A viewing of a film the catalogue does not hold; the number is its Trakt id and how many days ago it was. */
+    private TraktResponses.HistoryItem film(int number, long tmdbId, String imdbId) {
+        return new TraktResponses.HistoryItem(
+                number, NEWEST.minus(Duration.ofDays(number)), "watch", "movie",
+                new TraktResponses.Movie("As Trakt Calls It " + seed, 1977,
+                        new TraktResponses.Ids(5L, null, imdbId, tmdbId)),
+                null, null);
     }
 
     /** Episodes 1 to 20, one an hour, the first the newest. */

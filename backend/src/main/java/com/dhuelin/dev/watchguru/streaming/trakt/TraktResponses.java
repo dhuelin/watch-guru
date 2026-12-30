@@ -42,6 +42,23 @@ public final class TraktResponses {
         }
     }
 
+    /** Whose settings these are; nothing else in them is read. */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record Settings(User user) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record User(UserIds ids) {
+    }
+
+    /**
+     * @param uuid stays the same for as long as the account exists
+     * @param slug made from the user name, so it can change with it
+     */
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record UserIds(String uuid, String slug) {
+    }
+
     /**
      * One entry in somebody's watched history.
      *
