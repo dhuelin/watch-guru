@@ -294,8 +294,11 @@ public class CatalogService {
 
     private boolean isHeldInFull(Title title, ProviderSeasonSummary summary) {
         return seasons.findByTitleIdAndSeasonNumber(title.getId(), summary.seasonNumber())
+                // Undated ones may or may not be on the provider's list: they
+                // are also what dropOtherEpisodes leaves of watched episodes.
                 .filter(held -> summary.episodeCount() == null
-                        || episodes.countBySeasonId(held.getId()) == summary.episodeCount())
+                        || (episodes.countBySeasonIdAndAirDateIsNotNull(held.getId()) <= summary.episodeCount()
+                            && episodes.countBySeasonId(held.getId()) >= summary.episodeCount()))
                 .isPresent();
     }
 
@@ -384,6 +387,8 @@ public class CatalogService {
     private MetadataProviderException syncSeasons(Title title, ProviderTitleDetail detail,
                                                   java.util.function.Predicate<ProviderSeasonSummary> refetchEpisodes) {
         MetadataProviderException missed = null;
+        boolean complete = true;
+        java.util.Map<Season, java.util.Set<Integer>> listed = new java.util.LinkedHashMap<>();
         for (ProviderSeasonSummary summary : detail.seasons()) {
             boolean withEpisodes = refetchEpisodes.test(summary);
             Season season = seasons.findByTitleIdAndSeasonNumber(title.getId(), summary.seasonNumber())
@@ -400,19 +405,34 @@ public class CatalogService {
             }
 
             try {
-                syncEpisodes(title, saved);
+                listed.put(saved, syncEpisodes(title, saved));
             } catch (MetadataProviderException e) {
                 // One unavailable season should not abort the whole import.
                 // Only the provider's failures: after one of the database's
                 // the transaction is over, and going on would hide why.
                 log.warn("Could not import episodes for {} season {}: {}",
                         title.getPrimaryTitle(), summary.seasonNumber(), e.getMessage());
+                complete = false;
                 if (missed == null && e.isTemporary()) {
                     missed = e;
                 }
             }
         }
-        dropMissingSeasons(title, detail);
+        // Only once every list has arrived: episodes that moved to a season
+        // that did not come would be gone from both, and a series somebody is
+        // in the middle of would look finished. And at the very end, so that
+        // nobody's mark waits for the provider behind the lock.
+        if (complete) {
+            listed.forEach((season, numbers) -> {
+                // An empty or a short list is an answer cut off, not a season
+                // that shrank.
+                if (season.getEpisodeCount() != null && !numbers.isEmpty()
+                        && numbers.size() >= season.getEpisodeCount()) {
+                    dropOtherEpisodes(title, season, numbers);
+                }
+            });
+            dropMissingSeasons(title, detail);
+        }
         return missed;
     }
 
@@ -455,7 +475,8 @@ public class CatalogService {
         }
     }
 
-    private void syncEpisodes(Title title, Season season) {
+    /** @return the numbers of the episodes the provider lists */
+    private java.util.Set<Integer> syncEpisodes(Title title, Season season) {
         ProviderSeasonDetail detail = provider.fetchSeason(title.getTmdbId(), season.getSeasonNumber(), CANONICAL_LANGUAGE);
         for (ProviderEpisode source : detail.episodes()) {
             Episode episode = episodes.findBySeasonIdAndEpisodeNumber(season.getId(), source.episodeNumber())
@@ -474,12 +495,7 @@ public class CatalogService {
             episodes.save(episode);
         }
 
-        // Only on a list that is all there: an empty or a short one is an
-        // answer cut off, not a season that shrank.
-        int expected = season.getEpisodeCount() == null ? 1 : Math.max(season.getEpisodeCount(), 1);
-        if (detail.episodes().size() >= expected) {
-            dropOtherEpisodes(title, season, detail.episodes().stream()
-                    .map(ProviderEpisode::episodeNumber).collect(java.util.stream.Collectors.toSet()));
-        }
+        return detail.episodes().stream()
+                .map(ProviderEpisode::episodeNumber).collect(java.util.stream.Collectors.toSet());
     }
 }

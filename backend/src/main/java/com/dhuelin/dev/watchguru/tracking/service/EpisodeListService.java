@@ -124,8 +124,10 @@ public class EpisodeListService {
             return (int) episodes.stream().filter(Episode::hasAired).count();
         }
 
+        /** Of the aired ones, as everywhere progress is counted. */
         public int watchedEpisodes() {
             return (int) episodes.stream()
+                    .filter(Episode::hasAired)
                     .filter(episode -> watchedEpisodeIds.contains(episode.getId()))
                     .count();
         }

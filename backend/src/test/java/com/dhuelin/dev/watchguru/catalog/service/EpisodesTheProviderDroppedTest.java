@@ -18,6 +18,7 @@ import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.dhuelin.dev.watchguru.tracking.service.EpisodeListService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -37,6 +38,7 @@ import java.util.stream.IntStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.clearInvocations;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -52,6 +54,7 @@ class EpisodesTheProviderDroppedTest {
     @Autowired private SeasonRepository seasons;
     @Autowired private EpisodeRepository episodes;
     @Autowired private AppUserRepository users;
+    @Autowired private EpisodeListService episodeList;
     @Autowired private JdbcTemplate jdbc;
 
     @MockitoBean private MetadataProvider provider;
@@ -89,6 +92,20 @@ class EpisodesTheProviderDroppedTest {
         assertThat(progress).hasSize(1);
         assertThat(progress.getFirst().airedEpisodes()).isEqualTo(2);
         assertThat(progress.getFirst().watchedEpisodes()).isZero();
+        assertThat(episodeList.seasonsFor(user.getId(), title.getId()).seasons()).singleElement()
+                .satisfies(season -> {
+                    assertThat(season.airedEpisodes()).isEqualTo(2);
+                    assertThat(season.watchedEpisodes()).isZero();
+                    assertThat(season.isWatched(season.episodes().get(2))).isTrue();
+                });
+
+        // Kept for good, so no reason to fetch the season every night.
+        held(2, 1);
+        answer(2, season(1, 2), season(2, 1));
+        lists(2, 1);
+        clearInvocations(provider);
+        catalog.refreshCurrentSeasons(title.getId());
+        verify(provider, never()).fetchSeason(eq(title.getTmdbId()), eq(1), any());
     }
 
     @Test
@@ -136,6 +153,22 @@ class EpisodesTheProviderDroppedTest {
         assertThat(seasons.findByTitleIdOrderBySeasonNumberAsc(title.getId()))
                 .extracting(Season::getSeasonNumber).containsExactly(1, 2);
         assertThat(episode(two, 1).getAirDate()).isNull();
+    }
+
+    @Test
+    @DisplayName("while a season did not come, nothing is taken away: its episodes may have moved there")
+    void mergedButNotAllCame() {
+        Season one = held(1, 2);
+        watch(episode(one, 1));
+        watch(episode(one, 2));
+        held(2, 2);
+        answer(1, season(1, 4));
+        when(provider.fetchSeason(eq(title.getTmdbId()), eq(1), any()))
+                .thenThrow(new MetadataProviderException("TMDB season request failed", null, true));
+
+        catalog.importTitle(TitleType.TV_SERIES, title.getTmdbId());
+
+        assertThat(codes()).containsExactly("S01E01", "S01E02", "S02E01", "S02E02");
     }
 
     @Test

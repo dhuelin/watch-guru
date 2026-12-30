@@ -21,6 +21,8 @@ public interface EpisodeRepository extends JpaRepository<Episode, Long> {
 
     long countBySeasonId(Long seasonId);
 
+    long countBySeasonIdAndAirDateIsNotNull(Long seasonId);
+
     /**
      * The episodes of a season other than these numbers, locked: a watch
      * being written for one of them is waited for, and one that comes later
