@@ -563,8 +563,8 @@ the screen treats it as done (#14). The rules, the same in both apps (#412;
   that a refusal shows on the screen it was made on.
 - **When.** On every return to the app, when the connection comes back while
   the app is open, when a change joins others that wait, and when Up Next or
-  the Library has loaded, which shows that there is a connection. Never on a
-  timer.
+  the Library has loaded, which shows that there is a connection. Not the last
+  for a change the server has failed on. Never on a timer.
 - **Not for ever.** A change waits 15 seconds for the server's answer and is
   queued if none comes. Leaving the screen or the app does not cut a change
   off: it is sent or kept first (on iOS with the time the system grants for

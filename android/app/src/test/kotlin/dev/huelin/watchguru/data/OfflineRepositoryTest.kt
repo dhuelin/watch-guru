@@ -822,6 +822,19 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `a list that loads is no reason to try again what the server fails on`() = test {
+        val repository = newRepository()
+        server.answer = { if (it == "unmark 1") 500 else 200 }
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, 1) }
+        repository.sync()
+        val tried = server.calls.toList()
+
+        repository.upNextNow()
+        advanceUntilIdle()
+        assertEquals(tried, server.calls)
+    }
+
+    @Test
     fun `changes that join the queue together are sent by one run`() = test {
         server.online = false
         repository.unmarkEpisode(1)

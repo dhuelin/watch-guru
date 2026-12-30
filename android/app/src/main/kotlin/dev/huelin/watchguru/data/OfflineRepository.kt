@@ -752,7 +752,8 @@ class OfflineRepository(
      * Sends whatever is queued.
      *
      * Called when the app comes to the foreground, when the network comes
-     * back, and when a change has joined others that wait, not on a timer --
+     * back, when a change has joined others that wait, and when a list that
+     * loaded has shown that there is a connection. Not on a timer --
      * a timer would either be too slow to feel immediate or too fast to be
      * polite.
      */
@@ -801,10 +802,14 @@ class OfflineRepository(
      * got no answer is queued without a run of its own, and somebody who
      * stays and only reads would see it wait beside lists that load.
      *
-     * Not while a change or a run is on its way, which deals with it.
+     * Not while a change or a run is on its way. Nor for a change the server
+     * has failed on: that one has its connection, and Up Next, read every two
+     * minutes, would use up its tries in ten.
      */
     private fun serverAnswered() {
-        if (!turn.isLocked && queue.pending().isNotEmpty()) kick()
+        if (turn.isLocked) return
+        val next = queue.pending().firstOrNull() ?: return
+        if (queue.attemptsOf(next.id) == null) kick()
     }
 
     /**
