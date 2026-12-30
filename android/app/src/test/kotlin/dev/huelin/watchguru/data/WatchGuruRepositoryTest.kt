@@ -5,6 +5,8 @@ import dev.huelin.watchguru.api.apis.TitleControllerApi
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
 import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.ImportPreviewResponse
+import dev.huelin.watchguru.api.models.ImportRowResponse
+import dev.huelin.watchguru.api.models.ImportRowsResponse
 import dev.huelin.watchguru.api.models.SearchResponse
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.UserResponse
@@ -89,6 +91,7 @@ class WatchGuruRepositoryTest {
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
         nextBatch: suspend () -> Response<ImportPreviewResponse> = { throw UnsupportedOperationException() },
+        rowsFrom: suspend (Int) -> Response<ImportRowsResponse> = { throw UnsupportedOperationException() },
     ) = WatchGuruRepository(
         titles = titles,
         watchlist = watchlist,
@@ -179,6 +182,7 @@ class WatchGuruRepositoryTest {
                 commitImport: dev.huelin.watchguru.api.models.CommitImport,
             ) = fail()
             override suspend fun continueImportPreview(continuation: String) = nextBatch()
+            override suspend fun getImportPreviewRows(continuation: String, from: Int) = rowsFrom(from)
             private fun fail(): Nothing = throw UnsupportedOperationException()
         },
         notifications = object : dev.huelin.watchguru.api.apis.NotificationControllerApi {
@@ -238,6 +242,59 @@ class WatchGuruRepositoryTest {
 
         assertEquals(ApiResult.Success(preview), result)
         assertEquals(2, asked)
+    }
+
+    private fun rows(numbers: IntRange) = numbers.map {
+        ImportRowResponse(
+            candidates = emptyList(), sourceRef = "row:$it",
+            status = ImportRowResponse.Status.UNMATCHED, titleText = "Film $it",
+        )
+    }
+
+    private fun firstOfFive() = ImportPreviewResponse(
+        alreadyImported = 0, problems = emptyList(), rows = rows(0..1), warnings = listOf("a note"),
+        source = ImportPreviewResponse.Source.NETFLIX, continuation = "the-file", pendingRows = 0, totalRows = 5,
+    )
+
+    @Test
+    fun `the rows of a long preview are fetched page by page, in order`() = runTest {
+        val asked = mutableListOf<Int>()
+        val result = repositoryWith(rowsFrom = { from ->
+            asked += from
+            Response.success(ImportRowsResponse(rows(from..minOf(from + 1, 4))))
+        }).withAllRows(firstOfFive())
+
+        val whole = (result as ApiResult.Success).value
+        assertEquals(rows(0..4), whole.rows)
+        assertEquals(listOf("a note"), whole.warnings)
+        assertEquals(listOf(2, 4), asked)
+    }
+
+    @Test
+    fun `a preview that is whole asks for nothing more`() = runTest {
+        val whole = firstOfFive().copy(rows = rows(0..4), continuation = null)
+        assertEquals(ApiResult.Success(whole), repositoryWith().withAllRows(whole))
+    }
+
+    @Test
+    fun `a page that fails or is empty fails the preview`() = runTest {
+        val gone = repositoryWith(rowsFrom = { errorResponse(404) }).withAllRows(firstOfFive())
+        assertEquals(ApiResult.Failure.NotFound, gone)
+        val empty = repositoryWith(rowsFrom = { Response.success(ImportRowsResponse(emptyList())) })
+            .withAllRows(firstOfFive())
+        assertTrue(empty is ApiResult.Failure)
+    }
+
+    @Test
+    fun `a call whose caller has gone is no failure`() = runTest {
+        var thrown: Throwable? = null
+        try {
+            repositoryWith(nextBatch = { throw kotlinx.coroutines.CancellationException("gone") })
+                .continueImportPreview("the-file")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            thrown = e
+        }
+        assertEquals("gone", thrown?.message)
     }
 
     @Test

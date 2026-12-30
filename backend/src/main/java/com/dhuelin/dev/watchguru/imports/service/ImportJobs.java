@@ -136,6 +136,7 @@ public class ImportJobs {
         private final ImportParser.Parsed parsed;
         private final MatchedRow[] results;
         private final int alreadyImported;
+        private final boolean paged;
         private final ImportMatcher.Learnt learnt = new ImportMatcher.Learnt();
         private final long weight;
         private Set<Integer> pending;
@@ -143,6 +144,12 @@ public class ImportJobs {
         private Instant asked;
 
         Job(Long userId, ImportParser.Parsed parsed, int alreadyImported) {
+            this(userId, parsed, alreadyImported, false);
+        }
+
+        /** @param paged whether the client fetches the rows page by page when matching is done */
+        Job(Long userId, ImportParser.Parsed parsed, int alreadyImported, boolean paged) {
+            this.paged = paged;
             this.userId = userId;
             this.parsed = parsed;
             this.alreadyImported = alreadyImported;
@@ -178,6 +185,10 @@ public class ImportJobs {
 
         int alreadyImported() {
             return alreadyImported;
+        }
+
+        boolean paged() {
+            return paged;
         }
 
         ImportMatcher.Learnt learnt() {

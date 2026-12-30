@@ -502,7 +502,16 @@ public final class Responses {
             Integer totalRows,
             // Where to ask for the next batch: POST .../preview/{continuation}.
             // Absent once nothing is pending.
+            // For a client that asked for pages it stays while there are rows
+            // to fetch: GET .../preview/{continuation}/rows, until it has
+            // totalRows of them.
             String continuation
+    ) {
+    }
+
+    /** More rows of a finished preview, in the order of the file. */
+    public record ImportRowsResponse(
+            @Schema(requiredMode = Schema.RequiredMode.REQUIRED) List<ImportRowResponse> rows
     ) {
     }
 

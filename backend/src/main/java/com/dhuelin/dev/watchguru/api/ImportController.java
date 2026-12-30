@@ -13,10 +13,13 @@ import com.dhuelin.dev.watchguru.security.CurrentUserService;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Min;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -98,7 +101,7 @@ public class ImportController {
             AppUser user = currentUser.require();
             return said(() -> toResponse(imports.start(user, read(request),
                     properties.providerLookupsPerImport(), properties.lookupTimePerRequest(),
-                    Boolean.TRUE.equals(request.stepwise()))));
+                    Boolean.TRUE.equals(request.stepwise()), Boolean.TRUE.equals(request.paged()))));
         } finally {
             previews.release();
         }
@@ -139,6 +142,20 @@ public class ImportController {
         } finally {
             previews.release();
         }
+    }
+
+    /**
+     * More rows of a preview that asked for pages, from the row at
+     * {@code from} on. Takes no slot: they are matched already. 404 once the
+     * last page has been fetched or the file has expired.
+     */
+    @GetMapping("/preview/{continuation}/rows")
+    @Operation(operationId = "getImportPreviewRows")
+    public Responses.ImportRowsResponse rows(@PathVariable String continuation,
+                                             @RequestParam @Min(0) int from) {
+        AppUser user = currentUser.require();
+        return new Responses.ImportRowsResponse(
+                imports.rows(user, continuation, from).stream().map(ImportController::toRow).toList());
     }
 
     /**

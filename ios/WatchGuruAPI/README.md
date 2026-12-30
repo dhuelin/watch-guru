@@ -45,6 +45,7 @@ Class | Method | HTTP request | Description
 *FavouritesControllerAPI* | [**setFavourites**](docs/FavouritesControllerAPI.md#setfavourites) | **PUT** /api/v1/me/favourites | 
 *ImportControllerAPI* | [**commitImport**](docs/ImportControllerAPI.md#commitimport) | **POST** /api/v1/me/imports | 
 *ImportControllerAPI* | [**continueImportPreview**](docs/ImportControllerAPI.md#continueimportpreview) | **POST** /api/v1/me/imports/preview/{continuation} | 
+*ImportControllerAPI* | [**getImportPreviewRows**](docs/ImportControllerAPI.md#getimportpreviewrows) | **GET** /api/v1/me/imports/preview/{continuation}/rows | 
 *ImportControllerAPI* | [**previewImport**](docs/ImportControllerAPI.md#previewimport) | **POST** /api/v1/me/imports/preview | 
 *ListsControllerAPI* | [**addListItem**](docs/ListsControllerAPI.md#addlistitem) | **POST** /api/v1/me/lists/{listId}/items | 
 *ListsControllerAPI* | [**createList**](docs/ListsControllerAPI.md#createlist) | **POST** /api/v1/me/lists | 
@@ -190,6 +191,7 @@ Class | Method | HTTP request | Description
  - [ImportPreviewResponse](docs/ImportPreviewResponse.md)
  - [ImportResultResponse](docs/ImportResultResponse.md)
  - [ImportRowResponse](docs/ImportRowResponse.md)
+ - [ImportRowsResponse](docs/ImportRowsResponse.md)
  - [ImportSelection](docs/ImportSelection.md)
  - [LibraryEntry](docs/LibraryEntry.md)
  - [LikeActivityResponse](docs/LikeActivityResponse.md)

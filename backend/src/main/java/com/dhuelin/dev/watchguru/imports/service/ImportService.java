@@ -50,6 +50,9 @@ public class ImportService {
     private static final int COMMIT_LOOKUPS = 20;
     private static final Duration COMMIT_LOOKUP_TIME = Duration.ofSeconds(20);
 
+    /** Rows in one page of a preview: well under a megabyte. */
+    public static final int PAGE_ROWS = 2_000;
+
     private final ImportMatcher matcher;
     private final ImportWriter writer;
     private final WatchEventRepository watchEvents;
@@ -69,7 +72,9 @@ public class ImportService {
      * @param pendingRows  rows still waiting for a lookup; 0 when the preview
      *                     is complete
      * @param totalRows    every row in the file, for a progress line
-     * @param continuation where to carry on matching, while rows are pending
+     * @param continuation where to carry on matching, while rows are pending,
+     *                     and after that where the rest of the rows is, for a
+     *                     client that asked for pages
      */
     public record Preview(ImportSource source,
                           List<MatchedRow> rows,
@@ -118,10 +123,24 @@ public class ImportService {
     /** {@link #start(AppUser, String, int, Duration, boolean)} for a file already read. */
     public Preview start(AppUser user, ImportParser.Parsed parsed, int providerLookups,
                          Duration timeLimit, boolean stepwise) {
-        ImportJobs.Job job = new ImportJobs.Job(user.getId(), parsed, existingRefs(user, parsed.rows()));
+        return start(user, parsed, providerLookups, timeLimit, stepwise, false);
+    }
+
+    /**
+     * {@link #start(AppUser, ImportParser.Parsed, int, Duration, boolean)}
+     * for a client that may take the rows in pages.
+     *
+     * @param paged true from a client that fetches the rows after the first
+     *              {@value #PAGE_ROWS} with {@link #rows}. Only with
+     *              {@code stepwise}
+     */
+    public Preview start(AppUser user, ImportParser.Parsed parsed, int providerLookups,
+                         Duration timeLimit, boolean stepwise, boolean paged) {
+        ImportJobs.Job job = new ImportJobs.Job(user.getId(), parsed, existingRefs(user, parsed.rows()),
+                stepwise && paged);
         round(job, providerLookups, timeLimit, stepwise);
         // Only a client that said it will come back gets its file kept.
-        if (stepwise && !job.pending().isEmpty()) {
+        if (stepwise && (!job.pending().isEmpty() || inPages(job))) {
             jobs.keep(job);
         }
         return previewOf(job, stepwise);
@@ -135,11 +154,38 @@ public class ImportService {
         // first is still running; one batch at a time per file.
         synchronized (job) {
             round(job, providerLookups, timeLimit, true);
-            if (job.pending().isEmpty()) {
+            if (job.pending().isEmpty() && !inPages(job)) {
                 jobs.forget(job);
             }
             return previewOf(job, true);
         }
+    }
+
+    /**
+     * A page of the rows of a file whose matching is done, from the row at
+     * {@code from} on. With the last one the file is forgotten.
+     */
+    public List<MatchedRow> rows(AppUser user, String continuation, int from) {
+        ImportJobs.Job job = jobs.find(user.getId(), continuation)
+                .orElseThrow(() -> NotFoundException.of("Import", continuation));
+        synchronized (job) {
+            if (!job.pending().isEmpty()) {
+                // No client asks before its last batch.
+                throw NotFoundException.of("Finished import", continuation);
+            }
+            int total = job.results().length;
+            int start = Math.min(from, total);
+            int end = Math.min(start + PAGE_ROWS, total);
+            if (end == total) {
+                jobs.forget(job);
+            }
+            return List.of(java.util.Arrays.copyOfRange(job.results(), start, end));
+        }
+    }
+
+    /** Whether the rows of this file go out in more than one answer. */
+    private static boolean inPages(ImportJobs.Job job) {
+        return job.paged() && job.results().length > PAGE_ROWS;
     }
 
     /**
@@ -174,6 +220,10 @@ public class ImportService {
             // What could not be read travels once, with the rows, like the warnings.
             return new Preview(job.parsed().source(), List.of(), List.of(), List.of(),
                     job.alreadyImported(), pending, rows.size(), job.continuation());
+        }
+        if (inPages(job)) {
+            return new Preview(job.parsed().source(), rows.subList(0, PAGE_ROWS), job.parsed().problems(),
+                    warningsFor(job.parsed(), rows), job.alreadyImported(), 0, rows.size(), job.continuation());
         }
         return new Preview(job.parsed().source(), rows, job.parsed().problems(),
                 warningsFor(job.parsed(), rows), job.alreadyImported(),

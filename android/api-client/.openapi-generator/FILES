@@ -38,6 +38,7 @@ docs/ImportControllerApi.md
 docs/ImportPreviewResponse.md
 docs/ImportResultResponse.md
 docs/ImportRowResponse.md
+docs/ImportRowsResponse.md
 docs/ImportSelection.md
 docs/LibraryEntry.md
 docs/LikeActivityResponse.md
@@ -216,6 +217,7 @@ src/main/kotlin/dev/huelin/watchguru/api/models/ImportCandidateResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportPreviewResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportResultResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportRowResponse.kt
+src/main/kotlin/dev/huelin/watchguru/api/models/ImportRowsResponse.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/ImportSelection.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LibraryEntry.kt
 src/main/kotlin/dev/huelin/watchguru/api/models/LikeActivityResponse.kt
@@ -357,6 +359,7 @@ src/test/kotlin/dev/huelin/watchguru/api/models/ImportCandidateResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportPreviewResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportResultResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportRowResponseTest.kt
+src/test/kotlin/dev/huelin/watchguru/api/models/ImportRowsResponseTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/ImportSelectionTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LibraryEntryTest.kt
 src/test/kotlin/dev/huelin/watchguru/api/models/LikeActivityResponseTest.kt

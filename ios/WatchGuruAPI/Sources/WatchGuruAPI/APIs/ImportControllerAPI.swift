@@ -88,6 +88,51 @@ open class ImportControllerAPI {
 
     /**
 
+     - parameter continuation: (path)  
+     - parameter from: (query)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: ImportRowsResponse
+     */
+    open class func getImportPreviewRows(continuation: String, from: Int, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> ImportRowsResponse {
+        return try await getImportPreviewRowsWithRequestBuilder(continuation: continuation, from: from, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - GET /api/v1/me/imports/preview/{continuation}/rows
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter continuation: (path)  
+     - parameter from: (query)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<ImportRowsResponse> 
+     */
+    open class func getImportPreviewRowsWithRequestBuilder(continuation: String, from: Int, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<ImportRowsResponse> {
+        var localVariablePath = "/api/v1/me/imports/preview/{continuation}/rows"
+        let continuationPreEscape = "\(APIHelper.mapValueToPathItem(continuation))"
+        let continuationPostEscape = continuationPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{continuation}", with: continuationPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters: [String: any Sendable]? = nil
+
+        var localVariableUrlComponents = URLComponents(string: localVariableURLString)
+        localVariableUrlComponents?.queryItems = APIHelper.mapValuesToQueryItems([
+            "from": (wrappedValue: from.asParameter(codableHelper: apiConfiguration.codableHelper), isExplode: true),
+        ])
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            :
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<ImportRowsResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "GET", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
      - parameter previewImport: (body)  
      - parameter apiConfiguration: The configuration for the http request.
      - returns: ImportPreviewResponse

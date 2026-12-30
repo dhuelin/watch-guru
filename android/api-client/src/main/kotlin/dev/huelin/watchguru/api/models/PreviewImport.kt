@@ -34,6 +34,7 @@ import kotlinx.serialization.Contextual
  * @param content 
  * @param contentBase64 
  * @param fileName 
+ * @param paged 
  * @param stepwise 
  */
 @Serializable
@@ -48,6 +49,9 @@ data class PreviewImport (
 
     @SerialName(value = "fileName")
     val fileName: kotlin.String? = null,
+
+    @SerialName(value = "paged")
+    val paged: kotlin.Boolean? = null,
 
     @SerialName(value = "stepwise")
     val stepwise: kotlin.Boolean? = null

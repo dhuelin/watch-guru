@@ -16,7 +16,9 @@ struct ImportView: View {
     @State private var model: ImportModel?
     @State private var picking = false
     /// The file being read and matched, for as long as this screen is there.
-    @State private var reading = ScreenWork()
+    /// Made when it is needed: a default value would also be held by the link
+    /// that leads here, and outlive the screen.
+    @State private var reading: ScreenWork?
 
     var body: some View {
         Group {
@@ -39,7 +41,9 @@ struct ImportView: View {
             allowsMultipleSelection: false
         ) { result in
             guard case .success(let urls) = result, let url = urls.first, let model else { return }
-            reading.run { await model.fileChosen(url) }
+            let work = reading ?? ScreenWork()
+            reading = work
+            work.run { await model.fileChosen(url) }
         }
         .alert("Import stopped", isPresented: Binding(
             get: { model?.failureMessage != nil },

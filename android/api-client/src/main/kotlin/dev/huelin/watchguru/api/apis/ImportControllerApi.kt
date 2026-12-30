@@ -10,6 +10,7 @@ import kotlinx.serialization.Serializable
 import dev.huelin.watchguru.api.models.CommitImport
 import dev.huelin.watchguru.api.models.ImportPreviewResponse
 import dev.huelin.watchguru.api.models.ImportResultResponse
+import dev.huelin.watchguru.api.models.ImportRowsResponse
 import dev.huelin.watchguru.api.models.PreviewImport
 
 interface ImportControllerApi {
@@ -38,6 +39,20 @@ interface ImportControllerApi {
      */
     @POST("api/v1/me/imports/preview/{continuation}")
     suspend fun continueImportPreview(@Path("continuation") continuation: kotlin.String): Response<ImportPreviewResponse>
+
+    /**
+     * GET api/v1/me/imports/preview/{continuation}/rows
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param continuation 
+     * @param from 
+     * @return [ImportRowsResponse]
+     */
+    @GET("api/v1/me/imports/preview/{continuation}/rows")
+    suspend fun getImportPreviewRows(@Path("continuation") continuation: kotlin.String, @Query("from") from: kotlin.Int): Response<ImportRowsResponse>
 
     /**
      * POST api/v1/me/imports/preview
