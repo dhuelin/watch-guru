@@ -45,6 +45,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalAutofillManager
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
@@ -65,6 +66,8 @@ import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.ui.diagnostics.Diagnostics
+import dev.huelin.watchguru.ui.profile.openWeb
 import dev.huelin.watchguru.ui.signin.EmailSignIn.Step
 
 /**
@@ -160,6 +163,7 @@ private fun DiscardCode(onDiscard: () -> Unit, onKeep: () -> Unit) {
 
 @Composable
 private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
+    val context = LocalContext.current
     val first = remember { FocusRequester() }
     val codeStep = state.awaitsCode
     LaunchedEffect(state.step) { runCatching { first.requestFocus() } }
@@ -289,7 +293,10 @@ private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
                 Link(stringResource(R.string.email_signin_forgot)) { flow.show(Step.FORGOT) }
                 Link(stringResource(R.string.email_signin_to_sign_up)) { flow.show(Step.SIGN_UP) }
             }
-            Step.SIGN_UP -> Link(stringResource(R.string.email_signin_to_sign_in)) { flow.show(Step.SIGN_IN) }
+            Step.SIGN_UP -> {
+                Link(stringResource(R.string.email_signin_to_sign_in)) { flow.show(Step.SIGN_IN) }
+                Link(stringResource(R.string.help_privacy_policy)) { openWeb(context, Diagnostics.PRIVACY_POLICY) }
+            }
             Step.VERIFY, Step.RESET -> Link(
                 if (state.resendIn > 0) {
                     stringResource(R.string.email_signin_resend_in, state.resendIn)
