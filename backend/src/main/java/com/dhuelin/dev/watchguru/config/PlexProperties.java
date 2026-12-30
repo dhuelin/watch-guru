@@ -43,6 +43,9 @@ import java.time.Duration;
  *                             the app syncs it again. The app being used is
  *                             what makes a fresh sync worth having; the
  *                             nightly run only catches whoever did not open it
+ * @param catalogueWait        how long a sync waits at titles the catalogue
+ *                             provider cannot be reached for, before it reports
+ *                             them as not matched and reads on; as for Trakt
  */
 @ConfigurationProperties(prefix = "watch-guru.plex")
 public record PlexProperties(
@@ -59,6 +62,7 @@ public record PlexProperties(
         @DefaultValue("15s") Duration readTimeout,
         @DefaultValue("false") boolean allowPrivateAddresses,
         @DefaultValue("watchguru://plex/callback") String appCallbackUri,
-        @DefaultValue("30m") Duration activitySyncInterval
+        @DefaultValue("30m") Duration activitySyncInterval,
+        @DefaultValue("24h") Duration catalogueWait
 ) {
 }

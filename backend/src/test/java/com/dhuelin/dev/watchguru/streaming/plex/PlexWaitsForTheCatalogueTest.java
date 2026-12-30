@@ -1,0 +1,219 @@
+package com.dhuelin.dev.watchguru.streaming.plex;
+
+import com.dhuelin.dev.watchguru.catalog.domain.Title;
+import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.provider.MetadataProvider;
+import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
+import com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage;
+import com.dhuelin.dev.watchguru.streaming.domain.LinkStatus;
+import com.dhuelin.dev.watchguru.streaming.domain.LinkedStreamingAccount;
+import com.dhuelin.dev.watchguru.streaming.repository.LinkedStreamingAccountRepository;
+import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
+import com.dhuelin.dev.watchguru.support.TestIds;
+import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.annotation.Import;
+import org.springframework.data.domain.PageRequest;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.time.Duration;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.Mockito.when;
+
+/**
+ * A viewing whose title the catalogue provider could not be asked about is
+ * waited for, not passed over for good (#501). The server and the provider
+ * are stand-ins; the server answers by date, oldest first, as Plex does.
+ */
+@SpringBootTest
+@Testcontainers
+@Import(PostgresTestConfig.class)
+@TestPropertySource(properties = {
+        "watch-guru.credentials.secret=c2l4dGVlbmJ5dGVzc2l4dGVlbmJ5dGVzc2l4dGVlbmI=",
+        "watch-guru.public-base-url=https://api.watch-guru.test",
+        "watch-guru.plex.allow-private-addresses=true",
+        "watch-guru.plex.round-pause=0s"
+})
+class PlexWaitsForTheCatalogueTest {
+
+    private static final long WATCHED = Instant.parse("2026-09-11T19:00:00Z").getEpochSecond();
+
+    @MockitoBean private PlexClient plex;
+    @MockitoBean private MetadataProvider provider;
+    @Autowired private PlexConnectionService connections;
+    @Autowired private PlexSyncService sync;
+    @Autowired private AppUserRepository users;
+    @Autowired private TitleRepository titles;
+    @Autowired private WatchEventRepository watchEvents;
+    @Autowired private LinkedStreamingAccountRepository accounts;
+
+    private final List<PlexResponses.HistoryItem> onPlex = new ArrayList<>();
+    private AppUser user;
+    private Title known;
+    private String missing;
+    private boolean down;
+    private String serverId;
+
+    @BeforeEach
+    void setUp() {
+        long seed = TestIds.next();
+        serverId = "server-1";
+        user = users.save(new AppUser("plex-waits-" + seed + "@example.com", "Plex watcher"));
+        known = film("Heat " + seed);
+        missing = "Not Here Yet " + seed;
+
+        when(plex.createPin()).thenReturn(new PlexResponses.Pin(seed, "pin-code", null));
+        when(plex.checkPin(seed, "pin-code"))
+                .thenReturn(Optional.of(new PlexResponses.Pin(seed, "pin-code", "plex-token")));
+        when(plex.user("plex-token")).thenReturn(new PlexResponses.User(42L, "watcher", "Watcher"));
+        when(plex.resources("plex-token")).thenAnswer(call -> List.of(
+                new PlexResponses.Resource("Living room", "server", serverId, true, "server-token",
+                        List.of(new PlexResponses.Connection("https://1-2-3-4.abc.plex.direct:32400", false, false)))));
+        when(plex.history(any(), any(), any(), anyInt())).thenAnswer(call -> {
+            Long after = call.getArgument(2);
+            int start = call.getArgument(3);
+            List<PlexResponses.HistoryItem> items = onPlex.stream()
+                    .filter(item -> after == null || item.viewedAt() > after).skip(start).toList();
+            return new PlexResponses.HistoryContainer(items.size(), items.size(), items);
+        });
+        when(provider.search(anyString(), anyInt(), any())).thenAnswer(call -> {
+            if (down) {
+                throw new MetadataProviderException("TMDB does not answer", null, true);
+            }
+            return new ProviderSearchPage(List.of(), 1, 0, 0);
+        });
+    }
+
+    private Title film(String name) {
+        Title film = new Title(TestIds.next(), TitleType.MOVIE, name);
+        film.setReleaseDate(LocalDate.of(1995, 12, 15));
+        return titles.save(film);
+    }
+
+    private void watched(String id, String name, long at) {
+        onPlex.add(new PlexResponses.HistoryItem(id, id, "movie", name, null, null, null, 1995, null, at, 1L));
+    }
+
+    private LinkedStreamingAccount connect() {
+        PlexConnectionService.Authorization flow = connections.authorize(user, null);
+        return connections.complete(user, flow.state(), flow.pinId(), "pin-code").orElseThrow();
+    }
+
+    private LinkedStreamingAccount reload(LinkedStreamingAccount account) {
+        return accounts.findWithUserAndServiceById(account.getId()).orElseThrow();
+    }
+
+    private int viewings() {
+        return watchEvents.findByUserIdOrderByWatchedAtDesc(user.getId(), PageRequest.of(0, 50)).getContent().size();
+    }
+
+    /** As if the sync had started to wait this long ago. */
+    private void waitedFor(LinkedStreamingAccount account, Duration waited) {
+        LinkedStreamingAccount current = reload(account);
+        long since = Instant.now().minus(waited).getEpochSecond();
+        assertThat(current.getLastSyncCursor()).contains("~waiting");
+        current.setLastSyncCursor(current.getLastSyncCursor().replaceAll("\"~waiting\":\\d+", "\"~waiting\":" + since));
+        accounts.save(current);
+    }
+
+    @Test
+    @DisplayName("the sync stops at the title, says so, and records it with what is newer once the provider answers")
+    void waitsAndCarriesOn() {
+        watched("1", known.getPrimaryTitle(), WATCHED);
+        watched("2", missing, WATCHED + 7_200);
+        watched("3", known.getPrimaryTitle(), WATCHED + 90_000);
+        LinkedStreamingAccount account = connect();
+        down = true;
+
+        PlexSyncService.Result first = sync.sync(account).orElseThrow();
+
+        assertThat(first.imported()).isEqualTo(1);
+        assertThat(first.failed()).isZero();
+        LinkedStreamingAccount waiting = reload(account);
+        assertThat(waiting.getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(waiting.getLastSyncError()).contains(missing).contains("carries on from there");
+        assertThat(waiting.getLastSyncCursor()).contains("\"server-1\":" + (WATCHED + 7_200)).contains("~waiting");
+
+        // Still down: nothing moves, and nothing is lost.
+        assertThat(sync.sync(waiting).orElseThrow().imported()).isZero();
+
+        down = false;
+        film(missing);
+        PlexSyncService.Result last = sync.sync(waiting).orElseThrow();
+
+        assertThat(last.imported()).isEqualTo(2);
+        assertThat(viewings()).isEqualTo(3);
+        LinkedStreamingAccount done = reload(account);
+        assertThat(done.getLastSyncError()).isNull();
+        assertThat(done.getLastSyncCursor()).isEqualTo("{\"server-1\":" + (WATCHED + 90_000) + "}");
+    }
+
+    @Test
+    @DisplayName("after a day it is given up as not matched, and the rest is read")
+    void givesUpAfterADay() {
+        watched("1", missing, WATCHED);
+        watched("2", known.getPrimaryTitle(), WATCHED + 7_200);
+        LinkedStreamingAccount account = connect();
+        down = true;
+        sync.sync(account);
+        waitedFor(account, Duration.ofHours(23));
+        assertThat(sync.sync(account).orElseThrow().imported()).isZero();
+
+        waitedFor(account, Duration.ofHours(25));
+        PlexSyncService.Result result = sync.sync(account).orElseThrow();
+
+        assertThat(result.imported()).isEqualTo(1);
+        assertThat(result.problems()).containsExactly(missing);
+
+        // A run that meets none ends the wait: the next title gets a day of its own.
+        sync.sync(account);
+        assertThat(reload(account).getLastSyncCursor()).doesNotContain("~waiting");
+    }
+
+    @Test
+    @DisplayName("a full sync does not stop at what an earlier one got past")
+    void fullSyncReadsOn() {
+        watched("1", missing, WATCHED);
+        watched("2", known.getPrimaryTitle(), WATCHED + 7_200);
+        LinkedStreamingAccount account = connect();
+        assertThat(sync.sync(account).orElseThrow().imported()).isEqualTo(1);
+        watched("3", known.getPrimaryTitle(), WATCHED + 180_000);
+        down = true;
+
+        PlexSyncService.Result full = sync.sync(account, true).orElseThrow();
+
+        assertThat(full.failed()).isEqualTo(1);
+        assertThat(reload(account).getLastSyncCursor()).isEqualTo("{\"server-1\":" + (WATCHED + 180_000) + "}");
+    }
+
+    @Test
+    @DisplayName("many servers and a wait fit in the cursor")
+    void longCursor() {
+        serverId = "s".repeat(250);
+        watched("1", missing, WATCHED);
+        watched("2", known.getPrimaryTitle(), WATCHED + 7_200);
+        LinkedStreamingAccount account = connect();
+        down = true;
+
+        assertThat(sync.sync(account).orElseThrow().imported()).isZero();
+        assertThat(reload(account).getLastSyncCursor()).contains(serverId).contains("~waiting");
+    }
+}

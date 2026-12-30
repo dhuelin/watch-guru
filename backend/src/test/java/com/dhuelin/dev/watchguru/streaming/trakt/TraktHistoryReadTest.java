@@ -1051,6 +1051,22 @@ class TraktHistoryReadTest {
         assertThat(after.getLastSyncError()).isNull();
     }
 
+    @Test
+    @DisplayName("after a disconnect the next connection, maybe another account's, is read from the start (#501)")
+    void anotherAccountIsReadFromTheStart() {
+        LinkedStreamingAccount account = connect();
+        twentyEpisodes();
+        onTrakt.removeLast();
+        sync.sync(account);
+        connections.disconnect(user);
+        assertThat(reload(account).getLastSyncCursor()).isNull();
+        onTrakt.clear();
+        onTrakt.add(episode(20, NEWEST.minus(Duration.ofDays(400))));
+        connectAgain();
+
+        assertThat(sync.sync(account).orElseThrow().imported()).isEqualTo(1);
+    }
+
     /** Episodes 1 to 20, one an hour, the first the newest. */
     private void twentyEpisodes() {
         for (int number = 1; number <= 20; number++) {

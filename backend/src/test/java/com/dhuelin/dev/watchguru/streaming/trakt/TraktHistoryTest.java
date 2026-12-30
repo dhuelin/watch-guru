@@ -31,6 +31,19 @@ class TraktHistoryTest {
         assertThat(row.imdbId()).isEqualTo("tt0113277");
         assertThat(row.titleType()).isEqualTo(TitleType.MOVIE);
         assertThat(row.sourceRef()).isEqualTo("trakt:981231");
+        assertThat(row.tmdbId()).isNull();
+    }
+
+    @Test
+    @DisplayName("without an IMDb id the TMDB id says which title it is (#501)")
+    void tmdbIdWithoutAnImdbId() {
+        ImportRow row = TraktHistory.asRow(new TraktResponses.HistoryItem(
+                981232L, Instant.parse("2026-09-11T19:00:00Z"), "scrobble", "movie",
+                new TraktResponses.Movie("Heat", 1995, new TraktResponses.Ids(6L, "heat-1995", null, 949L)),
+                null, null), ZURICH).orElseThrow();
+
+        assertThat(row.imdbId()).isNull();
+        assertThat(row.tmdbId()).isEqualTo(949L);
     }
 
     @Test

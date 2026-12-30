@@ -187,8 +187,8 @@ public class TraktConnectionService {
         account.setStatus(LinkStatus.CONNECTED);
         account.setSyncEnabled(true);
         account.setLastSyncError(null);
-        // Deliberately not cleared: a reconnection of an existing link keeps
-        // its cursor, so re-authorising after an expired token does not
+        // Cursor deliberately not cleared: a reconnection of an existing link keeps
+        // it, so re-authorising after an expired token does not
         // re-read the whole history it already has.
         return accounts.save(account);
     }
@@ -208,6 +208,10 @@ public class TraktConnectionService {
             credentials.delete(account.getCredentialRef());
             account.setCredentialRef(null);
             account.setSyncEnabled(false);
+            // The next connection may be another Trakt account, whose older
+            // history would never be asked for (#501). The same account's is
+            // read again, and recognised by Trakt's ids.
+            account.setLastSyncCursor(null);
             account.setStatus(LinkStatus.DISCONNECTED);
             accounts.save(account);
             // A reconnect starts with the watchlist switch off (#305): it may
