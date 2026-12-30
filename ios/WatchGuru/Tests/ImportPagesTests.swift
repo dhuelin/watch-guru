@@ -44,6 +44,20 @@ struct ImportPagesTests {
         #expect(server.requests.allSatisfy { $0.line == "GET /api/v1/me/imports/preview/the-file/rows" })
     }
 
+    @Test func aLostPageIsAskedForAgainTwiceAtMost() async throws {
+        let once = Once()
+        server.answers { _ in once.first() ? .unreachable : .json(ImportRowsResponse(rows: Self.rows(2..<5))) }
+        let whole = try await client.withAllRows(Self.preview(Self.rows(0..<2), of: 5))
+        #expect(whole.rows == Self.rows(0..<5))
+        #expect(server.requests.count == 2)
+
+        server.answers { _ in .unreachable }
+        await #expect(throws: APIFailure.offline) {
+            _ = try await client.withAllRows(Self.preview(Self.rows(0..<2), of: 5))
+        }
+        #expect(server.requests.count == 5)
+    }
+
     @Test func aWholePreviewAsksForNothingMore() async throws {
         let whole = Self.preview(Self.rows(0..<5), of: 5, continuation: nil)
         #expect(try await client.withAllRows(whole) == whole)

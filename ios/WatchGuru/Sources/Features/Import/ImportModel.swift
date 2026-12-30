@@ -98,6 +98,10 @@ final class ImportModel {
                     return matchingStopped()
                 }
             }
+            if preview.continuation != nil {
+                let total = preview.totalRows ?? preview.rows.count
+                stage = .matching(done: total, total: total)
+            }
             do {
                 preview = try await client.withAllRows(preview)
             } catch {

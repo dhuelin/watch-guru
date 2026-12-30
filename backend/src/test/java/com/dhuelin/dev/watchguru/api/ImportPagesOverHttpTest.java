@@ -99,7 +99,7 @@ class ImportPagesOverHttpTest {
     }
 
     @Test
-    @DisplayName("the pages together are the rows the whole answer has, and the last one ends it")
+    @DisplayName("the pages together are the rows the whole answer has, and any can be asked for again")
     void pages() throws Exception {
         JsonNode whole = preview(4_500, false);
         assertThat(whole.path("continuation").isString()).isFalse();
@@ -120,7 +120,9 @@ class ImportPagesOverHttpTest {
             got.addAll(refs(rows(file, got.size(), 200)));
         }
         assertThat(got).isEqualTo(refs(whole));
-        rows(file, 2_000, 404);
+        // The last one too, and past the end there is nothing.
+        assertThat(rows(file, 4_000, 200)).isEqualTo(rows(file, 4_000, 200));
+        assertThat(refs(rows(file, 4_500, 200))).isEmpty();
     }
 
     @Test

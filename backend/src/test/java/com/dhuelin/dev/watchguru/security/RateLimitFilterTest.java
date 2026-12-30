@@ -103,6 +103,19 @@ class RateLimitFilterTest {
     }
 
     @Test
+    @DisplayName("the pages of a preview have a budget that two of the longest histories fit in")
+    void previewPagesAreBudgeted() throws Exception {
+        signedInAs("u-1");
+        AtomicInteger passed = new AtomicInteger();
+        for (int i = 0; i < 150; i++) {
+            assertThat(send("GET", "/api/v1/me/imports/preview/some-file/rows", "10.0.0.1", passed)).isEqualTo(200);
+        }
+
+        assertThat(send("GET", "/api/v1/me/imports/preview/some-file/rows", "10.0.0.1", passed)).isEqualTo(429);
+        assertThat(send("POST", "/api/v1/me/imports/preview/some-file", "10.0.0.1", passed)).isEqualTo(200);
+    }
+
+    @Test
     @DisplayName("one user's budget is not another's")
     void budgetIsPerUser() throws Exception {
         AtomicInteger passed = new AtomicInteger();
