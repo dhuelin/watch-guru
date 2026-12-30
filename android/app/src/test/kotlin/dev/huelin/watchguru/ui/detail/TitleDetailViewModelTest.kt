@@ -779,10 +779,22 @@ class TitleDetailViewModelTest {
         test { screen ->
             val told = mutableListOf<TitleDetailViewModel.Added>()
             backgroundScope.launch { screen.added.collect { if (it != null) told += it } }
+            // The second is made while the first is on its way.
+            val first = CompletableDeferred<Unit>()
+            val second = CompletableDeferred<Unit>()
+            held = first
             screen.toggleEpisode(101, currentlyWatched = false)
+            runCurrent()
+            held = second
             screen.toggleEpisode(102, currentlyWatched = false)
-            advanceUntilIdle()
+            runCurrent()
+            first.complete(Unit)
+            runCurrent()
             assertEquals(1, told.size)
+            second.complete(Unit)
+            runCurrent()
+            assertEquals(1, told.size)
+            advanceUntilIdle()
             assertEquals(LibraryEntry.Status.WATCHING, screen.entry?.status)
             val added = checkNotNull(screen.added.value)
             assertEquals("Severance", added.title)
