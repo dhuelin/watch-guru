@@ -188,7 +188,7 @@ actor OfflineClient {
         }
     }
 
-    func upNext(limit: Int = 20) async throws(APIFailure) -> [UpNextResponse] {
+    func upNext(limit: Int = WatchGuruClient.upNextLimit) async throws(APIFailure) -> [UpNextResponse] {
         do {
             let started = generation
             let asked = recent.moment

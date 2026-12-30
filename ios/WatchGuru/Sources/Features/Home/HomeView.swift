@@ -36,6 +36,13 @@ struct HomeView: View {
     /// How often an open Up Next re-reads itself, to pick up syncs.
     private static let quietRefreshInterval = Duration.seconds(120)
 
+    private let openLibrary: () -> Void
+
+    /// - Parameter openLibrary: shows the Library tab.
+    init(openLibrary: @escaping () -> Void) {
+        self.openLibrary = openLibrary
+    }
+
     /// Its own navigation container, unlike the other tabs: at regular width
     /// Up Next is a list with the chosen series beside it, the way Mail shows
     /// a message beside the inbox, because marking the next episode and
@@ -303,13 +310,18 @@ struct HomeView: View {
                             .listRowSeparator(.hidden)
                     }
                     rows(entries, model: model)
+                    if MoreInLibrary.isNeeded(entries) {
+                        MoreInLibrary(open: openLibrary)
+                            .listRowBackground(Color.clear)
+                            .listRowSeparator(.hidden)
+                    }
                 }
                 .cardList()
                 .environment(\.defaultMinListHeaderHeight, 0)
                 .contentMargins(.top, 8, for: .scrollContent)
                 .pullToRefresh { await model.load() }
             } else {
-                UpNextShelves(entries: entries, model: model, header: upNextHeader(model))
+                UpNextShelves(entries: entries, model: model, header: upNextHeader(model), openLibrary: openLibrary)
                     .pullToRefresh { await model.load() }
             }
         } else if model.nothingOnTheGo, !session.libraryFilling {
@@ -543,6 +555,31 @@ private struct UpNextRow: View {
     }
 }
 
+/// Where the series are that Up Next has no room for (#512): one missing from
+/// it without a word looks forgotten.
+private struct MoreInLibrary: View {
+    let open: () -> Void
+
+    /// A full list may not be all there is.
+    static func isNeeded(_ entries: [UpNextResponse]) -> Bool {
+        entries.count >= WatchGuruClient.upNextLimit
+    }
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Text("Up Next shows up to \(WatchGuruClient.upNextLimit) series. Any others are in Library, under Watching.")
+                .font(.subheadline)
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            // Its own style, or in a list the whole row would be the button.
+            Button("Open Library", action: open)
+                .buttonStyle(.borderless)
+        }
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 8)
+    }
+}
+
 /// Up Next at compact width: the series most recently watched as a row of
 /// large episode stills to swipe through, then the rest as a compact queue.
 ///
@@ -558,6 +595,7 @@ private struct UpNextShelves<Header: View>: View {
     let model: HomeModel
     /// The Up Next / Coming Up switcher, scrolled with the shelves.
     let header: Header
+    let openLibrary: () -> Void
 
     /// How many series get a large card. Enough to swipe through, few enough
     /// that the queue below is still in reach.
@@ -624,6 +662,11 @@ private struct UpNextShelves<Header: View>: View {
                     }
                     .background(Color.cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
                     .padding(.horizontal)
+                }
+
+                if MoreInLibrary.isNeeded(entries) {
+                    MoreInLibrary(open: openLibrary)
+                        .padding(.horizontal)
                 }
             }
             .padding(.vertical, 8)

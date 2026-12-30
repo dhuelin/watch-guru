@@ -56,6 +56,7 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -114,6 +115,8 @@ import dev.huelin.watchguru.ui.theme.card
 import dev.huelin.watchguru.data.UsageEvent
 import kotlinx.coroutines.delay
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.style.TextAlign
+import dev.huelin.watchguru.data.UP_NEXT_LIMIT
 
 /**
  * Up Next: what to put on now.
@@ -127,6 +130,7 @@ import androidx.compose.ui.platform.LocalContext
 fun HomeScreen(
     onOpenTitle: (TitleId) -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenLibrary: () -> Unit,
     viewModel: HomeViewModel = hiltViewModel(),
     comingUpViewModel: ComingUpViewModel = hiltViewModel(),
 ) {
@@ -307,6 +311,7 @@ fun HomeScreen(
                     marking = marking,
                     onOpen = { onOpenTitle(TitleId(it.titleId)) },
                     onMarkWatched = viewModel::markWatched,
+                    onOpenLibrary = onOpenLibrary,
                     modifier = Modifier.fillMaxSize(),
                 )
 
@@ -416,6 +421,7 @@ private fun UpNextShelves(
     marking: Set<Long>,
     onOpen: (UpNextResponse) -> Unit,
     onMarkWatched: (UpNextResponse, UsageEvent.EpisodeSource) -> Unit,
+    onOpenLibrary: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val hero = entries.take(HERO_COUNT)
@@ -486,6 +492,28 @@ private fun UpNextShelves(
                 )
             }
         }
+        // A full list may not be all there is, and a series missing from it
+        // without a word looks forgotten (#512).
+        if (entries.size >= UP_NEXT_LIMIT) {
+            item(key = "more") { MoreInLibrary(onOpenLibrary, Modifier.animateItem()) }
+        }
+    }
+}
+
+/** Where the series are that Up Next has no room for. */
+@Composable
+private fun MoreInLibrary(onOpenLibrary: () -> Unit, modifier: Modifier = Modifier) {
+    Column(
+        modifier = modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Text(
+            text = stringResource(R.string.up_next_more, UP_NEXT_LIMIT),
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+        )
+        TextButton(onClick = onOpenLibrary) { Text(stringResource(R.string.up_next_open_library)) }
     }
 }
 

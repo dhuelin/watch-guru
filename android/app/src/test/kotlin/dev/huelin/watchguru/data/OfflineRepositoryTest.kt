@@ -86,6 +86,9 @@ class OfflineRepositoryTest {
         val calls = mutableListOf<String>()
         val marks = mutableListOf<LogEpisodeWatched>()
         var upNext = emptyList<UpNextResponse>()
+
+        /** How many series each reading of Up Next asked for. */
+        val upNextLimits = mutableListOf<Int?>()
         var library = emptyList<WatchlistItemResponse>()
 
         /** How many changes were with the server at one moment, at most. */
@@ -150,6 +153,7 @@ class OfflineRepositoryTest {
         override suspend fun getUpNext(limit: Int?): Response<List<UpNextResponse>> {
             // A read: not one of the changes whose order is under test.
             if (!server.online) throw IOException("no route to host")
+            server.upNextLimits += limit
             // What the server knew when it was asked, however late it arrives.
             val answer = server.upNext
             server.listHeld?.await()
@@ -1028,6 +1032,8 @@ class OfflineRepositoryTest {
         assertTrue(repository.upNextNow() is ApiResult.Failure)
         // The app says so and offers Retry; the widget has nobody to press it.
         assertTrue(repository.upNext() is ApiResult.Failure)
+        // Both ask for all there is (#512): they keep it in the same place.
+        assertEquals(setOf<Int?>(50), server.upNextLimits.toSet())
         assertEquals(listOf(11L, 21L), repository.keptUpNext()?.map { it.nextEpisodeId })
 
         server.online = false

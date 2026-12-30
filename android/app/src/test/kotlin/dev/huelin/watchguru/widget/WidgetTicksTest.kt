@@ -324,13 +324,13 @@ class WidgetTicksTest {
 
     @Test
     fun `a series that is missing from a full list is marked, not taken for watched`() = runTest {
-        server = (1L..20L).map { entry(it, it * 10 + 1) }
+        server = (1L..WidgetTicks.UP_NEXT_READ).map { entry(it, it * 10 + 1) }
         val widget = widget().also { it.contents.refresh() }
         now = now.plus(Duration.ofHours(3))
         // Another series was watched elsewhere and has come in on top.
-        server = listOf(entry(21, 211)) + server.dropLast(1)
-        assertEquals(Written.Sent, widget.ticks.tick(tap(20, 201)))
-        assertEquals(listOf(201L), marked)
+        server = listOf(entry(99, 991)) + server.dropLast(1)
+        assertEquals(Written.Sent, widget.ticks.tick(tap(50, 501)))
+        assertEquals(listOf(501L), marked)
     }
 
     @Test

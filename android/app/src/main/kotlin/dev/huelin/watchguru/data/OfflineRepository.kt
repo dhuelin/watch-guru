@@ -218,7 +218,7 @@ class OfflineRepository(
         }
     }
 
-    suspend fun upNext(limit: Int = 20): ApiResult<List<UpNextResponse>> {
+    suspend fun upNext(limit: Int = UP_NEXT_LIMIT): ApiResult<List<UpNextResponse>> {
         val result = upNextNow(limit)
         if (result is ApiResult.Failure.Offline) keptUpNext()?.let { return ApiResult.Success(it) }
         return result
@@ -234,7 +234,7 @@ class OfflineRepository(
         cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))?.let { withoutWaiting(it) }
 
     /** Up Next from the server, or the failure to get it. */
-    suspend fun upNextNow(limit: Int = 20): ApiResult<List<UpNextResponse>> {
+    suspend fun upNextNow(limit: Int = UP_NEXT_LIMIT): ApiResult<List<UpNextResponse>> {
         val started = generation
         val asked = recent.moment()
         val result = network.upNext(limit)

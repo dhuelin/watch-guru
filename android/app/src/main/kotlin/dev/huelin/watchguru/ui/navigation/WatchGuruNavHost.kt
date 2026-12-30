@@ -102,6 +102,10 @@ fun WatchGuruNavHost(
                 HomeScreen(
                     onOpenTitle = { navController.openTitle(TopLevelDestination.HOME, it) },
                     onOpenSearch = openSearch,
+                    onOpenLibrary = {
+                        navController.openTab(TopLevelDestination.LIBRARY)
+                        navController.popBackStack(TopLevelDestination.LIBRARY.rootRoute, inclusive = false)
+                    },
                 )
             }
             titleDetail(TopLevelDestination.HOME, navController, deepLinks = listOf(Routes.TITLE_DEEP_LINK, Routes.EPISODE_DEEP_LINK))

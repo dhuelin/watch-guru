@@ -191,7 +191,7 @@ edge read as a settings page, however nicely they are carded.
 
 | | iOS | Android |
 |---|---|---|
-| Up Next | "Continue watching": the 5 most recent series as 16:9 cards of the next episode's still (`StillView`, poster as fallback), swiped sideways, then "Your queue" as compact rows in one card | The same: `Still`, a `LazyRow` of hero cards, then queue rows sharing one card |
+| Up Next | "Continue watching": the 5 most recent series as 16:9 cards of the next episode's still (`StillView`, poster as fallback), swiped sideways, then "Your queue" as compact rows in one card; a full list (50 series) ends by saying that any others are in Library, with a button that opens it | The same: `Still`, a `LazyRow` of hero cards, then queue rows sharing one card |
 | Library, trending Search | A poster shelf at every width: 3 columns on a phone (2 at accessibility sizes), adaptive on iPad, a `ProgressStrip` along each poster's bottom edge | `LazyVerticalGrid` with 104dp minimum cells, the same strip |
 | Filters | `FilterChip` row, always visible; no filter menu behind an icon | Material `FilterChip` row |
 | Search results for a query | Rows (`CardRow`): year, type and rating tell two matches apart | `RowCard`s |
