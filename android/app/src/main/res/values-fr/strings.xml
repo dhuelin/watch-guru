@@ -478,6 +478,7 @@
     <string name="change_refused">Votre modification n\'a pas pu être appliquée.</string>
     <string name="change_refused_episode">Votre modification concernant %1$s n\'a pas pu être appliquée.</string>
     <string name="snackbar_marked_watched">%1$s de %2$s marqué comme vu</string>
+    <string name="snackbar_marked_caught_up">%1$s marqué comme vu. Vous êtes à jour dans %2$s.</string>
     <string name="up_next_menu">Plus d\'actions</string>
     <string name="action_mark_episode_watched">Marquer %1$s comme vu</string>
     <string name="action_put_on_hold">Mettre en pause</string>
@@ -962,6 +963,8 @@
     <string name="taste_keep_swiping">Continuer à swiper</string>
     <!-- Log sheet after marking an episode -->
     <string name="log_watched_code">Vu · %1$s</string>
+    <string name="log_season_watched">Vous avez vu toute la saison %1$d</string>
+    <string name="log_series_watched">Vous avez vu toute la série</string>
     <string name="log_watched">Vu</string>
     <string name="log_when">%1$s · Aujourd\'hui, %2$s</string>
     <string name="log_queued">Enregistré. Il sera envoyé quand vous serez de nouveau en ligne.</string>

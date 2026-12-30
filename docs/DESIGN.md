@@ -205,6 +205,7 @@ edge read as a settings page, however nicely they are carded.
 | Profile | Initials avatar; rows with a coloured `SettingsLabel` icon tile | `InitialsAvatar`; `IconTile` in each `NavRow` |
 | Title screen header | `BackdropView`, 240pt, poster over its faded lower edge | `Backdrop` and `DetailHeader`, 240dp |
 | Title screen episodes | `FilterChip` row of seasons (specials last, a tick on finished ones), the season's count with a direct "Mark season watched" button, then rows with a 16:9 `StillView` thumbnail; the next episode is tinted with an UP NEXT badge | The same: `FilterChip` row, `TextButton`, `Still` thumbnails |
+| Log sheet after a mark | On top, a `MilestoneCard` when the episode completed its season or an ended series, or leaves nothing aired to watch: what was completed, what comes next, and for a season or series a card to share (#482) | The same |
 | Other screens (forms, settings) | System grouped style | Material defaults on `background` |
 | Floating elements (undo banner, sync line, episode panel, add button on a poster) | Liquid Glass on iOS 26+ via `floatingGlass(in:)`, frosted material before; the tab bar shrinks while scrolling down | Material 3 surfaces with tonal elevation |
 

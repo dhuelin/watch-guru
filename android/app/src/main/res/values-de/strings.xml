@@ -417,6 +417,7 @@
     <string name="change_refused">Deine Änderung konnte nicht übernommen werden.</string>
     <string name="change_refused_episode">Deine Änderung an %1$s konnte nicht übernommen werden.</string>
     <string name="snackbar_marked_watched">%1$s von %2$s als gesehen markiert</string>
+    <string name="snackbar_marked_caught_up">%1$s als gesehen markiert. Bei %2$s bist du auf dem neuesten Stand.</string>
     <string name="up_next_menu">Weitere Aktionen</string>
     <string name="action_mark_episode_watched">%1$s als gesehen markieren</string>
     <string name="action_put_on_hold">Pausieren</string>
@@ -884,6 +885,8 @@
     <string name="taste_keep_swiping">Weiter wischen</string>
     <!-- Log sheet after marking an episode -->
     <string name="log_watched_code">Gesehen · %1$s</string>
+    <string name="log_season_watched">Du hast Staffel %1$d ganz gesehen</string>
+    <string name="log_series_watched">Du hast die ganze Serie gesehen</string>
     <string name="log_watched">Gesehen</string>
     <string name="log_when">%1$s · Heute, %2$s</string>
     <string name="log_queued">Gespeichert. Wird gesendet, sobald du wieder online bist.</string>

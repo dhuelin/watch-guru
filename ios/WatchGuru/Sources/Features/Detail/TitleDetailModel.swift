@@ -286,13 +286,22 @@ final class TitleDetailModel {
         show()
         // The sheet offers the episode after its own; the server decides
         // which one that is.
-        if loggedEpisode != nil { loggedEpisode?.next = nextOnSheet }
+        if let logged = loggedEpisode {
+            loggedEpisode?.next = nextOnSheet
+            loggedEpisode?.milestone = milestone(after: logged.episodeId)
+        }
         return true
     }
 
     private var nextOnSheet: LoggedEpisode.Next? {
         progress.flatMap { progress in
             progress.nextEpisodeCode.map { LoggedEpisode.Next(code: $0, name: progress.nextEpisodeName) }
+        }
+    }
+
+    private func milestone(after episodeId: Int64) -> Milestone? {
+        seasons.flatMap {
+            Milestone.after(episodeId, in: $0.seasons, productionStatus: state.value?.productionStatus)
         }
     }
 
@@ -974,6 +983,7 @@ final class TitleDetailModel {
             watchedAt: .now,
             queued: written == .queued,
             next: nextOnSheet,
+            milestone: milestone(after: next),
             // Kept until the new figure arrives, so the line does not blink.
             streak: previous?.streak)
         // What was said about the episode before this one goes to the server
@@ -1190,6 +1200,8 @@ extension TitleDetailModel {
         var queued: Bool
         /// The episode after this one, once the server has said what it is.
         var next: Next?
+        /// The season or series this episode completed (#482).
+        var milestone: Milestone?
         var streak: Streak?
 
         func isSameViewing(as other: LoggedEpisode) -> Bool {

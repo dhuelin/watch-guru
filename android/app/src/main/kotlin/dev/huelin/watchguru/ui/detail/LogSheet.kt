@@ -28,6 +28,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.StarHalf
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudOff
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.outlined.Share
@@ -43,7 +44,9 @@ import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -94,8 +97,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
- * The sheet after "Mark ... watched": what was logged, the streak it kept
- * going, a rating, and the next episode one tap away.
+ * The sheet after "Mark ... watched": the season or series it completed
+ * ([MilestoneCard]), what was logged, the streak it kept going, a rating, and the next episode one tap away.
  *
  * The moment after finishing an episode is when people have an opinion and the
  * next one queued, so both are offered here rather than further down the title
@@ -150,6 +153,7 @@ fun LogSheet(
                 .animateContentSize(),
             verticalArrangement = Arrangement.spacedBy(22.dp),
         ) {
+            logged.milestone?.let { MilestoneCard(it, logged.titleName, posterUrl) }
             Header(logged, posterUrl)
             logged.streak?.takeIf { it.current >= 2 }?.let { StreakLine(it) }
             // A viewing still waiting for a network has nothing on the server
@@ -230,6 +234,69 @@ private fun Actions(
     }
 }
 
+/**
+ * "You've watched all of season 2", with what comes next and a card of its own
+ * to share (#482). Being caught up on a series that goes on is said the same
+ * way, without the card: that happens every week.
+ */
+@Composable
+private fun MilestoneCard(milestone: Milestone, titleName: String, posterUrl: String?) {
+    Surface(
+        shape = MaterialTheme.shapes.large,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(modifier = Modifier.padding(16.dp)) {
+            Icon(
+                if (milestone.kind == Milestone.Kind.CaughtUp) Icons.Filled.CheckCircle else Icons.Filled.EmojiEvents,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(28.dp),
+            )
+            Column(
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(start = 12.dp),
+            ) {
+                Text(
+                    text = when (val kind = milestone.kind) {
+                        is Milestone.Kind.Season -> stringResource(R.string.log_season_watched, kind.number)
+                        Milestone.Kind.Series -> stringResource(R.string.log_series_watched)
+                        Milestone.Kind.CaughtUp -> stringResource(R.string.episode_all_caught_up)
+                    },
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.semantics { heading() },
+                )
+                milestone.next?.let { NextAiringLine(it) }
+                ShareMilestoneButton(milestone.kind, titleName, posterUrl)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShareMilestoneButton(kind: Milestone.Kind, titleName: String, posterUrl: String?) {
+    val season = when (kind) {
+        is Milestone.Kind.Season -> stringResource(R.string.season_number, kind.number)
+        Milestone.Kind.Series -> null
+        Milestone.Kind.CaughtUp -> return
+    }
+    val sharer = rememberShareCardSharer()
+    // No rating or mood: those are of the episode.
+    val card = ShareCard.Log(
+        watched = season?.let { stringResource(R.string.log_watched_code, it) } ?: stringResource(R.string.log_watched),
+        headline = titleName,
+        subtitle = null,
+        rating = null,
+        mood = null,
+        poster = ShareCard.Poster(titleName, posterUrl),
+    )
+    val message = stringResource(R.string.share_card_log_message, season?.let { "$titleName · $it" } ?: titleName)
+    TextButton(onClick = { sharer.share(card, message) }, enabled = !sharer.busy) {
+        Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(R.string.stats_share), modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
 @Composable
 private fun Header(logged: TitleDetailViewModel.LoggedEpisode, posterUrl: String?) {
     Row(verticalAlignment = Alignment.Top) {
@@ -250,7 +317,7 @@ private fun ShareLogButton(logged: TitleDetailViewModel.LoggedEpisode, posterUrl
     val card = ShareCard.Log(
         watched = logged.code?.let { stringResource(R.string.log_watched_code, EpisodePlace.short(it, LocalResources.current)) }
             ?: stringResource(R.string.log_watched),
-        // The episode's name as the headline; a film's own title.
+        // The episode's name as the headline; else the title's own.
         headline = logged.name ?: logged.titleName,
         subtitle = logged.titleName.takeIf { logged.name != null },
         rating = logged.review.rating,

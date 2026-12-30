@@ -389,6 +389,24 @@ struct MarksAtOnceTests {
         #expect(model.loggedEpisode?.next?.code == "S01E03")
     }
 
+    @Test func theSheetSaysWhenAnEpisodeWasTheLastOfItsSeason() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        server.answers { series.answer($0) }
+
+        await model.markNextEpisodeWatched()
+        await model.settled()
+        #expect(model.loggedEpisode?.milestone == nil)
+
+        await model.markNextEpisodeWatched()
+        await model.settled()
+        #expect(model.loggedEpisode?.milestone == Milestone(kind: .season(1)))
+
+        await model.markNextEpisodeWatched()
+        await model.settled()
+        #expect(model.loggedEpisode?.milestone == nil)
+    }
+
     // MARK: What the log sheet holds when it closes (#439)
 
     private nonisolated static let review = "PUT /api/v1/me/watch-events/episodes/102/review"
@@ -800,6 +818,9 @@ struct MarksAtOnceTests {
     func finishedAndKept() async throws {
         let home = await markedCard(aired: 2)
         #expect(home.seriesFinished == 0)
+        // The card leaves, and the message says why (#482).
+        #expect(undo.current?.message == UndoMessages.caughtUp(
+            Self.card(2).nextEpisodeCode, of: Self.card(2).primaryTitle))
         undo.hide(try #require(undo.current).id)
         #expect(home.seriesFinished == 1)
     }
@@ -811,6 +832,8 @@ struct MarksAtOnceTests {
         #expect(undone.seriesFinished == 0)
 
         let middle = await markedCard(aired: 10)
+        #expect(undo.current?.message == UndoMessages.marked(
+            Self.card(2).nextEpisodeCode, of: Self.card(2).primaryTitle))
         undo.hide(try #require(undo.current).id)
         #expect(middle.seriesFinished == 0)
     }

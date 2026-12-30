@@ -463,7 +463,7 @@ class HomeViewModel @Inject constructor(
         val eventId: Long,
         val episodeCode: String,
         val title: String,
-        /** The last episode there is of the series: a moment to ask for a rating of the app (#430). */
+        /** The last aired episode of the series: said so (#482), and a moment to ask for a rating of the app (#430). */
         val finished: Boolean = false,
     )
 }
