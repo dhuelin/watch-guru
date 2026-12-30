@@ -520,6 +520,10 @@ stays on screen (#413). The rules, the same in both apps (`TitlePage` and
   back.
 - **On Up Next** the tick stays until the next episode has taken the card
   over; a card is never live again on an episode just marked.
+- **The first episode marked on a series puts it in the library** (#407), and
+  the title screen says so (#491): after the message about the mark, or on its
+  own on Android where no Undo follows, once the server has it. An undo takes the
+  mark back and leaves the series on the Watchlist.
 
 ### Many episodes with one tap (#415)
 

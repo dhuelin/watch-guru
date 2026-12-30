@@ -34,7 +34,9 @@ final class SeriesOnServer: @unchecked Sendable {
     /// series on, wherever it was; unticking leaves one that is on hold or
     /// dropped where it is. Under the lock.
     private func moveStatus(byMark: Bool) {
-        guard type == .tvSeries, let now = entry, byMark || (now != .onHold && now != .dropped) else { return }
+        guard type == .tvSeries else { return }
+        // The first mark by hand adds a series that is not there (#407).
+        if !byMark, entry == nil || entry == .onHold || entry == .dropped { return }
         if watchedEpisodes.isEmpty {
             entry = .watchlist
         } else {

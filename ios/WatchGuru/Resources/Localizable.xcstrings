@@ -1123,6 +1123,41 @@
         }
       }
     },
+    "%@. Added to your library." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Added to your library."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Zur Bibliothek hinzugefügt."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Serie añadida a tu biblioteca."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Série ajoutée à votre bibliothèque."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@. Série adicionada à sua biblioteca."
+          }
+        }
+      }
+    },
     "%@. Undo is available." : {
       "extractionState" : "manual",
       "localizations" : {

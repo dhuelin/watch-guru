@@ -500,6 +500,7 @@ final class TitleDetailModel {
         if watched { marksMade += 1 }
         let before = statusNow
         let asked = statusesAsked
+        let starts = startsTracking
         let written = await make(
             .episode(id: episode.id, watched: watched),
             owes: .watched,
@@ -518,7 +519,9 @@ final class TitleDetailModel {
             UsageAnalytics.log(.episodeUnwatched)
             return
         }
-        offerUndo(UndoMessages.marked(episode.code, of: titleName), unmarking: [episode.id], backTo: before, asked: asked)
+        offerUndo(
+            UndoMessages.marked(episode.code, of: titleName), adding: starts && written == .sent,
+            unmarking: [episode.id], backTo: before, asked: asked)
         if earlier > 0, offerCatchUp { catchUpOffer = CatchUpOffer(episode: episode, earlier: earlier) }
     }
 
@@ -536,6 +539,7 @@ final class TitleDetailModel {
         marksMade += 1
         let before = statusNow
         let asked = statusesAsked
+        let starts = startsTracking
         let written = await make(
             .upTo(episodeId: episode.id),
             owes: .watched,
@@ -545,7 +549,7 @@ final class TitleDetailModel {
         }
         if case .failed = written { return }
         offerUndo(
-            UndoMessages.marked(count: ticking.count, of: titleName),
+            UndoMessages.marked(count: ticking.count, of: titleName), adding: starts && written == .sent,
             unmarking: ticking, backTo: before, asked: asked)
     }
 
@@ -566,6 +570,7 @@ final class TitleDetailModel {
         marksMade += 1
         let before = statusNow
         let asked = statusesAsked
+        let starts = startsTracking
         let written = await make(
             .season(season.seasonNumber),
             owes: .watched,
@@ -575,7 +580,7 @@ final class TitleDetailModel {
         }
         if case .failed = written { return }
         offerUndo(
-            UndoMessages.marked(count: ticking.count, of: titleName),
+            UndoMessages.marked(count: ticking.count, of: titleName), adding: starts && written == .sent,
             unmarking: ticking, backTo: before, asked: asked)
         if let first, earlier > 0 { catchUpOffer = CatchUpOffer(episode: first, earlier: earlier) }
     }
@@ -592,6 +597,18 @@ final class TitleDetailModel {
         return last?.ticks == true ? .watching : shown
     }
 
+    /// The banner that says the series is in the library now.
+    private var addingOffer: UUID?
+
+    /// Whether the next mark is what puts the series in the library: the
+    /// server adds one that is not there with its first episode (#407), and
+    /// the screen says so (#491). Not again for a second tick made before the
+    /// entry of the first has been read.
+    private var startsTracking: Bool {
+        guard let title = state.value else { return false }
+        return title.library == nil && adding == .no && !(kept + underway).contains(where: \.ticks)
+    }
+
     /// How often a status has been chosen for this title, on any screen.
     private var statusesAsked: Int {
         state.value?.library.map { offline.statusChoices.count(of: $0.itemId) } ?? 0
@@ -605,19 +622,29 @@ final class TitleDetailModel {
     /// been chosen since, and the offer may outlive the screen.
     ///
     /// - Parameters:
+    ///   - adding: the marks put the series in the library, which stays there
+    ///     after an undo.
     ///   - ids: in the order they aired.
     ///   - before: what the library entry said.
     ///   - asked: how often a status had been asked for by then.
     ///   - then: runs once the undo has gone through.
     private func offerUndo(
         _ message: String,
+        adding: Bool = false,
         unmarking ids: [Int64],
         backTo before: LibraryEntry.Status?,
         asked: Int,
         then: (@MainActor () -> Void)? = nil
     ) {
         guard !ids.isEmpty else { return }
-        undo?.offer(message) { [self] in
+        // The next of several quick ticks takes the banner's place before it
+        // could be read, so it says so too. Not where the banner waits to be
+        // closed: VoiceOver would hear it with every tick.
+        let current = undo?.current
+        let unread = current != nil && current?.id == addingOffer && current?.stays == false
+        let adding = adding || unread
+        defer { if adding { addingOffer = undo?.current?.id } }
+        undo?.offer(adding ? UndoMessages.adding(message) : message) { [self] in
             // Not Watched, for a series that had new episodes: the server
             // takes that for all of them and would tick them again.
             let worked = await takeBack(
@@ -953,6 +980,7 @@ final class TitleDetailModel {
         marksMade += 1
         let before = statusNow
         let asked = statusesAsked
+        let starts = startsTracking
         let written = await make(
             .episode(id: next, watched: true),
             owes: .watched,
@@ -971,7 +999,8 @@ final class TitleDetailModel {
             // Undoing closes the log sheet for this episode: a rating or note
             // saved afterwards would describe a viewing that no longer exists.
             offerUndo(
-                UndoMessages.marked(code, of: titleName), unmarking: [next], backTo: before, asked: asked
+                UndoMessages.marked(code, of: titleName), adding: starts && written == .sent,
+                unmarking: [next], backTo: before, asked: asked
             ) { [self] in
                 if loggedEpisode?.episodeId == next { loggedEpisode = nil }
             }

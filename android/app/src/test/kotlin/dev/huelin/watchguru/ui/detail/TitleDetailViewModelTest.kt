@@ -773,6 +773,95 @@ class TitleDetailViewModelTest {
     }
 
     @Test
+    fun `the first mark says that it put the series in the library, once`() {
+        status = null
+        watched.clear()
+        test { screen ->
+            val told = mutableListOf<TitleDetailViewModel.Added>()
+            backgroundScope.launch { screen.added.collect { if (it != null) told += it } }
+            // The second is made while the first is on its way.
+            val first = CompletableDeferred<Unit>()
+            val second = CompletableDeferred<Unit>()
+            held = first
+            screen.toggleEpisode(101, currentlyWatched = false)
+            runCurrent()
+            held = second
+            screen.toggleEpisode(102, currentlyWatched = false)
+            runCurrent()
+            first.complete(Unit)
+            runCurrent()
+            assertEquals(1, told.size)
+            second.complete(Unit)
+            runCurrent()
+            assertEquals(1, told.size)
+            advanceUntilIdle()
+            assertEquals(LibraryEntry.Status.WATCHING, screen.entry?.status)
+            val added = checkNotNull(screen.added.value)
+            assertEquals("Severance", added.title)
+            screen.addedShown(added)
+
+            screen.toggleEpisode(103, currentlyWatched = false)
+            advanceUntilIdle()
+            assertNull(screen.added.value)
+        }
+    }
+
+    @Test
+    fun `so do the big button, a season and all up to here`() {
+        status = null
+        watched.clear()
+        test { screen ->
+            screen.markNextEpisodeWatched()
+            advanceUntilIdle()
+            assertNotNull(screen.added.value)
+        }
+        status = null
+        watched.clear()
+        test { screen ->
+            screen.markSeason(1)
+            advanceUntilIdle()
+            assertEquals(true, screen.marked.value?.added)
+            assertNull(screen.added.value)
+        }
+        status = null
+        watched.clear()
+        test { screen ->
+            screen.markSeason(2)
+            advanceUntilIdle()
+            assertNotNull(screen.catchUpOffer.value)
+            assertNotNull(screen.added.value)
+        }
+        status = null
+        watched.clear()
+        test { screen ->
+            screen.markUpTo(102)
+            advanceUntilIdle()
+            assertEquals(true, screen.marked.value?.added)
+        }
+    }
+
+    @Test
+    fun `a mark that waits, is refused or takes a tick back says nothing of the library`() {
+        status = null
+        test { screen ->
+            screen.toggleEpisode(101, currentlyWatched = true)
+            advanceUntilIdle()
+            assertNull(screen.added.value)
+
+            refuses = { it.startsWith("mark") }
+            screen.toggleEpisode(102, currentlyWatched = false)
+            advanceUntilIdle()
+            assertNull(screen.added.value)
+
+            refuses = { false }
+            online = false
+            screen.toggleEpisode(102, currentlyWatched = false)
+            advanceUntilIdle()
+            assertNull(screen.added.value)
+        }
+    }
+
+    @Test
     fun `a season marked offers its undo, or what comes before it`() = test { screen ->
         screen.markSeason(1)
         advanceUntilIdle()

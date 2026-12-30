@@ -480,6 +480,8 @@
     <string name="change_refused">Tu cambio no se pudo aplicar.</string>
     <string name="change_refused_episode">Tu cambio en %1$s no se pudo aplicar.</string>
     <string name="snackbar_marked_watched">%1$s de %2$s marcado como visto</string>
+    <string name="snackbar_added_to_library">%1$s se ha añadido a tu biblioteca</string>
+    <string name="snackbar_marked_and_added">%1$s. Serie añadida a tu biblioteca.</string>
     <string name="snackbar_marked_caught_up">%1$s marcado como visto. Estás al día con %2$s.</string>
     <string name="up_next_menu">Más acciones</string>
     <string name="action_mark_episode_watched">Marcar %1$s como visto</string>
