@@ -49,6 +49,7 @@ import dev.huelin.watchguru.data.TokenStore
 import dev.huelin.watchguru.data.AppleCallbacks
 import dev.huelin.watchguru.data.TraktCallbacks
 import dev.huelin.watchguru.data.WatchGuruRepository
+import dev.huelin.watchguru.data.apiDispatcher
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.ExperimentalSerializationApi
@@ -196,6 +197,7 @@ object NetworkModule {
         apiLog: ApiLog,
     ): OkHttpClient =
         OkHttpClient.Builder()
+            .dispatcher(apiDispatcher())
             // First, so it times the whole call, a renewal included (#323).
             .addInterceptor(ApiLogInterceptor(apiLog))
             .addInterceptor(AuthInterceptor(tokens))
