@@ -126,6 +126,27 @@ sealed interface PendingMutation {
     }
 
     /**
+     * What the user thought of an episode, from a log sheet that has closed
+     * (#439). Says everything about the latest viewing, so a later one simply
+     * replaces it.
+     *
+     * Not missed when gone: "not found" means the viewing it was about has
+     * been taken back.
+     *
+     * @param mood the enum name
+     */
+    @Serializable
+    data class ReviewEpisode(
+        override val id: Long,
+        val episodeId: Long,
+        val rating: Int? = null,
+        val mood: String? = null,
+        val note: String? = null,
+    ) : PendingMutation {
+        override val target: String get() = "review:$episodeId"
+    }
+
+    /**
      * @param titleId the series, so Up Next can leave it out while this waits
      *   (#412). Nullable only so that a catch-up queued by an older build
      *   still deserializes.

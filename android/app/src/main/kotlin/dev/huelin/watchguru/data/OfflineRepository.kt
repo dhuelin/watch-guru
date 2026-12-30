@@ -5,6 +5,7 @@ import dev.huelin.watchguru.api.models.AddToWatchlist
 import dev.huelin.watchguru.api.models.ComingUpResponse
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.LogMovieWatched
+import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
@@ -437,6 +438,23 @@ class OfflineRepository(
     }
 
     /**
+     * What a log sheet still held when it closed (#439): a rating, a mood and
+     * a note on the latest viewing of the episode. Kept like any other change
+     * when it cannot be sent, since the sheet is no longer there to say so.
+     */
+    suspend fun reviewEpisode(episodeId: Long, review: ReviewWatch): Written = write(
+        null,
+        build = { id ->
+            PendingMutation.ReviewEpisode(id, episodeId, review.rating, review.mood?.name, review.note)
+        },
+    ) { network.reviewEpisodeWatch(episodeId, review) }
+
+    /** [reviewEpisode] for a screen that is going away and cannot wait for it. */
+    fun reviewEpisodeLater(episodeId: Long, review: ReviewWatch) {
+        background.launch { reviewEpisode(episodeId, review) }
+    }
+
+    /**
      * Several episodes unticked, and perhaps a status put back: one change to
      * whoever makes it (#415), and one turn here. Sent one by one, each with a
      * turn of its own, a tap made meanwhile slipped in between and the rest
@@ -848,6 +866,14 @@ class OfflineRepository(
             )
         )
         is PendingMutation.UnmarkEpisode -> network.unmarkEpisode(mutation.episodeId)
+        is PendingMutation.ReviewEpisode -> network.reviewEpisodeWatch(
+            mutation.episodeId,
+            ReviewWatch(
+                rating = mutation.rating,
+                mood = mutation.mood?.let { runCatching { ReviewWatch.Mood.valueOf(it) }.getOrNull() },
+                note = mutation.note,
+            ),
+        )
         is PendingMutation.MarkWatchedUpTo -> network.markWatchedUpTo(mutation.episodeId)
         is PendingMutation.MarkSeasonWatched -> network.markSeasonWatched(mutation.titleId, mutation.seasonNumber)
         is PendingMutation.AddToLibrary ->

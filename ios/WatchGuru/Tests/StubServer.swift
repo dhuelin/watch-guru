@@ -94,7 +94,8 @@ final class StubServer: @unchecked Sendable {
     /// What a working server answers to the requests these tests make.
     static func usual(_ request: Request) -> Answer {
         switch request.line {
-        case Path.mark:
+        case Path.mark,
+             _ where request.line.hasSuffix("/review"):
             .json(WatchEventResponse(
                 id: 1, primaryTitle: "Series", rewatch: false, titleId: 9,
                 watchedAt: Date(timeIntervalSince1970: 1_800_000_000)))

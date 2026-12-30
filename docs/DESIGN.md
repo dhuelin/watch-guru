@@ -524,6 +524,10 @@ the screen treats it as done (#14). The rules, the same in both apps (#412;
   queued if none comes. Leaving the screen or the app does not cut a change
   off: it is sent or kept first (on iOS with the time the system grants for
   finishing a task).
+- **What a closed log sheet held is a change too.** A rating, a mood or a
+  note that was not sent when the sheet closed is kept and sent in its turn
+  (#439). Unmarking the episode takes it back with the viewing. While the
+  sheet is open a failure is shown on it instead.
 - **A mark that waits is not offered again.** Up Next leaves out the card
   that offers its episode; for "mark up to here" and a whole season it
   leaves out the series, whatever episode the card offers. The card comes

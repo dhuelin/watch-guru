@@ -56,7 +56,15 @@ final class MutationQueue: @unchecked Sendable {
     /// Only ever called under the lock.
     private func add(_ build: (Int64) -> PendingMutation, to current: [PendingMutation]) -> PendingMutation {
         let built = build((current.map(\.id).max() ?? 0) + 1)
-        let earlier = current.filter { $0.target == built.target }
+        let earlier = current.filter { waiting in
+            if waiting.target == built.target { return true }
+            // An unmark also takes back what was said about the viewing.
+            if case .unmarkEpisode(_, let unmarked) = built,
+               case .reviewEpisode(_, let reviewed, _, _, _) = waiting {
+                return unmarked == reviewed
+            }
+            return false
+        }
         // A mark of an episode whose mark already waits is that same viewing
         // (#412): a card that still offered it, a second tap on the widget.
         // The one that waits stays as it is, with its reference and its

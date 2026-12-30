@@ -53,6 +53,11 @@ enum PendingMutation: Codable, Equatable, Sendable {
     case updateLibraryItem(id: Int64, itemId: Int64, status: String?, rating: Double?, clearRating: Bool?)
     case removeFromLibrary(id: Int64, itemId: Int64)
 
+    /// What the user thought of an episode, from a log sheet that has closed
+    /// (#439): the mood by its raw value. Says everything about the latest
+    /// viewing, so a later one simply replaces it.
+    case reviewEpisode(id: Int64, episodeId: Int64, rating: Int?, mood: String?, note: String?)
+
     /// Monotonic, assigned on enqueue.
     ///
     /// Replay is strictly in this order: marking an episode and then unmarking
@@ -67,7 +72,8 @@ enum PendingMutation: Codable, Equatable, Sendable {
              .markSeasonWatched(let id, _, _),
              .addToLibrary(let id, _, _, _, _),
              .updateLibraryItem(let id, _, _, _, _),
-             .removeFromLibrary(let id, _):
+             .removeFromLibrary(let id, _),
+             .reviewEpisode(let id, _, _, _, _):
             return id
         }
     }
@@ -128,7 +134,8 @@ enum PendingMutation: Codable, Equatable, Sendable {
     var missedWhenGone: Bool {
         switch self {
         case .markEpisodeWatched, .logFilmWatched, .markWatchedUpTo, .markSeasonWatched, .addToLibrary: true
-        case .unmarkEpisode, .updateLibraryItem, .removeFromLibrary: false
+        // A review whose viewing is gone was taken back with it.
+        case .unmarkEpisode, .updateLibraryItem, .removeFromLibrary, .reviewEpisode: false
         }
     }
 
@@ -169,6 +176,7 @@ enum PendingMutation: Codable, Equatable, Sendable {
         case .addToLibrary(_, let providerId, let titleType, _, _): "library:\(titleType):\(providerId)"
         case .updateLibraryItem(_, let itemId, _, _, _): "item:\(itemId)"
         case .removeFromLibrary(_, let itemId): "item:\(itemId)"
+        case .reviewEpisode(_, let episodeId, _, _, _): "review:\(episodeId)"
         }
     }
 }

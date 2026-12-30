@@ -256,6 +256,20 @@ struct PendingMutationTests {
         #expect(queue.pending().first == again)
     }
 
+    @Test("an unmark takes back what was said about the viewing")
+    func unmarkedAfterAReview() {
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        queue.enqueue { .reviewEpisode(id: $0, episodeId: 5, rating: 4, mood: nil, note: nil) }
+        queue.enqueue { .reviewEpisode(id: $0, episodeId: 5, rating: nil, mood: "MEH", note: "Later words") }
+        let other = queue.enqueue { .reviewEpisode(id: $0, episodeId: 6, rating: 9, mood: nil, note: nil) }
+        // The later one says it all.
+        #expect(queue.pending().count == 2)
+
+        let unmark = queue.enqueue { .unmarkEpisode(id: $0, episodeId: 5) }
+
+        #expect(queue.pending() == [other, unmark])
+    }
+
     @Test("an episode unmarked and marked again is a new viewing")
     func unmarkedAndMarkedAgain() {
         let queue = MutationQueue(store: InMemoryOfflineStore())

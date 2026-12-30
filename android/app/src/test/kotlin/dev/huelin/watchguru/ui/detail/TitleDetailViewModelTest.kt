@@ -1,6 +1,7 @@
 package dev.huelin.watchguru.ui.detail
 
 import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.ViewModelStore
 import dev.huelin.watchguru.api.apis.CastControllerApi
 import dev.huelin.watchguru.api.apis.NotificationControllerApi
 import dev.huelin.watchguru.api.models.NotificationSettingsResponse
@@ -14,6 +15,7 @@ import dev.huelin.watchguru.api.models.LibraryEntry
 import dev.huelin.watchguru.api.models.LogEpisodeWatched
 import dev.huelin.watchguru.api.models.MarkSeasonWatched
 import dev.huelin.watchguru.api.models.MarkWatchedUpTo
+import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.TitleProgress
 import dev.huelin.watchguru.api.models.TitleResponse
@@ -169,6 +171,17 @@ class TitleDetailViewModelTest {
                         else -> LibraryEntry.Status.WATCHING
                     }
                 }
+            }
+
+        override suspend fun reviewEpisodeWatch(
+            episodeId: Long,
+            reviewWatch: ReviewWatch,
+        ): Response<WatchEventResponse> =
+            change("review $episodeId ${reviewWatch.rating} ${reviewWatch.note}") {
+                WatchEventResponse(
+                    id = 1, primaryTitle = "Severance", rewatch = false,
+                    titleId = TitlePageTest.TITLE, watchedAt = NOW,
+                )
             }
 
         override suspend fun markWatchedUpTo(markWatchedUpTo: MarkWatchedUpTo): Response<BulkMarkResponse> =
@@ -457,6 +470,95 @@ class TitleDetailViewModelTest {
         assertFalse(screen.marking.value)
         assertEquals(102L, screen.loggedEpisode.value?.episodeId)
         assertEquals("S01E03", screen.loggedEpisode.value?.next?.code)
+    }
+
+    // MARK: - What the log sheet holds when it closes (#439)
+
+    private suspend fun TestScope.closeWithANote(screen: TitleDetailViewModel) {
+        screen.markNextEpisodeWatched()
+        advanceUntilIdle()
+        calls.clear()
+        online = false
+        screen.editReview { it.copy(rating = 8, note = " Loved it ") }
+        screen.dismissLoggedEpisode()
+        advanceUntilIdle()
+    }
+
+    @Test
+    fun `a note on a sheet closed without a connection is sent later`() = test { screen ->
+        closeWithANote(screen)
+        assertEquals(1, offline.pending.value)
+        assertNull(screen.refused.value)
+
+        online = true
+        offline.sync()
+        assertEquals(listOf("review 102 8 Loved it"), calls.filter { it.startsWith("review") })
+        assertEquals(0, offline.pending.value)
+    }
+
+    @Test
+    fun `a note that failed on the open sheet is kept when it closes`() = test { screen ->
+        screen.markNextEpisodeWatched()
+        advanceUntilIdle()
+        online = false
+        screen.editReview { it.copy(note = "Loved it") }
+        screen.saveReview()
+        advanceUntilIdle()
+        assertEquals(true, screen.loggedEpisode.value?.reviewFailed)
+
+        screen.dismissLoggedEpisode()
+        advanceUntilIdle()
+        assertEquals(1, offline.pending.value)
+    }
+
+    @Test
+    fun `a refused note says so, and Retry sends it again`() = test { screen ->
+        screen.markNextEpisodeWatched()
+        advanceUntilIdle()
+        refuses = { it.startsWith("review") }
+        screen.editReview { it.copy(note = "Loved it") }
+        screen.dismissLoggedEpisode()
+        advanceUntilIdle()
+        val refused = checkNotNull(screen.refused.value)
+        assertEquals("S01E02", refused.episode)
+
+        refuses = { false }
+        calls.clear()
+        refused.retry()
+        advanceUntilIdle()
+        assertEquals(listOf("review 102 null Loved it"), calls)
+    }
+
+    @Test
+    fun `a note on a viewing that is gone is nothing to report`() = test { screen ->
+        screen.markNextEpisodeWatched()
+        advanceUntilIdle()
+        refusal = 404
+        refuses = { it.startsWith("review") }
+        screen.editReview { it.copy(note = "Loved it") }
+        screen.dismissLoggedEpisode()
+        advanceUntilIdle()
+        assertNull(screen.refused.value)
+        assertEquals(0, offline.pending.value)
+    }
+
+    @Test
+    fun `a note does not go with the screen`() = test { screen ->
+        screen.markNextEpisodeWatched()
+        advanceUntilIdle()
+        calls.clear()
+        // The sheet's own request is held; the screen goes before it is done.
+        held = CompletableDeferred()
+        screen.editReview { it.copy(rating = 8) }
+        screen.saveReview()
+        runCurrent()
+        screen.editReview { it.copy(note = "Loved it") }
+        screen.dismissLoggedEpisode()
+        runCurrent()
+        ViewModelStore().apply { put("screen", screen) }.clear()
+        held?.complete(Unit)
+        advanceUntilIdle()
+        assertTrue("review 102 8 Loved it" in calls)
     }
 
     @Test

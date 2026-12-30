@@ -954,8 +954,9 @@ class TitleDetailViewModel @Inject constructor(
      * For the open sheet, what is sent is whatever it says when the write
      * goes out, and the loop goes round again until the server has the
      * latest, so a quick change and change back cannot leave the first on
-     * the server. A sheet that has closed is sent from its last snapshot.
-     * Writes go one at a time, in order; repeating one is harmless.
+     * the server. A sheet that has closed is sent from its last snapshot,
+     * and kept when there is no connection (#439). Writes go one at a time, in
+     * order; repeating one is harmless.
      */
     private fun saveReview(logged: LoggedEpisode) {
         if (_loggedEpisode.value?.sameViewing(logged) != true) closedReviews.addLast(logged)
@@ -982,23 +983,25 @@ class TitleDetailViewModel @Inject constructor(
                 }
                 return
             }
-            val result = repository.reviewEpisodeWatch(
-                target.episodeId,
-                ReviewWatch(rating = review.rating, mood = review.mood, note = review.trimmedNote),
-            )
-            val saved = result is ApiResult.Success
             if (closed != null) {
-                // Nowhere left to show a failure; the viewing itself is logged.
+                val written = offline.reviewEpisode(closed.episodeId, review.asSent())
                 closedReviews.removeFirst()
+                // Not found: the viewing was taken back, and this with it.
+                if (written is OfflineRepository.Written.Failed && written.failure != ApiResult.Failure.NotFound) {
+                    refuse(Refused(closed.code) { saveReview(closed) })
+                }
                 continue
             }
+            val saved = repository.reviewEpisodeWatch(target.episodeId, review.asSent()) is ApiResult.Success
             val open = _loggedEpisode.value
             if (open == null || !open.sameViewing(target)) continue
             if (saved) {
                 _loggedEpisode.update { it?.copy(savedReview = review, reviewFailed = false) }
             } else {
                 _loggedEpisode.update { it?.copy(reviewFailed = true) }
-                return
+                // The sheet offers to try again; one that closed meanwhile
+                // has nobody to.
+                if (closedReviews.isEmpty()) return
             }
         }
     }
@@ -1040,6 +1043,11 @@ class TitleDetailViewModel @Inject constructor(
     /** Left in the middle of a run of ticks: said now rather than not at all. */
     override fun onCleared() {
         if (untold || underway.isNotEmpty()) libraryChanged()
+        // Reviews still to be sent do not go with the screen (#439). One that
+        // is on its way may go twice, which is harmless.
+        (closedReviews + listOfNotNull(_loggedEpisode.value))
+            .filterNot { it.queued || it.review.sameContentAs(it.savedReview) }
+            .forEach { offline.reviewEpisodeLater(it.episodeId, it.review.asSent()) }
     }
 
     /** An episode just ticked, and how many before it are still unwatched. */
@@ -1148,6 +1156,8 @@ class TitleDetailViewModel @Inject constructor(
         ) {
             /** The note as sent: trimmed, null when empty. */
             val trimmedNote: String? get() = note.trim().take(MAX_NOTE).ifEmpty { null }
+
+            fun asSent() = ReviewWatch(rating = rating, mood = mood, note = trimmedNote)
 
             /** Whether the server would store the same thing for both. */
             fun sameContentAs(other: Review): Boolean =
