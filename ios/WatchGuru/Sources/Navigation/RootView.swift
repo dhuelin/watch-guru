@@ -33,6 +33,7 @@ struct RootView: View {
         // And when the connection comes back with the app still open (#412).
         .task {
             for await _ in Reachability.returns() {
+                ImageLoader.shared.connectionReturned()
                 await session.offline.sync()
             }
         }

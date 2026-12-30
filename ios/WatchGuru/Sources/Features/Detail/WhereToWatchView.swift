@@ -163,22 +163,22 @@ private struct ServiceLogo: View {
             .frame(width: 28, height: 28)
             .overlay {
                 if let url {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFit()
-                    } placeholder: {
-                        Color.clear
-                    }
-                    .padding(2)
+                    RemoteImage(url: url, contentMode: .fit) { Color.clear } fallback: { initial }
+                        .padding(2)
                 } else {
-                    Text(Self.initial(of: name))
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                    initial
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 6))
             // The name sits right beside it; describing the logo too would
             // make VoiceOver read the service twice.
             .accessibilityHidden(true)
+    }
+
+    private var initial: some View {
+        Text(Self.initial(of: name))
+            .font(.caption)
+            .foregroundStyle(.secondary)
     }
 
     /// `nonisolated` for the same reason `PosterView.initials` is: pure, and

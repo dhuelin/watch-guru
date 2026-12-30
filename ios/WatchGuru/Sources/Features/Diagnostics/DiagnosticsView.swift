@@ -75,6 +75,7 @@ struct DiagnosticsView: View {
             Section {
                 Button("Clear cached images") {
                     URLCache.shared.removeAllCachedResponses()
+                    ImageLoader.shared.clear()
                     cleared = true
                 }
                 Button("Show tips and prompts again") {

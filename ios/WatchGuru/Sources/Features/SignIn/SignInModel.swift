@@ -305,6 +305,7 @@ final class SignInModel {
         // needs the session it is ending. Nothing on the sign-in screen makes a
         // request, so the user waits for nothing.
         URLCache.shared.removeAllCachedResponses()
+        ImageLoader.shared.clear()
         // Google keeps its own record of the signed-in user in the Keychain;
         // without this the next person to tap the button would be offered
         // the previous one's account first. A no-op after an Apple sign-in.

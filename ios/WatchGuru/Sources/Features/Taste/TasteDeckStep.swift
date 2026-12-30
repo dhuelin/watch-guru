@@ -363,11 +363,9 @@ struct TasteCardView: View {
             // The card under this one is drawn too, so its poster is already
             // loading by the time it reaches the top.
             if let url = card.posterUrl.flatMap(URL.init(string:)) {
-                AsyncImage(url: url) { image in
-                    image.resizable().scaledToFill()
-                } placeholder: {
-                    ProgressView()
-                }
+                // Without a picture the card is as it is for a title that has
+                // none: its name is written below.
+                RemoteImage(url: url) { ProgressView() } fallback: { Color.clear }
             }
             LinearGradient(colors: [.clear, .black.opacity(0.85)], startPoint: .center, endPoint: .bottom)
 

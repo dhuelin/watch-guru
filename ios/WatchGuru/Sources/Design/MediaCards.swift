@@ -59,20 +59,29 @@ struct StillView: View {
             .fill(Color.accentColor.opacity(0.25))
             .aspectRatio(Artwork.backdropAspectRatio, contentMode: .fit)
             .overlay {
-                if let source = url ?? fallbackURL {
-                    AsyncImage(url: source) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        ProgressView()
-                    }
+                if let url {
+                    RemoteImage(url: url) { ProgressView() } fallback: { poster }
                 } else {
-                    Text(PosterView.initials(of: title))
-                        .font(.largeTitle.bold())
-                        .foregroundStyle(.secondary)
+                    poster
                 }
             }
             .clipped()
             .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var poster: some View {
+        if let fallbackURL {
+            RemoteImage(url: fallbackURL) { ProgressView() } fallback: { initials }
+        } else {
+            initials
+        }
+    }
+
+    private var initials: some View {
+        Text(PosterView.initials(of: title))
+            .font(.largeTitle.bold())
+            .foregroundStyle(.secondary)
     }
 }
 
