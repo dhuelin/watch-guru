@@ -30,6 +30,7 @@ enum WidgetMark {
         tokens: TokenStore = KeychainTokenStore(),
         queue: MutationQueue = MutationQueue(store: FileOfflineStore()),
         feed: WidgetFeedStore = WidgetFeedStore(),
+        marks: WidgetMarkCount = WidgetMarkCount(),
         session: URLSession = .shared,
         now: Date = .now
     ) async -> Outcome {
@@ -52,7 +53,9 @@ enum WidgetMark {
                 clientRef: clientRef
             )
         }
-        if waits != nil {
+        if let waits {
+            // Not for a second tap, whose mark waited already.
+            if case .markEpisodeWatched(_, _, _, _, clientRef) = waits { marks.record(at: now) }
             feed.advance(past: episodeId)
             return .queued
         }
@@ -83,6 +86,7 @@ enum WidgetMark {
                     )
                 }
             }
+            marks.record(at: now)
             // Advance the home screen now rather than waiting for the app to
             // refetch. Without this the widget reloads and redraws the episode
             // the user just marked, which reads as the tap having done nothing.

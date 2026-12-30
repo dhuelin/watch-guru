@@ -29,11 +29,13 @@ enum WidgetSharing {
     /// is correct for a test and useless for a widget; the widget treats an
     /// empty feed as "nothing to show" rather than as an error, so the failure
     /// mode is a quiet widget rather than a crashing one.
-    static var offlineDirectory: URL {
-        let base = FileManager.default
+    static var offlineDirectory: URL { sharedDirectory.appending(path: "offline") }
+
+    /// What both processes can read, with the fallback described above.
+    static var sharedDirectory: URL {
+        FileManager.default
             .containerURL(forSecurityApplicationGroupIdentifier: appGroup)
             ?? URL.cachesDirectory
-        return base.appending(path: "offline")
     }
 
     /// The API, for both the app and the widget's one request.
@@ -191,6 +193,45 @@ extension WidgetFeedStore {
                 storedAt: current.storedAt
             )
         )
+    }
+}
+
+/// How many episodes were marked from the home screen, and since when (#576).
+///
+/// For the app's `ReviewPrompt`, which counts what is recorded in the app
+/// itself. Only the widget counts in it, so the two processes never write over
+/// each other; the app removes it at most (Diagnostics). It says how much this
+/// phone was used, not what was watched, so like the app's own count it
+/// outlives a sign-out. A file rather than shared `UserDefaults`, which would need a
+/// reason of its own in a privacy manifest for each of them.
+struct WidgetMarkCount: Sendable {
+
+    struct Marks: Codable, Equatable, Sendable {
+        var count: Int
+        let first: Date
+    }
+
+    private let url: URL
+
+    init(directory: URL = WidgetSharing.sharedDirectory) {
+        url = directory.appending(path: "widget-marks.json")
+    }
+
+    /// Nil until the first one.
+    func read() -> Marks? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode(Marks.self, from: data)
+    }
+
+    func record(at date: Date) {
+        var marks = read() ?? Marks(count: 0, first: date)
+        marks.count += 1
+        guard let data = try? JSONEncoder().encode(marks) else { return }
+        try? data.write(to: url, options: .atomic)
+    }
+
+    func clear() {
+        try? FileManager.default.removeItem(at: url)
     }
 }
 
