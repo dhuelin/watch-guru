@@ -46,8 +46,9 @@ is *what am I in the middle of*.
 everything aired so far, so a weekly series somebody is caught up on is
 Watched until its next episode airs. An episode airing does not change the
 status: the series stays under Watched, and the episode that aired since it
-was finished appears in Up Next, on its library row (in place of the check)
-and in a new-episode notification. Watching it leaves the series Watched if
+was finished appears in Up Next, in the Library (tagged "New" in place of the
+check, and never "1 left", which would contradict "Watched": #491) and in a
+new-episode notification. Watching it leaves the series Watched if
 that was all of it, and moves it to Watching if more is out. Only a series
 with ticked episodes comes back this way; one added straight as Watched by a
 taste swipe stays put. Specials (season 0) never count, for the status as for

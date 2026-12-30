@@ -645,9 +645,13 @@ private struct LibraryPosterCell: View {
                 }
             }
             .overlay(alignment: .topTrailing) {
-                // Not while a new episode waits (#401): then the strip and
-                // the episode under the poster say where it stands.
-                if item.status == .completed, item.openProgress == nil {
+                // Not while a new episode waits (#401): then the tag, the
+                // strip and the episode under the poster say where it stands.
+                if item.hasNewEpisode {
+                    TagLabel(text: String(localized: "New"), colour: .black, background: .white)
+                        .fixedSize()
+                        .padding(6)
+                } else if item.status == .completed {
                     Image(systemName: "checkmark.circle.fill")
                         .symbolRenderingMode(.palette)
                         .foregroundStyle(.white, .green) // a11y: glyph on artwork
@@ -680,7 +684,8 @@ private struct LibraryPosterCell: View {
 /// 2. for a series under way, a bar of how far in with "watched/aired" at its
 ///    end; otherwise what it is and when ("Film · 2019");
 /// 3. where it stands, with a short fact on the right: episodes left, the
-///    running time of a film, or the completed check.
+///    running time of a film, the completed check, or "New" for a Watched
+///    series with a new episode.
 ///
 /// A line with nothing to say still holds its place, so a long name or a film
 /// never makes a row taller than the next.
@@ -771,6 +776,9 @@ private struct LibraryRow: View {
                 .foregroundStyle(.white, Color.positive)
                 .font(.subheadline)
                 .accessibilityHidden(true)
+        } else if item.hasNewEpisode {
+            // "1 left" beside "Watched" would contradict it (#491).
+            TagLabel(text: String(localized: "New")).fixedSize()
         } else if let progress = openProgress, progress.airedEpisodes > progress.watchedEpisodes {
             Text("\(progress.airedEpisodes - progress.watchedEpisodes) left")
                 .font(.caption)
@@ -881,6 +889,9 @@ extension WatchlistItemResponse {
         if status == .completed, !progress.hasNext { return nil }
         return progress
     }
+
+    /// Whether something aired since the series was Watched.
+    var hasNewEpisode: Bool { status == .completed && openProgress != nil }
 }
 
 extension SeriesProgress {

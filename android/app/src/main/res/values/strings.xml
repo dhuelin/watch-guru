@@ -1055,7 +1055,7 @@
     <string name="cd_next_month">Next month</string>
     <string name="cd_new_episodes">New episodes</string>
     <string name="badge_series_premiere">Series premiere</string>
-    <!-- Tag on an Up Next series whose next episode aired within a week. -->
+    <!-- Tag on an Up Next series whose next episode aired within a week, and in Library on a Watched series with a new episode. -->
     <string name="badge_new">New</string>
     <string name="badge_new_season">New season</string>
     <string name="badge_mid_season_finale">Mid-season finale</string>

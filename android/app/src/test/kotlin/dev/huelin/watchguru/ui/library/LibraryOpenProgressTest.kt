@@ -47,11 +47,15 @@ class LibraryOpenProgressTest {
         val item = series(WatchlistItemResponse.Status.WATCHING, watched = 3, aired = 10, next = 1 to 4)
 
         assertEquals(3, item.openProgress()?.watchedEpisodes)
+        assertEquals(false, item.hasNewEpisode())
     }
 
     @Test
     fun `a watched series keeps its check`() {
-        assertNull(series(WatchlistItemResponse.Status.COMPLETED, watched = 10, aired = 10).openProgress())
+        val item = series(WatchlistItemResponse.Status.COMPLETED, watched = 10, aired = 10)
+
+        assertNull(item.openProgress())
+        assertEquals(false, item.hasNewEpisode())
     }
 
     @Test
@@ -60,6 +64,7 @@ class LibraryOpenProgressTest {
 
         assertEquals(11, returned.openProgress()?.airedEpisodes)
         assertEquals(true, returned.openProgress()?.hasNext())
+        assertEquals(true, returned.hasNewEpisode())
     }
 
     @Test
