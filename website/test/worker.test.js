@@ -131,3 +131,22 @@ test("app links: iOS for shared lists only, Android only once a key is set (#256
   assert.equal(await other.text(), "asset /.well-known/security.txt");
   assert.equal(calls.length, 0);
 });
+
+test("a shared title is rendered from the catalogue, for everybody the same (#466)", async () => {
+  api(200, { titleId: 7, titleType: "TV_SERIES", title: "Severance", year: 2022, posterUrl: "https://image.tmdb.org/t/p/w342/s.jpg" });
+  const res = await worker.fetch(get("/t/tv/95396"), env);
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("X-Robots-Tag"), "noindex");
+  assert.equal(calls[0].url, "https://api.test/api/v1/public/titles/tv/95396");
+  assert.match(await res.text(), /<h1>Severance<\/h1>/);
+});
+
+test("a title that is not in the catalogue, or no title at all, is the 404 page", async () => {
+  api(404);
+  assert.equal((await worker.fetch(get("/t/movie/1"), env)).status, 404);
+  assert.equal(calls.length, 1);
+  for (const path of ["/t/person/1", "/t/tv/0", "/t/tv/1e3", "/t/tv/", "/t/tv/1/x"]) {
+    assert.equal((await worker.fetch(get(path), env)).status, 404, path);
+  }
+  assert.equal(calls.length, 1);
+});

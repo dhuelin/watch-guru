@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { count, day, escape, initial, poster, renderListInvite, renderProfile } from "../src/render.js";
+import { count, day, escape, initial, poster, renderListInvite, renderProfile, renderTitle } from "../src/render.js";
 
 const env = { PLAY_URL: "", APP_STORE_URL: "" };
 const origin = "https://watchguru.moonwiselabs.com";
@@ -107,4 +107,24 @@ test("structured data names the person, and no name can end it", () => {
   assert.equal(type, "ProfilePage");
   assert.equal(url, "https://watchguru.moonwiselabs.com/u/ann");
   assert.deepEqual(mainEntity, { "@type": "Person", name: "</script><b>Ann", alternateName: "@ann" });
+});
+
+test("a title's page: escaped, with its poster in the preview, TMDB named, and the way into the app", () => {
+  const html = renderTitle({
+    titleId: 12, titleType: "MOVIE", title: "<b>Heat</b>", year: 1995,
+    posterUrl: "https://image.tmdb.org/t/p/w342/heat.jpg", overview: "A \"thief\" & a cop.",
+  }, "movie", "949", env, origin);
+  assert.ok(!html.includes("<b>Heat"));
+  assert.ok(html.includes("<title>&lt;b&gt;Heat&lt;/b&gt; (1995) on Watch Guru</title>"));
+  assert.ok(html.includes("A &quot;thief&quot; &amp; a cop."));
+  assert.ok(html.includes('<meta property="og:image" content="https://image.tmdb.org/t/p/w342/heat.jpg">'));
+  assert.ok(html.includes("Film · 1995"));
+  assert.ok(html.includes('href="watchguru://titles/12"') && html.includes('href="/get?src=title"'));
+  assert.ok(html.includes("not endorsed or certified by TMDB"));
+});
+
+test("a title without a year, a plot or a poster still has a page", () => {
+  const html = renderTitle({ titleId: 3, titleType: "TV_SERIES", title: "New" }, "tv", "5", env, origin);
+  assert.ok(html.includes("<title>New on Watch Guru</title>") && html.includes('<p class="handle">Series</p>'));
+  assert.ok(html.includes("/og.jpg") && !html.includes("undefined") && !html.includes("null"));
 });

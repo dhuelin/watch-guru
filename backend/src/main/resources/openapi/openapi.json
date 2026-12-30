@@ -2095,6 +2095,45 @@
         "tags" : [ "public-profile-controller" ]
       }
     },
+    "/api/v1/public/titles/{kind}/{providerId}" : {
+      "get" : {
+        "operationId" : "getPublicTitle",
+        "parameters" : [ {
+          "in" : "path",
+          "name" : "kind",
+          "required" : true,
+          "schema" : {
+            "type" : "string"
+          }
+        }, {
+          "in" : "path",
+          "name" : "providerId",
+          "required" : true,
+          "schema" : {
+            "type" : "integer",
+            "format" : "int64"
+          }
+        } ],
+        "responses" : {
+          "200" : {
+            "content" : {
+              "application/json" : {
+                "schema" : {
+                  "$ref" : "#/components/schemas/PublicTitleResponse"
+                }
+              }
+            },
+            "description" : "The title"
+          },
+          "404" : {
+            "description" : "Not in the catalogue, or not for everyone"
+          }
+        },
+        "security" : [ ],
+        "summary" : "A title as its public web page shows it",
+        "tags" : [ "public-title-controller" ]
+      }
+    },
     "/api/v1/social/blocks" : {
       "get" : {
         "operationId" : "listBlockedUsers",
@@ -4938,6 +4977,34 @@
           }
         },
         "required" : [ "currentStreakDays", "episodes", "films", "hoursLast12Months" ]
+      },
+      "PublicTitleResponse" : {
+        "type" : "object",
+        "properties" : {
+          "overview" : {
+            "type" : "string"
+          },
+          "posterUrl" : {
+            "type" : "string"
+          },
+          "title" : {
+            "type" : "string"
+          },
+          "titleId" : {
+            "type" : "integer",
+            "format" : "int64",
+            "description" : "Ours, for the link into the app."
+          },
+          "titleType" : {
+            "type" : "string",
+            "enum" : [ "MOVIE", "TV_SERIES" ]
+          },
+          "year" : {
+            "type" : "integer",
+            "format" : "int32"
+          }
+        },
+        "required" : [ "title", "titleId", "titleType" ]
       },
       "PublicViewingResponse" : {
         "type" : "object",

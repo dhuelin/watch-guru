@@ -112,6 +112,9 @@ public class SecurityConfig {
                         // answered; every other handle is a 404, decided in
                         // SocialService.publicProfile. One segment, no more.
                         .requestMatchers(HttpMethod.GET, "/api/v1/public/profiles/*").permitAll()
+                        // A shared title's page (#466): what the catalogue
+                        // says about it, and nothing about any person.
+                        .requestMatchers(HttpMethod.GET, "/api/v1/public/titles/*/*").permitAll()
                         // Which app versions are still served (#327). Read at
                         // launch, before sign-in; the same for everyone.
                         .requestMatchers(HttpMethod.GET, "/api/v1/app-config").permitAll()

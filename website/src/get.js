@@ -5,7 +5,7 @@
 /** Where a /get link can stand. Anything else counts as "other". */
 export const SOURCES = [
   "card_stats", "card_favourites", "card_log", "card_wrap",
-  "profile", "list", "invite", "app_help", "reddit", "landing", "not_found",
+  "profile", "list", "title", "invite", "app_help", "reddit", "landing", "not_found",
   "landing_plex", "landing_jellyfin", "landing_trakt", "landing_de", "landing_pt",
 ];
 

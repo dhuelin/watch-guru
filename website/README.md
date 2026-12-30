@@ -8,6 +8,7 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 | `/get?src=<where>` | The measured install link (#428): counts the visit, then the phone's store, or the app's page while that listing is not public (`PLAY_URL`, `APP_STORE_URL` in `wrangler.toml`) and on a computer. The sources are in `src/get.js`; anything else counts as `other` |
 | `/u/<handle>` | Public profile, rendered by `src/worker.js` from `GET /api/v1/public/profiles/{handle}`; the 404 page unless its owner turned on "Show my profile on the web" |
 | `/l/<token>` | A shared list's link (#295): hands over to the app (`watchguru://lists/shared/<token>`) or the store. Shows nothing of the list, since reading one needs sign-in. `noindex`. |
+| `/t/<movie\|tv>/<TMDB number>` | A shared title (#466), rendered from `GET /api/v1/public/titles/{kind}/{id}`: poster, name, year, plot, and the way into the app (`watchguru://titles/<our id>`) or to getting it. The 404 page for a title nobody has opened in the app yet. `noindex`. |
 | `/.well-known/apple-app-site-association` | iOS Universal Links (#256): `/l/*` opens the app for `P46W22T3X8.dev.huelin.watchguru` |
 | `/.well-known/assetlinks.json` | Android App Links (#256) for the fingerprints in `ANDROID_CERT_SHA256` (`wrangler.toml`); the 404 page while that is empty |
 | `/privacy`, `/community-guidelines`, `/community-guidelines.de` | The privacy policy and community guidelines (#99), generated from `docs/PRIVACY.md` and `docs/COMMUNITY-GUIDELINES*.md` (see below) |
@@ -19,7 +20,7 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 - **Caching.** Turning the page off must show within 5 minutes (docs/PRIVACY.md). The Worker never lets Cloudflare cache the API response, keeps a rendered page for 4 minutes in the edge cache and tells browsers 1 minute (`private`, so no shared proxy adds its own). 404s are not cached. Do not add `stale-while-revalidate` or a longer TTL to profiles. The icon and the share picture may be kept for a day (`public/_headers`); `styles.css` is asked for again each time, or a new page could meet old styles after a deploy.
 - **Rate limit.** Every request the Worker makes comes from Cloudflare's addresses, so it sends the secret `WEB_KEY` in `X-Watch-Guru-Web-Key` and the visitor's address in `X-Watch-Guru-Web-Client`. The backend budgets `/api/v1/public/` per visitor (IPv6 by /64) when the key matches its `WATCH_GURU_WEB_KEY` (60 a minute), per address otherwise.
 - **Safety.** Every value is HTML-escaped, posters must be `https://image.tmdb.org/t/p/` URLs, and the CSP allows nothing else (no scripts at all; the profile's structured data is a data block, which a browser never runs); `public/_headers` gives the static pages the same headers.
-- **Language.** Profiles and lists are in English only for now, so the cached page does not depend on `Accept-Language`.
+- **Language.** Profiles, lists and titles are in English only for now, so the cached page does not depend on `Accept-Language`.
 
 ## Privacy policy and community guidelines (#99)
 
@@ -65,7 +66,7 @@ cd website && npm test
 
 ## What the install link counted
 
-Links to the app go through `/get?src=…`, never straight to a store: the profile, list and 404 pages do now, the share cards with #429. Each visit is one row in the Analytics Engine dataset `watchguru_get`, kept by Cloudflare for three months: `blob1` the source, `blob2` the phone (`ios`, `android`, `other`), `blob3` the country. No cookie, address or identifier. Link previews and crawlers are not counted. With an API token that has **Account Analytics: Read**:
+Links to the app go through `/get?src=…`, never straight to a store: the profile, list, title and 404 pages do now, the share cards with #429. Each visit is one row in the Analytics Engine dataset `watchguru_get`, kept by Cloudflare for three months: `blob1` the source, `blob2` the phone (`ios`, `android`, `other`), `blob3` the country. No cookie, address or identifier. Link previews and crawlers are not counted. With an API token that has **Account Analytics: Read**:
 
 ```sh
 curl "https://api.cloudflare.com/client/v4/accounts/$CLOUDFLARE_ACCOUNT_ID/analytics_engine/sql" \
