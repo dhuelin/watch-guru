@@ -272,11 +272,18 @@ class ImportIntegrationTest {
         }
         assertThat(eventCount()).isZero();
 
+        // One without a date has no day to give.
+        imports.commit(user, accepted(imports.preview(user, "title,year,type\n" + filmName + ",1996,movie\n", 0)));
+        assertThat(eventCount()).isZero();
+
         List<MatchedRow> rows = accepted(imports.preview(user, csv, 0));
         assertThat(rows).hasSize(2);
         imports.commit(user, rows);
 
-        assertThat(eventCount()).isEqualTo(2);
+        assertThat(watchEvents.findByUserIdOrderByWatchedAtDesc(
+                user.getId(), org.springframework.data.domain.PageRequest.of(0, 5)).getContent())
+                .extracting(event -> event.getWatchedAt().toString().substring(0, 10))
+                .containsExactly("2024-01-16", "2024-01-15");
     }
 
     @Test

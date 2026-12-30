@@ -496,6 +496,28 @@ class PlexSyncIntegrationTest {
     }
 
     @Test
+    @DisplayName("a mark taken back with Undo keeps nothing out, but what was unwatched before stays so (#479)")
+    void undoIsNoUnwatching() {
+        LinkedStreamingAccount account = connect();
+        Long episodeId = onlyEpisode().getId();
+        watchlist.logEpisodeWatched(user.getId(), episodeId, null, null);
+        watchlist.unmarkEpisode(user.getId(), episodeId, true);
+        WatchEvent again = watchlist.logEpisodeWatched(user.getId(), episodeId, null, null);
+        watchlist.deleteWatchEvent(user.getId(), again.getId(), true);
+        assertThat(eventsOf(user)).isEmpty();
+
+        givenHistory(SERVER, null, episode("102"));
+        sync.sync(account);
+        assertThat(eventsOf(user)).hasSize(1);
+
+        watchlist.unmarkEpisode(user.getId(), episodeId);
+        watchlist.logEpisodeWatched(user.getId(), episodeId, null, null);
+        watchlist.unmarkEpisode(user.getId(), episodeId, true);
+        sync.sync(reload(account), true);
+        assertThat(eventsOf(user)).isEmpty();
+    }
+
+    @Test
     @DisplayName("an episode watched again on Plex after it was unwatched counts")
     void watchingAgainAfterUnwatchingCounts() {
         LinkedStreamingAccount account = connect();

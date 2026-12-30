@@ -178,12 +178,13 @@ public class ImportWriter {
         // file, or a newer one from the same tracker, brings the viewing they
         // removed once more. A row without a date is one of those too, however
         // late the file is read (#479). Not while it is Watched without
-        // a viewing, set so again since: then the row gives that its day.
-        boolean withoutADay = episode != null
+        // a viewing, set so again since: then the first row with a date gives
+        // that its day.
+        boolean withoutADay = row.row().watchedAt() != null && (episode != null
                 ? episodeWatches.findByUserIdAndEpisodeId(user.getId(), episode.getId())
                         .filter(watch -> watch.getWatchedAt() == null).isPresent()
                 : held != null && held.getStatus() == WatchStatus.COMPLETED
-                        && !watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(user.getId(), title.getId());
+                        && !watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(user.getId(), title.getId()));
         if (!withoutADay && unwatched.removed(user.getId(), title.getId(), episode == null ? null : episode.getId(),
                 row.row().watchedAt() == null ? Instant.EPOCH : noon(row.row().watchedAt(), user))) {
             if (held != null) {

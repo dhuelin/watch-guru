@@ -24,6 +24,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -35,6 +36,7 @@ import java.util.List;
 import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -64,6 +66,9 @@ class EpisodeReviewOverHttpTest {
     private WatchEventRepository events;
     @Autowired
     private PlatformTransactionManager transactions;
+
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private String bearer;
     private String otherBearer;
@@ -119,6 +124,32 @@ class EpisodeReviewOverHttpTest {
                 .andExpect(jsonPath("$.rating").value(4))
                 .andExpect(jsonPath("$.mood").doesNotExist())
                 .andExpect(jsonPath("$.note").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("a mark taken back with undo=true leaves no unwatched mark, an unwatching does (#479)")
+    void undoOverHttp() throws Exception {
+        String episode = "/api/v1/me/watch-events/episodes/" + pilot.getId();
+        watch(bearer);
+        remove(episode + "?undo=true");
+        watch(bearer);
+        Integer event = JsonPath.read(history(), "$[0].id");
+        remove("/api/v1/me/watch-events/" + event + "?undo=true");
+        assertThat(marks()).isZero();
+
+        watch(bearer);
+        remove(episode);
+        assertThat(marks()).isEqualTo(1);
+    }
+
+    private void remove(String path) throws Exception {
+        mvc.perform(delete(path).header(HttpHeaders.AUTHORIZATION, bearer)).andExpect(status().isNoContent());
+        assertThat(JsonPath.<List<?>>read(history(), "$")).isEmpty();
+    }
+
+    private Integer marks() {
+        return jdbc.queryForObject("select count(*) from unwatched_mark where episode_id = ?",
+                Integer.class, pilot.getId());
     }
 
     @Test

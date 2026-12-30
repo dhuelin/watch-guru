@@ -51,7 +51,8 @@ This is the opposite direction, and the trade is stated plainly in the app:
 - A sync only ever adds. It never unwatches an episode or film and never
   takes a title out of Watched; only you do that. What you unwatch here (an
   episode unmarked, a viewing deleted) is remembered, so no sync, not even a
-  full one, brings it back; watching it again on Plex afterwards does count.
+  full one, brings it back; watching it again on Plex afterwards does count. The Undo
+  offered right after a tick is not remembered: it only takes the tick back.
   The same for a title you dropped or put on hold: a viewing from before that
   is added to its history and leaves it there, a later one takes it up again.
   A full sync leaves what is already watched as it is instead of counting it

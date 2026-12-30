@@ -270,6 +270,27 @@ struct PendingMutationTests {
         #expect(queue.pending() == [other, unmark])
     }
 
+    @Test("an undo behind an unmark that waits leaves the episode unwatched, as was said before")
+    func undoneAfterAnUnmark() {
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        queue.enqueue { .unmarkEpisode(id: $0, episodeId: 5) }
+        queue.enqueue { .markEpisodeWatched(id: $0, episodeId: 5, titleId: 9, watchedAt: .now, clientRef: "a") }
+        let undone = queue.enqueue { .unmarkEpisode(id: $0, episodeId: 5, undo: true) }
+        #expect(undone == .unmarkEpisode(id: undone.id, episodeId: 5))
+        #expect(queue.pending() == [undone])
+
+        // With nothing said before, it stays an undo.
+        queue.enqueue { .markEpisodeWatched(id: $0, episodeId: 6, titleId: 9, watchedAt: .now, clientRef: "b") }
+        let alone = queue.enqueue { .unmarkEpisode(id: $0, episodeId: 6, undo: true) }
+        #expect(alone == .unmarkEpisode(id: alone.id, episodeId: 6, undo: true))
+    }
+
+    @Test("an unmark queued by an older version still decodes, and is no undo")
+    func unmarkOfAnOlderVersion() throws {
+        let stored = Data(#"[{"unmarkEpisode":{"id":3,"episodeId":5}}]"#.utf8)
+        #expect(try JSONDecoder().decode([PendingMutation].self, from: stored) == [.unmarkEpisode(id: 3, episodeId: 5)])
+    }
+
     @Test("an episode unmarked and marked again is a new viewing")
     func unmarkedAndMarkedAgain() {
         let queue = MutationQueue(store: InMemoryOfflineStore())

@@ -89,6 +89,7 @@ class OfflineRepositoryTest {
 
         /** Every change that reached the server, as it would say it. */
         val calls = mutableListOf<String>()
+        val undone = mutableListOf<Long>()
         val marks = mutableListOf<LogEpisodeWatched>()
         var upNext = emptyList<UpNextResponse>()
 
@@ -141,11 +142,11 @@ class OfflineRepositoryTest {
                 )
             }
 
-        override suspend fun unmarkEpisode(episodeId: Long): Response<Unit> =
-            server.respond("unmark $episodeId") { }
+        override suspend fun unmarkEpisode(episodeId: Long, undo: Boolean?): Response<Unit> =
+            server.respond("unmark $episodeId") { if (undo == true) server.undone += episodeId }
 
-        override suspend fun deleteWatchEvent(eventId: Long): Response<Unit> =
-            server.respond("delete $eventId") { }
+        override suspend fun deleteWatchEvent(eventId: Long, undo: Boolean?): Response<Unit> =
+            server.respond("delete $eventId") { if (undo == true) server.undone += eventId }
 
         override suspend fun markWatchedUpTo(markWatchedUpTo: MarkWatchedUpTo): Response<BulkMarkResponse> =
             server.respond("up to ${markWatchedUpTo.episodeId}") { bulk() }
@@ -535,7 +536,7 @@ class OfflineRepositoryTest {
     @Test
     fun `an episode taken back with others and marked again is a viewing of its own`() = test {
         mark(5)
-        repository.takeBack(listOf(6, 5))
+        repository.takeBack(listOf(6, 5), undo = true)
         now = now.plusSeconds(20)
         mark(5)
 
@@ -543,10 +544,25 @@ class OfflineRepositoryTest {
     }
 
     @Test
+    fun `an undo says that it is one, sent at once and from the queue, and an unwatching does not`() = test {
+        repository.takeBack(listOf(1), undo = true)
+        repository.takeBack(listOf(2), undo = false)
+        repository.unmarkEpisode(3)
+        server.online = false
+        repository.takeBack(listOf(4), undo = true)
+        repository.takeBack(listOf(5), undo = false)
+        server.online = true
+        repository.sync()
+
+        assertEquals(listOf("unmark 1", "unmark 2", "unmark 3", "unmark 4", "unmark 5"), server.calls)
+        assertEquals(listOf(1L, 4L), server.undone)
+    }
+
+    @Test
     fun `what is taken back together waits together once the connection goes`() = test {
         server.held = CompletableDeferred()
         val together = async {
-            repository.takeBack(listOf(3, 2, 1), status = 7L to UpdateWatchlistItem.Status.ON_HOLD)
+            repository.takeBack(listOf(3, 2, 1), undo = true, status = 7L to UpdateWatchlistItem.Status.ON_HOLD)
         }
         runCurrent()
         // The first gets through, the second does not.
@@ -563,8 +579,8 @@ class OfflineRepositoryTest {
         // Not the first again, and nothing sent past the one that was cut off.
         assertEquals(
             listOf(
-                PendingMutation.UnmarkEpisode(1, 2),
-                PendingMutation.UnmarkEpisode(2, 1),
+                PendingMutation.UnmarkEpisode(1, 2, undo = true),
+                PendingMutation.UnmarkEpisode(2, 1, undo = true),
                 PendingMutation.UpdateLibraryItem(3, 7, "ON_HOLD"),
             ),
             queue.pending(),
@@ -1015,7 +1031,7 @@ class OfflineRepositoryTest {
     @Test
     fun `what is taken back together stops at sign-out`() = test {
         server.held = CompletableDeferred()
-        val together = async { repository.takeBack(listOf(3, 2, 1)) }
+        val together = async { repository.takeBack(listOf(3, 2, 1), undo = false) }
         runCurrent()
 
         repository.clearLocalData()
@@ -1204,6 +1220,8 @@ class OfflineRepositoryTest {
         assertTrue(repository.undoMark(eventId!!, 5) is ApiResult.Success)
         mark(5)
         assertEquals(listOf("mark 5", "delete 1", "mark 5"), server.calls)
+        // An undo, so a sync may still bring the real viewing (#479).
+        assertEquals(listOf(1L), server.undone)
         assertEquals(2, server.marks.map { it.clientRef }.distinct().size)
     }
 

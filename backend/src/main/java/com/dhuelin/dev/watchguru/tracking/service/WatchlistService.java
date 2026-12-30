@@ -673,6 +673,20 @@ public class WatchlistService {
      */
     @Transactional
     public boolean unmarkEpisode(Long userId, Long episodeId) {
+        return unmarkEpisode(userId, episodeId, false);
+    }
+
+    /**
+     * As above.
+     *
+     * @param undo whether this takes back a mark made by mistake. That says
+     *             nothing about whether the person has seen the episode, so what
+     *             a sync or a file knows of it still counts: "mark all up to
+     *             here" and Undo used to keep a whole series' history out for
+     *             good (#479). What was unwatched before stays unwatched.
+     */
+    @Transactional
+    public boolean unmarkEpisode(Long userId, Long episodeId, boolean undo) {
         requireUser(userId);
         Episode episode = episodes.findById(episodeId)
                 .orElseThrow(() -> NotFoundException.of("Episode", episodeId));
@@ -692,8 +706,10 @@ public class WatchlistService {
             episodeWatches.delete(watch);
         }
         watchEvents.deleteAll(events);
-        // So no sync, not even a Full sync of the Plex history, ticks it again (#187).
-        unwatched.mark(userId, episode.getTitle().getId(), episodeId, Instant.now());
+        if (!undo) {
+            // So no sync, not even a Full sync of the Plex history, ticks it again (#187).
+            unwatched.mark(userId, episode.getTitle().getId(), episodeId, Instant.now());
+        }
 
         recomputeStatus(userId, episode.getTitle());
         return true;
@@ -709,6 +725,17 @@ public class WatchlistService {
      */
     @Transactional
     public void deleteWatchEvent(Long userId, Long eventId) {
+        deleteWatchEvent(userId, eventId, false);
+    }
+
+    /**
+     * As above.
+     *
+     * @param undo whether this takes back a mark made by mistake, see
+     *             {@link #unmarkEpisode(Long, Long, boolean)}
+     */
+    @Transactional
+    public void deleteWatchEvent(Long userId, Long eventId, boolean undo) {
         WatchEvent event = watchEvents.findById(eventId)
                 .orElseThrow(() -> NotFoundException.of("Watch event", eventId));
 
@@ -722,9 +749,11 @@ public class WatchlistService {
         Title title = event.getTitle();
         items.lockPlace(userId, title.getId());
         watchEvents.delete(event);
-        // So no sync brings this viewing back (#187). Marks the whole episode
-        // or film: older viewings of it a sync has not brought yet stay out too.
-        unwatched.mark(userId, title.getId(), episode == null ? null : episode.getId(), Instant.now());
+        if (!undo) {
+            // So no sync brings this viewing back (#187). Marks the whole episode
+            // or film: older viewings of it a sync has not brought yet stay out too.
+            unwatched.mark(userId, title.getId(), episode == null ? null : episode.getId(), Instant.now());
+        }
 
         List<WatchEvent> remaining = episode != null
                 ? watchEvents.findByUserIdAndEpisodeId(userId, episode.getId())

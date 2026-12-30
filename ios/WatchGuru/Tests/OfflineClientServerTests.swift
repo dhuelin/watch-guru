@@ -88,6 +88,19 @@ struct OfflineClientServerTests {
         }
     }
 
+    // MARK: Undo
+
+    @Test("an undo says that it is one, and an unwatching does not (#479)")
+    func undoSaysSo() async {
+        _ = await offline.takeBack([1], undo: true)
+        _ = await offline.takeBack([2], undo: false)
+        #expect(await offline.unmark([3]))
+
+        let asked = server.requests.filter { $0.method == "DELETE" }
+        #expect(asked.map(\.line) == [Path.unmark(1), Path.unmark(2), Path.unmark(3)])
+        #expect(asked.map { $0.query == "undo=true" } == [true, false, true])
+    }
+
     // MARK: Order
 
     @Test("with nothing waiting a change goes straight to the server")
@@ -529,13 +542,13 @@ struct OfflineClientServerTests {
         let offline = self.offline
         server.answers { $0.line == Path.unmark(2) ? .unreachable : .done }
 
-        let outcome = await offline.takeBack([3, 2, 1], status: (itemId: 7, status: .onHold))
+        let outcome = await offline.takeBack([3, 2, 1], undo: true, status: (itemId: 7, status: .onHold))
 
         #expect(outcome == OfflineClient.Together(done: 4, written: .queued))
         // Not the first again, and nothing sent past the one that was cut off.
         #expect(queue.pending() == [
-            .unmarkEpisode(id: 1, episodeId: 2),
-            .unmarkEpisode(id: 2, episodeId: 1),
+            .unmarkEpisode(id: 1, episodeId: 2, undo: true),
+            .unmarkEpisode(id: 2, episodeId: 1, undo: true),
             .updateLibraryItem(id: 3, itemId: 7, status: "ON_HOLD", rating: nil, clearRating: nil),
         ])
     }
@@ -548,7 +561,7 @@ struct OfflineClientServerTests {
             await gate.pass()
             return .done
         }
-        async let together = offline.takeBack([3, 2, 1])
+        async let together = offline.takeBack([3, 2, 1], undo: false)
         await gate.reached()
         await offline.clearLocalData()
         gate.open()
@@ -565,7 +578,7 @@ struct OfflineClientServerTests {
         let offline = self.offline
         server.answers { $0.line == Path.unmark(2) ? .status(422) : .done }
 
-        let outcome = await offline.takeBack([3, 2, 1])
+        let outcome = await offline.takeBack([3, 2, 1], undo: false)
 
         #expect(outcome.done == 1)
         #expect(server.changes == [Path.unmark(3), Path.unmark(2)])

@@ -113,7 +113,7 @@ struct TitlePage: Equatable, Sendable {
         switch mutation {
         case .markEpisodeWatched(_, let episodeId, let titleId, _, _):
             return titleId == title.id ? [.episode(id: episodeId, watched: true)] : []
-        case .unmarkEpisode(_, let episodeId):
+        case .unmarkEpisode(_, let episodeId, _):
             // Names no title: about this one if the episode is in its list.
             return holds(episodeId) ? [.episode(id: episodeId, watched: false)] : []
         case .markWatchedUpTo(_, let episodeId, let titleId):

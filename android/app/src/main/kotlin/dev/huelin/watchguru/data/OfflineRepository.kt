@@ -518,13 +518,13 @@ class OfflineRepository(
         }
     }
 
-    /** @param counted false for an undo, which takes back a mark rather than unwatching. */
-    suspend fun unmarkEpisode(episodeId: Long, counted: Boolean = false): Written {
+    /** The user says that they have not watched the episode. The undo of a mark is [takeBack]. */
+    suspend fun unmarkEpisode(episodeId: Long): Written {
         // Whatever comes of it, the user has said this viewing is not one:
         // the next mark of the episode is a new viewing.
         recent.forget(episodeId)
         return write(
-            if (counted) UsageEvent.EPISODE_UNWATCHED else null,
+            UsageEvent.EPISODE_UNWATCHED,
             build = { id -> PendingMutation.UnmarkEpisode(id, episodeId) },
         ) { network.unmarkEpisode(episodeId) }
     }
@@ -556,17 +556,20 @@ class OfflineRepository(
      * first refusal ends it.
      *
      * @param episodeIds in the order they are sent
+     * @param undo whether this takes back marks made a moment ago, rather than
+     *   saying that the episodes were not watched
      * @param status the library entry and what it goes back to, sent last
      * @param usage reported once, if any of it was done
      */
     suspend fun takeBack(
         episodeIds: List<Long>,
+        undo: Boolean,
         status: Pair<Long, UpdateWatchlistItem.Status>? = null,
         usage: UsageEvent? = null,
     ): Together = withContext(NonCancellable) {
         val user = generation
         val steps: List<(Long) -> PendingMutation> =
-            episodeIds.map { episode -> { id: Long -> PendingMutation.UnmarkEpisode(id, episode) } } +
+            episodeIds.map { episode -> { id: Long -> PendingMutation.UnmarkEpisode(id, episode, undo) } } +
                 listOfNotNull(
                     status?.let { (item, name) ->
                         { id: Long -> PendingMutation.UpdateLibraryItem(id, item, name.name, rating = null, clearRating = null) }
@@ -648,7 +651,7 @@ class OfflineRepository(
      */
     suspend fun undoMark(eventId: Long, episodeId: Long): ApiResult<Unit> =
         withContext(NonCancellable) {
-            network.deleteWatchEvent(eventId).also {
+            network.deleteWatchEvent(eventId, undo = true).also {
                 if (it is ApiResult.Success) {
                     // The next mark of the episode is a new viewing.
                     recent.forget(episodeId)
@@ -962,7 +965,7 @@ class OfflineRepository(
                 watchedAt = Instant.ofEpochSecond(mutation.watchedAtEpochSecond).atOffset(ZoneOffset.UTC),
             )
         )
-        is PendingMutation.UnmarkEpisode -> network.unmarkEpisode(mutation.episodeId)
+        is PendingMutation.UnmarkEpisode -> network.unmarkEpisode(mutation.episodeId, mutation.undo)
         is PendingMutation.ReviewEpisode -> network.reviewEpisodeWatch(
             mutation.episodeId,
             ReviewWatch(

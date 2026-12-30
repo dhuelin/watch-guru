@@ -65,7 +65,7 @@ final class MutationQueue: @unchecked Sendable {
         let earlier = current.filter { waiting in
             if waiting.target == built.target { return true }
             // An unmark also takes back what was said about the viewing.
-            if case .unmarkEpisode(_, let unmarked) = built,
+            if case .unmarkEpisode(_, let unmarked, _) = built,
                case .reviewEpisode(_, let reviewed, _, _, _) = waiting {
                 return unmarked == reviewed
             }

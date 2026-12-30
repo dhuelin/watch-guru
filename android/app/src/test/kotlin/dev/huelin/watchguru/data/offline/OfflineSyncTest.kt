@@ -23,6 +23,22 @@ import java.time.Instant
  */
 class OfflineSyncTest {
 
+    @Test
+    fun `an undo behind an unmark that waits leaves the episode unwatched, as was said before`() {
+        val queue = queue()
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 5) }
+        queue.enqueue { PendingMutation.MarkEpisodeWatched(it, 5, 9, 100, "a") }
+        val undone = queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 5, undo = true) }
+
+        assertEquals(listOf(PendingMutation.UnmarkEpisode(undone.id, episodeId = 5)), queue.pending())
+        // With nothing said before, it stays an undo; and an unmark said after it is one.
+        queue.enqueue { PendingMutation.MarkEpisodeWatched(it, 6, 9, 100, "b") }
+        val alone = queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 6, undo = true) }
+        assertEquals(true, (alone as PendingMutation.UnmarkEpisode).undo)
+        val meant = queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 6) }
+        assertEquals(false, (meant as PendingMutation.UnmarkEpisode).undo)
+    }
+
     private val json = Json { ignoreUnknownKeys = true }
     private var now = Instant.parse("2026-01-01T12:00:00Z")
 

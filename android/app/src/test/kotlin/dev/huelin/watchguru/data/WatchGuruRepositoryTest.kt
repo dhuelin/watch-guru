@@ -133,8 +133,8 @@ class WatchGuruRepositoryTest {
             ) = fail()
             override suspend fun getUpNext(limit: Int?) = fail()
             override suspend fun getComingUp(from: java.time.LocalDate?, to: java.time.LocalDate?) = fail()
-            override suspend fun unmarkEpisode(episodeId: Long) = fail()
-            override suspend fun deleteWatchEvent(eventId: Long) = fail()
+            override suspend fun unmarkEpisode(episodeId: Long, undo: Boolean?) = fail()
+            override suspend fun deleteWatchEvent(eventId: Long, undo: Boolean?) = fail()
             override suspend fun markWatchedUpTo(
                 markWatchedUpTo: dev.huelin.watchguru.api.models.MarkWatchedUpTo,
             ) = fail()
