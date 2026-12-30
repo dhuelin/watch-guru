@@ -88,6 +88,13 @@
     <string name="action_sign_in_apple">Iniciar sesión con Apple</string>
     <string name="action_sign_in_google">Iniciar sesión con Google</string>
     <string name="action_sign_out">Cerrar sesión</string>
+    <string name="sign_out_title">¿Cerrar sesión?</string>
+    <string name="sign_out_message">Tu biblioteca se queda en tu cuenta.</string>
+    <plurals name="sign_out_unsynced">
+        <item quantity="one">%1$d cambio aún no se ha sincronizado y se perderá.</item>
+        <item quantity="many">%1$d de cambios aún no se han sincronizado y se perderán.</item>
+        <item quantity="other">%1$d cambios aún no se han sincronizado y se perderán.</item>
+    </plurals>
     <string name="action_delete_account">Eliminar cuenta</string>
     <string name="action_cancel">Cancelar</string>
     <string name="delete_account_title">¿Eliminar tu cuenta?</string>

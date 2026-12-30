@@ -120,6 +120,11 @@ final class HistoryModel {
     /// view to ask.
     private(set) var settled = 0
 
+    /// Where a delete offers its undo, and a refused one says so.
+    @ObservationIgnored var undo: UndoCenter?
+    /// Run after a delete went through: the episode may be unwatched again.
+    @ObservationIgnored var onDeleted: (() -> Void)?
+
     private let client: WatchGuruClient
     private let pages = HistoryPages()
 
@@ -258,34 +263,71 @@ final class HistoryModel {
         }
     }
 
-    /// Deletes one entry, optimistically.
+    /// Deletes one entry, with a chance to take it back (#457).
     ///
-    /// The row goes immediately and comes back if the call fails. Deleting the
-    /// last entry for an episode also makes that episode unwatched again —
-    /// handled server-side, so the reload is what surfaces it rather than
-    /// anything guessed here.
-    func delete(_ event: WatchEventResponse) async {
+    /// The row goes at once. The server is told when the banner has gone: a
+    /// viewing carries a rating, a mood and a note, and nothing could bring
+    /// those back once it is deleted there.
+    func delete(_ event: WatchEventResponse) {
         guard state.value != nil else { return }
         // Hidden rather than taken out of the loaded rows: a page that
-        // arrives meanwhile must not bring the row back, and a delete that
-        // fails must find it where it was.
+        // arrives meanwhile must not bring the row back, and a delete that is
+        // undone or fails must find it where it was.
         pages.hide(event.id)
         publish()
+        guard let undo else { return }
+        undo.hold(
+            String(localized: "Deleted \(event.primaryTitle) from your history"),
+            then: {
+                // Also when the app is being left, which is one of the ways
+                // the banner goes.
+                let done = BackgroundTime.begin()
+                Task {
+                    await self.send(event)
+                    done()
+                }
+            },
+            undo: { self.putBack(event) })
+    }
 
+    /// Tells the server. Deleting the last entry for an episode also makes
+    /// that episode unwatched again — handled server-side, so the reload is
+    /// what surfaces it rather than anything guessed here.
+    private func send(_ event: WatchEventResponse) async {
         do {
             try await client.deleteWatchEvent(eventId: event.id)
             UsageAnalytics.log(event.episodeId == nil ? .filmUnwatched : .episodeUnwatched)
-            // Re-read: removing an event can change derived state this list
-            // does not show, and a stale list would disagree with the library.
-            // The row stays hidden; it is gone on the server.
-            await reload()
         } catch {
-            pages.unhide(event.id)
-            switch state {
-            case .content, .refreshing, .empty: publish()
-            // Not over an error page, and a first load shows the row itself.
-            case .loading, .failed: break
+            // Gone already is what was asked for.
+            if error != .notFound {
+                putBack(event)
+                // Signed out meanwhile: nothing to tell whoever comes next.
+                guard error != .unauthorised else { return }
+                undo?.refused(nil) { [self] in
+                    pages.hide(event.id)
+                    republish()
+                    await send(event)
+                }
+                return
             }
+        }
+        onDeleted?()
+        // Re-read: removing an event can change derived state this list does
+        // not show, and a stale list would disagree with the library. The row
+        // stays hidden; it is gone on the server.
+        await reload()
+    }
+
+    private func putBack(_ event: WatchEventResponse) {
+        pages.unhide(event.id)
+        republish()
+    }
+
+    private func republish() {
+        switch state {
+        case .content, .refreshing, .empty: publish()
+        // Not over an error page, and a first load shows the row itself.
+        case .loading, .failed: break
         }
     }
 }

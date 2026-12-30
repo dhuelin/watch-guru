@@ -29,6 +29,9 @@ final class UndoCenter {
         var retry: (@MainActor () async -> Void)?
         /// Run if the banner goes and nothing was taken back.
         var kept: (@MainActor () -> Void)?
+        /// The change is made only once the banner has gone, whatever takes it
+        /// away: see ``UndoCenter/hold(_:then:undo:)``.
+        var held = false
         /// What was refused, to tell a second refusal of it from another.
         var about: String?
 
@@ -52,6 +55,8 @@ final class UndoCenter {
     /// manager's stack never holds a step that does nothing.
     @ObservationIgnored private var registered: [UUID] = []
     @ObservationIgnored private var hideTask: Task<Void, Never>?
+    /// Refusals to tell once the banner that holds something back has gone.
+    @ObservationIgnored private var afterHeld: [@MainActor () -> Void] = []
 
     /// How long the banner stays. Long enough to read and reach; with
     /// VoiceOver or Switch Control on it stays until dismissed or replaced,
@@ -99,6 +104,44 @@ final class UndoCenter {
         trim()
     }
 
+    /// Offers to take back something that cannot be put back once it is done:
+    /// a deleted viewing takes its rating and note with it (#457). So it is
+    /// done only when the banner has gone, and Undo has nothing to repair.
+    ///
+    /// Not for shake, which would still offer it after that. Shown over a
+    /// refusal too: without the banner there would be no way back.
+    ///
+    /// - Parameters:
+    ///   - finish: does it. Run once, unless `undo` was.
+    ///   - undo: puts the screen back.
+    func hold(
+        _ message: String,
+        then finish: @escaping @MainActor () -> Void,
+        undo: @escaping @MainActor () -> Void
+    ) {
+        let offer = Offer(message: message, kept: finish, held: true)
+        actions[offer.id] = {
+            undo()
+            return true
+        }
+        var spoken = AttributedString(String(localized: "\(message). Undo is available."))
+        spoken.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(spoken).post()
+        show(offer)
+    }
+
+    /// Does what the banner still holds back: the screen it was asked on, or
+    /// the app, is going away.
+    func settle() {
+        if let current, current.held { hide(current.id) }
+    }
+
+    private func finish(_ gone: Offer) {
+        // An undo takes its action before it hides the banner.
+        guard gone.held, actions.removeValue(forKey: gone.id) != nil else { return }
+        gone.kept?()
+    }
+
     /// Says something was done that has nothing to undo ("Recommended to 3
     /// people", #244): the same banner, without its Undo, rather than an
     /// alert to dismiss.
@@ -120,6 +163,12 @@ final class UndoCenter {
     ///   - title: its series, on a screen that shows several.
     ///   - retry: makes the change again, if it is still to be made.
     func refused(_ code: String?, of title: String = "", retry: @escaping @MainActor () async -> Void) {
+        // Taking its place would do what the banner on screen holds back, and
+        // end the chance to undo it.
+        if let current, current.held {
+            afterHeld.append { [weak self] in self?.refused(code, of: title, retry: retry) }
+            return
+        }
         var code = code
         var again = retry
         if let earlier = current, let first = earlier.retry {
@@ -188,8 +237,15 @@ final class UndoCenter {
         guard let gone = current, gone.id == id else { return }
         current = nil
         hideTask?.cancel()
-        // An undo takes its action before it hides the banner.
-        if actions[id] != nil { gone.kept?() }
+        if gone.held {
+            finish(gone)
+        } else if actions[id] != nil {
+            // An undo takes its action before it hides the banner.
+            gone.kept?()
+        }
+        let waiting = afterHeld
+        afterHeld = []
+        for tell in waiting { tell() }
     }
 
     /// Forgets every offer: on sign-out, so the next person on a shared
@@ -198,12 +254,15 @@ final class UndoCenter {
         undoManager?.removeAllActions(withTarget: self)
         actions = [:]
         registered = []
+        afterHeld = []
         hideTask?.cancel()
         current = nil
     }
 
     private func show(_ offer: Offer) {
+        let replaced = current
         current = offer
+        if let replaced { finish(replaced) }
         hideTask?.cancel()
         guard !UIAccessibility.isVoiceOverRunning, !UIAccessibility.isSwitchControlRunning else { return }
         hideTask = Task { [weak self] in

@@ -6,11 +6,14 @@ import WatchGuruAPI
 struct HistoryView: View {
 
     @Environment(Session.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
     @State private var model: HistoryModel?
     @State private var editing: WatchEventResponse?
 
     var body: some View {
-        Group {
+        // Not a Group: that hands its modifiers to whatever it holds, and the
+        // list going away with its last row would count as leaving History.
+        ZStack {
             if let model {
                 content(model)
             } else {
@@ -21,6 +24,8 @@ struct HistoryView: View {
         .task {
             if model == nil {
                 let created = HistoryModel(client: session.client)
+                created.undo = session.undo
+                created.onDeleted = { [session] in session.watchRevision += 1 }
                 model = created
                 await created.load()
                 await created.loadServices()
@@ -36,6 +41,9 @@ struct HistoryView: View {
                 }
             }
         }
+        // Leaving ends the chance to undo, as it does on Android.
+        .onDisappear { session.undo.settle() }
+        .onChange(of: scenePhase) { if scenePhase == .background { session.undo.settle() } }
         .screenView(.history)
     }
 
@@ -81,7 +89,7 @@ struct HistoryView: View {
                             .buttonStyle(.plain)
                             .swipeActions(edge: .trailing) {
                                 Button(role: .destructive) {
-                                    Task { await model.delete(event) }
+                                    model.delete(event)
                                 } label: {
                                     Label("Delete", systemImage: "trash")
                                 }
@@ -96,7 +104,7 @@ struct HistoryView: View {
                                 }
                                 Divider()
                                 Button(role: .destructive) {
-                                    Task { await model.delete(event) }
+                                    model.delete(event)
                                 } label: {
                                     Label("Delete", systemImage: "trash")
                                 }
