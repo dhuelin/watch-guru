@@ -157,6 +157,28 @@ class MediaServerAdapterTest {
         }
 
         @Test
+        @DisplayName("Send All Properties: real numbers and booleans, and quotation marks as they are")
+        void readsAllProperties() {
+            // The plugin escapes quotation marks for its templates before it
+            // writes this JSON, which escapes them once more.
+            ImportRow row = adapter.read("""
+                    {
+                      "ServerName": "attic", "NotificationType": "PlaybackStop",
+                      "Name": "The \\\\\\"Best\\\\\\" Man", "ItemId": "0f3a", "ItemType": "Episode",
+                      "RunTimeTicks": 26000000000, "Year": 2022, "SeriesName": "Say \\\\\\"Hi\\\\\\"",
+                      "SeasonNumber": 1, "SeasonNumber00": "01", "EpisodeNumber": 3, "EpisodeNumber00": "03",
+                      "PlaybackPositionTicks": 25990000000, "IsPaused": false,
+                      "PlayedToCompletion": true, "NotificationUsername": "denis"
+                    }
+                    """, TODAY).orElseThrow().row();
+
+            assertThat(row.titleText()).isEqualTo("Say \"Hi\"");
+            assertThat(row.episodeName()).isEqualTo("The \"Best\" Man");
+            assertThat(row.seasonNumber()).isEqualTo(1);
+            assertThat(row.episodeNumber()).isEqualTo(3);
+        }
+
+        @Test
         @DisplayName("a stop halfway through is somebody giving up, not watching")
         void ignoresAnUnfinishedStop() {
             assertThat(adapter.read("""

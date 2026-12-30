@@ -16,6 +16,7 @@ import org.springframework.web.multipart.MultipartHttpServletRequest;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 
 /**
  * Where a user's media server posts what they watched.
@@ -43,36 +44,46 @@ public class MediaServerWebhookController {
     }
 
     /**
-     * How Plex posts: multipart, with the JSON in a {@code payload} part and,
-     * for some events, a thumbnail alongside it.
+     * How Plex and, unless told otherwise, Emby post: multipart, with the JSON
+     * in a field. Plex calls it {@code payload} and for some events sends a
+     * thumbnail alongside; Emby calls it {@code data}.
      */
     @PostMapping(path = "/{token}", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     public ResponseEntity<Object> receiveMultipart(@PathVariable String service,
                                                    @PathVariable String token,
                                                    MultipartHttpServletRequest request) {
-        String payload = request.getParameter("payload");
-        if (payload == null) {
+        for (String field : List.of("payload", "data")) {
+            String payload = request.getParameter(field);
+            if (payload != null) {
+                return accept(service, token, payload);
+            }
             // Some versions send the part with a content type, which makes it a
             // file rather than a form field to the servlet API.
-            MultipartFile file = request.getFile("payload");
-            if (file == null) {
-                return problem("A multipart delivery must carry a payload part.");
-            }
-            try {
-                payload = new String(file.getBytes(), StandardCharsets.UTF_8);
-            } catch (IOException e) {
-                return problem("That payload could not be read.");
+            MultipartFile file = request.getFile(field);
+            if (file != null) {
+                try {
+                    return accept(service, token, new String(file.getBytes(), StandardCharsets.UTF_8));
+                } catch (IOException e) {
+                    return problem("That payload could not be read.");
+                }
             }
         }
-        return accept(service, token, payload);
+        return problem("A multipart delivery must carry a payload or a data part.");
     }
 
-    /** How Jellyfin and Emby post, and what a relay or a test sends. */
-    @PostMapping(path = "/{token}", consumes = MediaType.APPLICATION_JSON_VALUE)
-    public ResponseEntity<Object> receiveJson(@PathVariable String service,
+    /**
+     * The JSON as the body, whatever the server calls it. Jellyfin's Webhook
+     * plugin says {@code text/plain} unless its owner adds a header by hand,
+     * and a refusal for that shows up nowhere but in that server's log (#601).
+     *
+     * <p>Bytes, because JSON is UTF-8 while Spring reads {@code text/plain}
+     * without a charset as Latin-1.
+     */
+    @PostMapping(path = "/{token}")
+    public ResponseEntity<Object> receiveBody(@PathVariable String service,
                                               @PathVariable String token,
-                                              @RequestBody String payload) {
-        return accept(service, token, payload);
+                                              @RequestBody(required = false) byte[] payload) {
+        return accept(service, token, payload == null ? "" : new String(payload, StandardCharsets.UTF_8));
     }
 
     /**

@@ -103,6 +103,14 @@ public class MediaServerWebhookService {
         MediaServerAdapter adapter = servers.require(slug);
         LinkedStreamingAccount account = authenticate(adapter, token);
 
+        if (payload.isBlank()) {
+            // What Jellyfin's plugin sends until its owner ticks "Send All
+            // Properties". The server says nothing about it, so the link does.
+            noteOnLink(account, Words.kept(() -> Words.say("sync.delivery.empty", adapter.displayName())),
+                    LinkStatus.CONNECTED);
+            return Outcome.IGNORED;
+        }
+
         LocalDate today = LocalDate.now(clock.withZone(account.getUser().zone()));
         Optional<MediaServerEvent> event = adapter.read(payload, today);
         if (event.isEmpty()) {

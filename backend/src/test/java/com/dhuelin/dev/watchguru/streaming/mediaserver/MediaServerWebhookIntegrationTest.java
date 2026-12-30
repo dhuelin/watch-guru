@@ -321,6 +321,22 @@ class MediaServerWebhookIntegrationTest {
     }
 
     @Test
+    @DisplayName("an empty message says on the link what to change, until one arrives that can be read")
+    void saysThatAMessageWasEmpty() {
+        String token = connect("jellyfin");
+
+        assertThat(webhooks.receive("jellyfin", token, "\n"))
+                .isEqualTo(MediaServerWebhookService.Outcome.IGNORED);
+        assertThat(link("jellyfin").getLastSyncError()).isEqualTo("Jellyfin called, but its message was empty. "
+                + "In its webhook settings, tick \"Send All Properties\".");
+        assertThat(link("jellyfin").getStatus()).isEqualTo(LinkStatus.CONNECTED);
+        assertThat(runs("jellyfin")).isEmpty();
+
+        webhooks.receive("jellyfin", token, episodePayload("jellyfin", "denis"));
+        assertThat(link("jellyfin").getLastSyncError()).isNull();
+    }
+
+    @Test
     @DisplayName("a server this build has no adapter for is not found, rather than a 500")
     void unknownServiceIsNotFound() {
         assertThatThrownBy(() -> webhooks.receive("kodi", "1.secret", "{}"))
