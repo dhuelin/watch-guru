@@ -113,10 +113,12 @@ class HistoryPagesOverHttpTest {
     @Test
     @DisplayName("half a cursor, or a date nobody can have, is refused rather than read as the first page")
     void halfACursor() throws Exception {
-        for (String half : List.of("?beforeId=1", "?beforeAt=2026-01-01T20:00:00Z",
-                "?beforeId=1&beforeAt=%2B999999999-12-31T00:00Z")) {
+        for (String half : List.of("?beforeId=1", "?beforeAt=2026-01-01T20:00:00Z")) {
             mvc.perform(get("/api/v1/me/history" + half).header(HttpHeaders.AUTHORIZATION, bearer))
                     .andExpect(status().isBadRequest());
         }
+        mvc.perform(get("/api/v1/me/history").header(HttpHeaders.AUTHORIZATION, bearer)
+                        .param("beforeId", "1").param("beforeAt", "+999999999-12-31T00:00Z"))
+                .andExpect(status().isBadRequest());
     }
 }

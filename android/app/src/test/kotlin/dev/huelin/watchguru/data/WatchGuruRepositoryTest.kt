@@ -106,6 +106,8 @@ class WatchGuruRepositoryTest {
                 type: WatchHistoryControllerApi.TypeGetHistory?,
                 serviceId: Long?,
                 query: String?,
+                beforeId: Long?,
+                beforeAt: java.time.OffsetDateTime?,
             ) = fail()
             override suspend fun reviewWatchEvent(
                 eventId: Long,
