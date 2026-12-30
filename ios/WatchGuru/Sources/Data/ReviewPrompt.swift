@@ -23,13 +23,16 @@ struct ReviewPrompt {
     private let defaults: UserDefaults
     private let now: () -> Date
     private let version: String
+    private let widget: WidgetMarkCount
 
     init(
         defaults: UserDefaults = .standard,
+        widget: WidgetMarkCount = WidgetMarkCount(),
         now: @escaping () -> Date = Date.init,
         version: String = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "" // not copy
     ) {
         self.defaults = defaults
+        self.widget = widget
         self.now = now
         self.version = version
     }
@@ -42,8 +45,8 @@ struct ReviewPrompt {
     }
 
     /// Counts one viewing the user recorded in the app (`OfflineClient`). The
-    /// widget's button runs in a process of its own and is not counted yet.
-    /// A season or a catch-up is one action and counts once.
+    /// widget's button runs in a process of its own and keeps its own count
+    /// (`WidgetMarkCount`). A season or a catch-up is one action and counts once.
     func record() {
         if defaults.object(forKey: Key.firstSeen) == nil {
             defaults.set(now(), forKey: Key.firstSeen)
@@ -52,7 +55,7 @@ struct ReviewPrompt {
     }
 
     /// Whether the user has recorded a viewing on this phone yet.
-    var hasRecorded: Bool { defaults.integer(forKey: Key.logs) > 0 }
+    var hasRecorded: Bool { defaults.integer(forKey: Key.logs) > 0 || widget.read() != nil }
 
     /// Whether to ask now, on Done in the log sheet: a deliberate end of a
     /// task, never in the middle of a binge (Next). Answering yes files the
@@ -66,8 +69,10 @@ struct ReviewPrompt {
     /// end, a film rated high.
     func shouldAsk() -> Bool {
         let today = now()
-        guard defaults.integer(forKey: Key.logs) >= Self.minimumLogs else { return false }
-        guard let firstSeen = defaults.object(forKey: Key.firstSeen) as? Date,
+        let marks = widget.read()
+        guard defaults.integer(forKey: Key.logs) + (marks?.count ?? 0) >= Self.minimumLogs else { return false }
+        let firstInApp = defaults.object(forKey: Key.firstSeen) as? Date
+        guard let firstSeen = [firstInApp, marks?.first].compactMap({ $0 }).min(),
               today.timeIntervalSince(firstSeen) >= Double(Self.minimumDaysInstalled) * 86_400
         else { return false }
         if let lastAsked = defaults.object(forKey: Key.lastAsked) as? Date,
