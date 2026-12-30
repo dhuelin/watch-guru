@@ -18,12 +18,14 @@ struct SessionRenewalTests {
     private func makeClient(
         _ store: InMemoryTokenStore,
         lost: Counter = Counter(),
+        backgroundTime: (@Sendable () async -> @Sendable () -> Void)? = nil,
         renew: @escaping @Sendable (String) async -> Renewal
     ) async -> WatchGuruClient {
         let client = WatchGuruClient(
             baseURL: URL(string: "http://localhost:1")!,
             tokens: store,
-            renew: renew
+            renew: renew,
+            backgroundTime: backgroundTime
         )
         await client.setOnSessionLost { lost.increment() }
         return client
@@ -48,6 +50,35 @@ struct SessionRenewalTests {
         // The rotated refresh token is what the next renewal must present.
         #expect(store.tokens()?.refreshToken == "refresh-2")
         #expect(lost.value == 0)
+    }
+
+    @Test("a renewal has the system's time until the new session is stored, whatever comes of it")
+    func inBackgroundTime() async {
+        let fresh = new
+        for answer in [Renewal.renewed(fresh), .refused, .unanswered] {
+            let store = InMemoryTokenStore(tokens: old)
+            let begun = Counter()
+            let ended = Counter()
+            let storedByThen = InMemoryTokenStore()
+            let client = await makeClient(store, backgroundTime: {
+                begun.increment()
+                return {
+                    ended.increment()
+                    if let now = store.tokens() { storedByThen.save(now) }
+                }
+            }, renew: { _ in
+                #expect(begun.value == 1)
+                #expect(ended.value == 0)
+                return answer
+            })
+
+            _ = await client.recover(from: .unauthorised, sent: "old-access")
+
+            #expect(begun.value == 1)
+            #expect(ended.value == 1)
+            #expect(storedByThen.tokens() == store.tokens())
+            if answer == .renewed(fresh) { #expect(storedByThen.tokens() == fresh) }
+        }
     }
 
     @Test("a refused refresh ends the session, once")
