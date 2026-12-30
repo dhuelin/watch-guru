@@ -10,6 +10,7 @@ import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.UsageEvent
 import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.data.LayoutStore
+import dev.huelin.watchguru.data.LibrarySort
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.retryingFirstLoad
@@ -39,6 +40,22 @@ class LibraryViewModel @Inject constructor(
     val layout: StateFlow<CollectionLayout?> = layoutStore.library
 
     fun setLayout(layout: CollectionLayout) = layoutStore.setLibrary(layout)
+
+    /** The order of the titles, kept on this device like the layout. */
+    val sort: StateFlow<LibrarySort> = layoutStore.librarySort
+
+    fun setSort(sort: LibrarySort) = layoutStore.setLibrarySort(sort)
+
+    /** The search box's text, or null while it is closed (#461). Narrows what is loaded. */
+    private val _query = MutableStateFlow<String?>(null)
+    val query: StateFlow<String?> = _query.asStateFlow()
+
+    fun search(query: String?) {
+        if (_query.value == query) return
+        _query.value = query
+        // As with a filter: ticked titles may be hidden now.
+        _selection.value = null
+    }
 
     private val _filter = MutableStateFlow<WatchlistControllerApi.StatusListWatchlist?>(null)
     val filter: StateFlow<WatchlistControllerApi.StatusListWatchlist?> = _filter.asStateFlow()

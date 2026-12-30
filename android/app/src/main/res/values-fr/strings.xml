@@ -69,6 +69,14 @@
     <string name="library_not_tracked">Vous ne suivez pas encore ce titre.</string>
     <string name="action_remove_from_library">Retirer de la bibliothèque</string>
     <string name="library_your_rating">Votre note</string>
+    <string name="library_view_options">Options d\'affichage</string>
+    <string name="library_show_as">Afficher en</string>
+    <string name="library_layout_grid">Grille</string>
+    <string name="library_layout_list">Liste</string>
+    <string name="library_sort_by">Trier par</string>
+    <string name="library_sort_added">Ajoutés récemment</string>
+    <string name="library_sort_title">Titre</string>
+    <string name="library_sort_released">Date de sortie</string>
     <string name="library_not_rated">Non noté</string>
     <string name="action_clear_rating">Effacer</string>
     <string name="library_rating_value">%1$d / 10</string>

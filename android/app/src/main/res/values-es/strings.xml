@@ -69,6 +69,14 @@
     <string name="library_not_tracked">Todavía no sigues esto.</string>
     <string name="action_remove_from_library">Quitar de la biblioteca</string>
     <string name="library_your_rating">Tu valoración</string>
+    <string name="library_view_options">Opciones de vista</string>
+    <string name="library_show_as">Mostrar como</string>
+    <string name="library_layout_grid">Cuadrícula</string>
+    <string name="library_layout_list">Lista</string>
+    <string name="library_sort_by">Ordenar por</string>
+    <string name="library_sort_added">Añadidos recientemente</string>
+    <string name="library_sort_title">Título</string>
+    <string name="library_sort_released">Fecha de estreno</string>
     <string name="library_not_rated">Sin valorar</string>
     <string name="action_clear_rating">Borrar</string>
     <string name="library_rating_value">%1$d / 10</string>
