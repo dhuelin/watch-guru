@@ -173,6 +173,17 @@ class ComingUpOverHttpTest {
 
         List<Long> due = titles.findFollowedRunningSeriesFetchedBefore(Instant.now(), Limit.unlimited());
         assertThat(due).contains(running.getId()).doesNotContain(ended.getId());
+        assertThat(titles.countFollowedRunningSeriesFetchedBefore(Instant.now())).isEqualTo(due.size());
+
+        // On the air, or about to be: those go first (#450).
+        Title soon = series("Soon " + seed, WatchStatus.WATCHING);
+        episode(seasons.save(new Season(soon, 1)), 1, today.plusDays(14), null);
+        Title later = series("Later " + seed, WatchStatus.WATCHING);
+        episode(seasons.save(new Season(later, 1)), 1, today.plusDays(15), null);
+        assertThat(titles.findFollowedSeriesOnAirFetchedBefore(Instant.now(),
+                today.minusDays(120), today.plusDays(14), Limit.unlimited()))
+                .contains(soon.getId())
+                .doesNotContain(running.getId(), ended.getId(), later.getId());
 
         ProviderSeasonSummary first = new ProviderSeasonSummary(1L, 1, "Season 1", null, today.minusYears(2), 1, null);
         ProviderSeasonSummary second = new ProviderSeasonSummary(2L, 2, "Season 2", null, today.plusDays(10), 2, null);
