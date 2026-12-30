@@ -97,8 +97,8 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
 /**
- * The sheet after "Mark ... watched": what was logged, the streak it kept
- * going, a rating, and the next episode one tap away.
+ * The sheet after "Mark ... watched": the season or series it completed
+ * ([MilestoneCard]), what was logged, the streak it kept going, a rating, and the next episode one tap away.
  *
  * The moment after finishing an episode is when people have an opinion and the
  * next one queued, so both are offered here rather than further down the title
@@ -317,7 +317,7 @@ private fun ShareLogButton(logged: TitleDetailViewModel.LoggedEpisode, posterUrl
     val card = ShareCard.Log(
         watched = logged.code?.let { stringResource(R.string.log_watched_code, EpisodePlace.short(it, LocalResources.current)) }
             ?: stringResource(R.string.log_watched),
-        // The episode's name as the headline; a film's own title.
+        // The episode's name as the headline; else the title's own.
         headline = logged.name ?: logged.titleName,
         subtitle = logged.titleName.takeIf { logged.name != null },
         rating = logged.review.rating,

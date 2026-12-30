@@ -96,7 +96,7 @@ private fun dayText(next: NextAiring, locale: Locale, wide: Boolean): String {
     return next.day.format(DateTimeFormatter.ofPattern(DateFormat.getBestDateTimePattern(locale, skeleton), locale))
 }
 
-/** The countdown line under the episode progress: what is coming, and on which day. */
+/** The countdown line under the episode progress and under a milestone: what is coming, and on which day. */
 @Composable
 internal fun NextAiringLine(next: NextAiring, modifier: Modifier = Modifier) {
     val locale = LocalLocale.current.platformLocale

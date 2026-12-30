@@ -2,7 +2,8 @@ import SwiftUI
 import UIKit
 import WatchGuruAPI
 
-/// The sheet after "Mark … watched": what was logged, the streak it kept
+/// The sheet after "Mark … watched": the season or series it completed
+/// (``MilestoneCard``), what was logged, the streak it kept
 /// going, what the person thought of it (rating, mood, note), and the next
 /// episode one tap away.
 ///
@@ -26,6 +27,7 @@ struct LogSheetView: View {
     var posterUrl: String?
 
     @FocusState private var noteFocused: Bool
+    @State private var detent: PresentationDetent = .medium
 
     @Environment(\.dismiss) private var dismiss
 
@@ -36,7 +38,12 @@ struct LogSheetView: View {
             content
                 .toolbar(.hidden, for: .navigationBar)
         }
-        .presentationDetents([.medium, .large])
+        .presentationDetents([.medium, .large], selection: $detent)
+        // A season or series takes room above the rating, which should not
+        // need a scroll for it.
+        .onChange(of: logged.milestone?.isShared ?? false, initial: true) { _, shared in
+            if shared { detent = .large }
+        }
         .presentationDragIndicator(.visible)
     }
 
@@ -115,7 +122,8 @@ struct LogSheetView: View {
             ShareCardLink(kind: .log, message: shareMessage, make: { [card = LogShareCard.Content(logged: logged, review: review), posterUrl] in
                 await LogShareCard.png(card, posterUrl: posterUrl)
             }) {
-                Label("Share", systemImage: "square.and.arrow.up")
+                // Not only "Share": a season's card has a button of its own.
+                Label("Share this viewing", systemImage: "square.and.arrow.up")
                     .labelStyle(.iconOnly)
                     .font(.title3)
                     .frame(minWidth: 44, minHeight: 44)
@@ -215,7 +223,8 @@ struct LogSheetView: View {
     }
 }
 
-/// One viewing as a story-sized card (#257): the poster, the episode, the
+/// One viewing, or a season or series watched to its end (#482), as a
+/// story-sized card (#257): the poster, the episode, the
 /// stars and the mood. The note stays private, as the sheet promises.
 struct LogShareCard: View {
     /// What the card shows, taken from the sheet; never the note.
@@ -277,7 +286,7 @@ struct LogShareCard: View {
                 .font(.system(size: 16, weight: .semibold))
                 .textCase(.uppercase)
                 .foregroundStyle(Color.accentColor)
-                // The episode's name as the headline; a film's own title.
+                // The episode's name as the headline; else the title's own.
                 Text(verbatim: content.name ?? content.titleName)
                     .font(.system(size: 28, weight: .heavy))
                     .lineLimit(2)

@@ -91,7 +91,7 @@ sealed interface ShareCard {
         override val kind get() = ShareCardKind.MONTHLY_WRAP
     }
 
-    /** One viewing. Never the note: the log sheet promises it stays private. */
+    /** One viewing, or a season or series watched to its end. Never the note: the log sheet promises it stays private. */
     data class Log(
         val watched: String,
         val headline: String,

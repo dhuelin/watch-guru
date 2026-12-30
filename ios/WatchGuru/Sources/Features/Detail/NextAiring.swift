@@ -69,7 +69,7 @@ struct NextAiring: Equatable {
     }
 }
 
-/// The countdown line on a series' title screen: what is coming, and on which day.
+/// The countdown line on a series' title screen and under a milestone: what is coming, and on which day.
 struct NextAiringLine: View {
     let next: NextAiring
 

@@ -334,15 +334,14 @@ private struct UndoBanner: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// The banner on one line, or as tall as its words need (#414): what
-    /// went wrong has to be readable to the end, in German and at the
-    /// largest text size too.
+    /// The banner on one line, or as tall as its words need (#414): it has
+    /// to be readable to the end, in German and at the largest text size too.
     var body: some View {
         Group {
             if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .top, spacing: 8) {
-                        words(lines: nil).padding(.top, 10)
+                        words.padding(.top, 10)
                         dismiss
                     }
                     // A row of its own: a word this large needs all of it.
@@ -354,14 +353,14 @@ private struct UndoBanner: View {
                 ViewThatFits(in: .horizontal) {
                     HStack(spacing: 12) {
                         icon
-                        words(lines: nil)
+                        words
                         action
                         dismiss
                     }
                     HStack(alignment: .top, spacing: 12) {
                         icon.frame(minHeight: 44)
                         VStack(alignment: .leading, spacing: 0) {
-                            words(lines: nil).frame(minHeight: 44)
+                            words.frame(minHeight: 44)
                             action
                         }
                         dismiss
@@ -370,7 +369,7 @@ private struct UndoBanner: View {
             } else {
                 HStack(spacing: 12) {
                     icon
-                    words(lines: 2)
+                    words
                     action
                     dismiss
                 }
@@ -401,10 +400,9 @@ private struct UndoBanner: View {
             .accessibilityHidden(true)
     }
 
-    private func words(lines: Int?) -> some View {
+    private var words: some View {
         Text(offer.message)
             .font(.subheadline)
-            .lineLimit(lines)
             .frame(maxWidth: .infinity, alignment: .leading)
     }
 

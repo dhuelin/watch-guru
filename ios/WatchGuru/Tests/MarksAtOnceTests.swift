@@ -818,6 +818,9 @@ struct MarksAtOnceTests {
     func finishedAndKept() async throws {
         let home = await markedCard(aired: 2)
         #expect(home.seriesFinished == 0)
+        // The card leaves, and the message says why (#482).
+        #expect(undo.current?.message == UndoMessages.caughtUp(
+            Self.card(2).nextEpisodeCode, of: Self.card(2).primaryTitle))
         undo.hide(try #require(undo.current).id)
         #expect(home.seriesFinished == 1)
     }
@@ -829,6 +832,8 @@ struct MarksAtOnceTests {
         #expect(undone.seriesFinished == 0)
 
         let middle = await markedCard(aired: 10)
+        #expect(undo.current?.message == UndoMessages.marked(
+            Self.card(2).nextEpisodeCode, of: Self.card(2).primaryTitle))
         undo.hide(try #require(undo.current).id)
         #expect(middle.seriesFinished == 0)
     }

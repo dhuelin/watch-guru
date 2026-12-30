@@ -11,6 +11,9 @@ struct Milestone: Equatable {
     }
 
     let kind: Kind
+    /// Whether it has a card to share. Not for being caught up on a series
+    /// that goes on: that happens every week.
+    var isShared: Bool { kind != .caughtUp }
     /// What is still to come, when nothing that has aired is left to watch.
     var next: NextAiring?
 
@@ -52,8 +55,7 @@ struct Milestone: Equatable {
 }
 
 /// "You've watched all of season 2", with what comes next and a card of its
-/// own to share (#482). Being caught up on a series that goes on is said the
-/// same way, without the card: that happens every week.
+/// own to share (#482). Being caught up is said the same way, without one.
 struct MilestoneCard: View {
     let milestone: Milestone
     let titleName: String
@@ -72,7 +74,7 @@ struct MilestoneCard: View {
                 if let next = milestone.next {
                     NextAiringLine(next: next)
                 }
-                if milestone.kind != .caughtUp {
+                if milestone.isShared {
                     share
                 }
             }
