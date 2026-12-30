@@ -704,9 +704,9 @@ private struct UpNextHeroCard: View {
     private var watched: Int { entry.watched(with: done) }
 
     var body: some View {
-        // At accessibility sizes the words go under the picture rather than
+        // At the largest sizes the words go under the picture rather than
         // over it, where they would cover the still and still not fit.
-        let textBelow = typeSize.isAccessibilitySize
+        let textBelow = typeSize >= .xxxLarge
 
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomTrailing) {
@@ -794,7 +794,7 @@ private struct UpNextHeroCard: View {
                             .foregroundStyle(Color.textSecondary)
                     }
                     if entry.isNew() {
-                        TagLabel(text: String(localized: "New"))
+                        TagLabel(text: String(localized: "New")).lineLimit(1).minimumScaleFactor(0.5)
                     }
                 }
                 .padding(14)
@@ -905,11 +905,18 @@ private struct UpNextProgress: View {
     let entry: UpNextResponse
     let done: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         let watched = entry.watched(with: done)
         let left = entry.left(with: done)
+        // Beside large words there is no room for the bar, nor always for them.
+        let large = typeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
 
-        HStack(spacing: 8) {
+        layout {
             ProgressView(
                 value: Double(watched),
                 total: Double(max(entry.airedEpisodes, 1))
@@ -921,8 +928,7 @@ private struct UpNextProgress: View {
                 .font(.caption)
                 .foregroundStyle(Color.textSecondary)
                 .monospacedDigit()
-                .lineLimit(1)
-                .fixedSize()
+                .fixedSize(horizontal: !large, vertical: false)
                 .opacity(left > 0 ? 1 : 0)
                 // The bar beside it says as much.
                 .accessibilityHidden(true)
@@ -940,7 +946,8 @@ private struct UpNextName: View {
         let large = typeSize.isAccessibilitySize
         // Under the name before the largest sizes too: a narrow phone would
         // cut the name to a few letters.
-        let layout = typeSize >= .xxLarge
+        let below = typeSize >= .xLarge
+        let layout = below
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
             : AnyLayout(HStackLayout(spacing: 8))
 
@@ -949,7 +956,11 @@ private struct UpNextName: View {
                 .font(.headline)
                 .lineLimit(large ? 3 : 1)
             if entry.isNew() {
-                TagLabel(text: String(localized: "New")).fixedSize()
+                TagLabel(text: String(localized: "New"))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    // Beside the name, it is the name that gives way.
+                    .fixedSize(horizontal: !below, vertical: false)
             }
         }
     }
