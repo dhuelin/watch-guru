@@ -11,7 +11,7 @@ A Cloudflare Worker with static assets (#258, same pattern as Schüssele and #99
 | `/.well-known/apple-app-site-association` | iOS Universal Links (#256): `/l/*` opens the app for `P46W22T3X8.dev.huelin.watchguru` |
 | `/.well-known/assetlinks.json` | Android App Links (#256) for the fingerprints in `ANDROID_CERT_SHA256` (`wrangler.toml`); the 404 page while that is empty |
 | `/privacy`, `/community-guidelines`, `/community-guidelines.de` | The privacy policy and community guidelines (#99), generated from `docs/PRIVACY.md` and `docs/COMMUNITY-GUIDELINES*.md` (see below) |
-| `/plex`, `/jellyfin`, `/trakt-alternative`, `/de/serien-tracker`, `/pt-br/acompanhar-series` | Landing pages (#431), generated from `content/*.md` (see below) |
+| `/plex`, `/jellyfin`, `/de/serien-tracker`, `/pt-br/acompanhar-series` | Landing pages (#431), generated from `content/*.md` (see below) |
 | everything else | Files in `public/`, `public/404.html` when missing |
 
 ## How it behaves
@@ -43,6 +43,7 @@ What a search or a post can lead to. The text is Markdown in `content/`, one pag
 - Each page has a `source` of its own for `/get` (`src/get.js`), so what each brings can be told apart.
 - They say things about other products, each with a "last checked" date. Check those again before a page is linked anywhere, and at least twice a year: whether Trakt's Plex Scrobbler still needs VIP, whether Emby's webhooks still need Premiere, and the limits of lists here (`Requests.ListLimits`).
 - `public/shots/` are the App Store captures of `docs/store/screenshots/raw/iphone-6.9/`, 480 wide. Every title in them is invented.
+- `content/trakt-alternative.md` waits: it is published by moving it from `WAITING` to `LANDING` in `src/landing.js`, once Trakt has granted Production access (docs/TRAKT.md) and everybody can connect. The German and Portuguese pages can then name Trakt too.
 - There is no page about TV Time yet: its export has not been tried with a real file (#517).
 
 ## Run the tests

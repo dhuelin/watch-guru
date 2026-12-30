@@ -10,23 +10,34 @@ import { availability, escape, getButton, smartBanner } from "./render.js";
 export const LANDING = [
   { page: "plex.html" },
   { page: "jellyfin.html" },
-  { page: "trakt-alternative.html" },
   { page: "de/serien-tracker.html", group: "tracker" },
   { page: "pt-br/acompanhar-series.html", group: "tracker" },
 ];
+
+/**
+ * Written, but not to be read yet: moved up into LANDING, it is a page. Only
+ * people Trakt has let in by hand can connect until it grants Production
+ * access (docs/TRAKT.md), and the page promises the connection to everybody.
+ */
+export const WAITING = [{ page: "trakt-alternative.html" }];
 
 /** What the frame around the text says, in each language there is a page in. */
 const WORDS = {
   en: {
     shots: ["Up Next: the episode you are on, for every series", "A series with its progress and where to watch it", "Episodes ticked season by season"],
+    row: "Screenshots",
     privacy: "Privacy policy",
   },
   de: {
     shots: ["Als Nächstes: für jede Serie die Folge, bei der du bist", "Eine Serie mit Fortschritt und wo sie läuft", "Folgen, Staffel für Staffel abgehakt"],
+    row: "Bilder aus der App, hier auf Englisch",
+    english: true,
     privacy: "Datenschutz (Englisch)",
   },
   "pt-BR": {
     shots: ["A seguir: o episódio em que você está, em cada série", "Uma série com o progresso e onde assistir", "Episódios marcados, temporada por temporada"],
+    row: "Imagens do app, aqui em inglês",
+    english: true,
     privacy: "Privacidade (em inglês)",
   },
 };
@@ -108,9 +119,9 @@ ${body.slice(0, cut)}
 ${button}
 <p class="available">${escape(availability(env, lang))}</p>
 </header>
-<ul class="shots">
+<ul class="shots" tabindex="0" aria-label="${escape(words.row)}">
 ${shots}
-</ul>
+</ul>${words.english ? `\n<p class="available">${escape(words.row)}.</p>` : ""}
 ${body.slice(cut).trim()}
 ${button}
 </main>

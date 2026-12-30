@@ -1,6 +1,6 @@
 ---
-title: App para acompanhar séries: marque episódios assistidos
-description: O Watch Guru sabe em qual episódio você está, até no widget. Com Plex, Jellyfin e Trakt, em português e grátis.
+title: App para acompanhar séries, com widget
+description: O Watch Guru sabe em qual episódio você está, até no widget. Com Plex, Jellyfin e Emby, em português e grátis.
 lang: pt-BR
 source: landing_pt
 ---
@@ -19,16 +19,15 @@ Assistiu ao episódio? Um toque e pronto. O Watch Guru lembra cada série e cada
 
 ## Ele também marca sozinho
 
-- **Plex.** Entre com o Plex, e o que você terminar no seu próprio servidor aparece aqui como assistido. Não precisa de Plex Pass.
+- **Plex.** Entre com o Plex, e o que você terminar no seu próprio servidor aparece aqui como assistido. Você não precisa do Plex Pass.
 - **Jellyfin e Emby.** Seu servidor avisa o que você terminou. O Emby exige o Emby Premiere para isso.
-- **Trakt.** Todo o seu histórico vem junto, e o que for novo chega sozinho.
 
 ## Traga seu histórico
 
-O Watch Guru lê as exportações da Netflix, do IMDb e do Letterboxd. Antes de importar, você vê o que foi reconhecido e decide o que entra. Para sair é igual: no perfil, você exporta todos os seus dados em arquivos CSV.
+O Watch Guru lê as exportações da Netflix, do IMDb e do Letterboxd. Antes de importar, você vê o que foi reconhecido e decide o que entra. Para sair também é fácil: em **Perfil → Ajustes → Exportar meus dados**, você recebe tudo em arquivos CSV.
 
 ## Quanto custa
 
 Nada. O Watch Guru mostra um pequeno banner de anúncio. O que você assiste nunca é usado para anúncios.
 
-O Watch Guru não tem vínculo com Plex, Jellyfin, Emby ou Trakt. Última verificação em 30 de dezembro de 2026.
+O Watch Guru não tem vínculo com Plex, Jellyfin ou Emby. Última verificação em 30 de dezembro de 2026.

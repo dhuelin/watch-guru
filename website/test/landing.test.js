@@ -2,19 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { SOURCES } from "../src/get.js";
-import { LANDING, content, landing } from "../src/landing.js";
+import { LANDING, WAITING, content, landing } from "../src/landing.js";
 import { front } from "../src/pages.js";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const text = (entry) => read(`../content/${content(entry)}`);
-const languages = Object.fromEntries(LANDING.map((entry) => [entry.page, front(text(entry)).lang]));
+const every = [...LANDING, ...WAITING];
+const languages = Object.fromEntries(every.map((entry) => [entry.page, front(text(entry)).lang]));
 const render = (entry, env = {}) => landing(text(entry), entry, languages, env);
 const plex = LANDING[0];
 
 test("every page says what it is, in what a search result has room for", () => {
-  for (const entry of LANDING) {
+  for (const entry of every) {
     const { title, description, source } = front(text(entry));
-    assert.ok(title.length <= 60, `${entry.page}: title ${title.length}`);
+    assert.ok(`${title} · Watch Guru`.length <= 60, `${entry.page}: title ${title.length}`);
     assert.ok(description.length >= 70 && description.length <= 160, `${entry.page}: description ${description.length}`);
     assert.ok(SOURCES.includes(source), `${entry.page}: ${source}`);
     const html = render(entry);
@@ -27,8 +28,8 @@ test("every page says what it is, in what a search result has room for", () => {
 });
 
 test("each page counts its own visits", () => {
-  const sources = LANDING.map((entry) => front(text(entry)).source);
-  assert.equal(new Set(sources).size, LANDING.length);
+  const sources = every.map((entry) => front(text(entry)).source);
+  assert.equal(new Set(sources).size, every.length);
   assert.equal(render(plex).match(/href="\/get\?src=landing_plex"/g).length, 2);
 });
 
@@ -53,4 +54,11 @@ test("an install is only offered once a store listing is public", () => {
   const data = JSON.parse(/<script type="application\/ld\+json">(.*?)<\/script>/.exec(after)[1]);
   assert.equal(data["@type"], "MobileApplication");
   assert.equal(data.operatingSystem, "iOS");
+});
+
+test("a page that waits is neither published nor linked", () => {
+  for (const entry of WAITING) {
+    assert.ok(!existsSync(new URL(`../public/${entry.page}`, import.meta.url)), entry.page);
+    assert.ok(!read("../public/sitemap.xml").includes(entry.page.replace(".html", "")), entry.page);
+  }
 });

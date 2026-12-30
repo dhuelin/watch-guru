@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark light">
-<title>Jellyfin and Emby: track what you watch, automatically · Watch Guru</title>
+<title>Jellyfin and Emby: track what you watch · Watch Guru</title>
 <meta name="description" content="Your Jellyfin or Emby server tells Watch Guru what you finished, and your phone knows the next episode. Free, for iPhone and Android.">
 <link rel="canonical" href="https://watchguru.moonwiselabs.com/jellyfin">
 <link rel="stylesheet" href="/styles.css">
@@ -12,7 +12,7 @@
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Watch Guru">
 <meta property="og:locale" content="en_US">
-<meta property="og:title" content="Jellyfin and Emby: track what you watch, automatically">
+<meta property="og:title" content="Jellyfin and Emby: track what you watch">
 <meta property="og:description" content="Your Jellyfin or Emby server tells Watch Guru what you finished, and your phone knows the next episode. Free, for iPhone and Android.">
 <meta property="og:url" content="https://watchguru.moonwiselabs.com/jellyfin">
 <meta property="og:image" content="https://watchguru.moonwiselabs.com/og.jpg">
@@ -27,38 +27,38 @@
 <header>
 <img class="icon" src="/icon.png" alt="Watch Guru" width="96" height="96">
 <h1>What you watch on Jellyfin and Emby, ticked by itself</h1>
-<p>Your own server tells Watch Guru when you finish a film or an episode, and the app on your phone knows what comes next. Watch Guru never learns your server’s address or password, and the server need not be reachable from the internet.</p>
+<p>Your own server tells Watch Guru when you finish a film or an episode, and the app on your phone knows what comes next. Watch Guru never asks for your server’s address or password, and the server need not be reachable from the internet.</p>
 <div class="stores"><a class="button" href="/get?src=landing_jellyfin">See Watch Guru</a></div>
 <p class="available">Coming to iPhone and Android.</p>
 </header>
-<ul class="shots">
+<ul class="shots" tabindex="0" aria-label="Screenshots">
 <li><img src="/shots/up-next.webp" alt="Up Next: the episode you are on, for every series" width="480" height="1043" decoding="async"></li>
 <li><img src="/shots/title.webp" alt="A series with its progress and where to watch it" width="480" height="1043" decoding="async"></li>
 <li><img src="/shots/episodes.webp" alt="Episodes ticked season by season" width="480" height="1043" decoding="async"></li>
 </ul>
 <h2 id="jellyfin">Jellyfin</h2>
 <ol>
-<li>In Jellyfin, open <strong>Dashboard → Plugins</strong> and install the <strong>Webhook</strong> plugin.</li>
-<li>In Watch Guru, open <strong>Profile → Connect Jellyfin</strong>, enter your Jellyfin user name and copy the address it shows. It is shown once.</li>
-<li>In the plugin, choose <strong>Add Generic Destination</strong>, paste the address and tick <strong>Playback Stop</strong>.</li>
+<li>In Jellyfin, open <strong>Dashboard → Plugins</strong> and install the <strong>Webhook</strong> plugin. Then restart Jellyfin.</li>
+<li>In Watch Guru, open <strong>Profile → Settings</strong>, choose Jellyfin, enter your Jellyfin username and copy the webhook URL it shows. It is shown once.</li>
+<li>In the plugin, choose <strong>Add Generic Destination</strong>, paste the URL, tick <strong>Playback Stop</strong> and <strong>Send All Properties</strong>, and save.</li>
 </ol>
 <h2 id="emby">Emby</h2>
 <ol>
-<li>In Watch Guru, open <strong>Profile → Connect Emby</strong>, enter your Emby user name and copy the address it shows.</li>
-<li>In Emby, open <strong>Settings → Notifications → Add Notification → Webhooks</strong>, paste the address and choose the playback events. Emby offers webhooks with Emby Premiere.</li>
+<li>In Watch Guru, open <strong>Profile → Settings</strong>, choose Emby, enter your Emby username and copy the webhook URL it shows. It is shown once.</li>
+<li>In Emby, open <strong>Settings → Notifications → Add Notification → Webhooks</strong>, paste the URL and choose the playback events. Emby offers webhooks with Emby Premiere.</li>
 </ol>
 <p>Then watch something. The connection screen in the app shows when your server last called and what came of it.</p>
 <h2 id="good-to-know">Good to know</h2>
 <ul>
 <li><strong>It starts now.</strong> The server reports what you finish from this moment on. What you watched before is not brought along.</li>
 <li><strong>Only what you finish.</strong> Stopping half-way does not count as watched.</li>
-<li><strong>Only your own viewing.</strong> The connection belongs to the whole server, so the user name tells yours from everybody else’s in the house.</li>
-<li><strong>One evening, one viewing.</strong> If the same viewing also reaches Watch Guru through Trakt, it is recorded once.</li>
+<li><strong>Only your own viewing.</strong> The connection belongs to the whole server, so the username tells yours from everybody else’s in the house.</li>
+<li><strong>One evening, one viewing.</strong> If the same viewing reaches Watch Guru a second time, or you had ticked it already, it is still recorded once.</li>
 <li><strong>You can leave.</strong> <strong>Export my data</strong> gives you everything as CSV files.</li>
 </ul>
 <h2 id="and-everything-that-is-not-on-your-server">And everything that is not on your server</h2>
-<p>Streaming, cinema, television: search for the title and tick it. Up Next shows the episode you are on for every series, also in a widget on the Home Screen, and Watch Guru shows which services carry a title in your country.</p>
-<p>Watch Guru is not affiliated with Jellyfin or Emby. Last checked on 30 December 2026 against <a href="https://emby.media/support/articles/Webhooks.html">Emby’s page on webhooks</a>.</p>
+<p>Streaming, cinema, television: search for the title and tick it. Up Next shows the episode you are on for every series you are watching, also in a widget on the Home Screen, and Watch Guru shows which services carry a title in your country.</p>
+<p>Watch Guru is not affiliated with Jellyfin or Emby. Last checked on 30 December 2026 against <a href="https://github.com/jellyfin/jellyfin-plugin-webhook">the Webhook plugin for Jellyfin</a> and <a href="https://emby.media/support/articles/Webhooks.html">Emby’s page on webhooks</a>.</p>
 <div class="stores"><a class="button" href="/get?src=landing_jellyfin">See Watch Guru</a></div>
 </main>
 <footer><a href="https://moonwiselabs.com/watch-guru">Watch Guru</a> · <a href="/privacy">Privacy policy</a> · <a href="https://moonwiselabs.com">Moonwise Labs</a></footer>

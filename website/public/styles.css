@@ -67,10 +67,13 @@ footer { text-align: center; color: var(--muted); font-size: .875rem; padding: 0
 .landing header { text-align: center; }
 .landing .icon { border-radius: 1.25rem; }
 .landing header h1 { font-size: 2rem; margin-top: 1rem; text-wrap: balance; }
-.landing header > p { color: var(--muted); font-size: 1.1rem; margin: 1rem 0 1.5rem; text-wrap: pretty; }
-.landing header > .available { font-size: .9rem; margin: .75rem 0 0; }
+.landing header > p:not(.available) { color: var(--muted); font-size: 1.1rem; margin: 1rem 0 1.5rem; text-wrap: pretty; }
+.landing .available { color: var(--muted); font-size: .9rem; margin: .75rem 0 0; text-align: center; }
 .landing > .stores { margin-top: 2.5rem; }
 .shots { list-style: none; padding: 0; margin: 2.5rem 0 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: .75rem; }
 .shots li { margin: 0; }
 .shots img { display: block; width: 100%; height: auto; border-radius: 1rem; border: 1px solid var(--line); }
-@media (max-width: 30rem) { .shots { gap: .5rem; } .shots img { border-radius: .6rem; } }
+.shots:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+/* On a phone three side by side are too small to read: a row to swipe, with the next one looking in. */
+@media (max-width: 38rem) { .shots { grid-template-columns: repeat(3, 62vw); overflow-x: auto; scroll-snap-type: x mandatory;
+  margin-inline: -1.25rem; padding-inline: 1.25rem; scroll-padding-inline: 1.25rem; } .shots li { scroll-snap-align: start; } }

@@ -7,14 +7,14 @@ source: landing_trakt
 
 # A Trakt alternative that can also work with Trakt
 
-Watch Guru is an app for one question: what do I watch next? It keeps your films and episodes on your phone, reads your Trakt history if you have one, and has no paid plan.
+Watch Guru is an app for one question: what do I watch next? It keeps track of your films and episodes, reads your Trakt history if you have one, and has no paid plan.
 
 ## What is different
 
-- **Plex.** Trakt’s own Plex Scrobbler needs [Trakt VIP and Plex Pass](https://support.trakt.tv/support/solutions/articles/70000425640-plex-scrobbler). In Watch Guru you sign in with Plex, and neither is needed.
+- **Plex.** Trakt’s own Plex Scrobbler needs [Trakt VIP and Plex Pass](https://support.trakt.tv/support/solutions/articles/70000425640-plex-scrobbler). In Watch Guru you sign in with Plex, and neither is needed. Your server needs Remote Access switched on.
 - **Jellyfin and Emby.** Your server reports to Watch Guru directly. Emby asks for Emby Premiere for this, Jellyfin for a free plugin.
 - **Lists.** Trakt sets [limits by account](https://developer.trakt.tv/docs/user-account-limits), which can change. Watch Guru has one limit for everybody: 1,000 lists with 5,000 titles each.
-- **Price.** Trakt is free with a paid VIP plan. Watch Guru is free, with one small banner ad. What you watch is never used for ads.
+- **Price.** Trakt is free with a paid VIP plan. Watch Guru is free, with one small banner ad.
 
 ## What Trakt does better
 
@@ -24,7 +24,7 @@ Watch Guru is an app for one question: what do I watch next? It keeps your films
 
 ## Bring your history along
 
-1. In Watch Guru, open **Profile → Connect Trakt** and approve on Trakt’s own page.
+1. In Watch Guru, open **Profile → Settings**, choose Trakt and approve on Trakt’s own page.
 2. Your whole history comes across, newest first, with its dates and your rewatches.
 3. New viewings on Trakt follow every few hours, or when you tap **Sync now**.
 
