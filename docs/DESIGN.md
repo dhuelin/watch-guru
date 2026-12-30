@@ -203,7 +203,7 @@ edge read as a settings page, however nicely they are carded.
 | Filters | `FilterChip` row, always visible; no filter menu behind an icon | Material `FilterChip` row |
 | Search results for a query | Rows (`CardRow`): year, type and rating tell two matches apart | `RowCard`s |
 | Profile | Initials avatar; rows with a coloured `SettingsLabel` icon tile | `InitialsAvatar`; `IconTile` in each `NavRow` |
-| Title screen header | `BackdropView`, 240pt, poster over its faded lower edge | `Backdrop` and `DetailHeader`, 240dp |
+| Title screen header | `BackdropView`, 240pt, poster over its faded lower edge | `Backdrop` and `DetailHeader`, 240dp and the status bar: the artwork runs up under a clear bar (`TitleTopBar`) that turns solid on scroll and shows the name once the page's own has gone |
 | Title screen episodes | `FilterChip` row of seasons (specials last, a tick on finished ones), the season's count with a direct "Mark season watched" button, then rows with a 16:9 `StillView` thumbnail; the next episode is tinted with an UP NEXT badge | The same: `FilterChip` row, `TextButton`, `Still` thumbnails |
 | Log sheet after a mark | On top, a `MilestoneCard` when the episode completed its season or an ended series, or leaves nothing aired to watch: what was completed, what comes next, and for a season or series a card to share (#482) | The same |
 | Other screens (forms, settings) | System grouped style | Material defaults on `background` |

@@ -1,12 +1,19 @@
 package dev.huelin.watchguru.ui.detail
 
 import androidx.compose.material.icons.outlined.Share
-import androidx.compose.ui.text.style.TextOverflow
 import dev.huelin.watchguru.ui.components.askForRating
 import dev.huelin.watchguru.ui.components.scoreText
 import dev.huelin.watchguru.ui.notifications.rememberNotificationPermission
 import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import androidx.compose.foundation.background
+import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.positionInParent
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.widthIn
@@ -35,7 +42,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -46,7 +52,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -88,6 +93,7 @@ import dev.huelin.watchguru.ui.social.FriendsWatched
 import dev.huelin.watchguru.ui.social.TitleQuizzes
 import dev.huelin.watchguru.ui.sync.OnNetworkReturn
 import java.time.LocalDate
+import kotlin.math.roundToInt
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.runtime.LaunchedEffect
@@ -250,26 +256,24 @@ fun TitleDetailScreen(
     }
     val sheetOpen = (openEpisode != null && openTitle != null) || loggedEpisode != null
 
+    // The name moves into the bar once the one on the page has gone under it.
+    val scroll = rememberScrollState()
+    var barHeight by remember { mutableIntStateOf(0) }
+    var nameBottom by remember { mutableIntStateOf(Int.MAX_VALUE) }
+    val nameIsGone by remember { derivedStateOf { scroll.value > nameBottom - barHeight } }
+
     Scaffold(
         // An open sheet covers this one, and shows the message itself.
         snackbarHost = { if (!sheetOpen) RoomySnackbarHost(snackbar) },
         topBar = {
-            TopAppBar(
-                // One line: the whole name is on the page below.
-                title = {
-                    Text(
-                        (title as? UiState.Content)?.value?.primaryTitle.orEmpty(),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
-                    }
-                },
+            TitleTopBar(
+                onBack = onBack,
+                modifier = Modifier.onSizeChanged { barHeight = it.height },
+                name = openTitle?.primaryTitle.orEmpty(),
+                showsName = nameIsGone,
+                scrolled = { scroll.value },
                 actions = {
-                    (title as? UiState.Content)?.value?.let {
+                    openTitle?.let {
                         // Custom lists (#256), beside Recommend.
                         AddToListAction()
                         RecommendAction(titleName = it.primaryTitle, snackbar = snackbar)
@@ -285,7 +289,10 @@ fun TitleDetailScreen(
         },
     ) { padding ->
         when (val state = title) {
-            is UiState.Loading, is UiState.Refreshing -> TitleDetailSkeleton(Modifier.padding(padding))
+            is UiState.Loading, is UiState.Refreshing -> TitleDetailSkeleton(
+                modifier = Modifier.underTheBar(padding),
+                backdropHeight = backdropHeight(padding),
+            )
 
             is UiState.Error -> ErrorView(
                 failure = state.failure,
@@ -350,7 +357,10 @@ fun TitleDetailScreen(
                         modifier = Modifier.padding(top = 24.dp),
                     )
                 },
-                modifier = Modifier.padding(padding),
+                scroll = scroll,
+                backdropHeight = backdropHeight(padding),
+                onNamePlaced = { nameBottom = it },
+                modifier = Modifier.underTheBar(padding),
             )
 
             UiState.Empty -> Unit
@@ -410,15 +420,19 @@ private fun TitleDetailContent(
     onNotifyNewEpisodes: (Boolean) -> Unit,
     myServices: Set<Long>,
     quizzes: @Composable () -> Unit,
+    scroll: ScrollState,
+    backdropHeight: Dp,
+    /** Where the name on the page ends, in pixels from the top of the page. */
+    onNamePlaced: (Int) -> Unit,
     cast: List<CastMemberResponse> = emptyList(),
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(scroll),
     ) {
-        DetailHeader(title)
+        DetailHeader(title, backdropHeight, onNamePlaced)
 
         Column(modifier = Modifier.padding(horizontal = 16.dp)) {
             // Status, rating, or Add -- one block, placed by whether the title
@@ -571,8 +585,9 @@ private fun TitleDetailContent(
 
 /**
  * A cinematic header: the backdrop (or the blurred poster when there is none)
- * across the top, the poster centred over its faded lower edge, and the title,
- * year, runtime and ratings centred under it on the plain screen.
+ * across the top, up under the bar, the poster centred over its faded lower
+ * edge, and the title, year, runtime and ratings centred under it on the plain
+ * screen.
  *
  * Only the poster sits on the artwork. Text on a backdrop is only as legible
  * as the image behind it allows, and at a large font scale or with a long
@@ -580,14 +595,18 @@ private fun TitleDetailContent(
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DetailHeader(title: TitleResponse) {
+private fun DetailHeader(title: TitleResponse, backdropHeight: Dp, onNamePlaced: (Int) -> Unit) {
     val overlap = 150.dp
 
     Column(
         modifier = Modifier.fillMaxWidth(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Backdrop(url = title.backdropUrl, fallbackUrl = title.posterUrl)
+        Backdrop(
+            url = title.backdropUrl,
+            fallbackUrl = title.posterUrl,
+            modifier = Modifier.height(backdropHeight),
+        )
         // Pulled up over the backdrop by laying the poster out shorter than it
         // is: an offset would move it but leave its whole height as a gap below.
         Poster(
@@ -610,6 +629,7 @@ private fun DetailHeader(title: TitleResponse) {
             style = MaterialTheme.typography.headlineMedium,
             textAlign = TextAlign.Center,
             modifier = Modifier
+                .onGloballyPositioned { onNamePlaced(it.positionInParent().y.roundToInt() + it.size.height) }
                 .padding(start = 16.dp, end = 16.dp, top = 14.dp)
                 .semantics { heading() },
         )
