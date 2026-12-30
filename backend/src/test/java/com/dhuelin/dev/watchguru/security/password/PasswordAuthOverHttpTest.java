@@ -932,6 +932,33 @@ class PasswordAuthOverHttpTest {
     }
 
     @Test
+    @DisplayName("one client's failed sign-ins are also counted over all addresses, and signing in to its own does not reset that")
+    void passwordFailuresOfOneClientOverAllAddresses() throws Exception {
+        signUp();
+        Device stranger = new Device();
+        // All but two, over many addresses.
+        jdbc.update("INSERT INTO sign_in_counter (counter_key, hits, window_start) VALUES (?, ?, now())"
+                        + " ON CONFLICT (counter_key) DO UPDATE SET hits = EXCLUDED.hits, window_start = now()",
+                PasswordAuthService.hash("password-hour-of-client", "ip:" + stranger.address),
+                PasswordAuthService.FAILURES_PER_HOUR_OF_CLIENT - 2);
+        String next = "next-" + UUID.randomUUID() + "@example.test";
+        from(stranger.address, "session", body("email", next, "password", "a leaked one"))
+                .andExpect(status().isUnauthorized());
+        from(stranger.address, "session", body("email", email, "password", PASSWORD)).andExpect(status().isCreated());
+        from(stranger.address, "session", body("email", "x" + next, "password", "a leaked one"))
+                .andExpect(status().isUnauthorized());
+
+        // Paused for every address, also one it has not tried yet.
+        from(stranger.address, "session", body("email", "y" + next, "password", "a leaked one"))
+                .andExpect(status().isTooManyRequests())
+                .andExpect(jsonPath("$.code").value("too_many_attempts"))
+                .andExpect(result -> assertThat(Long.parseLong(result.getResponse().getHeader("Retry-After")))
+                        .isBetween(3000L, 3600L));
+        // Nobody else is.
+        call("session", body("email", email, "password", PASSWORD)).andExpect(status().isCreated());
+    }
+
+    @Test
     @DisplayName("failed sign-ins for an address are also limited per day, until the day is over or a reset")
     void passwordFailuresPerDay() throws Exception {
         signUp();

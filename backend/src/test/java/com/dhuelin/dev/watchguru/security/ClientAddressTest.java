@@ -48,6 +48,12 @@ class ClientAddressTest {
         assertThat(behindProxy.of(request("10.0.0.1", "Fly-Client-IP", "2001:db8:1:2:aaaa:bbbb:cccc:dddd")))
                 .isEqualTo(behindProxy.of(request("10.0.0.1", "Fly-Client-IP", "2001:db8:1:2::1")))
                 .isNotEqualTo(behindProxy.of(request("10.0.0.1", "Fly-Client-IP", "2001:db8:1:3::1")));
+
+        // The same without a proxy, by the connection's own address (#507).
+        ClientAddress direct = new ClientAddress("");
+        assertThat(direct.of(request("2001:db8:1:2:aaaa:bbbb:cccc:dddd", null, null)))
+                .isEqualTo(direct.of(request("2001:db8:1:2::1", null, null)))
+                .isNotEqualTo(direct.of(request("2001:db8:1:3::1", null, null)));
     }
 
     @Test

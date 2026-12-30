@@ -85,28 +85,35 @@ public class PasswordAuthService {
     static final int FAILURES_PER_DAY = 100;
     /** Of those, the share of one client. */
     static final int FAILURES_PER_DAY_AND_CLIENT = 30;
+    /**
+     * Failed password sign-ins of one client in an hour, over all addresses:
+     * a list of addresses tried once or twice each never reaches a limit of
+     * one address. High, since a mobile network shares one client address
+     * among many people.
+     */
+    static final int FAILURES_PER_HOUR_OF_CLIENT = 60;
     private static final Duration HOUR = Duration.ofHours(1);
     private static final Duration DAY = Duration.ofHours(24);
     /** First key of the advisory lock that gives one address its turn. */
     private static final int ADDRESS_LOCK = 9603;
 
-    /**
-     * Something counted for an address over a window.
-     *
-     * @param perClient whether it is counted for the address and the client together
-     */
-    private record Limit(String name, Duration window, int max, boolean perClient) {
+    /** What a limit counts for. */
+    private enum Whose { ADDRESS, ADDRESS_AND_CLIENT, CLIENT }
+
+    /** Something counted over a window. */
+    private record Limit(String name, Duration window, int max, Whose whose) {
     }
 
     private static final List<Limit> CODE_LIMITS = List.of(
-            new Limit("codes-hour", HOUR, CODES_PER_HOUR, false),
-            new Limit("codes-day", DAY, CODES_PER_DAY, false),
-            new Limit("codes-hour-client", HOUR, CODES_PER_HOUR_AND_CLIENT, true),
-            new Limit("codes-day-client", DAY, CODES_PER_DAY_AND_CLIENT, true));
+            new Limit("codes-hour", HOUR, CODES_PER_HOUR, Whose.ADDRESS),
+            new Limit("codes-day", DAY, CODES_PER_DAY, Whose.ADDRESS),
+            new Limit("codes-hour-client", HOUR, CODES_PER_HOUR_AND_CLIENT, Whose.ADDRESS_AND_CLIENT),
+            new Limit("codes-day-client", DAY, CODES_PER_DAY_AND_CLIENT, Whose.ADDRESS_AND_CLIENT));
     private static final List<Limit> PASSWORD_LIMITS = List.of(
-            new Limit("password-client", PAUSE, FAILURES_BEFORE_PAUSE, true),
-            new Limit("password-day-client", DAY, FAILURES_PER_DAY_AND_CLIENT, true),
-            new Limit("password-day", DAY, FAILURES_PER_DAY, false));
+            new Limit("password-client", PAUSE, FAILURES_BEFORE_PAUSE, Whose.ADDRESS_AND_CLIENT),
+            new Limit("password-day-client", DAY, FAILURES_PER_DAY_AND_CLIENT, Whose.ADDRESS_AND_CLIENT),
+            new Limit("password-day", DAY, FAILURES_PER_DAY, Whose.ADDRESS),
+            new Limit("password-hour-of-client", HOUR, FAILURES_PER_HOUR_OF_CLIENT, Whose.CLIENT));
     static final int MIN_LENGTH = 8;
     /** bcrypt reads 72 bytes; more would be cut silently, so it is refused. */
     static final int MAX_BYTES = 72;
@@ -280,7 +287,7 @@ public class PasswordAuthService {
                 count(PASSWORD_LIMITS, email, client, now);
                 return new SignedIn(null, invalidCredentials());
             }
-            counters.clear(keys(PASSWORD_LIMITS, email, client));
+            counters.clear(keysOfAddress(PASSWORD_LIMITS, email, client));
             AppUser account = users.findById(credential.userId()).orElseThrow(PasswordAuthService::invalidCredentials);
             account.setLastLoginAt(now);
             return new SignedIn(sessions.start(users.save(account), now), null);
@@ -335,7 +342,7 @@ public class PasswordAuthService {
                 .orElseThrow(PasswordAuthService::invalidCode);
         setPassword(user.getId(), encoder.encode(password), now);
         sessions.revokeAllFor(user.getId(), "password reset");
-        counters.clear(keys(PASSWORD_LIMITS, email, client()));
+        counters.clear(keysOfAddress(PASSWORD_LIMITS, email, client()));
         // Told whatever the ceiling on mails says: it is the owner's only way to learn of it.
         mailBudget.take(now, true);
         send(null, email, CodeMails.passwordChanged(language));
@@ -455,11 +462,20 @@ public class PasswordAuthService {
     }
 
     private static String key(Limit limit, String email, String client) {
-        return hash(limit.name(), limit.perClient() ? email + "|" + client : email);
+        return hash(limit.name(), switch (limit.whose()) {
+            case ADDRESS -> email;
+            case ADDRESS_AND_CLIENT -> email + "|" + client;
+            case CLIENT -> client;
+        });
     }
 
-    private static List<String> keys(List<Limit> limits, String email, String client) {
-        return limits.stream().map(limit -> key(limit, email, client)).toList();
+    /**
+     * The counters a sign-in that worked, or a reset, clears: those of its
+     * address. What the client did to other addresses stays counted, or one
+     * account of one's own would buy a new allowance.
+     */
+    private static List<String> keysOfAddress(List<Limit> limits, String email, String client) {
+        return limits.stream().filter(limit -> limit.whose() != Whose.CLIENT).map(limit -> key(limit, email, client)).toList();
     }
 
     /** How long until all of the limits have room again; empty when they have it now. */
@@ -481,7 +497,7 @@ public class PasswordAuthService {
             if (counters.hit(key, limit.window(), now).hits() == limit.max()) {
                 // Once, when it is reached, and with the start of the counter's
                 // key rather than the address: enough to follow one case.
-                if (limit.perClient()) {
+                if (limit.whose() != Whose.ADDRESS) {
                     log.info("Sign-in limit {} reached by one client (counter {})", limit.name(), key.substring(0, 12));
                 } else {
                     log.warn("Sign-in limit {} reached for an address (counter {})", limit.name(), key.substring(0, 12));

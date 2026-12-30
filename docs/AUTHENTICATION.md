@@ -169,7 +169,9 @@ Why it is built this way:
   either. 100 wrong passwords for one address in a day, from anywhere, with
   no sign-in that worked in between, pause password sign-in for the address
   until the day is over or the password is reset (the limit NIST SP 800-63B
-  asks for). While paused, the right password is refused as well, with
+  asks for). One client that fails 60 times in an hour, whatever the
+  addresses, is paused for all of them until the hour is over; signing in
+  or a reset does not clear that count. While paused, the right password is refused as well, with
   `Retry-After` (rounded up). The
   request budgets apply on top, per client: one a minute on `/api/v1/auth/`,
   a smaller one a minute, an hour and a day for the two routes that send a
@@ -177,7 +179,7 @@ Why it is built this way:
   (`RateLimitFilter`).
 - **The counts are kept in the database** (`sign_in_counter`), so a deploy
   does not hand out a new allowance. A row is a hash of what is counted for
-  whom (the address, or the address and the client's network address), a
+  whom (the address, the client's network address, or both), a
   number and when its window began; rows are cleared by the first nightly
   cleanup after they are a day old. The log has a line when a limit is
   reached: INFO for one client's share, WARN for an address's, each with
