@@ -180,7 +180,7 @@ private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(
                     keyboardType = KeyboardType.NumberPassword,
-                    imeAction = if (state.step == Step.VERIFY) ImeAction.Go else ImeAction.Next,
+                    imeAction = if (state.step == Step.VERIFY && !state.asksPassword) ImeAction.Go else ImeAction.Next,
                 ),
                 keyboardActions = KeyboardActions(onGo = { flow.submit() }),
                 modifier = Modifier
@@ -190,18 +190,18 @@ private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
             )
         }
 
-        if (state.step == Step.SIGN_IN || state.step == Step.SIGN_UP || state.step == Step.RESET) {
-            val newPassword = state.step != Step.SIGN_IN
+        if (state.step == Step.SIGN_IN || state.step == Step.SIGN_UP || state.step == Step.RESET || state.asksPassword) {
+            val newPassword = state.step == Step.SIGN_UP || state.step == Step.RESET
             OutlinedTextField(
                 value = state.password,
                 onValueChange = flow::onPassword,
                 label = {
                     Text(stringResource(if (state.step == Step.RESET) R.string.email_signin_new_password else R.string.email_signin_password))
                 },
-                supportingText = if (newPassword) {
-                    { Text(stringResource(R.string.email_signin_password_hint)) }
-                } else {
-                    null
+                supportingText = when {
+                    newPassword -> { { Text(stringResource(R.string.email_signin_password_hint)) } }
+                    state.asksPassword -> { { Text(stringResource(R.string.email_signin_password_again)) } }
+                    else -> null
                 },
                 singleLine = true,
                 visualTransformation = PasswordVisualTransformation(),

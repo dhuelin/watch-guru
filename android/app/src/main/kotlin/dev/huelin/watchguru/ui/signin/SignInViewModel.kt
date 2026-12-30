@@ -84,6 +84,9 @@ class SignInViewModel @Inject constructor(
     /** Survives the process being ended while Apple's page is open. */
     private val pendingApple = PendingAppleSignIn(savedState)
 
+    /** Survives the process being ended while the mailed code is read (#444). */
+    private val pendingEmailCode = PendingEmailCode(savedState)
+
     private val _state = MutableStateFlow<AuthState>(AuthState.Checking)
     val state: StateFlow<AuthState> = _state.asStateFlow()
 
@@ -97,6 +100,17 @@ class SignInViewModel @Inject constructor(
     private val _accountError = MutableStateFlow<String?>(null)
     val accountError: StateFlow<String?> = _accountError.asStateFlow()
 
+    /** Whether the sign-in under way is Apple's, so its button shows the spinner. */
+    private val _appleSigningIn = MutableStateFlow(false)
+    val appleSigningIn: StateFlow<Boolean> = _appleSigningIn.asStateFlow()
+
+    /** The email and password flow while its dialog is open (#213). */
+    private val _emailSignIn = MutableStateFlow<EmailSignIn?>(null)
+    val emailSignIn: StateFlow<EmailSignIn?> = _emailSignIn.asStateFlow()
+
+    // Below everything it sets, and what it starts sets: properties are made
+    // in the order they are written, and a callback from Apple that is
+    // already waiting is handled before this block ends.
     init {
         // Before the tokens are looked at: they may be left from a sign-out.
         sessionEnd.finishIfCutOff()
@@ -111,6 +125,13 @@ class SignInViewModel @Inject constructor(
         if (_state.value == AuthState.SignedIn) {
             sessionStart.resume()
             registerDevice()
+        }
+
+        // Back to the code step the person left for their mail app (#444).
+        if (_state.value == AuthState.SignedIn) {
+            pendingEmailCode.clear()
+        } else {
+            pendingEmailCode.load(SystemClock.elapsedRealtime())?.let { _emailSignIn.value = newEmailSignIn(it) }
         }
 
         // However the last session ended, also one refused in the background
@@ -186,10 +207,6 @@ class SignInViewModel @Inject constructor(
             }
         }
     }
-
-    /** Whether the sign-in under way is Apple's, so its button shows the spinner. */
-    private val _appleSigningIn = MutableStateFlow(false)
-    val appleSigningIn: StateFlow<Boolean> = _appleSigningIn.asStateFlow()
 
     /**
      * Opens Apple's web sign-in in the browser (#208). The result arrives
@@ -275,6 +292,7 @@ class SignInViewModel @Inject constructor(
         when (val result = sessions.exchange(providerToken, nonce.raw, authorizationCode)) {
             is ApiResult.Success -> {
                 sessionStart.begin(result.value.tokens)
+                closeEmailSignIn()
                 registerDevice()
                 analytics.signedIn(method = method, newAccount = result.value.newAccount)
                 AuthState.SignedIn
@@ -334,22 +352,30 @@ class SignInViewModel @Inject constructor(
     /** Whether the backend offers email sign-in yet (#213, from app-config). */
     val emailSignInAvailable: StateFlow<Boolean> = appUpdate.emailSignIn
 
-    /** The email and password flow while its dialog is open (#213). */
-    private val _emailSignIn = MutableStateFlow<EmailSignIn?>(null)
-    val emailSignIn: StateFlow<EmailSignIn?> = _emailSignIn.asStateFlow()
-
     fun openEmailSignIn() {
         if (_state.value == AuthState.SigningIn) return
-        _emailSignIn.value = EmailSignIn(sessions, viewModelScope, now = SystemClock::elapsedRealtime) { signedIn ->
+        _emailSignIn.value = newEmailSignIn(waiting = null)
+    }
+
+    private fun newEmailSignIn(waiting: PendingEmailCode.Waiting?): EmailSignIn =
+        EmailSignIn(
+            sessions,
+            viewModelScope,
+            waiting,
+            now = SystemClock::elapsedRealtime,
+            keep = { if (it == null) pendingEmailCode.clear() else pendingEmailCode.save(it) },
+        ) { signedIn ->
+            pendingEmailCode.clear()
             sessionStart.begin(signedIn.tokens)
             registerDevice()
             analytics.signedIn(method = UsageEvent.SignInMethod.EMAIL, newAccount = signedIn.newAccount)
             _emailSignIn.value = null
             _state.value = AuthState.SignedIn
         }
-    }
 
+    /** Also when another way in was taken: the next person here is not shown this address. */
     fun closeEmailSignIn() {
+        pendingEmailCode.clear()
         _emailSignIn.value = null
     }
 

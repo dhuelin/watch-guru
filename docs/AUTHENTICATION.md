@@ -149,10 +149,16 @@ Why it is built this way:
   against it. So a code read over somebody's shoulder is of no use on
   another device, and nobody can use up the tries of a code somebody else
   asked for. An app that asked more than once may bring any of its codes
-  that are still good. Both apps keep the verifier in memory only, for as
-  long as the email sheet is open (`DeviceProof` in each app): a code is
-  entered where it was asked for, and closing the sheet and starting again
-  asks for a new one. So both apps ask before they close the code step.
+  that are still good. Both apps keep the verifier for as long as the email
+  sheet is open (`DeviceProof` in each app): a code is entered where it was
+  asked for, and closing the sheet and starting again asks for a new one. So
+  both apps ask before they close the code step. iOS keeps it in memory
+  only. Android may end the app while the mail is read, so there the
+  verifier, the address, the step, the time and how many codes were asked for
+  and wrong also go into the activity's saved state (`PendingEmailCode`),
+  until the sheet closes or the code's tries are spent; after 15 minutes they
+  are no longer used. The password and the code never do: a sign-up that goes
+  on this way asks for its password once more.
 - **A sign-up code belongs to its sign-up**, too: it is checked together
   with the password the sign-up was started with.
 - **How many codes an address is sent**: 5 an hour and 10 a day, whoever

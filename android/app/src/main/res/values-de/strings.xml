@@ -1201,6 +1201,7 @@
     <string name="email_signin_password">Passwort</string>
     <string name="email_signin_new_password">Neues Passwort</string>
     <string name="email_signin_password_hint">Mindestens 8 Zeichen.</string>
+    <string name="email_signin_password_again">Gib das Passwort, das du für dieses Konto gewählt hast, noch einmal ein. Die App speichert es nicht.</string>
     <string name="email_signin_forgot">Passwort vergessen?</string>
     <string name="email_signin_to_sign_up">Neu hier? Konto erstellen</string>
     <string name="email_signin_to_sign_in">Schon ein Konto? Anmelden</string>
@@ -1221,6 +1222,7 @@
     <string name="email_signin_error_invalid_email">Das sieht nicht nach einer E-Mail-Adresse aus.</string>
     <string name="email_signin_error_weak_password">Nimm ein Passwort mit 8 bis 64 Zeichen.</string>
     <string name="email_signin_error_invalid_code">Der Code stimmt nicht oder ist abgelaufen.</string>
+    <string name="email_signin_error_code_or_password">Der Code oder das Passwort stimmt nicht, oder der Code ist abgelaufen.</string>
     <string name="email_signin_error_invalid_credentials">E-Mail und Passwort passen nicht zusammen.</string>
     <string name="email_signin_error_too_many_attempts">Zu viele falsche Codes. Fordere einen neuen an.</string>
     <string name="email_signin_error_too_many_codes">An diese Adresse wurden zu viele Codes geschickt. Versuch es später noch einmal.</string>
