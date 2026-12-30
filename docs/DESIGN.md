@@ -712,7 +712,7 @@ These should differ, and a reviewer should not file bugs about them:
 
 | | iOS | Android |
 |---|---|---|
-| Navigation | `NavigationStack`, large titles | Bottom bar, or a rail at the side from 600dp of width (tablets, unfolded phones, a phone on its side); predictive back. The top bar of Up Next, Library, History and Friends leaves on the way down a list and is back with the first pull up; it stays with TalkBack, while selecting and while searching (`leavingTopBar`, #463) |
+| Navigation | `NavigationStack`, large titles | Bottom bar, or a rail at the side from 600dp of width (tablets, unfolded phones, a phone on its side); predictive back. The top bar of Up Next, Coming Up, Library, History and Friends leaves on the way down a list and is back with the first pull up; it stays with TalkBack, while selecting and while searching (`leavingTopBar`, #463) |
 | Row actions | Swipe actions, context menus; a full trailing swipe marks watched (the leading edge belongs to going back) | Swipe from the start edge marks watched; swipe-to-dismiss with undo snackbar deletes |
 | Confirmation | `.confirmationDialog` | `ConfirmDialog` (an `AlertDialog`) for what cannot be undone or changes more than can be seen, a snackbar with Undo for the rest |
 | Sharing | Share sheet | Android share sheet |

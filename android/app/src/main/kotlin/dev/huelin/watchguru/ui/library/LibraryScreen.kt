@@ -211,7 +211,9 @@ fun LibraryScreen(
                 )
             } else {
                 TopAppBar(
-                    scrollBehavior = bar,
+                    // None with the search box in it: the bar can be dragged away
+                    // by itself, and the box would go with it.
+                    scrollBehavior = bar.takeIf { query == null },
                     // The colour of the chips' row under it, which stays.
                     colors = TopAppBarDefaults.topAppBarColors(scrolledContainerColor = MaterialTheme.colorScheme.surface),
                     title = {

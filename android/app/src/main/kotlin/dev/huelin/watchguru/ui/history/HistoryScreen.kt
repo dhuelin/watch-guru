@@ -150,7 +150,9 @@ fun HistoryScreen(
     }
 
     val editing = events.contentOrNull()?.firstOrNull { it.id == editingId }
-    val bar = leavingTopBar(showing = events.contentOrNull().isNullOrEmpty())
+    val bar = leavingTopBar(
+        showing = listOf(query, type, serviceId, range, events.contentOrNull().isNullOrEmpty()),
+    )
     Scaffold(
         modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         // An open sheet carries the message instead: this one is under it.

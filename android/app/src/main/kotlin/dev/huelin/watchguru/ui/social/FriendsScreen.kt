@@ -144,7 +144,9 @@ fun FriendsScreen(
     val own = current?.profile
     val context = LocalContext.current
 
-    val bar = leavingTopBar(showing = listOf(own == null, current?.enabled, status is UiState.Error))
+    val bar = leavingTopBar(
+        showing = listOf(own == null, current?.enabled, status is UiState.Error, query.isNotBlank()),
+    )
     Scaffold(
         modifier = Modifier.nestedScroll(bar.nestedScrollConnection),
         snackbarHost = { SnackbarHost(snackbarHostState) },
