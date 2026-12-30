@@ -266,6 +266,11 @@ public class TasteService {
                 .findFirst().orElse(null);
         TasteStore.Swipe previous = store.swipe(userId, type, tmdbId).orElse(null);
         Long createdItemId = previous == null ? null : previous.createdItemId();
+        if (existing != null && !items.lockAndRefresh(existing)) {
+            // Taken out by hand at this moment: as if it had been before.
+            createdItemId = existing.getId().equals(createdItemId) ? null : createdItemId;
+            existing = null;
+        }
 
         if (verdict == TasteVerdict.SEEN || verdict == TasteVerdict.WANT) {
             WatchStatus status = verdict == TasteVerdict.WANT ? WatchStatus.WATCHLIST

@@ -3,6 +3,7 @@ package com.dhuelin.dev.watchguru.taste;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -29,6 +30,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Two requests about one card at the same moment (#591): the first is held
@@ -86,8 +88,9 @@ class SwipesTakeTurnsTest {
             items.flush();
             int mine = jdbc.queryForObject("SELECT pg_backend_pid()", Integer.class);
             CompletableFuture<Void> started = CompletableFuture.runAsync(second);
+            Instant deadline = Instant.now().plusSeconds(20);
             while (!started.isDone() && !blockedBy(mine)) {
-                Thread.onSpinWait();
+                assertThat(Instant.now()).as("the second waits for the first").isBefore(deadline);
             }
             return started;
         });
@@ -96,7 +99,7 @@ class SwipesTakeTurnsTest {
 
     private boolean blockedBy(int process) {
         return Boolean.TRUE.equals(jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM pg_stat_activity WHERE ? = ANY (pg_blocking_pids(pid)))",
+                "SELECT EXISTS (SELECT 1 FROM pg_locks WHERE NOT granted AND ? = ANY (pg_blocking_pids(pid)))",
                 Boolean.class, process));
     }
 
@@ -142,6 +145,28 @@ class SwipesTakeTurnsTest {
         swipe(TasteVerdict.WANT);
         Long entry = kept().orElseThrow().createdItemId();
         meet(() -> watchlist.remove(user.getId(), entry), this::undo);
+        assertThat(inLibrary()).isEmpty();
+    }
+
+    @Test
+    @DisplayName("a swipe while the title is being taken out by hand adds it again")
+    void addedWhileTakenOutByHand() throws Exception {
+        for (TasteVerdict verdict : List.of(TasteVerdict.WANT, TasteVerdict.SEEN)) {
+            swipe(TasteVerdict.WANT);
+            Long entry = kept().orElseThrow().createdItemId();
+            meet(() -> watchlist.remove(user.getId(), entry), () -> swipe(verdict));
+            assertThat(inLibrary()).contains(verdict == TasteVerdict.WANT ? WatchStatus.WATCHLIST : WatchStatus.COMPLETED);
+            assertThat(kept().orElseThrow().createdItemId()).isNotNull().isNotEqualTo(entry);
+        }
+    }
+
+    @Test
+    @DisplayName("taking a title out by hand that an undo is taking out is answered as gone")
+    void takenOutByHandBesideAnUndo() throws Exception {
+        swipe(TasteVerdict.WANT);
+        Long entry = kept().orElseThrow().createdItemId();
+        assertThatThrownBy(() -> meet(this::undo, () -> watchlist.remove(user.getId(), entry)))
+                .hasCauseInstanceOf(NotFoundException.class);
         assertThat(inLibrary()).isEmpty();
     }
 }
