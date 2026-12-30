@@ -1,6 +1,11 @@
 package dev.huelin.watchguru.data
 
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import java.time.Instant
+import java.util.Base64
 
 /**
  * A session, as the client holds it.
@@ -28,6 +33,17 @@ data class Tokens(
      */
     fun isExpired(now: Instant, skew: java.time.Duration = DEFAULT_SKEW): Boolean =
         !accessTokenExpiresAt.minus(skew).isAfter(now)
+
+    /**
+     * Whose session this is, as the server wrote it into the access token, or
+     * null when it cannot be read. Not checked: it only decides what stays on
+     * this phone, never what the server allows.
+     */
+    val accountId: String?
+        get() = runCatching {
+            val claims = String(Base64.getUrlDecoder().decode(accessToken.split('.')[1]))
+            Json.parseToJsonElement(claims).jsonObject["sub"]?.jsonPrimitive?.contentOrNull
+        }.getOrNull()?.takeIf { it.isNotBlank() }
 
     companion object {
         val DEFAULT_SKEW: java.time.Duration = java.time.Duration.ofSeconds(30)

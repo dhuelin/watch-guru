@@ -8,7 +8,7 @@ import Foundation
 /// feature.
 struct SnapshotCache {
 
-    /// Cache keys. No per-user namespacing: sign-out clears them.
+    /// Cache keys. Not named per user: see ``DataOwner`` for whose they are.
     enum Key {
         static let library = "cache-library.json"
         static let upNext = "cache-up-next.json"

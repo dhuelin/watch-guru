@@ -12,6 +12,7 @@ import dev.huelin.watchguru.api.models.UpdateWatchlistItem
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.OfflineRepository.Written
+import dev.huelin.watchguru.data.offline.DataOwner
 import dev.huelin.watchguru.data.offline.InMemoryFileStore
 import dev.huelin.watchguru.data.offline.MutationQueue
 import dev.huelin.watchguru.data.offline.PendingMutation
@@ -35,6 +36,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import retrofit2.Response
@@ -44,6 +46,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.OffsetDateTime
 import java.time.ZoneOffset
+import java.util.Base64
 
 /**
  * Changes made without a signal, seen from the screens' side (#412).
@@ -810,6 +813,108 @@ class OfflineRepositoryTest {
         assertEquals(1, run.await().lost)
         assertEquals(0, repository.lost.value)
         assertEquals(0, newRepository().lost.value)
+    }
+
+    // MARK: - Whose changes they are
+
+    /** A session as the server issues it: a token whose `sub` is the account. */
+    private fun session(account: String): Tokens {
+        val claims = Base64.getUrlEncoder().withoutPadding()
+            .encodeToString("""{"iss":"watch-guru","sub":"$account"}""".toByteArray())
+        return Tokens("e30.$claims.c2ln", "refresh $account", Instant.MAX)
+    }
+
+    private val owner = DataOwner(files)
+
+    private fun signIn(tokens: TokenStore, clear: suspend () -> Unit = repository::clearLocalData): SessionStart {
+        val auth = SessionRepository(unused(), Dispatchers.Unconfined)
+        val end = SessionEnd(tokens, FakePush(scope.backgroundScope).devices, auth, clear, scope.backgroundScope)
+        return SessionStart(tokens, end, owner, clear, Dispatchers.Unconfined)
+    }
+
+    /** One mark waits and the library is kept, then the session ends by itself. */
+    private suspend fun expiredWithAMarkWaiting(tokens: TokenStore) {
+        server.upNext = listOf(next(titleId = 1, episodeId = 11))
+        upNextIds()
+        server.online = false
+        mark(5)
+        tokens.clear()
+    }
+
+    @Test
+    fun `the same person back after a lost session has their marks sent`() = test {
+        val tokens = InMemoryTokenStore()
+        signIn(tokens).begin(session("anna"))
+        expiredWithAMarkWaiting(tokens)
+
+        signIn(tokens).begin(session("anna"))
+        assertEquals(listOf(11L), upNextIds())
+        server.online = true
+        repository.sync()
+
+        assertEquals(listOf("mark 5"), server.calls)
+        assertEquals(session("anna"), tokens.tokens())
+    }
+
+    @Test
+    fun `somebody else signing in after a lost session sends nothing and starts empty`() = test {
+        val tokens = InMemoryTokenStore()
+        signIn(tokens).begin(session("anna"))
+        expiredWithAMarkWaiting(tokens)
+
+        signIn(tokens) {
+            // Before there is a session to send anything with.
+            assertNull(tokens.tokens())
+            repository.clearLocalData()
+        }.begin(session("ben"))
+
+        assertTrue(repository.upNext() is ApiResult.Failure.Offline)
+        server.online = true
+        repository.sync()
+        assertEquals(emptyList<String>(), server.calls)
+
+        // From here on it is theirs.
+        expiredWithAMarkWaiting(tokens)
+        signIn(tokens).begin(session("ben"))
+        assertEquals(1, queue.pending().size)
+    }
+
+    @Test
+    fun `a session from before the account was written down keeps its marks`() = test {
+        val tokens = InMemoryTokenStore(session("anna"))
+        signIn(tokens).resume()
+        expiredWithAMarkWaiting(tokens)
+
+        signIn(tokens).begin(session("anna"))
+
+        assertEquals(1, queue.pending().size)
+    }
+
+    @Test
+    fun `marks of nobody known go to nobody`() = test {
+        val tokens = InMemoryTokenStore()
+        expiredWithAMarkWaiting(tokens)
+
+        // Neither for an account the token names, nor for one it does not.
+        signIn(tokens).begin(session("anna"))
+        assertTrue(queue.pending().isEmpty())
+        mark(6)
+        signIn(tokens).begin(Tokens("unreadable", "refresh", Instant.MAX))
+        assertTrue(queue.pending().isEmpty())
+    }
+
+    @Test
+    fun `clearing that was cut off is done again at the next sign-in`() = test {
+        val tokens = InMemoryTokenStore()
+        signIn(tokens).begin(session("anna"))
+        expiredWithAMarkWaiting(tokens)
+
+        runCatching { signIn(tokens) { throw IOException("closed") }.begin(session("ben")) }
+        assertNull(tokens.tokens())
+        // Even for the first person: what is left may be half of it.
+        signIn(tokens).begin(session("anna"))
+
+        assertTrue(queue.pending().isEmpty())
     }
 
     @Test

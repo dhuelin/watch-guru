@@ -272,31 +272,48 @@ final class Session {
             }
         } }
 
-        // Signing out must leave nothing of the previous user behind. The
-        // cached library is their watch history in all but name, and the queue
-        // may hold changes that would otherwise be replayed against whoever
-        // signs in next -- attributing one person's viewing to another.
-        signIn.onSignedOut = { @Sendable [weak self] in
-            // The queue and the kept lists first, then what the sync line
-            // said about them: a run that ended a moment ago must not put a
-            // count back for the sign-in screen.
-            Task { @MainActor in
-                await offline.clearLocalData()
-                self?.pendingChanges = 0
-                self?.lostChanges = 0
-            }
-            // What they searched for, too (#227).
+        // Nothing of one person may be left for the next. The cached library is
+        // their watch history in all but name, and the queue may hold changes
+        // that would otherwise be replayed against whoever signs in next --
+        // attributing one person's viewing to another.
+        let forgetPerson: @MainActor () async -> Void = { [weak self] in
+            // What they searched for (#227).
             UserDefaults.standard.removeObject(forKey: RecentSearches.key)
             // Which services somebody subscribes to is a fact about them, not
             // about the phone. On a shared device, leaving it would greet the
             // next user with the last one's subscriptions.
-            Task { @MainActor in myServices.clear() }
+            myServices.clear()
             // The same for the country: the next user's offers are for theirs.
-            Task { @MainActor in self?.region = nil }
+            self?.region = nil
+            // The queue and the kept lists first, then what the sync line
+            // said about them: a run that ended a moment ago must not put a
+            // count back for the sign-in screen.
+            await offline.clearLocalData()
+            self?.pendingChanges = 0
+            self?.lostChanges = 0
             // And whether they are in Friends, which the title screen remembers.
-            Task { await client.forgetSocialStatus() }
-            // Before the backend is told, which takes a network and a moment.
-            Task { @MainActor in notifications.silence() }
+            await client.forgetSocialStatus()
+        }
+
+        let owner = DataOwner(store: store)
+        owner.claim(tokens.tokens()?.accountId)
+
+        signIn.onSignedOut = { @Sendable in
+            Task { @MainActor in
+                // Before the backend is told, which takes a network and a moment.
+                notifications.silence()
+                owner.forget()
+                await forgetPerson()
+            }
+        }
+
+        // A session that ended by itself leaves everything in place, for the
+        // same person to come back to. Anybody else starts empty.
+        signIn.onStarting = { session in
+            await owner.handOver(to: session.accountId) {
+                URLCache.shared.removeAllCachedResponses()
+                await forgetPerson()
+            }
         }
 
         // An undo changes what every screen shows, like a mark does.
