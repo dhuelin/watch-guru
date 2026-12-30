@@ -247,7 +247,10 @@ final class Session {
         let sessions = SessionClient(baseURL: baseURL)
         self.sessions = sessions
         self.update = AppUpdate(sessions: sessions)
-        let client = WatchGuruClient(baseURL: baseURL, tokens: tokens, sessions: sessions)
+        let client = WatchGuruClient(
+            baseURL: baseURL, tokens: tokens, sessions: sessions,
+            // A renewal under way when the phone is locked is finished first.
+            backgroundTime: { @Sendable in await BackgroundTime.begin(for: "session-renewal") }) // not copy
         self.client = client
 
         let store = FileOfflineStore()
@@ -343,7 +346,7 @@ final class Session {
         }
 
         // A change made just before the app is left is sent or kept first.
-        Task { await offline.setBackgroundTime { @Sendable in await BackgroundTime.begin() } }
+        Task { await offline.setBackgroundTime { @Sendable in await BackgroundTime.begin(for: "offline-change") } }
 
         // Where this user's new-episode notifications go (#19). A token that
         // arrives after the prompt (from a title's bell, say) reaches the

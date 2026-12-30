@@ -335,7 +335,7 @@ final class HistoryModel {
             then: {
                 // Also when the app is being left, which is one of the ways
                 // the banner goes.
-                let done = BackgroundTime.begin()
+                let done = BackgroundTime.begin(for: "history-delete") // not copy
                 Task {
                     await self.send(event)
                     done()
