@@ -190,10 +190,10 @@ public class CatalogService {
      *
      * <p>Where {@code importTitle} serves an older copy, or a series with a
      * season missing, this one throws: when the provider could not be reached
-     * for the title, or for the episodes of one of its seasons. What was
-     * fetched is kept, and the title is left as stale as it was, so that the
-     * next caller asks again instead of trusting an episode list with a hole
-     * in it.
+     * for the title, or for the episodes of one of its seasons. In both, what
+     * was fetched is kept, and the title is left as stale as it was, so that
+     * the next caller asks again instead of trusting an episode list with a
+     * hole in it.
      *
      * @throws MetadataProviderException as {@code importTitle}, and with
      *                                   {@link MetadataProviderException#isTemporary()}
@@ -242,11 +242,15 @@ public class CatalogService {
         title = titles.save(title);
 
         if (titleType == TitleType.TV_SERIES) {
-            MetadataProviderException missed = syncSeasons(title, detail.seasons());
-            if (whole && missed != null) {
+            MetadataProviderException missed = syncSeasons(title, detail);
+            if (missed != null) {
+                // As stale as it was: a series with a hole in its episode list
+                // must not count as up to date for a week (#449).
                 title.setDetailFetchedAt(fetchedBefore);
                 titles.save(title);
-                throw missed;
+                if (whole) {
+                    throw missed;
+                }
             }
         }
         return title;
@@ -257,9 +261,13 @@ public class CatalogService {
      * are current, for the release calendar and new-episode alerts.
      *
      * <p>Only the seasons that can still change are refetched: one not held
-     * yet, one with no date, the latest, and any that began in the last
-     * {@value #RECENT_SEASON_DAYS} days or has yet to begin. A series in its
+     * yet, one with no date, the latest, any that began in the last
+     * {@value #RECENT_SEASON_DAYS} days or has yet to begin, and one held with
+     * another number of episodes than the provider has. A series in its
      * thirtieth season costs three calls, not thirty-one.
+     *
+     * <p>When a season could not be fetched, the series stays as stale as it
+     * was, so the next run takes it up again.
      */
     @Transactional(noRollbackFor = MetadataProviderException.class)
     public void refreshCurrentSeasons(long titleId) {
@@ -267,16 +275,28 @@ public class CatalogService {
         if (title == null || title.getTitleType() != TitleType.TV_SERIES) {
             return;
         }
+        Instant fetchedBefore = title.getDetailFetchedAt();
         ProviderTitleDetail detail = provider.fetchDetail(TitleType.TV_SERIES, title.getTmdbId(), CANONICAL_LANGUAGE);
         applyDetail(title, detail);
         Title saved = titles.save(title);
 
         int latest = detail.seasons().stream().mapToInt(ProviderSeasonSummary::seasonNumber).max().orElse(0);
         java.time.LocalDate recent = java.time.LocalDate.now().minusDays(RECENT_SEASON_DAYS);
-        syncSeasons(saved, detail.seasons(), summary -> summary.seasonNumber() == latest
+        MetadataProviderException missed = syncSeasons(saved, detail, summary -> summary.seasonNumber() == latest
                 || summary.airDate() == null
                 || !summary.airDate().isBefore(recent)
-                || seasons.findByTitleIdAndSeasonNumber(saved.getId(), summary.seasonNumber()).isEmpty());
+                || !isHeldInFull(saved, summary));
+        if (missed != null) {
+            saved.setDetailFetchedAt(fetchedBefore);
+            titles.save(saved);
+        }
+    }
+
+    private boolean isHeldInFull(Title title, ProviderSeasonSummary summary) {
+        return seasons.findByTitleIdAndSeasonNumber(title.getId(), summary.seasonNumber())
+                .filter(held -> summary.episodeCount() == null
+                        || episodes.countBySeasonId(held.getId()) == summary.episodeCount())
+                .isPresent();
     }
 
     private static final java.util.Set<String> KNOWN_EPISODE_TYPES = java.util.Set.of("standard", "mid_season", "finale");
@@ -351,8 +371,8 @@ public class CatalogService {
      * <p>Season 0 holds specials on TMDB and is imported like any other season,
      * but callers that measure progress should exclude it.
      */
-    private MetadataProviderException syncSeasons(Title title, List<ProviderSeasonSummary> seasonSummaries) {
-        return syncSeasons(title, seasonSummaries, summary -> true);
+    private MetadataProviderException syncSeasons(Title title, ProviderTitleDetail detail) {
+        return syncSeasons(title, detail, summary -> true);
     }
 
     /**
@@ -361,10 +381,10 @@ public class CatalogService {
      *         could not be reached for, or null when every list asked for
      *         arrived or was refused for good
      */
-    private MetadataProviderException syncSeasons(Title title, List<ProviderSeasonSummary> seasonSummaries,
+    private MetadataProviderException syncSeasons(Title title, ProviderTitleDetail detail,
                                                   java.util.function.Predicate<ProviderSeasonSummary> refetchEpisodes) {
         MetadataProviderException missed = null;
-        for (ProviderSeasonSummary summary : seasonSummaries) {
+        for (ProviderSeasonSummary summary : detail.seasons()) {
             boolean withEpisodes = refetchEpisodes.test(summary);
             Season season = seasons.findByTitleIdAndSeasonNumber(title.getId(), summary.seasonNumber())
                     .orElseGet(() -> new Season(title, summary.seasonNumber()));
@@ -392,7 +412,47 @@ public class CatalogService {
                 }
             }
         }
+        dropMissingSeasons(title, detail);
         return missed;
+    }
+
+    /** Seasons the provider merged into another or took back (#449). */
+    private void dropMissingSeasons(Title title, ProviderTitleDetail detail) {
+        java.util.Set<Integer> listed = detail.seasons().stream()
+                .map(ProviderSeasonSummary::seasonNumber).collect(java.util.stream.Collectors.toSet());
+        long regular = listed.stream().filter(number -> number > 0).count();
+        if (regular == 0 || detail.numberOfSeasons() == null || regular < detail.numberOfSeasons()) {
+            return; // not a list to take anything away on
+        }
+        for (Season season : seasons.findByTitleIdOrderBySeasonNumberAsc(title.getId())) {
+            if (!listed.contains(season.getSeasonNumber())) {
+                dropOtherEpisodes(title, season, java.util.Set.of());
+                seasons.deleteIfEmpty(season.getId());
+            }
+        }
+    }
+
+    /**
+     * Takes away the episodes of a season the provider no longer lists (#449).
+     * It announces ten and makes eight, or renumbers; the two left over would
+     * air on their old dates, stand in Up Next and keep the series from ever
+     * being finished.
+     *
+     * <p>One somebody has watched stays, for their history, but loses its date
+     * and with it its place in everybody's progress.
+     */
+    private void dropOtherEpisodes(Title title, Season season, java.util.Set<Integer> listed) {
+        List<Long> others = episodes.lockOthersOfSeason(season.getId(),
+                listed.isEmpty() ? List.of(-1) : listed);
+        if (others.isEmpty()) {
+            return;
+        }
+        int deleted = episodes.deleteUnused(others);
+        int undated = episodes.clearAirDates(others);
+        if (deleted + undated > 0) {
+            log.info("{} season {}: {} episodes the provider no longer lists removed, {} kept without a date",
+                    title.getPrimaryTitle(), season.getSeasonNumber(), deleted, undated);
+        }
     }
 
     private void syncEpisodes(Title title, Season season) {
@@ -412,6 +472,14 @@ public class CatalogService {
             String type = source.episodeType(); // often absent: Set.of refuses contains(null)
             episode.setEpisodeType(type != null && KNOWN_EPISODE_TYPES.contains(type) ? type : null);
             episodes.save(episode);
+        }
+
+        // Only on a list that is all there: an empty or a short one is an
+        // answer cut off, not a season that shrank.
+        int expected = season.getEpisodeCount() == null ? 1 : Math.max(season.getEpisodeCount(), 1);
+        if (detail.episodes().size() >= expected) {
+            dropOtherEpisodes(title, season, detail.episodes().stream()
+                    .map(ProviderEpisode::episodeNumber).collect(java.util.stream.Collectors.toSet()));
         }
     }
 }
