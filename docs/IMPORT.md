@@ -292,6 +292,11 @@ So the order matters.
 The whole rule, and what it gives up, is in
 [One viewing, recorded once](MEDIA-SERVERS.md#one-viewing-recorded-once).
 
+What you unwatched stays unwatched: a viewing you removed, or an episode you
+unticked, is not brought back by a row from before that, nor by one without a
+date. A title you dropped or put on hold gets its viewings and stays where you
+put it.
+
 ## What is not here yet
 
 **Trakt.** It is the highest-value source, and it needs OAuth credentials and

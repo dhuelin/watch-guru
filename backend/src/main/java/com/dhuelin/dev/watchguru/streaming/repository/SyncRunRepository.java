@@ -32,4 +32,21 @@ public interface SyncRunRepository extends JpaRepository<SyncRun, Long> {
             + "where r.status = com.dhuelin.dev.watchguru.streaming.domain.SyncStatus.RUNNING")
     int closeInterrupted(@Param("now") Instant now, @Param("message") String message,
                          @Param("note") String note);
+
+    /**
+     * Deletes runs that began before {@code before}, except the newest
+     * {@code keep} of each link and any still running.
+     */
+    @Modifying
+    @Transactional
+    @Query(value = """
+            delete from sync_run where id in (
+                select id from (
+                    select id, started_at, status,
+                           row_number() over (partition by linked_account_id
+                                              order by started_at desc, id desc) as place
+                    from sync_run) placed
+                where place > :keep and started_at < :before and status <> 'RUNNING')
+            """, nativeQuery = true)
+    int deleteOld(@Param("before") Instant before, @Param("keep") int keep);
 }

@@ -14,6 +14,7 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.lists.ListStore;
+import com.dhuelin.dev.watchguru.tracking.repository.UnwatchedMarkRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import com.dhuelin.dev.watchguru.tracking.service.SameViewing;
@@ -59,6 +60,7 @@ public class ImportWriter {
     private final ListStore lists;
     private final SameViewing sameViewing;
     private final WatchEventRepository watchEvents;
+    private final UnwatchedMarkRepository unwatched;
     private final Clock clock;
 
     public ImportWriter(WatchlistService watchlist,
@@ -68,9 +70,11 @@ public class ImportWriter {
                         ListStore lists,
                         SameViewing sameViewing,
                         WatchEventRepository watchEvents,
+                        UnwatchedMarkRepository unwatched,
                         Clock clock) {
         this.sameViewing = sameViewing;
         this.watchEvents = watchEvents;
+        this.unwatched = unwatched;
         this.watchlist = watchlist;
         this.items = items;
         this.titles = titles;
@@ -82,7 +86,8 @@ public class ImportWriter {
     /**
      * @return whether the row added anything: a viewing, a Watchlist entry or
      *         a place on a list. False for a row whose viewing another source
-     *         already has (#409), even where its rating was taken
+     *         already has (#409) or the person removed (#479), even where its
+     *         rating was taken
      * @throws org.springframework.dao.DataIntegrityViolationException if this
      *         row has already been imported -- the unique index on (user,
      *         origin, origin_ref) is what makes a repeated import a no-op
@@ -165,6 +170,18 @@ public class ImportWriter {
             throw new IllegalArgumentException("watched on a day still to come: " + row.row().watchedAt());
         }
 
+        // What the person unwatched stays so, as with a sync (#187): the same
+        // file, or a newer one from the same tracker, brings the viewing they
+        // removed once more. A row without a date is one of those too, however
+        // late the file is read (#479).
+        if (unwatched.removed(user.getId(), title.getId(), episode == null ? null : episode.getId(),
+                row.row().watchedAt() == null ? Instant.EPOCH : noon(row.row().watchedAt(), user))) {
+            if (held != null) {
+                applyRating(held, row.row().rating());
+            }
+            return false;
+        }
+
         // The library entry first: a watch event for a title that is not in
         // your library is history with no home.
         WatchlistItem item = held;
@@ -185,7 +202,7 @@ public class ImportWriter {
         LocalDate watchedOn = row.row().watchedAt() == null
                 ? LocalDate.now(clock.withZone(user.zone()))
                 : row.row().watchedAt();
-        Instant watchedAt = watchedOn.atTime(IMPORTED_TIME_OF_DAY).atZone(user.zone()).toInstant();
+        Instant watchedAt = noon(watchedOn, user);
 
         if (episode != null) {
             watchlist.logEpisodeWatched(user.getId(), episode.getId(), watchedAt, null,
@@ -196,6 +213,10 @@ public class ImportWriter {
         watchlist.logMovieWatched(user.getId(), title.getId(), watchedAt, null,
                 WatchOrigin.FILE_IMPORT, row.row().sourceRef());
         return true;
+    }
+
+    private static Instant noon(LocalDate day, AppUser user) {
+        return day.atTime(IMPORTED_TIME_OF_DAY).atZone(user.zone()).toInstant();
     }
 
     /**
