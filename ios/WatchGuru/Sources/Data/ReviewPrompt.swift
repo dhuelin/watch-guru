@@ -51,6 +51,9 @@ struct ReviewPrompt {
         defaults.set(defaults.integer(forKey: Key.logs) + 1, forKey: Key.logs)
     }
 
+    /// Whether the user has recorded a viewing on this phone yet.
+    var hasRecorded: Bool { defaults.integer(forKey: Key.logs) > 0 }
+
     /// Whether to ask now, on Done in the log sheet: a deliberate end of a
     /// task, never in the middle of a binge (Next). Answering yes files the
     /// ask, whether or not the system then shows anything.

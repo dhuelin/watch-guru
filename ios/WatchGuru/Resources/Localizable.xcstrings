@@ -6224,6 +6224,703 @@
         }
       }
     },
+    "Discard code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard code"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code verwerfen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar código"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonner le code"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar código"
+          }
+        }
+      }
+    },
+    "Discard this code?" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Discard this code?"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code verwerfen?"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "¿Descartar este código?"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Abandonner ce code ?"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Descartar este código?"
+          }
+        }
+      }
+    },
+    "Keep code" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Keep code"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Code behalten"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Conservar código"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Garder le code"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Manter código"
+          }
+        }
+      }
+    },
+    "Send a new code in %lld s" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Send a new code in %lld s"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neuen Code senden in %lld s"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar un código nuevo en %lld s"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Envoyer un nouveau code dans %lld s"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enviar um novo código em %lld s"
+          }
+        }
+      }
+    },
+    "The code we sent works only as long as this stays open. After closing it, you need to ask for a new one." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The code we sent works only as long as this stays open. After closing it, you need to ask for a new one."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Der Code, den wir geschickt haben, gilt nur, solange das hier offen bleibt. Danach brauchst du einen neuen."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "El código que enviamos solo sirve mientras esto siga abierto. Si lo cierras, tendrás que pedir uno nuevo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Le code envoyé ne fonctionne que tant que cette page reste ouverte. Si vous la fermez, vous devrez en demander un nouveau."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O código que enviamos só funciona enquanto esta tela estiver aberta. Se você a fechar, precisará pedir um novo."
+          }
+        }
+      }
+    },
+    "Too many codes were sent to this address. Try again in about %lld hours." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many codes were sent to this address. Try again in about %lld hour."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many codes were sent to this address. Try again in about %lld hours."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Stunde noch einmal."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Stunden noch einmal."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en aproximadamente %lld hora."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unas %lld horas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unas %lld horas."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld heure."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld heures."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld heures."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld hora."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld horas."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld horas."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Too many codes were sent to this address. Try again in about %lld minutes." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many codes were sent to this address. Try again in about %lld minute."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many codes were sent to this address. Try again in about %lld minutes."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Minute noch einmal."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Minuten noch einmal."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en aproximadamente %lld minuto."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unos %lld minutos."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unos %lld minutos."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld minute."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld minutes."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld minutes."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld minuto."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld minutos."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld minutos."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Too many tries. Try again in about %lld hours, or reset your password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many tries. Try again in about %lld hour, or reset your password."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many tries. Try again in about %lld hours, or reset your password."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Stunde noch einmal oder setze dein Passwort zurück."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Stunden noch einmal oder setze dein Passwort zurück."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en aproximadamente %lld hora o restablece tu contraseña."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en unas %lld horas o restablece tu contraseña."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en unas %lld horas o restablece tu contraseña."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld heure ou réinitialisez votre mot de passe."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld heures ou réinitialisez votre mot de passe."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld heures ou réinitialisez votre mot de passe."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld hora ou redefina sua senha."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld horas ou redefina sua senha."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld horas ou redefina sua senha."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Too many tries. Try again in about %lld minutes, or reset your password." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many tries. Try again in about %lld minute, or reset your password."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Too many tries. Try again in about %lld minutes, or reset your password."
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Minute noch einmal oder setze dein Passwort zurück."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Minuten noch einmal oder setze dein Passwort zurück."
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en aproximadamente %lld minuto o restablece tu contraseña."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en unos %lld minutos o restablece tu contraseña."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Demasiados intentos. Inténtalo en unos %lld minutos o restablece tu contraseña."
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld minute ou réinitialisez votre mot de passe."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld minutes ou réinitialisez votre mot de passe."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Trop de tentatives. Réessayez dans environ %lld minutes ou réinitialisez votre mot de passe."
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld minuto ou redefina sua senha."
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld minutos ou redefina sua senha."
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld minutos ou redefina sua senha."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "Use the code from the newest email." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use the code from the newest email."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nimm den Code aus der neuesten E-Mail."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Usa el código del correo más reciente."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Utilisez le code de l'e-mail le plus récent."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Use o código do e-mail mais recente."
+          }
+        }
+      }
+    },
+    "Watch Guru can notify you when a new episode of a series you're watching airs." : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru can notify you when a new episode of a series you're watching airs."
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru kann dich benachrichtigen, wenn eine neue Folge einer Serie erscheint, die du schaust."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru puede avisarte cuando se emita un nuevo episodio de una serie que estás viendo."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Watch Guru peut vous prévenir quand un nouvel épisode d'une série que vous regardez est diffusé."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Watch Guru pode avisar quando for ao ar um novo episódio de uma série que você está assistindo."
+          }
+        }
+      }
+    },
     "Allow notifications" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -11147,76 +11844,6 @@
         }
       }
     },
-    "Discard code" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Discard code"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code verwerfen"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descartar código"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abandonner le code"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descartar código"
-          }
-        }
-      }
-    },
-    "Discard this code?" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Discard this code?"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code verwerfen?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "¿Descartar este código?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Abandonner ce code ?"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Descartar este código?"
-          }
-        }
-      }
-    },
     "Discard this quiz?" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -15211,41 +15838,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Acabei de ver %@, registrado no Watch Guru."
-          }
-        }
-      }
-    },
-    "Keep code" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Keep code"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Code behalten"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Conservar código"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Garder le code"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Manter código"
           }
         }
       }
@@ -20513,6 +21105,41 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Não tenho interesse"
+          }
+        }
+      }
+    },
+    "Know when new episodes are out" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Know when new episodes are out"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Neue Folgen nicht verpassen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Entérate de los nuevos episodios"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ne manquez aucun nouvel épisode"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saiba quando saem novos episódios"
           }
         }
       }
@@ -27274,41 +27901,6 @@
         }
       }
     },
-    "Send a new code in %lld s" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Send a new code in %lld s"
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Neuen Code senden in %lld s"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enviar un código nuevo en %lld s"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Envoyer un nouveau code dans %lld s"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Enviar um novo código em %lld s"
-          }
-        }
-      }
-    },
     "Send code" : {
       "localizations" : {
         "en" : {
@@ -30573,41 +31165,6 @@
         }
       }
     },
-    "The code we sent works only as long as this stays open. After closing it, you need to ask for a new one." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "The code we sent works only as long as this stays open. After closing it, you need to ask for a new one."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Der Code, den wir geschickt haben, gilt nur, solange das hier offen bleibt. Danach brauchst du einen neuen."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "El código que enviamos solo sirve mientras esto siga abierto. Si lo cierras, tendrás que pedir uno nuevo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Le code envoyé ne fonctionne que tant que cette page reste ouverte. Si vous la fermez, vous devrez en demander un nouveau."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O código que enviamos só funciona enquanto esta tela estiver aberta. Se você a fechar, precisará pedir um novo."
-          }
-        }
-      }
-    },
     "TMDB %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -30643,454 +31200,37 @@
         }
       }
     },
-    "Too many codes were sent to this address. Try again in about %lld hours." : {
+    "Turn on notifications" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Too many codes were sent to this address. Try again in about %lld hour."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Too many codes were sent to this address. Try again in about %lld hours."
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Turn on notifications"
           }
         },
         "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Stunde noch einmal."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Stunden noch einmal."
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Benachrichtigungen einschalten"
           }
         },
         "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en aproximadamente %lld hora."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unas %lld horas."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unas %lld horas."
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar notificaciones"
           }
         },
         "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld heure."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld heures."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld heures."
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer les notifications"
           }
         },
         "pt-BR" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld hora."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld horas."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld horas."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Too many codes were sent to this address. Try again in about %lld minutes." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Too many codes were sent to this address. Try again in about %lld minute."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Too many codes were sent to this address. Try again in about %lld minutes."
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Minute noch einmal."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "An diese Adresse wurden zu viele Codes geschickt. Versuch es in etwa %lld Minuten noch einmal."
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en aproximadamente %lld minuto."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unos %lld minutos."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Se han enviado demasiados códigos a esta dirección. Inténtalo en unos %lld minutos."
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld minute."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld minutes."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de codes ont été envoyés à cette adresse. Réessayez dans environ %lld minutes."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld minuto."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld minutos."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitos códigos foram enviados para este endereço. Tente novamente em cerca de %lld minutos."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Too many tries. Try again in about %lld hours, or reset your password." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Too many tries. Try again in about %lld hour, or reset your password."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Too many tries. Try again in about %lld hours, or reset your password."
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Stunde noch einmal oder setze dein Passwort zurück."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Stunden noch einmal oder setze dein Passwort zurück."
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Demasiados intentos. Inténtalo en aproximadamente %lld hora o restablece tu contraseña."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Demasiados intentos. Inténtalo en unas %lld horas o restablece tu contraseña."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Demasiados intentos. Inténtalo en unas %lld horas o restablece tu contraseña."
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de tentatives. Réessayez dans environ %lld heure ou réinitialisez votre mot de passe."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de tentatives. Réessayez dans environ %lld heures ou réinitialisez votre mot de passe."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de tentatives. Réessayez dans environ %lld heures ou réinitialisez votre mot de passe."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld hora ou redefina sua senha."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld horas ou redefina sua senha."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld horas ou redefina sua senha."
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "Too many tries. Try again in about %lld minutes, or reset your password." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Too many tries. Try again in about %lld minute, or reset your password."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Too many tries. Try again in about %lld minutes, or reset your password."
-                }
-              }
-            }
-          }
-        },
-        "de" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Minute noch einmal oder setze dein Passwort zurück."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Zu viele Versuche. Versuch es in etwa %lld Minuten noch einmal oder setze dein Passwort zurück."
-                }
-              }
-            }
-          }
-        },
-        "es" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Demasiados intentos. Inténtalo en aproximadamente %lld minuto o restablece tu contraseña."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Demasiados intentos. Inténtalo en unos %lld minutos o restablece tu contraseña."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Demasiados intentos. Inténtalo en unos %lld minutos o restablece tu contraseña."
-                }
-              }
-            }
-          }
-        },
-        "fr" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de tentatives. Réessayez dans environ %lld minute ou réinitialisez votre mot de passe."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de tentatives. Réessayez dans environ %lld minutes ou réinitialisez votre mot de passe."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Trop de tentatives. Réessayez dans environ %lld minutes ou réinitialisez votre mot de passe."
-                }
-              }
-            }
-          }
-        },
-        "pt-BR" : {
-          "variations" : {
-            "plural" : {
-              "one" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld minuto ou redefina sua senha."
-                }
-              },
-              "many" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld minutos ou redefina sua senha."
-                }
-              },
-              "other" : {
-                "stringUnit" : {
-                  "state" : "translated",
-                  "value" : "Muitas tentativas. Tente novamente em cerca de %lld minutos ou redefina sua senha."
-                }
-              }
-            }
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar notificações"
           }
         }
       }
@@ -35791,41 +35931,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Use pelo menos uma letra"
-          }
-        }
-      }
-    },
-    "Use the code from the newest email." : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use the code from the newest email."
-          }
-        },
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Nimm den Code aus der neuesten E-Mail."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Usa el código del correo más reciente."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Utilisez le code de l'e-mail le plus récent."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Use o código do e-mail mais recente."
           }
         }
       }

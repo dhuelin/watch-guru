@@ -179,11 +179,14 @@ sign-out, before clearing the token, because that call needs the session it is
 ending. On a shared phone that is the difference between the next user being
 notified about their own series and about the last user's. On Android the app
 has no address with Google until notifications are allowed, and loses it when
-they are turned off (`DeviceRegistrar`).
+they are turned off (`DeviceRegistrar`). On an iPhone the backend forgets the
+phone in the same cases (`Notifications`). Before the system asks its one bare
+question, both apps say what notifications are for, on a card beside the days
+new episodes air, after an import and once a first episode is marked.
 
 Still missing (#37, #422): the two keys, which only the owner of the accounts
 can make. Until one is set the server says so (`reachable` in the notification
-settings), and the Android app offers no notifications.
+settings), and neither app offers notifications.
 
 One consequence of the server's storage worth knowing, because it decides where
 the per-series switch has to live: a preference row exists only when a series has

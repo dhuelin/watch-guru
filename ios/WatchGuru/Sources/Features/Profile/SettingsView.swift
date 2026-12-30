@@ -109,14 +109,17 @@ struct SettingsView: View {
             } footer: {
                 Text("Export my data: a ZIP file with your history, library, lists and ratings, which Watch Guru and other apps can import.")
             }
-            Section {
-                // Its own screen rather than a switch here: there is a
-                // global setting and one per series, and a list of
-                // series does not belong on the profile screen.
-                NavigationLink {
-                    NotificationSettingsView()
-                } label: {
-                    SettingsLabel("Notifications", systemImage: "bell.badge.fill", tint: .pink)
+            // Only once the backend can reach iPhones (#422).
+            if session.notifications.isReachable {
+                Section {
+                    // Its own screen rather than a switch here: there is a
+                    // global setting and one per series, and a list of
+                    // series does not belong on the profile screen.
+                    NavigationLink {
+                        NotificationSettingsView()
+                    } label: {
+                        SettingsLabel("Notifications", systemImage: "bell.badge.fill", tint: .pink)
+                    }
                 }
             }
             Section {
@@ -199,6 +202,7 @@ struct SettingsView: View {
         }
         .screenBackground()
         .navigationTitle("Settings")
+        .task { await session.notifications.refreshReachable() }
         .navigationBarTitleDisplayMode(.inline)
         // Irreversible and cascading, so it asks first.
         .confirmationDialog(
