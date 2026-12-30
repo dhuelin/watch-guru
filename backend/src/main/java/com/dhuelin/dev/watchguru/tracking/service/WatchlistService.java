@@ -237,11 +237,13 @@ public class WatchlistService {
         }
 
         items.lockPlace(userId, titleId);
-        boolean seenBefore = watchEvents.existsByUserIdAndTitleIdAndEpisodeIsNull(userId, titleId);
+        Instant when = watchedAt == null ? Instant.now() : watchedAt;
+        WatchEvent oldest = watchEvents
+                .findFirstByUserIdAndTitleIdAndEpisodeIsNullOrderByWatchedAtAscIdAsc(userId, titleId).orElse(null);
 
-        WatchEvent event = new WatchEvent(user, title, watchedAt == null ? Instant.now() : watchedAt);
+        WatchEvent event = new WatchEvent(user, title, when);
         event.setMinutesWatched(title.getRuntimeMinutes());
-        event.setRewatch(seenBefore);
+        event.setRewatch(oldest != null && !nowFirst(when, oldest));
         event.setStreamingService(resolveService(serviceId));
         event.setOrigin(origin);
         event.setOriginRef(originRef);
@@ -300,6 +302,20 @@ public class WatchlistService {
     }
 
     /**
+     * Whether a viewing at this time comes before the oldest one there is,
+     * which then becomes the rewatch: a history that arrives newest first
+     * (Trakt, a file) writes the first viewing last (#509).
+     */
+    private boolean nowFirst(Instant when, WatchEvent oldest) {
+        if (!when.isBefore(oldest.getWatchedAt())) {
+            return false;
+        }
+        oldest.setRewatch(true);
+        watchEvents.save(oldest);
+        return true;
+    }
+
+    /**
      * The manual event already filed under this reference, or null.
      *
      * <p>Scoped to {@link WatchOrigin#MANUAL} so a client cannot collide with,
@@ -340,7 +356,9 @@ public class WatchlistService {
         }
 
         WatchEvent event = WatchEvent.forEpisode(user, episode, when);
-        event.setRewatch(rewatch);
+        WatchEvent oldest = rewatch ? watchEvents
+                .findFirstByUserIdAndEpisodeIdOrderByWatchedAtAscIdAsc(userId, episodeId).orElse(null) : null;
+        event.setRewatch(rewatch && (oldest == null || !nowFirst(when, oldest)));
         event.setStreamingService(resolveService(serviceId));
         event.setOrigin(origin);
         event.setOriginRef(originRef);

@@ -96,6 +96,17 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
      */
     List<WatchEvent> findByUserIdAndEpisodeId(Long userId, Long episodeId);
 
+    /** The title an entry of this person is about, without reading the entry itself. */
+    @Query("SELECT e.title.id FROM WatchEvent e WHERE e.id = :eventId AND e.user.id = :userId")
+    Optional<Long> findOwnTitleId(@Param("userId") Long userId, @Param("eventId") Long eventId);
+
+    /** The first time somebody saw an episode, of those on record. */
+    Optional<WatchEvent> findFirstByUserIdAndEpisodeIdOrderByWatchedAtAscIdAsc(Long userId, Long episodeId);
+
+    /** The same for a film. */
+    Optional<WatchEvent> findFirstByUserIdAndTitleIdAndEpisodeIsNullOrderByWatchedAtAscIdAsc(
+            Long userId, Long titleId);
+
     /**
      * Aggregates below take a {@code from} instant, and null means all time.
      *

@@ -9,6 +9,7 @@ import com.dhuelin.dev.watchguru.streaming.repository.StreamingServiceRepository
 import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.repository.EpisodeWatchRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Slice;
 import org.springframework.stereotype.Service;
@@ -42,13 +43,16 @@ public class WatchHistoryService {
     private final WatchEventRepository events;
     private final EpisodeWatchRepository episodeWatches;
     private final StreamingServiceRepository services;
+    private final WatchlistItemRepository items;
 
     public WatchHistoryService(WatchEventRepository events,
                                EpisodeWatchRepository episodeWatches,
-                               StreamingServiceRepository services) {
+                               StreamingServiceRepository services,
+                               WatchlistItemRepository items) {
         this.events = events;
         this.episodeWatches = episodeWatches;
         this.services = services;
+        this.items = items;
     }
 
     /**
@@ -136,6 +140,13 @@ public class WatchHistoryService {
      */
     @Transactional
     public WatchEvent update(Long userId, Long eventId, Instant watchedAt, Long serviceId) {
+        if (watchedAt != null) {
+            // In turn with a sync of the same title, which looks for the
+            // first viewing by date as well. Before the entry is read: a mark
+            // set while this waited would otherwise be missed.
+            items.lockPlace(userId, events.findOwnTitleId(userId, eventId)
+                    .orElseThrow(() -> NotFoundException.of("Watch event", eventId)));
+        }
         WatchEvent event = own(userId, eventId);
 
         if (serviceId != null) {
