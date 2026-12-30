@@ -79,7 +79,7 @@ struct NotificationSettingsView: View {
                 ))
                 .disabled(model.isBusy)
             } footer: {
-                Text("Told when a new episode of something you are watching airs.")
+                Text("Get notified when a new episode of a series you're watching airs.")
             }
 
             if let obstacle = model.obstacle {
@@ -113,7 +113,7 @@ struct NotificationSettingsView: View {
             } header: {
                 Text("Muted series")
             } footer: {
-                Text("Turn a series off on its own screen. Switching one back on here removes it from this list.")
+                Text("These series will not notify you. Mute a series on its own page; switch it back on here to unmute it.")
             }
         }
     }

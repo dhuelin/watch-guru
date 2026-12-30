@@ -370,7 +370,9 @@ often one-handed, often slightly drunk after four episodes.
 
 Identical wording on both platforms. Users switch devices; a status called
 "Watching" on one and "In progress" on the other is the same product
-contradicting itself.
+contradicting itself. `tools/check-copy-parity.py` fails on the same English with
+different translations, on one message in two close wordings, and on words this table
+retired; what differs on purpose is listed in it with the reason (#459).
 
 | Concept | Text | German | Spanish | French | Portuguese (Brazil) |
 |---|---|---|---|---|---|

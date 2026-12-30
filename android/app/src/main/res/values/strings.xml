@@ -340,7 +340,7 @@
     <string name="import_section_matched">Ready to import</string>
     <string name="import_section_ambiguous">Needs a choice</string>
     <string name="import_ambiguous_hint">More than one title matches. Pick the right one, or leave it out.</string>
-    <string name="import_unmatched_hint">These could not be matched to a title, so they cannot be imported. Nothing is lost -- you can add them by hand later.</string>
+    <string name="import_unmatched_hint">These could not be matched to a title, so they cannot be imported. Nothing is lost — you can add them by hand later.</string>
     <string name="import_row_watched_on">Watched %1$s</string>
     <string name="import_row_rating">Rated %1$s</string>
     <string name="import_candidate_year">%1$s (%2$d)</string>
@@ -388,7 +388,7 @@
     <string name="notifications_card_title">Know when new episodes are out</string>
     <string name="notifications_card_message">Watch Guru can notify you when a new episode of a series you\'re watching airs.</string>
     <string name="action_allow_notifications">Allow notifications</string>
-    <string name="notifications_no_devices">This device is not registered for notifications yet, so nothing can arrive on it.</string>
+    <string name="notifications_no_devices">This device is not registered for notifications yet.</string>
     <string name="notifications_series_detail">These series will not notify you. Mute a series on its own page; switch it back on here to unmute it.</string>
     <string name="notifications_series_heading">Muted series</string>
     <string name="notifications_no_series">You have not muted anything. Every series in your library can notify you.</string>
@@ -589,7 +589,7 @@
     <string name="social_recommended_by">%1$s recommends %2$s</string>
     <string name="social_recommendation_note">“%1$s”</string>
     <string name="social_recommendation_dismiss">Dismiss</string>
-    <string name="social_error_too_many_recommendations">You\'ve sent a lot of recommendations today. Try again tomorrow.</string>
+    <string name="social_error_too_many_recommendations">You\'ve sent a lot of recommendations today. Please try again tomorrow.</string>
     <string name="social_error_note_invalid">A note can be up to 200 characters.</string>
     <string name="social_error_title_not_found">This title can\'t be recommended.</string>
     <plurals name="social_recommend_send_to">
@@ -1073,8 +1073,8 @@
     <string name="lists_delete">Delete list</string>
     <string name="lists_delete_question">Delete %1$s?</string>
     <string name="lists_delete_message">The titles stay in your library.</string>
-    <string name="lists_empty">No lists yet. Gather titles for a mood, a season or a friend, as many lists as you like.</string>
-    <string name="lists_no_titles">No titles yet. Choose \"Add to list\" on a title\'s screen.</string>
+    <string name="lists_empty">No lists yet. Gather titles for a mood, a season or a friend. Make as many lists as you like.</string>
+    <string name="lists_no_titles">No titles yet. Choose \"Add to list\" on a title\'s page.</string>
     <string name="lists_add_to_list">Add to list</string>
     <string name="lists_add_note">Add note</string>
     <string name="lists_edit_note">Edit note</string>

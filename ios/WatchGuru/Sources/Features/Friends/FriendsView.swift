@@ -243,7 +243,7 @@ struct FriendsView: View {
                             } label: {
                                 LabeledContent("Likes") {
                                     if let unseen = own.unseenLikes, unseen > 0 {
-                                        Text("\(unseen) new")
+                                        Text("\(unseen) new likes")
                                     }
                                 }
                             }

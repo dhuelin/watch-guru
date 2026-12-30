@@ -154,7 +154,10 @@ struct SlowConnectionTests {
         _ = try await offline.upNext()
         _ = try await offline.library()
         server.answers { request in
-            await gate.pass()
+            switch request.line {
+            case StubServer.Path.upNext, "GET /api/v1/me/watchlist": await gate.pass()
+            default: break
+            }
             return StubServer.usual(request)
         }
 
@@ -162,6 +165,9 @@ struct SlowConnectionTests {
         let library = LibraryModel(client: client, offline: offline, patience: .milliseconds(1))
         let loads = [Task { await home.load() }, Task { await library.load() }]
         await until { home.state.value != nil && library.state.value != nil }
+        // Both requests are on their way: one cancelled just before it is sent
+        // goes out all the same, and the load ends with its time limit.
+        await gate.reached(2)
         loads.forEach { $0.cancel() }
         for load in loads { await load.value }
 
