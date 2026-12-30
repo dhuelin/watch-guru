@@ -143,9 +143,7 @@ actor SessionClient {
     static func refusal(for error: ErrorResponse) -> APIFailure {
         let failure = WatchGuruClient.failure(for: error)
         guard case .unexpected(429, let code?) = failure,
-              case .error(_, _, let response, _) = error,
-              let header = (response as? HTTPURLResponse)?.value(forHTTPHeaderField: "Retry-After"),
-              let seconds = Int(header), seconds > 0
+              let seconds = RetryAfter.seconds(of: error)
         else { return failure }
         return .paused(code: code, seconds: seconds)
     }

@@ -318,15 +318,19 @@ last batch. A batch stops at the first row that waits for a lookup and leaves
 the rest to the next one; only when nothing before that row could be settled
 does it go through the others, for what needs no lookup, until the batch's
 time is up or for five seconds, whichever is later. The file is uploaded once:
-the server keeps it in memory, one per user, for 30 minutes after the last request, and never writes it anywhere. A
-restart loses it, and the app gets a 404 and asks for the file again.
+the server keeps it in memory, one per user, for 30 minutes after the last
+request, and never writes it anywhere. A restart loses it, and the app gets a
+404 and asks for the file again.
 
 Reading a file and matching a batch are the heavy part, so two of them run at
 a time, for all accounts together. A new file that finds both taken is
 answered 429 with `Retry-After: 15`. A next batch waits up to ten seconds for
 its turn, and whoever waits comes before a new file; past that it gets the
-same 429, and the app says that matching stopped and asks for the file again.
-An account may start 5 files and ask for 20 next batches a minute.
+same 429. An account may start 5 files and ask for 20 next batches a minute;
+one more is answered 429 too, with the seconds until the next minute. For a
+next batch the apps wait that long, if it is no more than a minute, and ask
+again, up to eight times in all, and keep showing how far the matching is. Only then, or when the server answers
+something else, do they say that matching stopped and ask for the file again.
 
 A finished preview of a long history is several megabytes. The app sends
 `paged: true` beside `stepwise`, and the last batch then carries the first

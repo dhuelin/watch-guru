@@ -142,7 +142,8 @@ fun ImportScreen(
             )
 
             // A TV Time export is hundreds of titles, matched a batch at a
-            // time; a count that moves says it has not stalled.
+            // time, and a moving count says it has not stalled. It stands
+            // still while the server is busy (whenNotBusy).
             is ImportStage.Matching -> Busy(
                 message = stringResource(R.string.import_matching, current.done, current.total),
                 modifier = Modifier.padding(padding),

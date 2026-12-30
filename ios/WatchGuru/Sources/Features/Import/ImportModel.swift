@@ -68,6 +68,9 @@ final class ImportModel {
         // reading and decoding one where the interface is drawn is a visible
         // hitch on the screen that is meant to be saying it is working.
         let read = await Task.detached { ImportFile.read(at: url) }.value
+        // Here and below: the user has left the screen, so there is nobody to
+        // tell, and what the client reports then is no failure.
+        guard !Task.isCancelled else { return }
         let file: ImportFile.Contents
         switch read {
         case .success(let contents):
@@ -91,6 +94,7 @@ final class ImportModel {
                 do {
                     preview = try await client.continueImportPreview(continuation: continuation)
                 } catch {
+                    guard !Task.isCancelled else { return }
                     // Usually a server restart, which loses the kept file.
                     failureMessage = String(localized: "Matching stopped part-way. Choose the file again to carry on; nothing has been added yet.")
                     stage = .choosing
@@ -98,6 +102,7 @@ final class ImportModel {
                     return
                 }
             }
+            guard !Task.isCancelled else { return }
             chosen = Dictionary(
                 uniqueKeysWithValues: preview.rows.compactMap { row -> (String, Int64)? in
                     guard row.status == .matched, let titleId = row.titleId else { return nil }
@@ -107,6 +112,7 @@ final class ImportModel {
             stage = .previewing(preview)
             UsageAnalytics.log(.importStarted(UsageAnalytics.ImportSource(preview.source)))
         } catch {
+            guard !Task.isCancelled else { return }
             failureMessage = String(localized: "The file could not be checked. Try again.")
             stage = .choosing
             UsageAnalytics.log(.errorShown(.import))

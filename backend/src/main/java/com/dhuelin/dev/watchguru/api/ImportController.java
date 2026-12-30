@@ -46,8 +46,8 @@ public class ImportController {
      * stop several accounts doing it at once on one small machine. An import
      * is rare and a retry a few seconds later is cheap. A continuation takes
      * one of the same slots, as it matches the rows of its file that still
-     * wait, and it waits for one: its file is already here, and an app that
-     * is told to come back later would have to start again.
+     * wait, and it waits for one: its file is already here, and an app from
+     * before #592 that is told to come back later has to start again.
      */
     static final int CONCURRENT_PREVIEWS = 2;
     /** About one preview's provider lookups (lookup-time-per-request). */

@@ -15,6 +15,8 @@ struct ImportView: View {
     @Environment(Session.self) private var session
     @State private var model: ImportModel?
     @State private var picking = false
+    /// The file being read and matched, for as long as this screen is there.
+    @State private var reading = ScreenWork()
 
     var body: some View {
         Group {
@@ -37,7 +39,7 @@ struct ImportView: View {
             allowsMultipleSelection: false
         ) { result in
             guard case .success(let urls) = result, let url = urls.first, let model else { return }
-            Task { await model.fileChosen(url) }
+            reading.run { await model.fileChosen(url) }
         }
         .alert("Import stopped", isPresented: Binding(
             get: { model?.failureMessage != nil },
@@ -66,7 +68,8 @@ struct ImportView: View {
             busy("Reading the file…")
         case .matching(let done, let total):
             // A TV Time export is hundreds of titles, matched a batch at a
-            // time; a count that moves says it has not stalled.
+            // time, and a moving count says it has not stalled. It stands
+            // still while the server is busy (RetryAfter).
             busy("Matching titles… \(done) of \(total)")
         case .committing:
             if let progress = model.commitProgress, progress.total > ImportModel.commitSlice {

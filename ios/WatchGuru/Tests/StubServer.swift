@@ -37,6 +37,7 @@ final class StubServer: @unchecked Sendable {
         var body = Data()
         /// Set for an answer that never comes: the connection fails this way.
         var failure: URLError.Code?
+        var headers: [String: String] = [:]
 
         /// Done, with nothing to say about it.
         static let done = Answer()
@@ -45,6 +46,11 @@ final class StubServer: @unchecked Sendable {
 
         static func status(_ status: Int) -> Answer {
             Answer(status: status)
+        }
+
+        /// Too busy just now; to be asked again after so many seconds.
+        static func busy(for seconds: Int) -> Answer {
+            Answer(status: 429, headers: ["Retry-After": "\(seconds)"])
         }
 
         /// A body as the server would write it, so the client can read it.
@@ -292,7 +298,7 @@ private final class StubProtocol: URLProtocol, @unchecked Sendable {
             }
             guard let response = HTTPURLResponse(
                 url: url, statusCode: answer.status, httpVersion: "HTTP/1.1",
-                headerFields: ["Content-Type": "application/json"]
+                headerFields: answer.headers.merging(["Content-Type": "application/json"]) { $1 }
             ) else { return }
             me.client?.urlProtocol(me, didReceive: response, cacheStoragePolicy: .notAllowed)
             if !answer.body.isEmpty { me.client?.urlProtocol(me, didLoad: answer.body) }
