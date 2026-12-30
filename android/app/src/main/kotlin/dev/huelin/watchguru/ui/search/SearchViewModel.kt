@@ -74,6 +74,13 @@ class SearchViewModel @Inject constructor(
     val results: StateFlow<UiState<List<SearchHit>>> = _results.asStateFlow()
 
     /**
+     * The question [results] answers, which is not yet the text in the box
+     * while somebody types; "" for none. Set in one step with them.
+     */
+    private val _answered = MutableStateFlow("")
+    val answered: StateFlow<String> = _answered.asStateFlow()
+
+    /**
      * What people are watching this week, shown while the box is empty.
      *
      * Held apart from [results] rather than loaded into it: coming back to an
@@ -308,6 +315,7 @@ class SearchViewModel @Inject constructor(
             // Not an error: an empty search box is the screen's resting state,
             // and one character is on the way to a real query.
             _results.value = UiState.Empty
+            _answered.value = ""
             return
         }
 
@@ -317,7 +325,9 @@ class SearchViewModel @Inject constructor(
         }
 
         openedResults.clear()
-        _results.value = when (val result = repository.search(text, anime = anime)) {
+        val result = repository.search(text, anime = anime)
+        _answered.value = "$anime $text"
+        _results.value = when (result) {
             is ApiResult.Success -> {
                 analytics.log(UsageEvent.search(result.value.results.size))
                 result.value.results.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }

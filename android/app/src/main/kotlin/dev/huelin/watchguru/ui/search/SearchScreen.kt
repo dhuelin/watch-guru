@@ -111,6 +111,7 @@ fun SearchScreen(
 ) {
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
+    val answered by viewModel.answered.collectAsStateWithLifecycle()
     val trending by viewModel.trending.collectAsStateWithLifecycle()
     val isSearching by viewModel.isSearching.collectAsStateWithLifecycle()
     val scope by viewModel.scope.collectAsStateWithLifecycle()
@@ -305,11 +306,12 @@ fun SearchScreen(
             }
 
             val content = state.contentOrNull()
-            // Another scope or search starts at its first title, not where the
-            // one before it was left.
-            val searched = if (isSearching) query.trim() else ""
-            val gridState = key(scope, searched) { rememberLazyGridState() }
-            val listState = key(scope, searched) { rememberLazyListState() }
+            // Another scope or answer starts at its first title. By the answer,
+            // not the text in the box: until it is there the old results are
+            // shown, and a list stays with the title it has on top.
+            val shelf = if (isSearching) answered else ""
+            val gridState = key(scope, shelf) { rememberLazyGridState() }
+            val listState = key(scope, shelf) { rememberLazyListState() }
             when {
                 content != null && layout == CollectionLayout.GRID -> LazyVerticalGrid(
                     columns = GridCells.Adaptive(minSize = 96.dp),
