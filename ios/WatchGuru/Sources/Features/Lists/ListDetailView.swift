@@ -225,6 +225,8 @@ struct ListDetailView: View {
 /// A link for the share sheet, as a sheet item.
 struct ShareItem: Identifiable {
     let url: URL
+    /// What is shared instead of the bare link, with the link in it.
+    var text: String?
     var id: URL { url }
 }
 
@@ -234,7 +236,7 @@ extension View {
     /// the sheet was cancelled.
     func shareSheet(_ item: Binding<ShareItem?>, counting content: UsageAnalytics.ShareContent) -> some View {
         sheet(item: item) { item in
-            ActivitySheet(items: [item.url]) { UsageAnalytics.log(.share(content)) }
+            ActivitySheet(items: [item.text ?? item.url]) { UsageAnalytics.log(.share(content)) }
                 .presentationDetents([.medium, .large])
                 .ignoresSafeArea()
         }

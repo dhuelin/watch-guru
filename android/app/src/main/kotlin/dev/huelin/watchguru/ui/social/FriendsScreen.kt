@@ -177,6 +177,10 @@ fun FriendsScreen(
                                     )
                                 }
                                 DropdownMenuItem(
+                                    text = { Text(stringResource(R.string.social_invite)) },
+                                    onClick = { menuOpen = false; shareInvite(context, own) },
+                                )
+                                DropdownMenuItem(
                                     text = { Text(stringResource(R.string.social_blocked)) },
                                     onClick = { menuOpen = false; onOpenBlocked() },
                                 )
@@ -308,6 +312,10 @@ private fun Intro(status: SocialStatusResponse, onCreate: () -> Unit, onOpenQuiz
                 Icon(Icons.Outlined.PersonAddAlt, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.social_create_profile))
+            }
+            val context = LocalContext.current
+            TextButton(onClick = { shareInvite(context, null) }, modifier = Modifier.padding(top = 8.dp)) {
+                Text(stringResource(R.string.social_invite))
             }
         }
         TextButton(onClick = { uriHandler.openUri(status.guidelinesUrl) }) {
@@ -640,6 +648,10 @@ private fun LazyListScope.feedItems(
                     TextButton(onClick = onEditProfile, modifier = Modifier.padding(horizontal = 8.dp)) {
                         Text(stringResource(R.string.social_feed_share_yours))
                     }
+                }
+                val context = LocalContext.current
+                TextButton(onClick = { shareInvite(context, own) }, modifier = Modifier.padding(horizontal = 8.dp)) {
+                    Text(stringResource(R.string.social_invite))
                 }
             }
         }

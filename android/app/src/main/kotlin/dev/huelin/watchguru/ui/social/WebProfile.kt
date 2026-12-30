@@ -3,7 +3,10 @@ package dev.huelin.watchguru.ui.social
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
 import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.ui.share.APP_ADDRESS
 import dev.huelin.watchguru.ui.share.countedShareChooser
 
 /**
@@ -27,3 +30,31 @@ internal fun shareWebProfile(context: Context, handle: String) {
     }
     context.startActivity(countedShareChooser(context, send, UsageEvent.ShareContent.PROFILE))
 }
+
+/**
+ * What "Invite friends" shares (#467): a sentence with one link, to the
+ * inviter's page on the web if they have one, and to the app otherwise. The
+ * same on iOS (Features/Friends/WebProfile.swift).
+ */
+internal fun shareInvite(context: Context, own: OwnSocialProfileResponse?) {
+    val link = inviteLink(own)
+    // A profile a moderator has hidden is found by nobody.
+    val text = if (own == null || own.hidden) {
+        context.getString(R.string.social_invite_text, link)
+    } else {
+        context.getString(R.string.social_invite_text_profile, own.handle, link)
+    }
+    val send = Intent(Intent.ACTION_SEND).apply {
+        type = "text/plain"
+        putExtra(Intent.EXTRA_TEXT, text)
+    }
+    context.startActivity(countedShareChooser(context, send, UsageEvent.ShareContent.INVITE))
+}
+
+/** "invite" is one of the sources website/src/get.js counts. */
+internal fun inviteLink(own: OwnSocialProfileResponse?): String =
+    if (own != null && !own.hidden && own.webProfile == true) {
+        webProfileUrl(own.handle)
+    } else {
+        "https://$APP_ADDRESS?src=invite"
+    }

@@ -1,4 +1,5 @@
 import Foundation
+import WatchGuruAPI
 
 /// The public web page of a profile whose owner turned on "Show my profile on
 /// the web" (#258), served by website/ in this repository. Android has the
@@ -12,4 +13,23 @@ enum WebProfile {
         }
         return URL(string: base + escaped)
     }
+}
+
+/// What "Invite friends" shares (#467): a sentence with one link, to the
+/// inviter's page on the web if they have one, and to the app otherwise. The
+/// same on Android (ui/social/WebProfile.kt).
+enum Invite {
+    static func item(from own: OwnSocialProfileResponse?) -> ShareItem? {
+        // A profile a moderator has hidden is found by nobody.
+        guard let own, !own.hidden else {
+            return app.map { ShareItem(
+                url: $0, text: String(localized: "I keep track of what I watch with Watch Guru: \($0.absoluteString)")) }
+        }
+        let page = own.webProfile == true ? WebProfile.url(handle: own.handle) : nil
+        return (page ?? app).map { ShareItem(url: $0, text: String(
+            localized: "I keep track of what I watch with Watch Guru. Follow me there, I'm @\(own.handle): \($0.absoluteString)")) }
+    }
+
+    /// "invite" is one of the sources website/src/get.js counts.
+    private static let app = URL(string: "https://\(ShareCardKind.appAddress)?src=invite")
 }

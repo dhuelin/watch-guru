@@ -28805,6 +28805,114 @@
         }
       }
     },
+    "Invite friends" : {
+      "comment" : "Button in Friends: opens the share sheet with a text and a link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invite friends"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Freunde einladen"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Invitar a amigos"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Inviter des amis"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Convidar amigos"
+          }
+        }
+      }
+    },
+    "I keep track of what I watch with Watch Guru: %@" : {
+      "comment" : "What an invited friend reads, from somebody without a Friends profile. The value is a link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I keep track of what I watch with Watch Guru: %@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich halte mit Watch Guru fest, was ich schaue: %@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Watch Guru llevo la cuenta de lo que veo: %@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je note ce que je regarde avec Watch Guru : %@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eu acompanho o que assisto com o Watch Guru: %@"
+          }
+        }
+      }
+    },
+    "I keep track of what I watch with Watch Guru. Follow me there, I'm @%@: %@" : {
+      "comment" : "What an invited friend reads. The first value is the handle, the second a link.",
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "I keep track of what I watch with Watch Guru. Follow me there, I'm @%1$@: %2$@"
+          }
+        },
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ich halte mit Watch Guru fest, was ich schaue. Folge mir dort, ich bin @%1$@: %2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Con Watch Guru llevo la cuenta de lo que veo. Sígueme allí, soy @%1$@: %2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Je note ce que je regarde avec Watch Guru. Suivez-moi, je suis @%1$@ : %2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eu acompanho o que assisto com o Watch Guru. Me siga por lá, sou @%1$@: %2$@"
+          }
+        }
+      }
+    },
     "Share this list?" : {
       "extractionState" : "manual",
       "localizations" : {
