@@ -38,6 +38,42 @@ public interface TitleRepository extends JpaRepository<Title, Long> {
                                                       org.springframework.data.domain.Limit limit);
 
     /**
+     * Those of {@link #findFollowedRunningSeriesFetchedBefore} with an episode
+     * between two days: the ones on the air now, or about to be.
+     */
+    @Query("""
+            select t.id from Title t
+            where t.titleType = com.dhuelin.dev.watchguru.catalog.domain.TitleType.TV_SERIES
+              and (t.productionStatus is null or t.productionStatus not in ('Ended', 'Canceled'))
+              and (t.detailFetchedAt is null or t.detailFetchedAt < :before)
+              and exists (
+                    select 1 from WatchlistItem w
+                    where w.title = t
+                      and w.status <> com.dhuelin.dev.watchguru.tracking.domain.WatchStatus.DROPPED)
+              and exists (
+                    select 1 from Episode e
+                    where e.title = t and e.airDate between :from and :to)
+            order by t.detailFetchedAt asc nulls first, t.id asc
+            """)
+    List<Long> findFollowedSeriesOnAirFetchedBefore(@Param("before") java.time.Instant before,
+                                                    @Param("from") java.time.LocalDate from,
+                                                    @Param("to") java.time.LocalDate to,
+                                                    org.springframework.data.domain.Limit limit);
+
+    /** How many {@link #findFollowedRunningSeriesFetchedBefore} finds without a limit. */
+    @Query("""
+            select count(t) from Title t
+            where t.titleType = com.dhuelin.dev.watchguru.catalog.domain.TitleType.TV_SERIES
+              and (t.productionStatus is null or t.productionStatus not in ('Ended', 'Canceled'))
+              and (t.detailFetchedAt is null or t.detailFetchedAt < :before)
+              and exists (
+                    select 1 from WatchlistItem w
+                    where w.title = t
+                      and w.status <> com.dhuelin.dev.watchguru.tracking.domain.WatchStatus.DROPPED)
+            """)
+    long countFollowedRunningSeriesFetchedBefore(@Param("before") java.time.Instant before);
+
+    /**
      * Every title called exactly this, in either language (#447).
      *
      * @param name in lower case; both columns are indexed that way
