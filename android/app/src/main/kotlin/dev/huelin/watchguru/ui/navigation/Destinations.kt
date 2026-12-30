@@ -72,7 +72,14 @@ object Routes {
 
     /** And with the trailing slash the page also answers to. */
     const val SHARED_LIST_WEB_LINK_SLASH = "https://watchguru.moonwiselabs.com/l/{token}/"
-    /** A series, from a widget (#226, #281); opens under Home. */
+
+    /** A title somebody shared, by its web address (#466): TMDB's kind and number, not our id. */
+    const val LINKED_TITLE = "search/shared-title/{kind}/{providerId}"
+    const val TITLE_WEB_LINK = "https://watchguru.moonwiselabs.com/t/{kind}/{providerId}"
+    const val TITLE_WEB_LINK_SLASH = "https://watchguru.moonwiselabs.com/t/{kind}/{providerId}/"
+    const val ARG_TITLE_KIND = "kind"
+    const val ARG_PROVIDER_ID = "providerId"
+    /** A series, from a widget (#226, #281), and any title from its page on the web; opens under Home. */
     const val TITLE_DEEP_LINK = "watchguru://titles/{titleId}"
     /** The same with one of its episodes open, from a notification (#422). */
     const val EPISODE_DEEP_LINK = "watchguru://titles/{titleId}/episodes/{episodeId}"

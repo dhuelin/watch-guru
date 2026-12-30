@@ -112,13 +112,13 @@ test("the old host moves every link to the new one, keeping path and query", asy
   assert.equal(calls.length, 0);
 });
 
-test("app links: iOS for shared lists only, Android only once a key is set (#256)", async () => {
+test("app links: iOS for shared lists and titles only, Android only once a key is set (#256)", async () => {
   const ios = await worker.fetch(get("/.well-known/apple-app-site-association"), env);
   assert.equal(ios.status, 200);
   assert.equal(ios.headers.get("Content-Type"), "application/json");
   const aasa = await ios.json();
   assert.deepEqual(aasa.applinks.details[0].appIDs, ["P46W22T3X8.dev.huelin.watchguru"]);
-  assert.deepEqual(aasa.applinks.details[0].components.map((c) => c["/"]), ["/l/*"]);
+  assert.deepEqual(aasa.applinks.details[0].components.map((c) => c["/"]), ["/l/*", "/t/movie/*", "/t/tv/*"]);
 
   const none = await worker.fetch(get("/.well-known/assetlinks.json"), env);
   assert.equal(none.status, 404);

@@ -134,10 +134,10 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-/** A link this app opens itself: watchguru://, or a shared list's page (#256). */
+/** A link this app opens itself: watchguru://, or the page of a shared list (#256) or title (#466). */
 internal fun isAppLink(uri: android.net.Uri?): Boolean = when {
     uri == null -> false
     uri.scheme == "watchguru" -> true
     else -> uri.scheme == "https" && uri.host.equals("watchguru.moonwiselabs.com", ignoreCase = true) &&
-        uri.path?.startsWith("/l/") == true
+        uri.path.orEmpty().let { it.startsWith("/l/") || it.startsWith("/t/") }
 }

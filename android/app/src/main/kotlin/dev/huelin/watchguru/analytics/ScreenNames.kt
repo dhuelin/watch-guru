@@ -1,5 +1,7 @@
 package dev.huelin.watchguru.analytics
 
+import dev.huelin.watchguru.ui.navigation.Routes
+
 /**
  * The name a navigation route is reported under, for Firebase's screen_view.
  *
@@ -27,7 +29,8 @@ object ScreenNames {
     private val inEveryTab = setOf("title", "quizzes", "quiz", "friends")
 
     fun forRoute(route: String?): String? {
-        if (route.isNullOrBlank()) return null
+        // LINKED_TITLE is on the way to a title, which counts itself (#466).
+        if (route.isNullOrBlank() || route == Routes.LINKED_TITLE) return null
         val segments = route.substringBefore('?')
             .split('/')
             .filter { it.isNotEmpty() && !it.startsWith('{') }
