@@ -130,7 +130,7 @@ private fun DiscardCode(onDiscard: () -> Unit, onKeep: () -> Unit) {
         title = { Text(stringResource(R.string.email_signin_discard_title)) },
         text = { Text(stringResource(R.string.email_signin_discard_text)) },
         confirmButton = {
-            TextButton(onClick = onDiscard) { 
+            TextButton(onClick = onDiscard) {
                 Text(stringResource(R.string.email_signin_discard), color = MaterialTheme.colorScheme.error)
             }
         },
