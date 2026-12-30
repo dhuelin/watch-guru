@@ -490,7 +490,8 @@ class SameViewingTest {
 
         // The same file again: the unique index on the reference, as before.
         assertThatThrownBy(() -> files.write(user, episodeRow("wg:first", day)))
-                .isInstanceOf(DataIntegrityViolationException.class);
+                .isInstanceOfSatisfying(DataIntegrityViolationException.class, e -> assertThat(
+                        com.dhuelin.dev.watchguru.common.DatabaseTrouble.isRecordedViewing(e)).isTrue());
         assertThat(viewings()).hasSize(3);
     }
 

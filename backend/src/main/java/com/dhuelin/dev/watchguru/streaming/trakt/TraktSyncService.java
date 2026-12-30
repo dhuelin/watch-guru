@@ -18,7 +18,6 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import java.time.Clock;
@@ -504,12 +503,13 @@ public class TraktSyncService {
                     case ALREADY_WATCHED, SAME_VIEWING, UNWATCHED_BY_USER -> reading.skipped++;
                     case NOT_PLACED -> reading.unmatched(row);
                 }
-            } catch (DataIntegrityViolationException e) {
-                // Recorded since this page was looked up: the unique index
-                // on (user, origin, origin_ref) fired. Trakt's history id
-                // makes this exact rather than a guess.
-                reading.skipped++;
             } catch (RuntimeException e) {
+                if (DatabaseTrouble.isRecordedViewing(e)) {
+                    // Recorded since this page was looked up. Trakt's history
+                    // id makes this exact rather than a guess.
+                    reading.skipped++;
+                    continue;
+                }
                 if (DatabaseTrouble.passes(e)) {
                     throw e;
                 }

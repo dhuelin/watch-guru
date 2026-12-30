@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.imports.service;
 
+import com.dhuelin.dev.watchguru.common.DatabaseTrouble;
 import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.ImportSource;
@@ -10,7 +11,6 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchOrigin;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 
 import com.dhuelin.dev.watchguru.common.NotFoundException;
@@ -226,11 +226,12 @@ public class ImportService {
                 } else {
                     skipped++;
                 }
-            } catch (DataIntegrityViolationException e) {
-                // The unique index on (user, origin, origin_ref) fired: this
-                // row is already in, from an earlier run of the same file.
-                skipped++;
             } catch (RuntimeException e) {
+                if (DatabaseTrouble.isRecordedViewing(e)) {
+                    // Already in, from an earlier run of the same file.
+                    skipped++;
+                    continue;
+                }
                 failed++;
                 // Once per title: a series is a row for every episode.
                 if (row.row().titleText() != null && !row.row().titleText().isBlank()) {

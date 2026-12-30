@@ -268,7 +268,12 @@ public class TasteService {
                     .filter(i -> i.getTitle().getTitleType() == type)
                     .findFirst().orElse(null);
             if (existing == null) {
-                createdItemId = watchlist.add(userId, type, tmdbId, status).getId();
+                WatchlistService.Added added = watchlist.addOrFind(userId, type, tmdbId, status);
+                // Made by somebody else a moment ago: this deck's to take out
+                // again only if that was this very swipe, sent twice.
+                Long entry = added.item().getId();
+                createdItemId = added.created() || store.swipe(userId, type, tmdbId)
+                        .map(TasteStore.Swipe::createdItemId).filter(entry::equals).isPresent() ? entry : null;
             } else if (existing.getId().equals(createdItemId) && existing.getStatus() != status) {
                 // Changed their mind on a card this deck added: follow it.
                 watchlist.updateStatus(userId, existing.getId(), status);

@@ -98,6 +98,10 @@ public class ImportWriter {
             return addToList(user, listName, title);
         }
 
+        // Before anything is asked: what somebody else is just recording about
+        // this title must count here (#499).
+        items.lockPlace(user.getId(), title.getId());
+
         if (row.row().isWatchlistOnly()) {
             // Something the user meant to watch: a library entry and nothing
             // else. A title already in the library keeps whatever state it

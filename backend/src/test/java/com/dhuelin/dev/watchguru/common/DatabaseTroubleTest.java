@@ -37,6 +37,19 @@ class DatabaseTroubleTest {
     }
 
     @Test
+    @DisplayName("only the viewing's own key says that a viewing is recorded")
+    void recordedViewing() {
+        assertThat(DatabaseTrouble.isRecordedViewing(taken("uq_watch_event_origin"))).isTrue();
+        assertThat(DatabaseTrouble.isRecordedViewing(taken("uq_watchlist_user_title"))).isFalse();
+        assertThat(DatabaseTrouble.isRecordedViewing(new DataIntegrityViolationException("no"))).isFalse();
+    }
+
+    private static DataIntegrityViolationException taken(String key) {
+        return new DataIntegrityViolationException("no", new org.hibernate.exception.ConstraintViolationException(
+                "no", new SQLException("no", "23505"), key));
+    }
+
+    @Test
     @DisplayName("no connection and a lost race pass; a failure swallowed inside does not")
     void springsOwn() {
         assertThat(DatabaseTrouble.passes(new CannotCreateTransactionException("no connection"))).isTrue();

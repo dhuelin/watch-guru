@@ -18,7 +18,6 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.event.ApplicationReadyEvent;
 import org.springframework.context.event.EventListener;
-import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import tools.jackson.core.JacksonException;
 import tools.jackson.core.type.TypeReference;
@@ -641,12 +640,13 @@ public class PlexSyncService {
                     case ALREADY_WATCHED, SAME_VIEWING, UNWATCHED_BY_USER -> tally.skipped++;
                     case NOT_PLACED -> unmatched(match, tally);
                 }
-            } catch (DataIntegrityViolationException e) {
-                // Already recorded -- by an earlier run, or by the Plex
-                // webhook, which produces the same identity for the same
-                // viewing.
-                tally.skipped++;
             } catch (RuntimeException e) {
+                if (DatabaseTrouble.isRecordedViewing(e)) {
+                    // By an earlier run, or by the Plex webhook, which
+                    // produces the same identity for the same viewing.
+                    tally.skipped++;
+                    continue;
+                }
                 if (DatabaseTrouble.passes(e)) {
                     throw e;
                 }

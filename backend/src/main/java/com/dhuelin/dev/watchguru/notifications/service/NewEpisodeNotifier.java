@@ -113,8 +113,8 @@ public class NewEpisodeNotifier {
      * Scans one user and sends what is due.
      *
      * <p>Decided and claimed in one short transaction, sent outside any: a
-     * push service that takes its time must hold neither this user's row,
-     * which a first mark by hand waits for, nor a database connection.
+     * push service that takes its time must hold neither this user's row
+     * nor a database connection.
      *
      * @return how many notifications were sent
      */

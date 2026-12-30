@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.streaming.mediaserver;
 
+import com.dhuelin.dev.watchguru.common.DatabaseTrouble;
 import com.dhuelin.dev.watchguru.common.Words;
 import com.dhuelin.dev.watchguru.imports.domain.ImportRow;
 import com.dhuelin.dev.watchguru.imports.domain.MatchStatus;
@@ -190,6 +191,11 @@ public class MediaServerWebhookService {
             noteOnLink(account, written ? null : run.getErrorMessage(), LinkStatus.CONNECTED);
             return written ? Outcome.RECORDED : Outcome.UNMATCHED;
         } catch (DataIntegrityViolationException e) {
+            if (!DatabaseTrouble.isRecordedViewing(e)) {
+                // Not known to be recorded: shown on the link as failed,
+                // rather than passed off as a repeat.
+                throw e;
+            }
             // The unique index on (user, origin, origin_ref) fired: this
             // viewing is already recorded. Servers retry deliveries they think
             // failed, and a proxy in front of this service may repeat one.

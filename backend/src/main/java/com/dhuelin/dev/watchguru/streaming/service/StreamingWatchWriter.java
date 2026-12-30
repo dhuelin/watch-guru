@@ -125,6 +125,10 @@ public class StreamingWatchWriter {
             return Outcome.NOT_PLACED;
         }
 
+        // Before anything is asked: what somebody else is just recording about
+        // this title must count here (#499).
+        items.lockPlace(user.getId(), title.getId());
+
         // Only the person unwatches, and what they unwatched stays so: a
         // viewing from before that is the one they removed (#187).
         if (watchedAt != null && unwatched.removed(user.getId(), title.getId(),
