@@ -46,7 +46,8 @@ public class QuizController {
      * {@code titleId} is given, best rated first unless {@code sort} says
      * otherwise; else the service's own first, then the most taken. Of one
      * difficulty when {@code difficulty} is given: what players say once
-     * enough have, else what the author said.
+     * enough have, else what the author said. Those in the request's
+     * language come before the others, English before the rest.
      */
     @GetMapping
     @Operation(operationId = "listQuizzes")
