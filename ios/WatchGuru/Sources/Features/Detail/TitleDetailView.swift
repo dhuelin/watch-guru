@@ -559,7 +559,7 @@ private struct TitleHeader: View {
     private var facts: String? {
         var parts: [String] = []
         if let date = title.releaseDate {
-            parts.append(date.formatted(.dateTime.year()))
+            parts.append(String(date.releaseYear))
         }
         if let runtime = title.runtimeMinutes {
             parts.append(String(localized: "\(runtime) min"))

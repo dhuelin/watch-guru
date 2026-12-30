@@ -88,10 +88,7 @@ struct ComingUpEntry: Identifiable, Hashable {
     }
 
     static func localDay(fromUTCMidnight date: Date, calendar: Calendar = .current) -> Date {
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(secondsFromGMT: 0)!
-        let parts = utc.dateComponents([.year, .month, .day], from: date)
-        return calendar.date(from: parts).map { calendar.startOfDay(for: $0) } ?? date
+        calendar.startOfDay(fromServer: date)
     }
 }
 

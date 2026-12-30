@@ -48,9 +48,9 @@ struct ComingUpFeed: Codable, Equatable, Sendable {
         }
     }
 
-    /// `yyyy-MM-dd` for a local day.
+    /// `yyyy-MM-dd` for a local day, Gregorian whatever the phone counts in.
     static func dayString(_ date: Date, calendar: Calendar = .current) -> String {
-        let parts = calendar.dateComponents([.year, .month, .day], from: date)
+        let parts = calendar.gregorian.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0) // not copy
     }
 
@@ -58,7 +58,7 @@ struct ComingUpFeed: Codable, Equatable, Sendable {
     static func date(of day: String, calendar: Calendar = .current) -> Date? {
         let parts = day.split(separator: "-").compactMap { Int($0) }
         guard parts.count == 3 else { return nil }
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
+        return calendar.gregorian.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2]))
     }
 }
 

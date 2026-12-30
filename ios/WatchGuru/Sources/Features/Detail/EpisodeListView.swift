@@ -412,8 +412,9 @@ private struct EpisodeRow: View {
     /// would show it verbatim, in English, in every language.
     private var status: String? {
         if !episode.aired {
-            return episode.airDate.map { String(localized: "Airs \($0.formatted(.dateTime.day().month().year()))") }
-                ?? String(localized: "Not yet aired")
+            guard let airDate = episode.airDate else { return String(localized: "Not yet aired") }
+            let day = Calendar.current.startOfDay(fromServer: airDate)
+            return String(localized: "Airs \(day.formatted(.dateTime.day().month().year()))")
         }
         if episode.watchCount > 1 {
             return String(localized: "Watched \(episode.watchCount) times")

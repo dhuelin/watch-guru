@@ -10,14 +10,21 @@ import WatchGuruAPI
 enum MonthlyBreakdown {
 
     /// "Mar 2026" — short, and in the reader's own language.
-    static func label(_ bucket: MonthBucket, locale: Locale = .current) -> String {
+    ///
+    /// Gregorian on every phone, as the month counted is: in the Islamic
+    /// calendar it would be named after one that began in the middle of it.
+    static func label(_ bucket: MonthBucket, locale: Locale = .current, calendar: Calendar = .current) -> String {
+        let gregorian = calendar.gregorian
         var components = DateComponents()
         components.year = bucket.year
         components.month = bucket.month
-        guard let date = Calendar(identifier: .gregorian).date(from: components) else {
+        guard let date = gregorian.date(from: components) else {
             return "\(bucket.month)/\(bucket.year)"
         }
-        return date.formatted(.dateTime.month(.abbreviated).year().locale(locale))
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).year().locale(locale)
+        style.calendar = gregorian
+        style.timeZone = gregorian.timeZone
+        return date.formatted(style)
     }
 
     /// Every value, in order, for a reader who cannot see the bars.

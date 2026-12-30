@@ -646,7 +646,7 @@ private extension SearchHit {
                 : String(localized: "TV series")
         ]
         if let date = releaseDate {
-            parts.append(date.formatted(.dateTime.year()))
+            parts.append(String(date.releaseYear))
         }
         // A null rating is omitted rather than shown as 0.0: most titles
         // genuinely have no rating yet.

@@ -103,7 +103,7 @@ struct EmptyUpNext<Header: View>: View {
             // And only what has begun.
             let items = try await session.client.library(status: .watchlist, page: 0, size: 50)
             series = Array(items.map(\.title)
-                .filter { $0.titleType == .tvSeries && ($0.releaseDate ?? .distantPast) <= .now }
+                .filter { $0.titleType == .tvSeries && ($0.releaseDate.map { Calendar.current.startOfDay(fromServer: $0) } ?? .distantPast) <= .now }
                 .prefix(10))
         } catch {
             // An offer, not the screen's content: without it the message and

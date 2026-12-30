@@ -501,7 +501,7 @@ actor WatchGuruClient {
 
     /// The start of the day this moment falls in, in UTC.
     ///
-    /// The calendar is the user's, because the day meant is the one they are
+    /// The time zone is the user's, because the day meant is the one they are
     /// reading off their own screen; the time of day is then discarded.
     /// Internal rather than private so the zone arithmetic can be tested
     /// directly: the case that matters is a user far enough east that their
@@ -509,10 +509,8 @@ actor WatchGuruClient {
     /// rather than relied upon -- it takes only values and touches nothing on
     /// the actor, and saying so keeps it callable from a test without an await.
     nonisolated static func asDayInUTC(_ date: Date, calendar: Calendar = .current) -> Date {
-        let day = calendar.dateComponents([.year, .month, .day], from: date)
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = TimeZone(secondsFromGMT: 0)!
-        return utc.date(from: day) ?? date
+        let day = calendar.gregorian.dateComponents([.year, .month, .day], from: date)
+        return Calendar.server.date(from: day) ?? date
     }
 
     /// Marks everything up to and including one episode.
