@@ -4,12 +4,14 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.apis.WatchHistoryControllerApi
+import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.alphabeticalServices
+import dev.huelin.watchguru.ui.components.Refused
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.analytics.Analytics
 import dev.huelin.watchguru.data.UsageEvent
@@ -123,6 +125,15 @@ class HistoryViewModel @Inject constructor(
     /** A delete the server refused, for a one-off snackbar. */
     private val _deleteFailure = MutableStateFlow<ApiResult.Failure?>(null)
     val deleteFailure: StateFlow<ApiResult.Failure?> = _deleteFailure.asStateFlow()
+
+    /** Corrections the server would not take, offered again. */
+    private val _refused = MutableStateFlow<Refused?>(null)
+    val refused: StateFlow<Refused?> = _refused.asStateFlow()
+
+    /** The latest correction of each part of each entry. */
+    private val corrections = mutableMapOf<Pair<Long, Part>, Any>()
+
+    private enum class Part { DATE, SERVICE, REVIEW }
 
     private val pages = HistoryPages()
 
@@ -275,15 +286,50 @@ class HistoryViewModel @Inject constructor(
      * the rewatch. Both are the server's arithmetic, and guessing at them here
      * would show something that disagrees with the next refresh.
      */
-    fun edit(event: WatchEventResponse, watchedAt: Instant?, serviceId: Long?) {
+    fun edit(event: WatchEventResponse, watchedAt: Instant?, serviceId: Long?, review: ReviewWatch? = null) {
+        val asked = Any()
+        if (watchedAt != null) corrections[event.id to Part.DATE] = asked
+        if (serviceId != null) corrections[event.id to Part.SERVICE] = asked
+        if (review != null) corrections[event.id to Part.REVIEW] = asked
         viewModelScope.launch {
-            val result = repository.updateWatchEvent(
-                eventId = event.id,
-                watchedAt = watchedAt?.atOffset(OffsetDateTime.now(ZoneId.systemDefault()).offset),
-                serviceId = serviceId,
-            )
-            if (result is ApiResult.Success) reload()
+            // NonCancellable, as a delete: leaving the screen must not drop a
+            // note that was typed (#456).
+            val result = withContext(NonCancellable) { send(event, watchedAt, serviceId, review) }
+            if (result is ApiResult.Failure) {
+                // Repeating the half that went through does no harm; what was
+                // corrected again since is left out.
+                _refused.value = Refused {
+                    fun <T> T.ifLatest(part: Part) = takeIf { corrections[event.id to part] === asked }
+                    val date = watchedAt.ifLatest(Part.DATE)
+                    val service = serviceId.ifLatest(Part.SERVICE)
+                    val said = review.ifLatest(Part.REVIEW)
+                    if (date != null || service != null || said != null) edit(event, date, service, said)
+                }.after(_refused.value)
+            }
+            // Also after a refusal: the date may have gone through before it.
+            reload()
         }
+    }
+
+    /** Only what changed; the review replaces rating, mood and note together. */
+    private suspend fun send(
+        event: WatchEventResponse,
+        watchedAt: Instant?,
+        serviceId: Long?,
+        review: ReviewWatch?,
+    ): ApiResult<WatchEventResponse>? {
+        val moved = if (watchedAt == null && serviceId == null) null else repository.updateWatchEvent(
+            eventId = event.id,
+            watchedAt = watchedAt?.atOffset(OffsetDateTime.now(ZoneId.systemDefault()).offset),
+            serviceId = serviceId,
+        )
+        if (moved is ApiResult.Failure || review == null) return moved
+        return repository.reviewWatchEvent(event.id, review)
+    }
+
+    /** The message about [refused] has been read; a newer one stays. */
+    fun refusalShown(refused: Refused) {
+        if (_refused.value === refused) _refused.value = null
     }
 
     /**

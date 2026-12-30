@@ -27,7 +27,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.SwipeToDismissBox
@@ -64,6 +63,8 @@ import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
+import dev.huelin.watchguru.ui.components.RefusedSnackbar
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.ViewingReview
@@ -135,6 +136,10 @@ fun HistoryScreen(
         }
     }
 
+    // A correction that did not get through, with Retry (#456).
+    val refused by viewModel.refused.collectAsStateWithLifecycle()
+    RefusedSnackbar(refused, snackbarHostState, onTold = viewModel::refusalShown)
+
     // Leaving the screen ends the chance to undo, so the held-back delete goes
     // now rather than never. (A rotation sends it a little early too, which is
     // harmless: the user had already asked for it.)
@@ -142,8 +147,10 @@ fun HistoryScreen(
         onDispose { viewModel.commitPendingDelete() }
     }
 
+    val editing = events.contentOrNull()?.firstOrNull { it.id == editingId }
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbarHostState) },
+        // An open sheet carries the message instead: this one is under it.
+        snackbarHost = { if (editing == null) RoomySnackbarHost(snackbarHostState) },
         topBar = {
             TopAppBar(
                 title = { Text(stringResource(R.string.title_history)) },
@@ -293,15 +300,16 @@ fun HistoryScreen(
         }
     }
 
-    events.contentOrNull()?.firstOrNull { it.id == editingId }?.let { event ->
+    editing?.let { event ->
         EditEventSheet(
             event = event,
             services = services,
             onDismiss = { editingId = null },
-            onSave = { watchedAt, service ->
-                viewModel.edit(event, watchedAt, service)
+            onSave = { watchedAt, service, review ->
+                viewModel.edit(event, watchedAt, service, review)
                 editingId = null
             },
+            snackbar = snackbarHostState,
         )
     }
 }

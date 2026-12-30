@@ -477,6 +477,48 @@ open class WatchHistoryControllerAPI {
 
     /**
 
+     - parameter eventId: (path)  
+     - parameter reviewWatch: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: WatchEventResponse
+     */
+    open class func reviewWatchEvent(eventId: Int64, reviewWatch: ReviewWatch, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) async throws(ErrorResponse) -> WatchEventResponse {
+        return try await reviewWatchEventWithRequestBuilder(eventId: eventId, reviewWatch: reviewWatch, apiConfiguration: apiConfiguration).execute().body
+    }
+
+    /**
+     - PUT /api/v1/me/watch-events/{eventId}/review
+     - Bearer Token:
+       - type: http
+       - name: bearerAuth
+     - parameter eventId: (path)  
+     - parameter reviewWatch: (body)  
+     - parameter apiConfiguration: The configuration for the http request.
+     - returns: RequestBuilder<WatchEventResponse> 
+     */
+    open class func reviewWatchEventWithRequestBuilder(eventId: Int64, reviewWatch: ReviewWatch, apiConfiguration: WatchGuruAPIAPIConfiguration = WatchGuruAPIAPIConfiguration.shared) -> RequestBuilder<WatchEventResponse> {
+        var localVariablePath = "/api/v1/me/watch-events/{eventId}/review"
+        let eventIdPreEscape = "\(APIHelper.mapValueToPathItem(eventId))"
+        let eventIdPostEscape = eventIdPreEscape.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        localVariablePath = localVariablePath.replacingOccurrences(of: "{eventId}", with: eventIdPostEscape, options: .literal, range: nil)
+        let localVariableURLString = apiConfiguration.basePath + localVariablePath
+        let localVariableParameters = JSONEncodingHelper.encodingParameters(forEncodableObject: reviewWatch, codableHelper: apiConfiguration.codableHelper)
+
+        let localVariableUrlComponents = URLComponents(string: localVariableURLString)
+
+        let localVariableNillableHeaders: [String: (any Sendable)?] = [
+            "Content-Type": "application/json",
+        ]
+
+        let localVariableHeaderParameters = APIHelper.rejectNilHeaders(localVariableNillableHeaders)
+
+        let localVariableRequestBuilder: RequestBuilder<WatchEventResponse>.Type = apiConfiguration.requestBuilderFactory.getBuilder()
+
+        return localVariableRequestBuilder.init(method: "PUT", URLString: (localVariableUrlComponents?.string ?? localVariableURLString), parameters: localVariableParameters, headers: localVariableHeaderParameters, requiresAuthentication: true, apiConfiguration: apiConfiguration)
+    }
+
+    /**
+
      - parameter episodeId: (path)  
      - parameter apiConfiguration: The configuration for the http request.
      - returns: Void

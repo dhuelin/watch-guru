@@ -98,11 +98,7 @@ public class WatchHistoryService {
      */
     @Transactional
     public WatchEvent update(Long userId, Long eventId, Instant watchedAt, Long serviceId) {
-        WatchEvent event = events.findById(eventId)
-                .orElseThrow(() -> NotFoundException.of("Watch event", eventId));
-        if (!event.getUser().getId().equals(userId)) {
-            throw NotFoundException.of("Watch event", eventId);
-        }
+        WatchEvent event = own(userId, eventId);
 
         if (serviceId != null) {
             StreamingService service = services.findById(serviceId)
@@ -137,10 +133,35 @@ public class WatchHistoryService {
                 .max(java.util.Comparator.comparing(WatchEvent::getWatchedAt)
                         .thenComparing(WatchEvent::getId))
                 .orElseThrow(() -> NotFoundException.of("Viewing of episode", episodeId));
-        latest.setRating(rating == null ? null : rating.shortValue());
-        latest.setMood(mood);
-        latest.setNote(note == null || note.isBlank() ? null : note.strip());
-        return events.save(latest);
+        return review(latest, rating, mood, note);
+    }
+
+    /**
+     * The same for one entry of the history, an episode's or a film's, which
+     * need not be the latest viewing (#456).
+     *
+     * @throws NotFoundException if the event is not this user's, as in
+     *         {@link #update}
+     */
+    @Transactional
+    public WatchEvent reviewWatchEvent(Long userId, Long eventId, Integer rating,
+                                       com.dhuelin.dev.watchguru.tracking.domain.WatchMood mood,
+                                       String note) {
+        return review(own(userId, eventId), rating, mood, note);
+    }
+
+    private WatchEvent review(WatchEvent event, Integer rating,
+                              com.dhuelin.dev.watchguru.tracking.domain.WatchMood mood, String note) {
+        event.setRating(rating == null ? null : rating.shortValue());
+        event.setMood(mood);
+        event.setNote(note == null || note.isBlank() ? null : note.strip());
+        return events.save(event);
+    }
+
+    private WatchEvent own(Long userId, Long eventId) {
+        return events.findById(eventId)
+                .filter(event -> event.getUser().getId().equals(userId))
+                .orElseThrow(() -> NotFoundException.of("Watch event", eventId));
     }
 
     /**

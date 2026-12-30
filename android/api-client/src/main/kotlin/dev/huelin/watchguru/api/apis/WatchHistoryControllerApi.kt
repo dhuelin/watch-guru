@@ -194,6 +194,20 @@ interface WatchHistoryControllerApi {
     suspend fun reviewEpisodeWatch(@Path("episodeId") episodeId: kotlin.Long, @Body reviewWatch: ReviewWatch): Response<WatchEventResponse>
 
     /**
+     * PUT api/v1/me/watch-events/{eventId}/review
+     * 
+     * 
+     * Responses:
+     *  - 200: OK
+     *
+     * @param eventId 
+     * @param reviewWatch 
+     * @return [WatchEventResponse]
+     */
+    @PUT("api/v1/me/watch-events/{eventId}/review")
+    suspend fun reviewWatchEvent(@Path("eventId") eventId: kotlin.Long, @Body reviewWatch: ReviewWatch): Response<WatchEventResponse>
+
+    /**
      * DELETE api/v1/me/watch-events/episodes/{episodeId}
      * 
      * 

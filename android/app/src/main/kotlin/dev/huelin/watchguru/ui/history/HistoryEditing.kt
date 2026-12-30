@@ -2,11 +2,13 @@ package dev.huelin.watchguru.ui.history
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AssistChip
@@ -19,9 +21,13 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.ModalBottomSheetProperties
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.material3.rememberDateRangePickerState
 import androidx.compose.runtime.Composable
@@ -37,10 +43,18 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import dev.huelin.watchguru.R
+import dev.huelin.watchguru.api.models.ReviewWatch
 import dev.huelin.watchguru.api.models.StreamingServiceResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.ui.components.DatesUntil
+import dev.huelin.watchguru.ui.components.RoomySnackbarHost
+import dev.huelin.watchguru.ui.detail.MAX_NOTE
+import dev.huelin.watchguru.ui.detail.MOODS
+import dev.huelin.watchguru.ui.detail.MoodChips
+import dev.huelin.watchguru.ui.detail.NoteField
+import dev.huelin.watchguru.ui.detail.RatingBlock
+import dev.huelin.watchguru.ui.detail.TitleDetailViewModel
 import dev.huelin.watchguru.ui.services.ServicePickerContent
 import dev.huelin.watchguru.ui.services.ServicePickerSheet
 import java.time.Instant
@@ -227,7 +241,7 @@ private fun HistoryType.label() = when (this) {
 }
 
 /**
- * Correcting one entry: when it was watched, and where.
+ * Correcting one entry: when it was watched, where, and what was said of it.
  *
  * A date rather than a date and a time. Nobody remembers that they started a
  * film at 20:47, and asking for a precision the user does not have invites a
@@ -240,22 +254,54 @@ fun EditEventSheet(
     event: WatchEventResponse,
     services: List<StreamingServiceResponse>,
     onDismiss: () -> Unit,
-    onSave: (Instant?, Long?) -> Unit,
+    onSave: (Instant?, Long?, ReviewWatch?) -> Unit,
+    /** The screen's own sits under the sheet. */
+    snackbar: SnackbarHostState,
 ) {
     val zone = remember { ZoneId.systemDefault() }
     val originalDate = remember(event.id) { event.watchedAt.atZoneSameInstant(zone).toLocalDate() }
     val originalTime = remember(event.id) { event.watchedAt.atZoneSameInstant(zone).toLocalTime() }
 
+    // As it was when the sheet opened, like the date: the list may be read
+    // again meanwhile, and a service left alone must not be sent.
+    val originalService = remember(event.id) { event.streamingServiceId }
+
     var date by rememberSaveable(event.id) { mutableStateOf(originalDate) }
-    var service by rememberSaveable(event.id) { mutableStateOf(event.streamingServiceId) }
+    var service by rememberSaveable(event.id) { mutableStateOf(originalService) }
     var pickingDate by rememberSaveable(event.id) { mutableStateOf(false) }
     var pickingService by rememberSaveable(event.id) { mutableStateOf(false) }
+    val said = remember(event.id) {
+        TitleDetailViewModel.LoggedEpisode.Review(
+            rating = event.rating,
+            // One this app does not know cannot be sent back: saving clears it.
+            mood = MOODS.firstOrNull { (mood, _) -> mood.name == event.mood?.name }?.first,
+            note = event.note.orEmpty(),
+        )
+    }
+    var rating by rememberSaveable(event.id) { mutableStateOf(said.rating) }
+    var mood by rememberSaveable(event.id) { mutableStateOf(said.mood) }
+    var note by rememberSaveable(event.id) { mutableStateOf(said.note) }
+    val review = TitleDetailViewModel.LoggedEpisode.Review(rating, mood, note)
+    val reviewChanged = !review.sameContentAs(said)
     // The service already on the entry stays a choice even when this
     // country's list leaves it out (#537): a viewing synced from abroad, or
     // recorded before the list was trimmed, must still show where it was.
     val choices = remember(event.id, services) { servicesWithCurrent(event, services) }
 
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        // Whole at once: half open, Save would be below the edge.
+        sheetState = rememberBottomSheetState(
+            initialValue = SheetValue.Hidden,
+            enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
+        ),
+        // Only Cancel drops a note that was typed, as on iOS.
+        sheetGesturesEnabled = !reviewChanged,
+        properties = ModalBottomSheetProperties(
+            shouldDismissOnBackPress = !reviewChanged,
+            shouldDismissOnClickOutside = !reviewChanged,
+        ),
+    ) {
         if (pickingService) {
             // In place of the editor, not a second sheet on top of it (#537).
             BackHandler { pickingService = false }
@@ -270,11 +316,18 @@ fun EditEventSheet(
                     service = it
                     pickingService = false
                 },
-                modifier = Modifier.padding(bottom = 24.dp),
+                modifier = Modifier.weight(1f, fill = false).padding(bottom = 24.dp),
                 onBack = { pickingService = false },
             )
         } else {
-            Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp).padding(bottom = 24.dp)) {
+            Column(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp)
+                    .padding(bottom = 24.dp),
+            ) {
                 Text(text = event.primaryTitle, style = MaterialTheme.typography.titleMedium)
                 event.episodeCode?.let {
                     // Read short, heard in full (#381).
@@ -317,6 +370,16 @@ fun EditEventSheet(
                     )
                 }
 
+                // As on the sheet after "Mark watched" (#456).
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(20.dp),
+                    modifier = Modifier.padding(top = 24.dp),
+                ) {
+                    RatingBlock(rating, busy = false, title = stringResource(R.string.library_your_rating)) { rating = it }
+                    MoodChips(mood) { mood = it }
+                    NoteField(note = note, onNote = { note = it.take(MAX_NOTE) }, onLeave = {})
+                }
+
                 Row(modifier = Modifier.padding(top = 24.dp)) {
                     Button(
                         onClick = {
@@ -326,10 +389,10 @@ fun EditEventSheet(
                             val movedTo = if (date == originalDate) null
                             // Today at a time still to come is the future too.
                             else date.atTime(originalTime).atZone(zone).toInstant().coerceAtMost(Instant.now())
-                            val movedService = if (service == event.streamingServiceId) null else service
-                            onSave(movedTo, movedService)
+                            val movedService = if (service == originalService) null else service
+                            onSave(movedTo, movedService, if (reviewChanged) review.asSent() else null)
                         },
-                        enabled = date != originalDate || service != event.streamingServiceId,
+                        enabled = date != originalDate || service != originalService || reviewChanged,
                     ) {
                         Text(stringResource(R.string.action_save))
                     }
@@ -339,6 +402,8 @@ fun EditEventSheet(
                 }
             }
         }
+        // An earlier correction that was refused, while this one is open.
+        RoomySnackbarHost(snackbar)
     }
 
     if (pickingDate) {

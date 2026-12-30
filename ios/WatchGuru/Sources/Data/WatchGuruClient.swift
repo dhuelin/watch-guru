@@ -291,6 +291,13 @@ actor WatchGuruClient {
         }
     }
 
+    /// The same on one entry of the history, whichever viewing it is (#456).
+    func reviewWatchEvent(eventId: Int64, _ review: ReviewWatch) async throws(APIFailure) -> WatchEventResponse {
+        try await run {
+            try await WatchHistoryControllerAPI.reviewWatchEvent(eventId: eventId, reviewWatch: review, apiConfiguration: $0)
+        }
+    }
+
     /// The title's main cast in billing order; empty when the provider is down.
     func cast(titleId: Int64) async throws(APIFailure) -> [CastMemberResponse] {
         try await run { try await CastControllerAPI.getCast(titleId: titleId, apiConfiguration: $0) }

@@ -325,7 +325,8 @@ private struct StreakLine: View {
 /// a whole star the even one, as rating apps people already know do it.
 /// A finger can slide across the row to pick a value, so the halves need no
 /// precise tap; tapping the current value again takes the rating back.
-private struct RatingBlock: View {
+struct RatingBlock: View {
+    let title: LocalizedStringKey
     let rating: Int?
     let isBusy: Bool
     let setRating: (Int?) -> Void
@@ -336,12 +337,24 @@ private struct RatingBlock: View {
     /// touch over and the drag never ends.
     @GestureState private var dragging: Int?
 
+    /// Written out: the private state above would make the one Swift gives
+    /// private too, and the history's editor uses this block as well.
+    init(
+        title: LocalizedStringKey = "Rate this episode", rating: Int?, isBusy: Bool,
+        setRating: @escaping (Int?) -> Void
+    ) {
+        self.title = title
+        self.rating = rating
+        self.isBusy = isBusy
+        self.setRating = setRating
+    }
+
     private var shown: Int? { dragging ?? rating }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack(alignment: .firstTextBaseline) {
-                Text("Rate this episode")
+                Text(title)
                     .font(.headline)
                 Spacer()
                 Group {
@@ -437,7 +450,7 @@ private struct RatingBlock: View {
 
 /// One mood for the episode, as chips that wrap. Tapping the chosen one again
 /// takes it back.
-private struct MoodChips: View {
+struct MoodChips: View {
     let mood: ReviewWatch.Mood?
     let pick: (ReviewWatch.Mood?) -> Void
 
@@ -456,7 +469,7 @@ private struct MoodChips: View {
                             .padding(.vertical, 8)
                             .frame(minHeight: 44)
                             .background(
-                                selected ? AnyShapeStyle(Color.accentColor.opacity(0.2)) : AnyShapeStyle(Color.cardBackground),
+                                selected ? AnyShapeStyle(Color.accentColor.opacity(0.2)) : AnyShapeStyle(Color(uiColor: .tertiarySystemFill)),
                                 in: Capsule())
                             .overlay(Capsule().strokeBorder(selected ? Color.accentColor : .clear, lineWidth: 1.5))
                     }
@@ -547,10 +560,19 @@ extension WatchEventResponse {
     /// The mood as the sheet offers it; nil for none, and for one that a
     /// newer server knows and this app does not.
     var moodText: (emoji: String, label: String)? {
-        guard let mood, mood != .unknownDefaultOpenApi,
-              let known = ReviewWatch.Mood(rawValue: mood.rawValue)
-        else { return nil }
+        guard let known = knownMood else { return nil }
         return (MoodChips.emoji(known), MoodChips.label(known))
+    }
+
+    /// What was said about this viewing, to be put right in the history. A
+    /// mood this app does not know cannot be sent back: saving clears it.
+    var review: TitleDetailModel.LoggedEpisode.Review {
+        .init(rating: rating, mood: knownMood, note: note ?? "")
+    }
+
+    private var knownMood: ReviewWatch.Mood? {
+        guard let mood, mood != .unknownDefaultOpenApi else { return nil }
+        return ReviewWatch.Mood(rawValue: mood.rawValue)
     }
 
     /// The rating and the mood as VoiceOver says them.

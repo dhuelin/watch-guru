@@ -35,11 +35,14 @@ struct HistoryView: View {
         .sheet(item: $editing) { event in
             if let model {
                 NavigationStack {
-                    EditEventView(event: event, services: model.services) { watchedAt, serviceId in
-                        Task { await model.edit(event, watchedAt: watchedAt, serviceId: serviceId) }
+                    EditEventView(event: event, services: model.services) { watchedAt, serviceId, review in
+                        Task { await model.edit(event, watchedAt: watchedAt, serviceId: serviceId, review: review) }
                         editing = nil
                     }
                 }
+                // The sheet covers the tab's banner, so it carries its own:
+                // an earlier correction may be refused while it is open.
+                .undoBanner()
             }
         }
         .sheet(isPresented: $bringingHistory) { BringHistoryView() }
@@ -328,7 +331,7 @@ private struct DateRangeSheet: View {
     }
 }
 
-/// Correcting one entry: when it was watched, and where.
+/// Correcting one entry: when it was watched, where, and what was said of it.
 ///
 /// A date rather than a date and a time. Nobody remembers that they started a
 /// film at 20:47, and asking for a precision the user does not have invites a
@@ -338,22 +341,25 @@ private struct EditEventView: View {
 
     let event: WatchEventResponse
     let services: [StreamingServiceResponse]
-    let onSave: (Date?, Int64?) -> Void
+    let onSave: (Date?, Int64?, ReviewWatch?) -> Void
 
     @Environment(\.dismiss) private var dismiss
+    @FocusState private var noteFocused: Bool
+    @State private var review: TitleDetailModel.LoggedEpisode.Review
     @State private var date: Date
     @State private var serviceId: Int64?
 
     init(
         event: WatchEventResponse,
         services: [StreamingServiceResponse],
-        onSave: @escaping (Date?, Int64?) -> Void
+        onSave: @escaping (Date?, Int64?, ReviewWatch?) -> Void
     ) {
         self.event = event
         self.services = services
         self.onSave = onSave
         _date = State(initialValue: event.watchedAt)
         _serviceId = State(initialValue: event.streamingServiceId)
+        _review = State(initialValue: event.review)
     }
 
     var body: some View {
@@ -380,25 +386,54 @@ private struct EditEventView: View {
                         services: choices, offersNone: false, selection: $serviceId)
                 }
             }
+
+            // As on the sheet after "Mark watched" (#456).
+            Section {
+                RatingBlock(title: "Your rating", rating: review.rating, isBusy: false) { review.rating = $0 }
+                MoodChips(mood: review.mood) { review.mood = $0 }
+                VStack(alignment: .leading, spacing: 8) {
+                    Text("Note").font(.headline)
+                    TextField("What stayed with you? Only you see this.", text: $review.note, axis: .vertical)
+                        .lineLimit(3...6)
+                        .focused($noteFocused)
+                        .onChange(of: review.note) { _, note in
+                            let capped = TitleDetailModel.LoggedEpisode.Review.capped(note)
+                            if capped != note { review.note = capped }
+                        }
+                }
+            }
         }
+        .scrollDismissesKeyboard(.interactively)
+        // A swipe down must not take a note that was typed.
+        .interactiveDismissDisabled(reviewChanged)
         .navigationTitle("Correct this entry")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
+            // Return makes a new line in a field that grows.
+            ToolbarItemGroup(placement: .keyboard) {
+                Spacer()
+                Button("Done") { noteFocused = false }
+            }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Save") {
                     // Only what changed is sent: nil leaves a field alone
                     // server-side, so an untouched service is not resent and
                     // cannot be got wrong on the way.
                     // Today at a time still to come is the future too.
-                    onSave(movedDate.map { min($0, .now) }, serviceId == event.streamingServiceId ? nil : serviceId)
+                    onSave(
+                        movedDate.map { min($0, .now) },
+                        serviceId == event.streamingServiceId ? nil : serviceId,
+                        reviewChanged ? review.asSent : nil)
                 }
-                .disabled(movedDate == nil && serviceId == event.streamingServiceId)
+                .disabled(movedDate == nil && serviceId == event.streamingServiceId && !reviewChanged)
             }
             ToolbarItem(placement: .cancellationAction) {
                 Button("Cancel") { dismiss() }
             }
         }
     }
+
+    private var reviewChanged: Bool { !review.hasSameContent(as: event.review) }
 
     /// The services to choose from, with the one already on the entry even
     /// when this country's list leaves it out (#537): a viewing synced from

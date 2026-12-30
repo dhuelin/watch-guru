@@ -280,6 +280,10 @@ class WatchGuruRepository(
     suspend fun reviewEpisodeWatch(episodeId: Long, review: ReviewWatch): ApiResult<WatchEventResponse> =
         call { history.reviewEpisodeWatch(episodeId, review) }
 
+    /** The same on one entry of the history, whichever viewing it is (#456). */
+    suspend fun reviewWatchEvent(eventId: Long, review: ReviewWatch): ApiResult<WatchEventResponse> =
+        call { history.reviewWatchEvent(eventId, review) }
+
     /**
      * Corrects one entry: when it was watched, or where.
      *
