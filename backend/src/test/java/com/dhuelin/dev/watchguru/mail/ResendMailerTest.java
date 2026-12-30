@@ -64,15 +64,16 @@ class ResendMailerTest {
         server.verify();
         assertThat(waits).containsExactly(Duration.ofSeconds(2), Duration.ofSeconds(2));
         assertThat(keys).hasSize(3).containsOnly(keys.getFirst());
-        send2ndMailHasItsOwnKey();
     }
 
-    private void send2ndMailHasItsOwnKey() {
-        String before = keys.getFirst();
-        server.reset();
+    @Test
+    @DisplayName("the next mail has a key of its own")
+    void nextMail() {
+        server.expect(mail()).andRespond(withSuccess());
         server.expect(mail()).andRespond(withSuccess());
         send();
-        assertThat(keys.getLast()).isNotEqualTo(before);
+        send();
+        assertThat(keys).doesNotHaveDuplicates().hasSize(2);
     }
 
     @Test
@@ -100,7 +101,9 @@ class ResendMailerTest {
     @DisplayName("a refusal stands")
     void refused() {
         server.expect(mail()).andRespond(withStatus(HttpStatus.UNPROCESSABLE_CONTENT));
-        assertThatThrownBy(this::send).isInstanceOf(Mailer.MailException.class);
+        server.expect(mail()).andRespond(withStatus(HttpStatus.CONFLICT));
+        assertThatThrownBy(this::send).isInstanceOf(Mailer.MailException.class).hasMessageContaining("422");
+        assertThatThrownBy(this::send).isInstanceOf(Mailer.MailException.class).hasMessageContaining("409");
         server.verify();
         assertThat(waits).isEmpty();
     }

@@ -13,6 +13,7 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.client.HttpClientErrorException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
+import org.springframework.web.client.RestClientResponseException;
 
 import java.time.Duration;
 import java.util.List;
@@ -91,7 +92,7 @@ public class ResendMailer implements Mailer {
                 return;
             } catch (RestClientException e) {
                 if (attempt >= RETRIES.maxAttempts() || !worthAnotherTry(e, attempt)) {
-                    throw new MailException("Resend did not accept the mail", e);
+                    throw new MailException("Resend did not accept the mail" + status(e), e);
                 }
                 pause.accept(RETRIES.backoffFor(attempt, e));
             }
@@ -104,6 +105,11 @@ public class ResendMailer implements Mailer {
      */
     private static boolean worthAnotherTry(RestClientException e, int attempt) {
         return RETRIES.isRetryable(e) || (attempt > 1 && e instanceof HttpClientErrorException.Conflict);
+    }
+
+    /** The status alone: an answer's text can name the address. */
+    private static String status(RestClientException e) {
+        return e instanceof RestClientResponseException answered ? " (" + answered.getStatusCode().value() + ")" : "";
     }
 
     private static void sleep(Duration time) {

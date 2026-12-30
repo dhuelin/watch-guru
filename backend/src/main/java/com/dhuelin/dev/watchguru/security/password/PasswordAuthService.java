@@ -53,8 +53,8 @@ import java.util.regex.Pattern;
  *
  * <p>Everything that reads or changes what one address has (codes, the
  * password, the counts) takes that address's turn first, so a sign-in and a
- * reset of one account run one after the other (#504) and the counts are
- * exact.
+ * reset of one account run one after the other (#504) and what is
+ * counted for an address is exact.
  *
  * <p>Answers never say whether an address has an account: sign-up and
  * "forgot password" answer the same for every address and leave the same
@@ -497,7 +497,10 @@ public class PasswordAuthService {
             if (counters.hit(key, limit.window(), now).hits() == limit.max()) {
                 // Once, when it is reached, and with the start of the counter's
                 // key rather than the address: enough to follow one case.
-                if (limit.whose() != Whose.ADDRESS) {
+                if (limit.whose() == Whose.CLIENT) {
+                    // Without the key: there are few enough network addresses to find one by its hash.
+                    log.info("Sign-in limit {} reached by one client", limit.name());
+                } else if (limit.whose() == Whose.ADDRESS_AND_CLIENT) {
                     log.info("Sign-in limit {} reached by one client (counter {})", limit.name(), key.substring(0, 12));
                 } else {
                     log.warn("Sign-in limit {} reached for an address (counter {})", limit.name(), key.substring(0, 12));

@@ -170,10 +170,10 @@ Why it is built this way:
   no sign-in that worked in between, pause password sign-in for the address
   until the day is over or the password is reset (the limit NIST SP 800-63B
   asks for). One client that fails 60 times in an hour, whatever the
-  addresses, is paused for all of them until the hour is over; signing in
-  or a reset does not clear that count. While paused, the right password is refused as well, with
-  `Retry-After` (rounded up). The
-  request budgets apply on top, per client: one a minute on `/api/v1/auth/`,
+  addresses, is paused for all of them until the hour is over; neither
+  signing in nor a reset clears that count, and tries for several addresses
+  at the same moment can pass it by a few. While paused, the right password
+  is refused as well, with `Retry-After` (rounded up). The request budgets apply on top, per client: one a minute on `/api/v1/auth/`,
   a smaller one a minute, an hour and a day for the two routes that send a
   mail, and a separate one for renewing or ending a session
   (`RateLimitFilter`).
@@ -182,11 +182,12 @@ Why it is built this way:
   whom (the address, the client's network address, or both), a
   number and when its window began; rows are cleared by the first nightly
   cleanup after they are a day old. The log has a line when a limit is
-  reached: INFO for one client's share, WARN for an address's, each with
-  the start of the counter's key and never the address.
+  reached: INFO for one client's share, WARN for an address's, with
+  the start of the counter's key and never the address; the line for one
+  client over all addresses names no key.
 - **One address, one thing at a time.** Sign-up, verify, sign-in, reset and
   reset/confirm for one address take turns (a Postgres advisory lock on the
-  address, taken before anything else), so the counts are exact. Sign-in
+  address, taken before anything else), so what is counted for an address is exact. Sign-in
   and sign-up hash outside that turn, holding no database connection
   meanwhile, and a sign-in reads the password again inside it: a password
   that was replaced while the sign-in was on its way no longer signs anybody
@@ -202,7 +203,8 @@ Why it is built this way:
   is the same 202 at the same speed for every address and whether or not the
   mail provider is up. Only a code that was mailed can be redeemed: where no
   mail goes out, a stand-in is stored, and a code whose mail the provider
-  refuses becomes one. Sign-up hashes the password on every path that the
+  refuses becomes one. A mail the provider has no room for just then, or
+  does not answer, is tried twice more, with one idempotency key. Sign-up hashes the password on every path that the
   limits let through, for the same reason.
 - **Mail** goes through [Resend](https://resend.com) behind the small
   `Mailer` interface, so changing provider is one class. Texts in the five app
