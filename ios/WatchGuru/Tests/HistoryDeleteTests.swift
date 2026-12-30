@@ -185,8 +185,7 @@ struct HistoryDeleteTests {
         server.answers { $0.method == "GET" ? .json(events) : .json(events[1]) }
         await model.edit(events[1], review: ReviewWatch(note: "Second", rating: 8))
         let before = server.changes.count
-        undo.retryFromBanner(offer)
-        try await until { server.changes.count > before }
+        await offer.retry?()
         #expect(server.changes.dropFirst(before) == ["PATCH /api/v1/me/watch-events/2"])
     }
 }

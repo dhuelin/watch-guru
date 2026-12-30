@@ -18,6 +18,7 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.Instant;
 
@@ -28,8 +29,13 @@ import java.time.Instant;
  * time, breakdown by genre or service, rewatch counts, viewing streaks. The
  * other tracking tables only carry current state, so they cannot answer
  * questions about the past.
+ *
+ * <p>Only the changed columns are written: a new date and a new note may be
+ * sent for one viewing at the same moment, and writing the whole row would put
+ * the old value of one back over the other.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "watch_event")
 @Getter
 @Setter

@@ -262,8 +262,12 @@ fun EditEventSheet(
     val originalDate = remember(event.id) { event.watchedAt.atZoneSameInstant(zone).toLocalDate() }
     val originalTime = remember(event.id) { event.watchedAt.atZoneSameInstant(zone).toLocalTime() }
 
+    // As it was when the sheet opened, like the date: the list may be read
+    // again meanwhile, and a service left alone must not be sent.
+    val originalService = remember(event.id) { event.streamingServiceId }
+
     var date by rememberSaveable(event.id) { mutableStateOf(originalDate) }
-    var service by rememberSaveable(event.id) { mutableStateOf(event.streamingServiceId) }
+    var service by rememberSaveable(event.id) { mutableStateOf(originalService) }
     var pickingDate by rememberSaveable(event.id) { mutableStateOf(false) }
     var pickingService by rememberSaveable(event.id) { mutableStateOf(false) }
     val said = remember(event.id) {
@@ -385,10 +389,10 @@ fun EditEventSheet(
                             val movedTo = if (date == originalDate) null
                             // Today at a time still to come is the future too.
                             else date.atTime(originalTime).atZone(zone).toInstant().coerceAtMost(Instant.now())
-                            val movedService = if (service == event.streamingServiceId) null else service
+                            val movedService = if (service == originalService) null else service
                             onSave(movedTo, movedService, if (reviewChanged) review.asSent() else null)
                         },
-                        enabled = date != originalDate || service != event.streamingServiceId || reviewChanged,
+                        enabled = date != originalDate || service != originalService || reviewChanged,
                     ) {
                         Text(stringResource(R.string.action_save))
                     }

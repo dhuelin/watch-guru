@@ -11,7 +11,9 @@ import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
+import com.dhuelin.dev.watchguru.tracking.domain.WatchEvent;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
+import com.dhuelin.dev.watchguru.tracking.repository.WatchEventRepository;
 import com.jayway.jsonpath.JsonPath;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -23,11 +25,14 @@ import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -54,6 +59,11 @@ class EpisodeReviewOverHttpTest {
     private SeasonRepository seasons;
     @Autowired
     private EpisodeRepository episodes;
+
+    @Autowired
+    private WatchEventRepository events;
+    @Autowired
+    private PlatformTransactionManager transactions;
 
     private String bearer;
     private String otherBearer;
@@ -141,6 +151,32 @@ class EpisodeReviewOverHttpTest {
 
         List<Integer> ratings = JsonPath.read(history(), "$[*].rating");
         assertThat(ratings).containsExactlyInAnyOrder(10, 6);
+    }
+
+    @Test
+    @DisplayName("a new date and a new note saved at the same moment are both kept")
+    void keepsWhatAnotherRequestSaved() throws Exception {
+        watch(bearer);
+        Integer id = JsonPath.read(history(), "$[0].id");
+        Instant moved = Instant.parse("2026-01-02T20:00:00Z");
+
+        new TransactionTemplate(transactions).executeWithoutResult(transaction -> {
+            WatchEvent read = events.findById(id.longValue()).orElseThrow();
+            // Another request reads and commits before this one writes.
+            CompletableFuture.runAsync(() -> {
+                try {
+                    reviewEntry(bearer, id, "{\"rating\":6,\"note\":\"Kept\"}").andExpect(status().isOk());
+                } catch (Exception e) {
+                    throw new IllegalStateException(e);
+                }
+            }).join();
+            read.setWatchedAt(moved);
+        });
+
+        WatchEvent saved = events.findById(id.longValue()).orElseThrow();
+        assertThat(saved.getWatchedAt()).isEqualTo(moved);
+        assertThat(saved.getNote()).isEqualTo("Kept");
+        assertThat(saved.getRating().intValue()).isEqualTo(6);
     }
 
     private String history() throws Exception {
