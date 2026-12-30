@@ -27,8 +27,8 @@ final class MutationQueue: @unchecked Sendable {
     /// Appends a mutation and returns it with its assigned id.
     ///
     /// Collapsing happens here rather than at replay time so the queue never
-    /// grows unboundedly offline: toggling one episode forty times leaves one
-    /// entry, not forty. Safe only because these operations are absolute rather
+    /// grows unboundedly offline: toggling one episode forty times leaves two
+    /// entries, not forty. Safe only because these operations are absolute rather
     /// than relative — "unmark episode 5" does not depend on what preceded it.
     @discardableResult
     func enqueue(_ build: (Int64) -> PendingMutation) -> PendingMutation {
@@ -67,13 +67,19 @@ final class MutationQueue: @unchecked Sendable {
         if built.episodeMark != nil, let same = earlier.last(where: { $0.episodeMark != nil }) {
             return same
         }
-        // A later change replaces an earlier one on the same target. The one
-        // exception (#412): a change to a library entry says only what it
+        // A later change replaces an earlier one on the same target. Two
+        // exceptions. An unmark that waits stays, and the mark goes behind it
+        // (#567): the server may still hold a viewing from before, and a mark
+        // on its own would be filed as a second one. An unmark takes back
+        // everything, so it does replace whatever waits for its episode.
+        let superseded = built.episodeMark == nil ? earlier : []
+        // The other (#412): a change to a library entry says only what it
         // changes, so a rating that waits is carried into the status change
         // that replaces it instead of being lost with it. Newest first, so
         // that what was said last is what is kept.
-        let mutation = earlier.sorted { $0.id > $1.id }.reduce(built) { later, before in later.carrying(before) }
-        save(current.filter { $0.target != built.target } + [mutation])
+        let mutation = superseded.sorted { $0.id > $1.id }.reduce(built) { later, before in later.carrying(before) }
+        let gone = Set(superseded.map(\.id))
+        save(current.filter { !gone.contains($0.id) } + [mutation])
         return mutation
     }
 

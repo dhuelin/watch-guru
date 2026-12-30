@@ -266,10 +266,31 @@ struct PendingMutationTests {
             .markEpisodeWatched(id: $0, episodeId: 5, titleId: 9, watchedAt: watchedAt, clientRef: "b")
         }
 
-        // Nothing of the first waits to be sent as watched, so this is the
-        // one that is.
+        // The unmark goes first (#567): the server may hold a viewing from
+        // before, the first mark perhaps, if only its answer was lost.
         #expect(again.episodeMark?.clientRef == "b")
-        #expect(queue.pending() == [again])
+        #expect(queue.pending() == [.unmarkEpisode(id: 2, episodeId: 5), again])
+
+        // A second tap is still the mark that waits.
+        let third = queue.enqueue {
+            .markEpisodeWatched(id: $0, episodeId: 5, titleId: 9, watchedAt: watchedAt, clientRef: "c")
+        }
+        #expect(third == again)
+        #expect(queue.pending().count == 2)
+    }
+
+    @Test("an episode toggled over and over never fills the queue")
+    func toggledOverAndOver() {
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        for round in 0..<20 {
+            queue.enqueue {
+                .markEpisodeWatched(id: $0, episodeId: 5, titleId: 9, watchedAt: .now, clientRef: "\(round)")
+            }
+            queue.enqueue { .unmarkEpisode(id: $0, episodeId: 5) }
+        }
+
+        #expect(queue.pending().map(\.target) == ["episode:5"])
+        #expect(queue.pending().first?.episodeMark == nil)
     }
 
     @Test("a change joins the queue only behind one that waits")
