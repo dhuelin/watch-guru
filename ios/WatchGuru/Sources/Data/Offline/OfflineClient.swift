@@ -111,31 +111,54 @@ actor OfflineClient {
     func library(
         status: WatchlistControllerAPI.Status_listWatchlist? = nil
     ) async throws(APIFailure) -> [WatchlistItemResponse] {
+        try await libraryRead(status: status).rows
+    }
+
+    /// ``library(status:)``, and whether it is only the copy from last time.
+    func libraryRead(
+        status: WatchlistControllerAPI.Status_listWatchlist? = nil
+    ) async throws(APIFailure) -> ListRead<WatchlistItemResponse> {
         // Read before the list as well: a change sent while the pages were on
         // their way is in the queue no more, and perhaps not in the list.
         let waiting = queue.pending()
+        let known = libraryChanges.count
+        libraryReads += 1
+        defer {
+            libraryReads -= 1
+            if libraryReads == 0 { libraryChanges = [] }
+        }
         do {
             let started = generation
             // Locals, so the closure below takes nothing of the actor with it.
             let client = client
             let size = Self.libraryPageSize
-            let items = try await PagedRows<WatchlistItemResponse>.readAll(
+            let read = try await PagedRows<WatchlistItemResponse>.readAll(
                 pageSize: size, maxPages: Self.libraryMaxPages, id: { $0.id }
             ) { (page: Int) async throws(APIFailure) -> [WatchlistItemResponse] in
                 try await client.library(status: status, page: page, size: size)
             }
             // Signed out while this was in flight: hand it back, keep nothing.
-            guard generation == started else { return items }
+            guard generation == started else { return ListRead(rows: read, isKeptCopy: false) }
+            // A change the server took while the pages were on their way may
+            // not be in them.
+            let items = Self.changed(read, by: Array(libraryChanges.dropFirst(known)))
             // Only the unfiltered list is cached: it is what the app opens on,
             // and caching every filter would store overlapping copies of the
             // same rows.
             if status == nil { cache.put(SnapshotCache.Key.library, items) }
-            return withWaiting(items, before: waiting, status: status)
+            return ListRead(rows: withWaiting(items, before: waiting, status: status), isKeptCopy: false)
         } catch {
-            if case .offline = error, status == nil, let kept = keptLibrary(before: waiting) { return kept }
+            if case .offline = error, status == nil, let kept = keptLibrary(before: waiting) {
+                return ListRead(rows: kept, isKeptCopy: true)
+            }
             throw error
         }
     }
+
+    /// How many reads of the library are under way, and the changes to it the
+    /// server has taken since the first of them began (#439).
+    private var libraryReads = 0
+    private var libraryChanges: [PendingMutation] = []
 
     /// The whole library as it was last seen, with the changes that wait in
     /// it; nil when there is no copy.
@@ -203,12 +226,19 @@ actor OfflineClient {
     }
 
     func upNext(limit: Int = WatchGuruClient.upNextLimit) async throws(APIFailure) -> [UpNextResponse] {
+        try await upNextRead(limit: limit).rows
+    }
+
+    /// ``upNext(limit:)``, and whether it is only the copy from last time.
+    func upNextRead(
+        limit: Int = WatchGuruClient.upNextLimit
+    ) async throws(APIFailure) -> ListRead<UpNextResponse> {
         do {
             let started = generation
             let asked = recent.moment
             let entries = try await client.upNext(limit: limit)
             // Signed out while this was in flight: hand it back, keep nothing.
-            guard generation == started else { return entries }
+            guard generation == started else { return ListRead(rows: entries, isKeptCopy: false) }
             // A mark the server took while this list was on its way may not
             // be in it: the list was perhaps made first.
             let current = recent.without(
@@ -219,9 +249,9 @@ actor OfflineClient {
             // Not awaited: Home shows Up Next now, and the calendar for the
             // widget follows in the background.
             Task { await refreshComingUpWidget() }
-            return shown
+            return ListRead(rows: shown, isKeptCopy: false)
         } catch {
-            if case .offline = error, let kept = keptUpNext() { return kept }
+            if case .offline = error, let kept = keptUpNext() { return ListRead(rows: kept, isKeptCopy: true) }
             throw error
         }
     }
@@ -262,6 +292,7 @@ actor OfflineClient {
     private func accepted(_ mutation: PendingMutation) {
         switch mutation {
         case .removeFromLibrary, .updateLibraryItem:
+            if libraryReads > 0 { libraryChanges.append(mutation) }
             cache.amend(SnapshotCache.Key.library, as: [WatchlistItemResponse].self) {
                 Self.changed($0, by: [mutation])
             }
@@ -1192,4 +1223,12 @@ final class StatusChoices: @unchecked Sendable {
     func add(_ itemId: Int64) {
         lock.withLock { counts[itemId, default: 0] += 1 }
     }
+}
+
+/// A list as a screen shows it.
+struct ListRead<Row: Sendable>: Sendable {
+    let rows: [Row]
+    /// The server could not be reached, so this is the list as last seen
+    /// (#439): good to show, and still to be asked for.
+    let isKeptCopy: Bool
 }

@@ -191,6 +191,46 @@ struct SlowConnectionTests {
         #expect(library.state.value?.map(\.id) == [2, 3])
     }
 
+    @Test func afterATimeoutTheLastListIsStillNotTheAnswer() async throws {
+        let gate = Gate()
+        gate.open()
+        answers("GET /api/v1/me/watchlist", first: .json([Self.item(1)]), gate: gate, then: .init(failure: .timedOut))
+        _ = try await offline.library()
+        answers(StubServer.Path.upNext, first: .json([Self.card(2)]), gate: gate, then: .init(failure: .timedOut))
+        _ = try await offline.upNext()
+        server.answers { _ in .init(failure: .timedOut) }
+
+        let home = HomeModel(client: client, offline: offline)
+        let library = LibraryModel(client: client, offline: offline)
+        await home.load()
+        await library.load()
+        #expect(home.state.value?.map(\.nextEpisodeId) == [2])
+        #expect(home.wantsAnswer)
+        #expect(library.state.value?.map(\.id) == [1])
+        #expect(library.wantsAnswer)
+
+        // Emptied on the phone, it is an empty library, not one to be read.
+        await library.remove(Self.item(1))
+        await library.load()
+        #expect(library.nothingLeft)
+    }
+
+    @Test func aListAskedForBeforeATitleWasTakenOutDoesNotBringItBack() async throws {
+        let gate = Gate()
+        server.answers { request in
+            guard request.method == "GET" else { return .done }
+            await gate.pass()
+            return .json([Self.item(1), Self.item(2)])
+        }
+        let read = Task { try await offline.library() }
+        await gate.reached()
+        _ = await offline.removeFromLibrary(itemId: 1, mediaType: .tv, wasOnWatchlist: false)
+        gate.open()
+
+        #expect(try await read.value.map(\.id) == [2])
+        #expect(await offline.keptLibrary()?.map(\.id) == [2])
+    }
+
     @Test func aTitleTakenOutIsGoneFromTheLastListToo() async throws {
         answers("GET /api/v1/me/watchlist", first: .json([Self.item(1), Self.item(2)]), gate: Gate(), then: .done)
         _ = try await offline.library()
@@ -244,6 +284,13 @@ struct SlowConnectionTests {
 
         #expect(try timeout(#require(decodable as? URLSessionRequestBuilder<Bool>.Type)) == 30)
         #expect(try timeout(#require(plain as? URLSessionRequestBuilder<Bool>.Type)) == 30)
+    }
+}
+
+private extension LibraryModel {
+    var nothingLeft: Bool {
+        if case .empty = state { return true }
+        return false
     }
 }
 

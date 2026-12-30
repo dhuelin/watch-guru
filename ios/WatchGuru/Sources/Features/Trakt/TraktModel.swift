@@ -133,6 +133,7 @@ final class TraktModel {
     func syncNow() async {
         guard !isBusy else { return }
         isBusy = true
+        let before = state.value?.account?.lastSyncAt
         defer { isBusy = false }
 
         do {
@@ -161,6 +162,11 @@ final class TraktModel {
                 state = .content(status)
                 followIfRunning()
                 if followTask != nil { return }
+                // Or over by the time it was asked.
+                if status.account?.lastSyncAt != before {
+                    onSyncFinished?()
+                    return
+                }
             }
             failureMessage = "That sync did not work. Try again."
             UsageAnalytics.log(.errorShown(.sync))

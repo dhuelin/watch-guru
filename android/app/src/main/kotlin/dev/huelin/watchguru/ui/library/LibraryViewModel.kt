@@ -68,8 +68,9 @@ class LibraryViewModel @Inject constructor(
     private var shownFilter: WatchlistControllerApi.StatusListWatchlist? = null
 
     /**
-     * The titles on screen are the copy from last time, which came up while a
-     * load was slow, and no answer has replaced them yet (#439).
+     * The titles on screen are the copy from last time, shown while a load is
+     * slow or for want of a connection, and no answer has replaced them yet
+     * (#439).
      */
     private var keptCopy = false
 
@@ -101,6 +102,11 @@ class LibraryViewModel @Inject constructor(
         refresh()
     }
 
+    /** Back on the screen: what was only known from last time is asked again. */
+    fun returned() {
+        if (needsAnswer() && loading?.isActive != true) refresh()
+    }
+
     fun refresh() {
         // The newest request wins: a sync, a filter change and a return to
         // the tab can all ask at once, and the slower answer must not land
@@ -127,15 +133,15 @@ class LibraryViewModel @Inject constructor(
                         keptCopy = true
                         _items.value = UiState.Refreshing(it)
                     },
-                ) { retryingFirstLoad { repository.library(status = filter) } }
+                ) { retryingFirstLoad { repository.libraryRead(status = filter) } }
             } else {
-                repository.library(status = filter)
+                repository.libraryRead(status = filter)
             }
             _items.value = when (result) {
                 is ApiResult.Success -> {
                     shownFilter = filter
-                    keptCopy = false
-                    if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
+                    keptCopy = result.value.keptCopy
+                    result.value.items.let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
                 }
                 is ApiResult.Failure -> afterFailure(
                     // Or the copy that came up while a first load was slow.

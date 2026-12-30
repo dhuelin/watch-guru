@@ -168,7 +168,38 @@ class OfflineRepository(
      */
     suspend fun library(
         status: WatchlistControllerApi.StatusListWatchlist? = null,
-    ): ApiResult<List<WatchlistItemResponse>> {
+    ): ApiResult<List<WatchlistItemResponse>> = libraryRead(status).map { it.items }
+
+    /**
+     * The library as a screen shows it.
+     *
+     * @property keptCopy the server could not be reached, so this is the list
+     *   as last seen (#439): good to show, and still to be asked for
+     */
+    data class LibraryRead(val items: List<WatchlistItemResponse>, val keptCopy: Boolean)
+
+    /** [library], and whether it is only the copy from last time. */
+    suspend fun libraryRead(
+        status: WatchlistControllerApi.StatusListWatchlist? = null,
+    ): ApiResult<LibraryRead> {
+        val known = synchronized(snapshots) {
+            libraryReads += 1
+            libraryChanges.size
+        }
+        try {
+            return libraryRead(status, known)
+        } finally {
+            synchronized(snapshots) {
+                libraryReads -= 1
+                if (libraryReads == 0) libraryChanges.clear()
+            }
+        }
+    }
+
+    private suspend fun libraryRead(
+        status: WatchlistControllerApi.StatusListWatchlist?,
+        known: Int,
+    ): ApiResult<LibraryRead> {
         val started = generation
         // Read before the list as well: a change sent while the pages were on
         // their way is in the queue no more, and perhaps not in the list.
@@ -180,18 +211,33 @@ class OfflineRepository(
             // Only the unfiltered list is worth caching: it is what the app
             // opens on, and caching every filter would store several
             // overlapping copies of the same rows.
-            if (status == null) {
-                withContext(io) {
-                    keep(started, SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()), result.value)
+            // A change the server took while the pages were on their way may
+            // not be in them. Looked up and kept in one step with
+            // [keptLibraryChanged], as for Up Next.
+            val items = withContext(io) {
+                synchronized(snapshots) {
+                    val items = changed(result.value, libraryChanges.drop(known))
+                    if (status == null) {
+                        keep(started, SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer()), items)
+                    }
+                    items
                 }
             }
-            return ApiResult.Success(withWaiting(result.value, waiting, status))
+            return ApiResult.Success(LibraryRead(withWaiting(items, waiting, status), keptCopy = false))
         }
         if (result is ApiResult.Failure.Offline && status == null) {
-            keptLibrary(waiting)?.let { return ApiResult.Success(it) }
+            keptLibrary(waiting)?.let { return ApiResult.Success(LibraryRead(it, keptCopy = true)) }
         }
-        return result
+        return result as ApiResult.Failure
     }
+
+    /**
+     * How many reads of the library are under way, and the changes to it the
+     * server has taken since the first of them began (#439). Under the lock
+     * of [snapshots].
+     */
+    private var libraryReads = 0
+    private val libraryChanges = mutableListOf<PendingMutation>()
 
     /** The whole library as it was last seen, with the changes that wait in it; null when there is no copy. */
     suspend fun keptLibrary(waiting: List<PendingMutation> = queue.pending()): List<WatchlistItemResponse>? =
@@ -244,6 +290,7 @@ class OfflineRepository(
         if (change !is PendingMutation.RemoveFromLibrary && change !is PendingMutation.UpdateLibraryItem) return
         withContext(io) {
             synchronized(snapshots) {
+                if (libraryReads > 0) libraryChanges += change
                 cache.amend(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) {
                     changed(it, listOf(change))
                 }

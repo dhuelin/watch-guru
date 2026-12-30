@@ -61,8 +61,8 @@ final class HomeModel {
         return false
     }
 
-    /// The cards are the copy from last time, which came up while a load was
-    /// slow, and no answer has replaced them yet (#439).
+    /// The cards are the copy from last time, shown while a load is slow or
+    /// for want of a connection, and no answer has replaced them yet (#439).
     private var isKeptCopy = false
 
     /// Nothing is known yet, or only what was known last time: the screen
@@ -102,12 +102,12 @@ final class HomeModel {
 
         do {
             let offline = offline
-            let entries = previous == nil
-                ? try await FirstLoad.retrying { () async throws(APIFailure) in try await offline.upNext() }
-                : try await offline.upNext()
+            let read = previous == nil
+                ? try await FirstLoad.retrying { () async throws(APIFailure) in try await offline.upNextRead() }
+                : try await offline.upNextRead()
             guard generation == loadGeneration else { return }
-            state = entries.isEmpty ? .empty : .content(entries)
-            isKeptCopy = false
+            state = read.rows.isEmpty ? .empty : .content(read.rows)
+            isKeptCopy = read.isKeptCopy
         } catch {
             guard generation == loadGeneration else { return }
             // What was there before, or the copy that came up meanwhile, also

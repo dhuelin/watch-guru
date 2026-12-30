@@ -10,6 +10,7 @@ import dev.huelin.watchguru.api.models.TraktStatusResponse
 import dev.huelin.watchguru.api.models.UpNextResponse
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.api.models.WatchlistSyncResponse
+import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
@@ -28,6 +29,7 @@ import dev.huelin.watchguru.ui.trakt.TraktViewModel
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
@@ -58,14 +60,17 @@ class SlowConnectionTest {
 
     private var takes = 0L
     private var fails = false
+    private var silent = false
     private var upNext = listOf(card(2))
     private var library = listOf(item(1), item(2))
     private var syncRuns = 0
 
     private suspend fun <T> list(answer: () -> T): Response<T> {
+        val now = answer()
         delay(takes)
+        if (silent) throw IOException("timeout")
         return if (fails) Response.error(503, "".toResponseBody("application/json".toMediaType()))
-        else Response.success(answer())
+        else Response.success(now)
     }
 
     private val history = object : WatchHistoryControllerApi by unused<WatchHistoryControllerApi>() {
@@ -107,14 +112,14 @@ class SlowConnectionTest {
     private val network = WatchGuruRepository(
         titles = unused(), watchlist = watchlist, history = history, me = unused(), servers = unused(),
         streaming = unused(), trakt = trakt, plex = unused(), imports = unused(), notifications = unused(),
-        io = Dispatchers.Unconfined,
+        io = main,
     )
 
     private val repository = OfflineRepository(
         network = network,
         cache = SnapshotCache(files, json),
         queue = MutationQueue(files, json),
-        io = Dispatchers.Unconfined,
+        io = main,
         background = CoroutineScope(main),
     )
 
@@ -164,7 +169,7 @@ class SlowConnectionTest {
         val screen = library()
 
         advanceTimeBy(5_001)
-        assertEquals(listOf(1L, 2L), (screen.items.value as UiState.Refreshing).value.map { it.id })
+        assertEquals(listOf(1L, 2L), (screen.items.value as UiState.Refreshing).stale.map { it.id })
         advanceUntilIdle()
 
         assertEquals(listOf(1L, 2L), (screen.items.value as UiState.Content).value.map { it.id })
@@ -194,10 +199,60 @@ class SlowConnectionTest {
         // Cuts short the load under way, so the list is asked for again.
         screen.remove(item(1))
         advanceTimeBy(1)
-        assertEquals(listOf(2L), (screen.items.value as UiState.Refreshing).value.map { it.id })
+        assertEquals(listOf(2L), (screen.items.value as UiState.Refreshing).stale.map { it.id })
         advanceUntilIdle()
 
         assertEquals(listOf(2L, 3L), (screen.items.value as UiState.Content).value.map { it.id })
+    }
+
+    @Test
+    fun `after a timeout the last list is still not the answer`() = runTest(main) {
+        repository.library()
+        library = library + item(3)
+        takes = 30_000
+        silent = true
+        val screen = library()
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 2L), (screen.items.value as UiState.Content).value.map { it.id })
+
+        silent = false
+        takes = 100
+        screen.returned()
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 2L, 3L), (screen.items.value as UiState.Content).value.map { it.id })
+
+        // Now it is: nothing is asked on the next return.
+        library = emptyList()
+        screen.returned()
+        advanceUntilIdle()
+        assertEquals(listOf(1L, 2L, 3L), (screen.items.value as UiState.Content).value.map { it.id })
+    }
+
+    @Test
+    fun `a change after a timeout asks again`() = runTest(main) {
+        repository.library()
+        library = library + item(3)
+        takes = 30_000
+        silent = true
+        val screen = library()
+        advanceUntilIdle()
+
+        silent = false
+        screen.remove(item(1))
+        advanceUntilIdle()
+
+        assertEquals(listOf(2L, 3L), (screen.items.value as UiState.Content).value.map { it.id })
+    }
+
+    @Test
+    fun `a list asked for before a title was taken out does not bring it back`() = runTest(main) {
+        takes = 10_000
+        val read = async { repository.library() }
+        advanceTimeBy(5_000)
+        repository.removeFromLibrary(1, UsageEvent.MediaType.TV, wasOnWatchlist = false)
+
+        assertEquals(listOf(2L), (read.await() as ApiResult.Success).value.map { it.id })
+        assertEquals(listOf(2L), repository.keptLibrary()?.map { it.id })
     }
 
     @Test

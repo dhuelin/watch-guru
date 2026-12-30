@@ -154,6 +154,7 @@ class TraktViewModel @Inject constructor(
         if (_busy.value) return
         viewModelScope.launch {
             _busy.value = true
+            val before = _status.value.contentOrNull()?.account?.lastSyncAt
             when (val result = repository.syncTrakt()) {
                 is ApiResult.Success -> {
                     // A sync already going (the switch's first one, say) is
@@ -179,7 +180,13 @@ class TraktViewModel @Inject constructor(
                         _status.value = UiState.Content(status.value)
                         followIfRunning()
                     }
-                    if (status == null || following?.isActive != true) _error.value = R.string.trakt_sync_failed
+                    val account = (status as? ApiResult.Success)?.value?.account
+                    when {
+                        status is ApiResult.Success && following?.isActive == true -> Unit
+                        // Or over by the time it was asked.
+                        status is ApiResult.Success && account?.lastSyncAt != before -> profileEvents.watchesChanged()
+                        else -> _error.value = R.string.trakt_sync_failed
+                    }
                 }
             }
             _busy.value = false

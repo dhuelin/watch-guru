@@ -46,8 +46,8 @@ final class LibraryModel {
     /// they would be the wrong ones.
     private var shownFilter: WatchlistControllerAPI.Status_listWatchlist?
 
-    /// The rows are the copy from last time, which came up while a load was
-    /// slow, and no answer has replaced them yet (#439).
+    /// The rows are the copy from last time, shown while a load is slow or
+    /// for want of a connection, and no answer has replaced them yet (#439).
     private var isKeptCopy = false
 
     /// Nothing is known yet, or only what was known last time: the screen
@@ -70,9 +70,13 @@ final class LibraryModel {
         // Replacing a populated library with a spinner every time the user
         // returns to the tab is worse than briefly stale rows. A new filter
         // starts from the placeholder instead (#369).
-        let keepsRows = sameFilter && before.value != nil
-        if keepsRows, let current = before.value {
-            state = .refreshing(current)
+        // The copy from last time stays also when its last title has just been
+        // taken out: that is an empty library, not one still to be read.
+        var emptied = false
+        if case .empty = before { emptied = isKeptCopy }
+        let keepsRows = sameFilter && (before.value != nil || emptied)
+        if keepsRows {
+            if let current = before.value { state = .refreshing(current) }
         } else {
             state = .loading
             isKeptCopy = false
@@ -83,15 +87,15 @@ final class LibraryModel {
 
         do {
             let offline = offline
-            let items = !keepsRows
+            let read = !keepsRows
                 ? try await FirstLoad.retrying { () async throws(APIFailure) in
-                    try await offline.library(status: filter)
+                    try await offline.libraryRead(status: filter)
                 }
-                : try await offline.library(status: filter)
+                : try await offline.libraryRead(status: filter)
             guard generation == loadGeneration else { return }
             shownFilter = filter
-            state = items.isEmpty ? .empty : .content(items)
-            isKeptCopy = false
+            state = read.rows.isEmpty ? .empty : .content(read.rows)
+            isKeptCopy = read.isKeptCopy
         } catch {
             guard generation == loadGeneration else { return }
             // A refresh of a library on screen that fails or is cut short
