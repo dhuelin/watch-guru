@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.security.password;
 
+import com.dhuelin.dev.watchguru.config.AuthProperties;
 import com.dhuelin.dev.watchguru.mail.Mailer;
 import com.dhuelin.dev.watchguru.security.session.SessionService;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -783,13 +785,36 @@ class PasswordAuthOverHttpTest {
     }
 
     @Test
-    @DisplayName("a counter's key cannot be worked out from the address alone")
+    @DisplayName("a counter that starts again gets a new end, so the cleanup leaves it")
+    void restartedCounterIsKept() {
+        String key = counters.key("password-client", "restart-" + email);
+        Instant first = Instant.now().minus(Duration.ofMinutes(20));
+        counters.hit(key, PasswordAuthService.PAUSE, first);
+        counters.hit(key, PasswordAuthService.PAUSE, first.plus(Duration.ofMinutes(18)));
+
+        counters.purge(Instant.now());
+
+        assertThat(counted(key)).isOne();
+        // And goes when that window is over.
+        counters.purge(first.plus(Duration.ofMinutes(34)));
+        assertThat(counted(key)).isZero();
+    }
+
+    @Test
+    @DisplayName("a counter's key depends on the server's secret")
     void keysNeedTheServersSecret() {
-        assertThat(counters.key("password-day", email))
-                .hasSize(64)
-                .isEqualTo(counters.key("password-day", email))
-                .isNotEqualTo(counters.key("codes-day", email))
-                .isNotEqualTo(PasswordAuthService.hash("password-day", email));
+        String one = withSecret("one-secret-of-more-than-32-bytes-for-a-test").key("password-day", email);
+
+        assertThat(one).hasSize(64)
+                .isEqualTo(withSecret("one-secret-of-more-than-32-bytes-for-a-test").key("password-day", email))
+                .isNotEqualTo(withSecret("two-secret-of-more-than-32-bytes-for-a-test").key("password-day", email))
+                .isNotEqualTo(counters.key("password-day", email));
+        assertThat(counters.key("password-day", email)).isNotEqualTo(counters.key("codes-day", email));
+    }
+
+    private static SignInCounters withSecret(String secret) {
+        return new SignInCounters(null, new AuthProperties(null, null, true, new AuthProperties.Session(
+                secret, "issuer", "audience", Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofSeconds(60))));
     }
 
     @Test

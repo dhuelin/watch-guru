@@ -501,7 +501,7 @@ public class PasswordAuthService {
                 // Once, when it is reached, and with the start of the counter's
                 // key rather than the address: enough to follow one case.
                 if (limit.whose() == Whose.CLIENT) {
-                    // Without the key: there are few enough network addresses to find one by its hash.
+                    // Without the key: it would follow one network address through all it does.
                     log.info("Sign-in limit {} reached by one client", limit.name());
                 } else if (limit.whose() == Whose.ADDRESS_AND_CLIENT) {
                     log.info("Sign-in limit {} reached by one client (counter {})", limit.name(), key.substring(0, 12));
