@@ -49,10 +49,13 @@ struct HistoryView: View {
         }
         .sheet(isPresented: $bringingHistory) { BringHistoryView() }
         // An import or a sync has ended, maybe after its sheet was closed:
-        // the screen may no longer be empty.
+        // the screen may no longer be empty, and may hold other services.
         .onChange(of: session.watchRevision) {
             guard let model, case .empty = model.state else { return }
-            Task { await model.load() }
+            Task {
+                await model.load()
+                await model.loadServices()
+            }
         }
         // Leaving ends the chance to undo, as it does on Android.
         .onDisappear { session.undo.settle() }

@@ -172,9 +172,14 @@ class HistoryViewModel @Inject constructor(
         loadServices()
         watchTheSearchBox()
         // An import or a sync has ended, maybe after its screen was closed:
-        // this one may no longer be empty.
+        // this one may no longer be empty, and may hold other services.
         viewModelScope.launch {
-            profileEvents.watches.drop(1).collect { if (_events.value is UiState.Empty) refresh() }
+            profileEvents.watches.drop(1).collect {
+                if (_events.value is UiState.Empty) {
+                    refresh()
+                    loadServices()
+                }
+            }
         }
     }
 
