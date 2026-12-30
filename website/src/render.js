@@ -59,9 +59,38 @@ function viewingLine(v) {
 }
 
 /** The one way to the app, whatever the visitor holds: /get picks the store (get.js). */
-function getButton(env, src) {
-  return `<a class="button" href="/get?src=${src}">${isPublic(env) ? "Get Watch Guru" : "See Watch Guru"}</a>`;
+export function getButton(env, src, lang = "en") {
+  const { get, see } = WORDS[lang];
+  return `<a class="button" href="/get?src=${src}">${isPublic(env) ? get : see}</a>`;
 }
+
+/** Everything but the landing pages is English (README.md, "Language"). */
+const WORDS = {
+  en: {
+    get: "Get Watch Guru",
+    see: "See Watch Guru",
+    soon: "Coming to iPhone and Android.",
+    both: "Free for iPhone and Android.",
+    ios: "Free for iPhone, coming to Android.",
+    android: "Free for Android, coming to iPhone.",
+  },
+  de: {
+    get: "Watch Guru laden",
+    see: "Watch Guru ansehen",
+    soon: "Kommt für iPhone und Android.",
+    both: "Kostenlos für iPhone und Android.",
+    ios: "Kostenlos für iPhone, kommt für Android.",
+    android: "Kostenlos für Android, kommt für iPhone.",
+  },
+  "pt-BR": {
+    get: "Baixar o Watch Guru",
+    see: "Conhecer o Watch Guru",
+    soon: "Em breve para iPhone e Android.",
+    both: "Grátis para iPhone e Android.",
+    ios: "Grátis para iPhone, em breve para Android.",
+    android: "Grátis para Android, em breve para iPhone.",
+  },
+};
 
 /** Whether any store listing can be opened by everybody; until then no page offers an install. */
 function isPublic(env) {
@@ -69,19 +98,20 @@ function isPublic(env) {
 }
 
 /** The phones the app can be installed on today. */
-function availability(env) {
-  if (!isPublic(env)) return "Coming to iPhone and Android.";
-  if (env.APP_STORE_URL && env.PLAY_URL) return "Free for iPhone and Android.";
-  return env.APP_STORE_URL ? "Free for iPhone, coming to Android." : "Free for Android, coming to iPhone.";
+export function availability(env, lang = "en") {
+  const words = WORDS[lang];
+  if (!isPublic(env)) return words.soon;
+  if (env.APP_STORE_URL && env.PLAY_URL) return words.both;
+  return env.APP_STORE_URL ? words.ios : words.android;
 }
 
 /**
  * Safari's own banner on top of the page, once the App Store listing is live:
- * it opens the app at `link` for somebody who has it.
+ * it opens the app for somebody who has it, at `link` if there is one.
  */
-function smartBanner(env, link) {
+export function smartBanner(env, link) {
   const id = /\/id(\d+)/.exec(env.APP_STORE_URL ?? "")?.[1];
-  return id ? `\n<meta name="apple-itunes-app" content="app-id=${id}, app-argument=${escape(link)}">` : "";
+  return id ? `\n<meta name="apple-itunes-app" content="app-id=${id}${link ? `, app-argument=${escape(link)}` : ""}">` : "";
 }
 
 /**

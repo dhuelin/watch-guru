@@ -1,7 +1,7 @@
 // The privacy policy and community guidelines as pages of this site (#99).
 // docs/*.md stays the one source; `node tools/build-pages.js` writes
 // public/*.html from it, and test/pages.test.js fails when they differ.
-// Only the Markdown those documents use: headings, paragraphs, "- " lists
+// Only the Markdown those documents and content/ use: headings, paragraphs, "- " and "1. " lists
 // (continued by indented lines), **bold**, *italic*, `code`, [links](https://…)
 // and HTML comments, which are dropped. Pure, no Worker or Node APIs.
 
@@ -47,27 +47,28 @@ export function inline(text) {
   return parts.join("");
 }
 
+/** The values of a document's front matter, by name. */
+export function front(source) {
+  const [, block = ""] = /^---\n([\s\S]*?)\n---\n/.exec(source.replace(/\r\n/g, "\n")) ?? [];
+  return Object.fromEntries([...block.matchAll(/^(\w+):\s*(.+)$/gm)].map(([, name, value]) => [name, value.trim()]));
+}
+
 /** The document's title (front matter) and its body as HTML. */
 export function markdown(source) {
   let text = source.replace(/\r\n/g, "\n");
-  let title = "Watch Guru";
-  const front = /^---\n([\s\S]*?)\n---\n/.exec(text);
-  if (front) {
-    const line = /^title:\s*(.+)$/m.exec(front[1]);
-    if (line) title = line[1].trim();
-    text = text.slice(front[0].length);
-  }
-  text = text.replace(/<!--[\s\S]*?-->/g, "");
+  const { title = "Watch Guru" } = front(text);
+  text = text.replace(/^---\n[\s\S]*?\n---\n/, "").replace(/<!--[\s\S]*?-->/g, "");
 
   const html = [];
   let paragraph = [];
   let list = null; // items, each an array of lines
+  let tag = "ul";
   const flushParagraph = () => {
     if (paragraph.length) html.push(`<p>${inline(paragraph.join(" "))}</p>`);
     paragraph = [];
   };
   const flushList = () => {
-    if (list) html.push(`<ul>\n${list.map((item) => `<li>${inline(item.join(" "))}</li>`).join("\n")}\n</ul>`);
+    if (list) html.push(`<${tag}>\n${list.map((item) => `<li>${inline(item.join(" "))}</li>`).join("\n")}\n</${tag}>`);
     list = null;
   };
   for (const raw of text.split("\n")) {
@@ -78,10 +79,13 @@ export function markdown(source) {
       const level = heading[1].length;
       const content = heading[2].trim();
       html.push(level === 1 ? `<h1>${inline(content)}</h1>` : `<h${level} id="${escape(slug(content))}">${inline(content)}</h${level}>`);
-    } else if (/^- /.test(line)) {
+    } else if (/^(- |\d+\. )/.test(line)) {
       flushParagraph();
+      const kind = line.startsWith("- ") ? "ul" : "ol";
+      if (kind !== tag) flushList();
+      tag = kind;
       list ??= [];
-      list.push([line.slice(2).trim()]);
+      list.push([line.replace(/^(- |\d+\. )/, "").trim()]);
     } else if (list && /^\s{2,}\S/.test(line)) {
       list[list.length - 1].push(line.trim());
     } else if (line.trim() === "") {
@@ -101,8 +105,8 @@ export function path({ page: file }) {
 }
 
 /** The pages for search engines. Profiles are not in it: they are their owners' to link. */
-export function sitemap() {
-  const urls = PAGES.map((entry) => `  <url><loc>${escape(ORIGIN + path(entry))}</loc></url>`);
+export function sitemap(landing = []) {
+  const urls = [...landing, ...PAGES].map((entry) => `  <url><loc>${escape(ORIGIN + path(entry))}</loc></url>`);
   return `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.join("\n")}

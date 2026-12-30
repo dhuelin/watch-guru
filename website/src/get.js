@@ -6,6 +6,7 @@
 export const SOURCES = [
   "card_stats", "card_favourites", "card_log", "card_wrap",
   "profile", "list", "invite", "app_help", "reddit", "landing", "not_found",
+  "landing_plex", "landing_jellyfin", "landing_trakt", "landing_de", "landing_pt",
 ];
 
 /** The `src` of a request, or "other": what is stored is always one of ours. */
