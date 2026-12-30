@@ -878,6 +878,90 @@ struct MarksAtOnceTests {
         #expect(home.state.value?.contains { $0.nextEpisodeId == 2 } != true)
     }
 
+    // MARK: Off Up Next (#458)
+
+    private nonisolated static func listed(_ episode: Int64, title: Int64) -> UpNextResponse {
+        UpNextResponse(
+            airedEpisodes: 10, libraryItemId: title * 10, nextEpisodeCode: "S01E02", nextEpisodeId: episode,
+            primaryTitle: "Series \(title)", titleId: title, watchedEpisodes: 1)
+    }
+
+    private nonisolated static func patch(_ title: Int64) -> String { "PATCH /api/v1/me/watchlist/\(title * 10)" }
+
+    @Test("a series put on hold goes with the tap, stays away, and Undo brings it back")
+    func putOnHold() async throws {
+        let gate = Gate()
+        let both = [Self.listed(2, title: 8), Self.listed(3, title: 9)]
+        server.answers { request in
+            if request.method == "PATCH" {
+                await gate.pass()
+                return .json(Self.item(80, .onHold))
+            }
+            return request.line == StubServer.Path.upNext ? .json(both) : StubServer.usual(request)
+        }
+        let home = HomeModel(client: client, offline: offline)
+        home.undo = undo
+        await home.load()
+
+        let change = Task { await home.setAside(both[0], as: .onHold) }
+        await gate.reached()
+        #expect(home.state.value?.map(\.titleId) == [9])
+        // A list made before the change lands meanwhile.
+        await home.load()
+        #expect(home.state.value?.map(\.titleId) == [9])
+
+        server.answers {
+            $0.line == StubServer.Path.upNext ? .json([both[1]]) : .json(Self.item(80, .watching))
+        }
+        gate.open()
+        await change.value
+        #expect(home.state.value?.map(\.titleId) == [9])
+        #expect(feed.read()?.entries.map(\.titleId) == [9])
+        let offer = try #require(undo.current)
+        #expect(offer.message == UndoMessages.setAside("Series 8", as: .onHold))
+
+        undo.undoFromBanner(offer.id)
+        while server.changes.count < 2 { try await Task.sleep(for: .milliseconds(5)) }
+        #expect(server.changes == [Self.patch(8), Self.patch(8)])
+        server.answers { $0.line == StubServer.Path.upNext ? .json(both) : StubServer.usual($0) }
+        await home.load()
+        #expect(home.state.value?.map(\.titleId) == [8, 9])
+    }
+
+    @Test("without a connection a dropped series stays away until it is sent, and an Undo brings it back")
+    func droppedOffline() async {
+        server.answers { $0.line == StubServer.Path.upNext ? .json([Self.listed(2, title: 8)]) : StubServer.usual($0) }
+        let home = HomeModel(client: client, offline: offline)
+        await home.load()
+        server.answers { _ in .unreachable }
+
+        await home.setAside(Self.listed(2, title: 8), as: .dropped)
+        #expect(home.nothingOnTheGo)
+        await home.load()
+        #expect(home.nothingOnTheGo)
+
+        _ = await offline.updateLibraryItem(itemId: 80, UpdateWatchlistItem(status: .watching))
+        await home.load()
+        #expect(home.state.value?.map(\.titleId) == [8])
+    }
+
+    @Test("a refused change puts the series back and says so")
+    func refusedSetAside() async {
+        server.answers {
+            switch $0.line {
+            case StubServer.Path.upNext: .json([Self.listed(2, title: 8)])
+            case Self.patch(8): .status(422)
+            default: StubServer.usual($0)
+            }
+        }
+        let home = HomeModel(client: client, offline: offline)
+        home.undo = undo
+        await home.load()
+        await home.setAside(Self.listed(2, title: 8), as: .dropped)
+        #expect(home.state.value?.map(\.titleId) == [8])
+        #expect(undo.current?.isError == true)
+    }
+
     // MARK: The Library
 
     private nonisolated static func item(_ id: Int64, _ status: WatchlistItemResponse.Status) -> WatchlistItemResponse {

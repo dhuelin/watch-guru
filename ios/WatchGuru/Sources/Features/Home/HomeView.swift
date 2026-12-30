@@ -885,7 +885,7 @@ private extension UpNextResponse {
 private extension View {
 
     /// Long-press menu for an Up Next series (#229): the card's own action,
-    /// named with the episode it records.
+    /// named with the episode it records, and the two ways off this list.
     func upNextMenu(_ entry: UpNextResponse, model: HomeModel) -> some View {
         contextMenu {
             Button {
@@ -895,6 +895,22 @@ private extension View {
                     .accessibilityLabel(Text("Mark \(EpisodePlace.spoken(entry.nextEpisodeCode)) watched"))
             }
             .disabled(model.marking.contains(entry.nextEpisodeId))
+            // Everyone gives up on a series now and then, and clearing it
+            // took opening each one (#458). Not with a server that does not
+            // say which library entry it is.
+            if entry.libraryItemId != nil {
+                Divider()
+                Button {
+                    Task { await model.setAside(entry, as: .onHold) }
+                } label: {
+                    Label("Put on hold", systemImage: "pause.circle")
+                }
+                Button {
+                    Task { await model.setAside(entry, as: .dropped) }
+                } label: {
+                    Label("Drop", systemImage: "xmark.circle")
+                }
+            }
         }
     }
 }

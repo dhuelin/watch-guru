@@ -332,7 +332,8 @@ public class ApiMapper {
                 entry.following().stream()
                         .map(episode -> new Responses.UpNextFollowing(
                                 episode.getId(), episode.code(), text.episodeName(episode)))
-                        .toList());
+                        .toList(),
+                entry.libraryItemId());
     }
 
     public Responses.BulkMarkResponse toBulkMark(WatchlistService.BulkMarkResult result) {

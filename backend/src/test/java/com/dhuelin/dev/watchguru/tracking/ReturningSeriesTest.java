@@ -218,6 +218,34 @@ class ReturningSeriesTest {
     }
 
     @Test
+    @DisplayName("each entry names its library entry, and one on hold or dropped is not listed (#458)")
+    void leavesWithItsStatus() {
+        Title going = series("Going");
+        Episode seen = episode(going, 1, 1, daysAgo(20));
+        episode(going, 1, 2, daysAgo(10));
+        inLibrary(going, WatchStatus.WATCHING);
+        watchlist.logEpisodeWatched(user.getId(), seen.getId(), Instant.now(), null);
+        cameBack("Back");
+        assertThat(item(going).getStatus()).isEqualTo(WatchStatus.WATCHING);
+
+        List<UpNext> both = upNext();
+        assertThat(both).hasSize(2).allSatisfy(entry ->
+                assertThat(entry.libraryItemId()).isEqualTo(item(entry.title()).getId()));
+
+        watchlist.updateStatus(user.getId(), both.get(0).libraryItemId(), WatchStatus.ON_HOLD);
+        watchlist.updateStatus(user.getId(), both.get(1).libraryItemId(), WatchStatus.DROPPED);
+        assertThat(upNext()).isEmpty();
+
+        // What Undo sends, for either: the same episode is next again, and
+        // none has been ticked along the way.
+        for (UpNext entry : both) {
+            watchlist.updateStatus(user.getId(), entry.libraryItemId(), WatchStatus.WATCHING);
+        }
+        assertThat(upNext()).extracting(entry -> entry.nextEpisode().getId()).containsExactlyInAnyOrder(
+                both.get(0).nextEpisode().getId(), both.get(1).nextEpisode().getId());
+    }
+
+    @Test
     @DisplayName("ten more series cost no more queries (#450)")
     void queriesDoNotGrowWithTheLibrary() {
         watchedOneOfTwo("Watching 0", 2);

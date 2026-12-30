@@ -386,7 +386,13 @@ public final class Responses {
              * mark before it can ask again. Optional, so an app reading an older
              * server treats it as unknown.
              */
-            List<UpNextFollowing> following
+            List<UpNextFollowing> following,
+            /**
+             * The series' library entry, for a change of its status from Up Next
+             * (#458). Optional, so an app reading an older server does not offer
+             * one.
+             */
+            Long libraryItemId
     ) {
     }
 
