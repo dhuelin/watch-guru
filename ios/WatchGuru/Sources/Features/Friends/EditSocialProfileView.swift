@@ -73,7 +73,7 @@ struct EditSocialProfileView: View {
             case .failed(let failure):
                 FailureView(failure: failure) { Task { await load() } }
             case .loading, .empty:
-                ProgressView()
+                FormSkeleton()
             }
         }
         .navigationTitle(creating ? Text("Create your profile") : Text("Edit profile"))

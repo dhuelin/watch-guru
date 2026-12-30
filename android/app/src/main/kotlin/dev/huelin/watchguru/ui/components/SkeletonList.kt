@@ -58,6 +58,51 @@ fun SkeletonList(
     }
 }
 
+/** People while they load: a round picture and two lines, as in `PersonRow`. */
+@Composable
+fun PeopleSkeleton(modifier: Modifier = Modifier, rows: Int = 6) {
+    SkeletonColumn(modifier = modifier.fillMaxSize()) {
+        repeat(rows) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 16.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Block(Modifier.size(40.dp), radius = 20.dp)
+                Column(
+                    modifier = Modifier.padding(start = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Block(Modifier.width(150.dp).height(14.dp))
+                    Block(Modifier.width(100.dp).height(10.dp))
+                }
+            }
+        }
+    }
+}
+
+/** Settings, a connection or a quiz while it loads: a paragraph, then rows with something at their end. */
+@Composable
+fun FormSkeleton(modifier: Modifier = Modifier, rows: Int = 4) {
+    SkeletonColumn(
+        modifier = modifier.fillMaxSize().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(24.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Block(Modifier.fillMaxWidth().height(12.dp))
+            Block(Modifier.fillMaxWidth(0.7f).height(12.dp))
+        }
+        repeat(rows) {
+            Row(modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Block(Modifier.width(180.dp).height(14.dp))
+                    Block(Modifier.width(120.dp).height(10.dp))
+                }
+                Block(Modifier.width(48.dp).height(28.dp), radius = 14.dp)
+            }
+        }
+    }
+}
+
 @Composable
 private fun SkeletonRow(posterWidth: Dp?) {
     val fill = MaterialTheme.colorScheme.surfaceVariant

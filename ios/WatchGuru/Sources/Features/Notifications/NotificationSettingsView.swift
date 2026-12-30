@@ -21,7 +21,7 @@ struct NotificationSettingsView: View {
             if let model {
                 switch model.state {
                 case .loading:
-                    ProgressView()
+                    FormSkeleton()
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 case .content(let settings), .refreshing(let settings):
@@ -30,7 +30,7 @@ struct NotificationSettingsView: View {
                     EmptyView()
                 }
             } else {
-                ProgressView()
+                FormSkeleton()
             }
         }
         .navigationTitle("Notifications")

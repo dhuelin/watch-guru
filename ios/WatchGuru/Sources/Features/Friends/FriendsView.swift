@@ -350,7 +350,7 @@ struct FriendsView: View {
             }
         case .loading:
             Section("From people you follow") {
-                ProgressView().frame(maxWidth: .infinity)
+                SkeletonRows(rows: 4)
             }
         case .empty:
             Section("From people you follow") {
@@ -438,7 +438,7 @@ struct FriendsView: View {
             case .empty:
                 Text("Find friends by their name or @handle.").foregroundStyle(Color.textSecondary)
             case .loading:
-                ProgressView().frame(maxWidth: .infinity)
+                SkeletonRows(rows: 3, people: true)
             case .failed(let failure):
                 Text(failure.socialMessage).foregroundStyle(Color.textSecondary)
             case .content(let people), .refreshing(let people):

@@ -2,7 +2,6 @@ package dev.huelin.watchguru.ui.social
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -63,6 +62,7 @@ import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.data.SocialCodes
 import dev.huelin.watchguru.data.socialCode
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.FormSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -383,7 +383,7 @@ fun EditSocialProfileScreen(
                     }
                 }
             }
-            else -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+            else -> FormSkeleton(modifier)
         }
     }
 }

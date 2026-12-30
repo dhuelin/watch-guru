@@ -22,7 +22,7 @@ struct MediaServerView: View {
             if let model {
                 switch model.state {
                 case .loading:
-                    ProgressView()
+                    FormSkeleton()
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 case .content(let status), .refreshing(let status):
@@ -31,7 +31,7 @@ struct MediaServerView: View {
                     EmptyView()
                 }
             } else {
-                ProgressView()
+                FormSkeleton()
             }
         }
         .navigationTitle(model?.state.value?.serviceName ?? service.capitalized)

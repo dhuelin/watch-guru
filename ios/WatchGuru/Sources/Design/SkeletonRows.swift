@@ -10,6 +10,8 @@ struct SkeletonList: View {
     var rows = 6
     /// Off for lists whose rows carry no artwork, such as History.
     var showsPoster = true
+    /// A round picture in place of the poster, for lists of people.
+    var people = false
     var style: Style = .plain
 
     enum Style { case plain, insetGrouped }
@@ -26,7 +28,7 @@ struct SkeletonList: View {
     @ViewBuilder
     private var list: some View {
         let content = List(0..<rows, id: \.self) { _ in
-            SkeletonRow(showsPoster: showsPoster)
+            SkeletonRow(showsPoster: showsPoster, person: people)
                 // Plain rows draw a background of their own, which shows as
                 // a white block where the skeleton sits on a tinted screen.
                 .listRowBackground(style == .plain ? Color.clear : nil)
@@ -40,12 +42,16 @@ struct SkeletonList: View {
 
 struct SkeletonRow: View {
     let showsPoster: Bool
+    /// A round picture in place of the poster.
+    var person = false
     /// Off inside a larger placeholder that pulses as a whole.
     var pulses = true
 
     var body: some View {
         HStack(spacing: 12) {
-            if showsPoster {
+            if person {
+                Circle().frame(width: 40, height: 40)
+            } else if showsPoster {
                 RoundedRectangle(cornerRadius: 8)
                     .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
                     .frame(width: 48)
@@ -61,6 +67,79 @@ struct SkeletonRow: View {
         .foregroundStyle(.quaternary) // a11y: glyph
         .padding(.vertical, 4)
         .modifier(OptionalPulse(on: pulses))
+    }
+}
+
+/// Placeholder rows for one section of a list whose rest is already there.
+struct SkeletonRows: View {
+    let rows: Int
+    var people = false
+
+    var body: some View {
+        // One "Loading" for VoiceOver, not one a row.
+        ForEach(0..<rows, id: \.self) { index in
+            SkeletonRow(showsPoster: true, person: people)
+                .skeletonAccessibility()
+                .accessibilityHidden(index > 0)
+        }
+    }
+}
+
+/// Settings, a connection or a quiz while it loads: a paragraph, then rows
+/// with something at their end.
+struct FormSkeleton: View {
+    var body: some View {
+        List {
+            Section {
+                VStack(alignment: .leading, spacing: 8) {
+                    Block(height: 12)
+                    Block(width: 200, height: 12)
+                }
+                .padding(.vertical, 4)
+                .skeletonPulse()
+            }
+            Section {
+                ForEach(0..<4, id: \.self) { _ in
+                    HStack {
+                        Block(width: 160, height: 14)
+                        Spacer()
+                        RoundedRectangle(cornerRadius: 14).frame(width: 48, height: 28)
+                    }
+                    .skeletonPulse()
+                }
+            }
+        }
+        .listStyle(.insetGrouped)
+        .scrollDisabled(true)
+        .foregroundStyle(.quaternary) // a11y: glyph
+        .skeletonAccessibility()
+    }
+}
+
+/// A shelf of posters while it loads, in the columns of the one it stands in for.
+struct SkeletonPosterGrid: View {
+    let columns: [GridItem]
+    let spacing: CGFloat
+    /// As the shelf it stands in for, or the posters would jump.
+    var top: CGFloat = 4
+
+    var body: some View {
+        LazyVGrid(columns: columns, alignment: .leading, spacing: spacing) {
+            ForEach(0..<9, id: \.self) { _ in
+                VStack(alignment: .leading, spacing: 6) {
+                    RoundedRectangle(cornerRadius: 8)
+                        .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
+                    RoundedRectangle(cornerRadius: 3)
+                        .frame(height: 12)
+                        .padding(.trailing, 16)
+                }
+            }
+        }
+        .padding([.horizontal, .bottom])
+        .padding(.top, top)
+        .foregroundStyle(.quaternary) // a11y: glyph
+        .skeletonPulse()
+        .skeletonAccessibility()
     }
 }
 

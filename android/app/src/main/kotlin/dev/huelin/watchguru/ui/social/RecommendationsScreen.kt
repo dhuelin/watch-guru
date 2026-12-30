@@ -56,6 +56,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PeopleSkeleton
 import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
@@ -115,7 +116,7 @@ fun RecommendationsScreen(
             modifier = Modifier.fillMaxSize().padding(padding),
         ) {
             when (val state = items) {
-                is UiState.Loading -> Box(modifier, contentAlignment = Alignment.Center) { CircularProgressIndicator() }
+                is UiState.Loading -> PeopleSkeleton(modifier)
                 is UiState.Error -> PullScrollable {
                     SocialErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
                 }

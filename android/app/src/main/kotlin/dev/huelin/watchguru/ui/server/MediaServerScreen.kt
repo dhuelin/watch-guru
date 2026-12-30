@@ -5,7 +5,6 @@ import android.content.ClipDescription
 import android.os.Build
 import android.os.PersistableBundle
 import android.text.format.DateUtils
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -53,6 +52,7 @@ import dev.huelin.watchguru.api.models.MediaServerStatusResponse
 import dev.huelin.watchguru.api.models.SyncRunResponse
 import dev.huelin.watchguru.data.ConnectionActivity
 import dev.huelin.watchguru.ui.components.ErrorView
+import dev.huelin.watchguru.ui.components.FormSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.words
@@ -112,11 +112,7 @@ fun MediaServerScreen(
         },
     ) { padding ->
         when (val current = state) {
-            is UiState.Loading -> Column(
-                modifier = Modifier.fillMaxSize().padding(padding),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) { CircularProgressIndicator() }
+            is UiState.Loading -> FormSkeleton(Modifier.padding(padding))
 
             is UiState.Error -> ErrorView(
                 failure = current.failure,

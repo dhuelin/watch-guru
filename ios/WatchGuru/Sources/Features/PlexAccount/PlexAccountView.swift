@@ -21,7 +21,7 @@ struct PlexAccountView: View {
             if let model {
                 switch model.state {
                 case .loading:
-                    ProgressView()
+                    FormSkeleton()
                 case .failed(let failure):
                     FailureView(failure: failure) { Task { await model.load() } }
                 case .content(let status), .refreshing(let status):
@@ -30,7 +30,7 @@ struct PlexAccountView: View {
                     EmptyView()
                 }
             } else {
-                ProgressView()
+                FormSkeleton()
             }
         }
         .navigationTitle("Plex")

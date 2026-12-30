@@ -48,7 +48,7 @@ struct PeopleListView: View {
             case .failed(let failure):
                 SocialFailureView(failure: failure) { Task { await load() } }
             case .loading:
-                ProgressView()
+                SkeletonList(people: true, style: .insetGrouped)
             }
         }
         .navigationTitle(title)

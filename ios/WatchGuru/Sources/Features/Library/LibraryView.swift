@@ -325,23 +325,7 @@ struct LibraryView: View {
     /// Grey posters in the shelf's own grid while it loads, so the screen
     /// does not change shape when the real one arrives.
     private var skeletonShelf: some View {
-        LazyVGrid(columns: columns, alignment: .leading, spacing: sizeClass == .regular ? PosterGrid.spacing : 16) {
-            ForEach(0..<9, id: \.self) { _ in
-                VStack(alignment: .leading, spacing: 6) {
-                    RoundedRectangle(cornerRadius: 8)
-                        .fill(Color.secondary.opacity(0.15)) // a11y: glyph
-                        .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
-                    RoundedRectangle(cornerRadius: 3)
-                        .fill(Color.secondary.opacity(0.15)) // a11y: glyph
-                        .frame(height: 12)
-                        .padding(.trailing, 16)
-                }
-            }
-        }
-        .padding([.horizontal, .bottom])
-        .padding(.top, 4)
-        .accessibilityElement()
-        .accessibilityLabel(Text("Loading"))
+        SkeletonPosterGrid(columns: columns, spacing: sizeClass == .regular ? PosterGrid.spacing : 16)
     }
 
     /// The library as a shelf of posters at every width: three across on a

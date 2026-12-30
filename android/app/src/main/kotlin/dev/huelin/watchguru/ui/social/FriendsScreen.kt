@@ -84,9 +84,11 @@ import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.api.models.Visibility
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.PeopleSkeleton
 import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
+import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.leavingTopBar
@@ -418,9 +420,7 @@ private fun ProfileAndSearch(
                 Hint(stringResource(R.string.social_search_prompt))
             }
             results is UiState.Loading -> item(key = "loading") {
-                Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator()
-                }
+                PeopleSkeleton(rows = 3)
             }
             results is UiState.Error -> item(key = "error") {
                 SocialErrorView(failure = results.failure, onRetry = onRetrySearch, verticalArrangement = Arrangement.Top)
@@ -635,9 +635,7 @@ private fun LazyListScope.feedItems(
             SocialErrorView(failure = feed.failure, onRetry = onRetry, verticalArrangement = Arrangement.Top)
         }
         is UiState.Loading -> item(key = "feed-loading") {
-            Box(Modifier.fillMaxWidth().padding(24.dp), contentAlignment = Alignment.Center) {
-                CircularProgressIndicator()
-            }
+            SkeletonList(rows = 4)
         }
         else -> item(key = "feed-empty") {
             Column {

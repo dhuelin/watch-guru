@@ -26,7 +26,7 @@ struct MyServicesView: View {
         Group {
             switch state {
             case .loading, .refreshing:
-                ProgressView()
+                FormSkeleton()
             case .failed(let failure):
                 FailureView(failure: failure) { Task { await load() } }
             case .empty:
