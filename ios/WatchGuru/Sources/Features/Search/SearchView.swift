@@ -90,7 +90,7 @@ struct SearchView: View {
                         // One "Loading" for VoiceOver, not six.
                         ForEach(0..<6, id: \.self) { index in
                             CardRow {
-                                SkeletonRow(showsPoster: true)
+                                SkeletonRow()
                                     .padding(TitleRowMetrics.padding)
                                     .listRowInsets(EdgeInsets())
                                     .accessibilityElement(children: .ignore)

@@ -76,7 +76,6 @@
     <string name="library_sort_title">Title</string>
     <string name="library_sort_released">Release date</string>
     <string name="library_not_rated">Not rated</string>
-    <string name="action_clear_rating">Clear</string>
     <string name="library_rating_value">%1$d / 10</string>
 
     <string name="error_offline">Offline — changes will sync when you reconnect.</string>
@@ -293,6 +292,7 @@
     <string name="cd_mark_next_episode">Mark %1$s of %2$s watched</string>
     <string name="cd_more_actions">More actions for %1$s</string>
     <string name="cd_your_rating">Your rating out of ten</string>
+    <string name="cd_remove_rating">Remove rating</string>
     <string name="cd_loading">Loading</string>
     <string name="cd_show_password">Show password</string>
     <string name="cd_hide_password">Hide password</string>
@@ -964,7 +964,7 @@
         <item quantity="other">Your best is %d days.</item>
     </plurals>
     <string name="log_rating_spoken">%1$d out of 10</string>
-    <string name="log_rating_hint">Slide across the stars, or tap. Half a star is an odd number.</string>
+    <string name="log_rating_hint">Slide across the stars, or tap. Tap your rating again to remove it.</string>
     <!-- Profile summary -->
     <string name="profile_strip_episodes">Episodes</string>
     <string name="profile_strip_films">Films</string>

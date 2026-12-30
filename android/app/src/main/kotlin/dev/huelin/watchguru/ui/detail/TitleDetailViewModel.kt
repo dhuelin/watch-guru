@@ -824,9 +824,9 @@ class TitleDetailViewModel @Inject constructor(
     /**
      * Records what the user thought of it, out of ten.
      *
-     * Ten rather than five stars because that is the scale the column has held
-     * since the first migration, and the one both the TMDB and IMDb figures
-     * beside it are on -- three scales on one screen is two too many.
+     * Ten because that is the scale the column has held since the first
+     * migration, and the one both the TMDB and IMDb figures beside it are on;
+     * [RatingBlock] shows it as five stars in halves.
      *
      * @param rating 1 to 10, or null to remove the rating
      */

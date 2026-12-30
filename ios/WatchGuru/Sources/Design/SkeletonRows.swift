@@ -8,8 +8,9 @@ import SwiftUI
 /// a refresh keeps the rows the user is already looking at.
 struct SkeletonList: View {
     var rows = 6
-    /// Off for lists whose rows carry no artwork, such as History.
-    var showsPoster = true
+    /// The width of the real rows' poster, or nil for lists whose rows carry
+    /// no artwork, such as one title's quizzes.
+    var posterWidth: CGFloat? = 48
     /// A round picture in place of the poster, for lists of people.
     var people = false
     var style: Style = .plain
@@ -28,7 +29,7 @@ struct SkeletonList: View {
     @ViewBuilder
     private var list: some View {
         let content = List(0..<rows, id: \.self) { _ in
-            SkeletonRow(showsPoster: showsPoster, person: people)
+            SkeletonRow(posterWidth: posterWidth, person: people)
                 // Plain rows draw a background of their own, which shows as
                 // a white block where the skeleton sits on a tinted screen.
                 .listRowBackground(style == .plain ? Color.clear : nil)
@@ -41,7 +42,7 @@ struct SkeletonList: View {
 }
 
 struct SkeletonRow: View {
-    let showsPoster: Bool
+    var posterWidth: CGFloat? = 48
     /// A round picture in place of the poster.
     var person = false
     /// Off inside a larger placeholder that pulses as a whole.
@@ -51,10 +52,10 @@ struct SkeletonRow: View {
         HStack(spacing: 12) {
             if person {
                 Circle().frame(width: 40, height: 40)
-            } else if showsPoster {
+            } else if let posterWidth {
                 RoundedRectangle(cornerRadius: 8)
                     .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
-                    .frame(width: 48)
+                    .frame(width: posterWidth)
             }
             VStack(alignment: .leading, spacing: 8) {
                 RoundedRectangle(cornerRadius: 4)
@@ -78,7 +79,7 @@ struct SkeletonRows: View {
     var body: some View {
         // One "Loading" for VoiceOver, not one a row.
         ForEach(0..<rows, id: \.self) { index in
-            SkeletonRow(showsPoster: true, person: people)
+            SkeletonRow(person: people)
                 .skeletonAccessibility()
                 .accessibilityHidden(index > 0)
         }
@@ -219,7 +220,7 @@ struct TitleDetailSkeleton: View {
                     .padding(.top, 24)
                 VStack(spacing: 12) {
                     ForEach(0..<4, id: \.self) { _ in
-                        SkeletonRow(showsPoster: true, pulses: false)
+                        SkeletonRow(pulses: false)
                     }
                 }
                 .padding(.horizontal, 16)
@@ -255,7 +256,7 @@ struct ProfileSkeleton: View {
                 StatTilesSkeleton(count: 3)
                 VStack(spacing: 12) {
                     ForEach(0..<rows, id: \.self) { _ in
-                        SkeletonRow(showsPoster: true, pulses: false)
+                        SkeletonRow(pulses: false)
                     }
                 }
             }

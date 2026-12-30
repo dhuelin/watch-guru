@@ -242,6 +242,10 @@ Three rating sources appear in the product and they must never be confused.
 | IMDb | 0–10, one decimal | Number badged as IMDb — only when non-null |
 | The user's own | 0–10 | Visually distinct from both; this is *their* opinion. In a row of the history, on Profile too: an accent-coloured star and "8 / 10", then the mood, with the private note under it on two lines at most |
 
+**One way to rate.** `RatingBlock` on both platforms: five stars holding the
+ten-point scale, slid or tapped, for a title, an episode after a mark, and a
+viewing in the history's editor. Never a menu or a slider beside it.
+
 A null rating is **omitted entirely**, never rendered as `0.0` or `—`. The
 `imdbRating` field is optional in the API precisely so the UI can tell "not
 rated" from "rated zero"; every title predates its IMDb import, and most titles

@@ -3,11 +3,14 @@ package dev.huelin.watchguru.ui.history
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.remember
@@ -62,6 +65,7 @@ import dev.huelin.watchguru.data.EpisodePlace
 import dev.huelin.watchguru.data.HistoryDays
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.Poster
 import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.PullToRefresh
 import dev.huelin.watchguru.ui.components.RefusedSnackbar
@@ -282,9 +286,7 @@ fun HistoryScreen(
                     }
                 }
 
-                events is UiState.Loading -> SkeletonList(
-                    posterWidth = null,
-                )
+                events is UiState.Loading -> SkeletonList(posterWidth = 40.dp)
 
                 events is UiState.Error -> PullScrollable {
                     ErrorView(
@@ -373,7 +375,7 @@ private fun HistoryRow(
         },
     ) {
         Box {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     // Opaque, so the red background only shows where the row
@@ -393,30 +395,15 @@ private fun HistoryRow(
                         )
                     }
                     .padding(horizontal = 16.dp, vertical = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = event.primaryTitle,
-                    style = MaterialTheme.typography.bodyLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                // Its name stands beside it.
+                Poster(
+                    url = event.posterUrl,
+                    title = event.primaryTitle,
+                    modifier = Modifier.width(40.dp).clearAndSetSemantics {},
                 )
-                // Hoisted: stringResource is composable, details() is not.
-                val rewatch = stringResource(R.string.history_rewatch)
-                val resources = LocalResources.current
-                val details = HistoryDays.details(event, rewatch) { EpisodePlace.short(it, resources) }
-                // Read short, heard in full (#381).
-                val heard = HistoryDays.details(event, rewatch) { EpisodePlace.spoken(it, resources) }
-                if (details.isNotEmpty()) {
-                    Text(
-                        text = details,
-                        modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                ViewingReview(event)
+                HistoryRowText(event)
             }
 
             DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
@@ -438,5 +425,35 @@ private fun HistoryRow(
                 )
             }
         }
+    }
+}
+
+/** The words of a viewing: the title, then what it was and where, then what was thought of it. */
+@Composable
+private fun HistoryRowText(event: WatchEventResponse) {
+    Column {
+        Text(
+            text = event.primaryTitle,
+            style = MaterialTheme.typography.bodyLarge,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        // Hoisted: stringResource is composable, details() is not.
+        val rewatch = stringResource(R.string.history_rewatch)
+        val resources = LocalResources.current
+        val details = HistoryDays.details(event, rewatch) { EpisodePlace.short(it, resources) }
+        // Read short, heard in full (#381).
+        val heard = HistoryDays.details(event, rewatch) { EpisodePlace.spoken(it, resources) }
+        if (details.isNotEmpty()) {
+            Text(
+                text = details,
+                modifier = Modifier.clearAndSetSemantics { contentDescription = heard },
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        ViewingReview(event)
     }
 }

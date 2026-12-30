@@ -44,7 +44,11 @@ struct LibraryEntryView: View {
                 .pickerStyle(.menu)
                 .asksBeforeWatched($watchedRequest)
 
-                rating(entry)
+                // As on the sheet after a mark: one way to rate, everywhere.
+                RatingBlock(
+                    title: "Your rating", rating: entry.rating.map { Int($0.rounded()) }, isBusy: false
+                ) { setRating(entry.itemId, $0) }
+                .padding(.top, 6)
 
                 // Last in the section rather than between the two controls
                 // people use most, and behind a question: a destructive link
@@ -80,47 +84,6 @@ struct LibraryEntryView: View {
                 Button("Add to Watchlist", action: add)
                     .prominentAction()
             }
-        }
-    }
-
-    /// The user's own score, as a labelled menu showing its value.
-    ///
-    /// A menu of ten values rather than the slider it replaced. The slider was
-    /// a violet track a few points above the episode progress bar — another
-    /// violet track — so the user's opinion looked like a measurement, which
-    /// docs/DESIGN.md says it must never be confused with. A menu also sends
-    /// one request per decision without any drag state to get stuck.
-    ///
-    /// "Not rated" is always on the menu, so a rating can be taken back as
-    /// easily as it was given. Choosing it clears the rating rather than
-    /// sending 0, which the design keeps distinct from "not rated".
-    @ViewBuilder
-    private func rating(_ entry: LibraryEntry) -> some View {
-        let current = entry.rating.map { Int($0.rounded()) }
-
-        // Label and value side by side: outside a Form a menu picker draws only
-        // its current value, and "7/10" with nothing beside it says nothing
-        // about whose seven it is.
-        HStack {
-            Label("Your rating", systemImage: "star")
-                .font(.subheadline)
-                // The menu says it too, with what it is out of.
-                .accessibilityHidden(true)
-            Spacer()
-            Picker("Your rating", selection: Binding(
-                get: { current },
-                set: { picked in
-                    if picked != current { setRating(entry.itemId, picked) }
-                }
-            )) {
-                Text("Not rated").tag(Int?.none)
-                ForEach(Array((1...10).reversed()), id: \.self) { score in
-                    Text("\(score)/10").tag(Int?.some(score))
-                }
-            }
-            .pickerStyle(.menu)
-            .labelsHidden()
-            .accessibilityLabel("Your rating out of ten")
         }
     }
 
