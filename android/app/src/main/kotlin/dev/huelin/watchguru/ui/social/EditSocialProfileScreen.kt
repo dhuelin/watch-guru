@@ -5,6 +5,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -130,7 +131,7 @@ fun EditSocialProfileScreen(
             )
         },
     ) { padding ->
-        val modifier = Modifier.fillMaxSize().padding(padding)
+        val modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
         when (val state = status) {
             is UiState.Error -> ErrorView(state.failure, onRetry = viewModel::load, modifier = modifier)
             is UiState.Content -> {

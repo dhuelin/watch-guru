@@ -28,7 +28,8 @@ don't count; Firebase's "Active users" misses people who declined consent).
 ## What the user sees (once on)
 
 - **Where:** one standard 320×50 banner along the bottom of the signed-in app,
-  above the navigation bar (Android) or tab bar (iOS), separated from the
+  above the navigation bar (Android; at the bottom edge where the tabs are in a
+  rail at the side) or tab bar (iOS), separated from the
   content by a hairline. Nothing on the sign-in screen, nothing full-screen,
   nothing between actions. The size is fixed on purpose: anchored *adaptive*
   banners grow to as much as a fifth of the screen.

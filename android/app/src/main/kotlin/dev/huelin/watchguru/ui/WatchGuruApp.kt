@@ -11,16 +11,26 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
@@ -29,6 +39,8 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -44,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -204,7 +218,7 @@ private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkO
 
     // The swipe taste setup (#120): a new account sees it once after
     // signing in, asked of the server so it is once per account rather than
-    // once per install. Drawn over everything, bottom bar included.
+    // once per install. Drawn over everything, the tabs included.
     val taste: TasteViewModel = hiltViewModel()
     val tasteOpen by taste.open.collectAsStateWithLifecycle()
     LaunchedEffect(Unit) { taste.checkOnboarding() }
@@ -253,100 +267,121 @@ private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkO
     val analytics: AnalyticsViewModel = hiltViewModel()
     LaunchedEffect(backStackEntry?.id) { analytics.screen(currentDestination?.route) }
 
+    // Reselecting the tab you are on goes to its root. Restoring saved state
+    // here would return to whatever sub-screen was last open, which is the
+    // opposite of what the tap asks for.
+    fun select(destination: TopLevelDestination, selected: Boolean) {
+        if (selected) {
+            navController.popBackStack(destination.rootRoute, inclusive = false)
+        } else {
+            navController.openTab(destination)
+        }
+    }
+    // Works for sub-screens too, because each one sits in its tab's nested
+    // graph: title detail opened from Library is under "library" in the
+    // hierarchy.
+    fun selected(destination: TopLevelDestination) =
+        currentDestination?.hierarchy?.any { it.route == destination.route } == true
+
+    // Tablets and unfolded phones, and a phone on its side, where the bottom
+    // bar would take a fifth of the height.
+    val rail = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.width.toDp() } >= 600.dp
+    val edges = WindowInsets.systemBars.union(WindowInsets.displayCutout)
+
     Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            // Hidden from TalkBack while the taste setup covers it, so focus
-            // cannot wander into the tabs underneath.
-            modifier = if (tasteOpen) Modifier.clearAndSetSemantics {} else Modifier,
-            // No insets of its own. Every screen inside draws its own top bar, and
-            // that bar already pads for the status bar; when this outer Scaffold
-            // padded for it too, every screen opened with about 100dp of blank
-            // space above its title. The bottom is covered by the NavigationBar,
-            // which pads for the gesture area itself.
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            bottomBar = {
-                Column {
-                    // Above the navigation bar, so the bar stays where thumbs expect
-                    // it and keeps handling the gesture inset itself.
-                    // Not while the taste setup covers the screen: an ad that is
-                    // loaded and counted but cannot be seen breaks AdMob's rules.
-                    if (!tasteOpen) {
-                        AdBanner(canShowAds = adsState.canShowAds)
-                    }
-                    NavigationBar {
+        // Hidden from TalkBack while the taste setup covers it, so focus
+        // cannot wander into the tabs underneath.
+        Row(if (tasteOpen) Modifier.clearAndSetSemantics {} else Modifier) {
+            if (rail) {
+                NavigationRail(windowInsets = edges.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)) {
+                    // Scrolls when a phone on its side is too low for five
+                    // tabs, which large text makes of most.
+                    Column(
+                        // A group of its own: TalkBack counts the tabs in the
+                        // group right above them ("2 of 5").
+                        modifier = Modifier.verticalScroll(rememberScrollState()).selectableGroup(),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
                         TopLevelDestination.entries.forEach { destination ->
-                            // Works for sub-screens too, because each one sits in its
-                            // tab's nested graph: title detail opened from Library is
-                            // under "library" in the hierarchy.
-                            val selected =
-                                currentDestination?.hierarchy?.any { it.route == destination.route } == true
-                            NavigationBarItem(
+                            val selected = selected(destination)
+                            NavigationRailItem(
                                 selected = selected,
-                                onClick = {
-                                    if (selected) {
-                                        // Reselecting the tab you are on goes to its
-                                        // root. Restoring saved state here would return
-                                        // to whatever sub-screen was last open, which
-                                        // is the opposite of what the tap asks for.
-                                        navController.popBackStack(destination.rootRoute, inclusive = false)
-                                    } else {
-                                        navController.openTab(destination)
-                                    }
-                                },
-                                icon = {
-                                    if (destination == TopLevelDestination.FRIENDS && friendsWaiting > 0) {
-                                        val waiting = pluralStringResource(
-                                            R.plurals.social_waiting, friendsWaiting, friendsWaiting,
-                                        )
-                                        BadgedBox(
-                                            badge = {
-                                                Badge(Modifier.semantics { contentDescription = waiting }) {
-                                                    Text(if (friendsWaiting > 99) "99+" else friendsWaiting.toString())
-                                                }
-                                            },
-                                        ) {
-                                            Icon(destination.icon, contentDescription = null)
-                                        }
-                                    } else {
-                                        Icon(destination.icon, contentDescription = null)
-                                    }
-                                },
+                                onClick = { select(destination, selected) },
+                                icon = { DestinationIcon(destination, friendsWaiting) },
                                 label = { Text(stringResource(destination.label)) },
                             )
                         }
                     }
                 }
-            },
-        ) { padding ->
-            Column(
+            }
+            Scaffold(
                 modifier = Modifier
-                    .padding(padding)
-                    // Tells the inner Scaffolds the bottom bar has already taken
-                    // the bottom inset, so they do not pad for it a second time.
-                    .consumeWindowInsets(padding),
-            ) {
-                // Only when there is something to say. A permanent "synced" badge
-                // is noise; "3 changes waiting" is information, and it is the
-                // honest answer to "did my taps on the train count?".
-                if (lost > 0) {
-                    LostChangesBanner(count = lost, onDismiss = sync::lostShown)
+                    .weight(1f)
+                    // The rail has cleared the edge on its side.
+                    .then(if (rail) Modifier.consumeWindowInsets(edges.only(WindowInsetsSides.Start)) else Modifier),
+                // No insets of its own. Every screen inside draws its own top bar, and
+                // that bar already pads for the status bar; when this outer Scaffold
+                // padded for it too, every screen opened with about 100dp of blank
+                // space above its title. The bottom is covered by the NavigationBar,
+                // which pads for the gesture area itself, or beside a rail by the
+                // screens.
+                contentWindowInsets = WindowInsets(0, 0, 0, 0),
+                bottomBar = {
+                    Column {
+                        // Above the navigation bar, so the bar stays where thumbs expect
+                        // it and keeps handling the gesture inset itself.
+                        // Not while the taste setup covers the screen: an ad that is
+                        // loaded and counted but cannot be seen breaks AdMob's rules.
+                        if (!tasteOpen) {
+                            AdBanner(canShowAds = adsState.canShowAds, atBottomEdge = rail)
+                        }
+                        if (!rail) {
+                            NavigationBar {
+                                TopLevelDestination.entries.forEach { destination ->
+                                    val selected = selected(destination)
+                                    NavigationBarItem(
+                                        selected = selected,
+                                        onClick = { select(destination, selected) },
+                                        icon = { DestinationIcon(destination, friendsWaiting) },
+                                        label = { Text(stringResource(destination.label)) },
+                                    )
+                                }
+                            }
+                        }
+                    }
+                },
+            ) { padding ->
+                Column(
+                    modifier = Modifier
+                        .padding(padding)
+                        // Tells the inner Scaffolds the bottom bar has already taken
+                        // the bottom inset, so they do not pad for it a second time.
+                        .consumeWindowInsets(padding),
+                ) {
+                    // Only when there is something to say. A permanent "synced" badge
+                    // is noise; "3 changes waiting" is information, and it is the
+                    // honest answer to "did my taps on the train count?".
+                    if (lost > 0) {
+                        LostChangesBanner(count = lost, onDismiss = sync::lostShown)
+                    }
+                    if (pending > 0) {
+                        // Whichever banner is on top clears the status bar.
+                        PendingChangesBanner(count = pending, top = lost == 0)
+                    }
+                    WatchGuruNavHost(
+                        navController = navController,
+                        signIn = signIn,
+                        onOpenTaste = taste::openFromProfile,
+                        // With a banner on top it has already cleared the status bar,
+                        // so the screen below must not clear it again.
+                        modifier = if (pending > 0 || lost > 0) {
+                            Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                        } else {
+                            Modifier
+                        },
+                    )
                 }
-                if (pending > 0) {
-                    // Whichever banner is on top clears the status bar.
-                    PendingChangesBanner(count = pending, top = lost == 0)
-                }
-                WatchGuruNavHost(
-                    navController = navController,
-                    signIn = signIn,
-                    onOpenTaste = taste::openFromProfile,
-                    // With a banner on top it has already cleared the status bar,
-                    // so the screen below must not clear it again.
-                    modifier = if (pending > 0 || lost > 0) {
-                        Modifier.consumeWindowInsets(WindowInsets.statusBars)
-                    } else {
-                        Modifier
-                    },
-                )
             }
         }
         AnimatedVisibility(
@@ -356,6 +391,30 @@ private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkO
         ) {
             TasteSetupOverlay(viewModel = taste)
         }
+    }
+}
+
+/** Clear of a camera cutout or system buttons at the side, on a phone held sideways. */
+@Composable
+private fun Modifier.sidesPadding(): Modifier =
+    windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
+
+/** A tab's icon; on Friends with how many requests and recommendations wait. */
+@Composable
+private fun DestinationIcon(destination: TopLevelDestination, friendsWaiting: Int) {
+    if (destination == TopLevelDestination.FRIENDS && friendsWaiting > 0) {
+        val waiting = pluralStringResource(R.plurals.social_waiting, friendsWaiting, friendsWaiting)
+        BadgedBox(
+            badge = {
+                Badge(Modifier.semantics { contentDescription = waiting }) {
+                    Text(if (friendsWaiting > 99) "99+" else friendsWaiting.toString())
+                }
+            },
+        ) {
+            Icon(destination.icon, contentDescription = null)
+        }
+    } else {
+        Icon(destination.icon, contentDescription = null)
     }
 }
 
@@ -380,6 +439,7 @@ private fun PendingChangesBanner(count: Int, top: Boolean) {
                 // The banner at the top of the screen is the one that clears
                 // the status bar.
                 .then(if (top) Modifier.statusBarsPadding() else Modifier)
+                .sidesPadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
         )
     }
@@ -405,6 +465,7 @@ private fun LostChangesBanner(count: Int, onDismiss: () -> Unit) {
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
                 .statusBarsPadding()
+                .sidesPadding()
                 .padding(start = 16.dp, end = 4.dp),
         ) {
             Text(
