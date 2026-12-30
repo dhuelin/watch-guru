@@ -345,6 +345,53 @@ class TvTimeImportIntegrationTest {
     }
 
     @Test
+    @DisplayName("a name the provider does not know is asked for once, over all rows and batches")
+    void unknownNameIsAskedOnce() {
+        long seed = TestIds.next();
+        String csv = "Title,Date\n"
+                + ("\"Unheard of %1$d: Season 1: Pilot\",1/2/22\n"
+                + "\"Unheard of %1$d: Season 1: Second\",2/2/22\n"
+                + "\"Unknown too %1$d\",3/2/22\n"
+                + "\"Unheard of %1$d: Season 1: Third\",4/2/22\n").formatted(seed);
+
+        ImportService.Preview next = imports.start(user, csv, 1, null, true);
+        assertThat(next.continuation()).isNotNull();
+        // The two rows before the first that needs a second lookup.
+        assertThat(next.pendingRows()).isEqualTo(2);
+        while (next.continuation() != null) {
+            next = imports.resume(user, next.continuation(), 1, Duration.ofSeconds(20));
+        }
+
+        assertThat(next.rows()).hasSize(4).allSatisfy(row -> {
+            assertThat(row.status()).isEqualTo(MatchStatus.UNMATCHED);
+            assertThat(row.note()).contains("Un");
+        });
+        verify(provider, times(2)).search(anyString(), anyInt(), any());
+    }
+
+    @Test
+    @DisplayName("a provider that fails on the first rows does not cost those that need no lookup")
+    void failingProviderLeavesTheFreeRows() {
+        when(provider.findByExternalId(eq(TitleType.TV_SERIES), eq(MetadataProvider.ExternalSource.TVDB), anyString()))
+                .thenThrow(new MetadataProviderException("down", null, true));
+        String json = """
+                [{"uuid": "u-1", "id": {"tvdb": 332353, "imdb": null}, "title": "One", "seasons": [
+                   {"number": 1, "is_specials": false, "episodes": [
+                    {"id": {"tvdb": 1}, "number": 1, "is_watched": true, "watched_at": "2022-01-01T10:00:00Z"},
+                    {"id": {"tvdb": 2}, "number": 2, "is_watched": true, "watched_at": "2022-01-01T10:00:00Z"}]}]},
+                 {"uuid": "u-2", "id": {"tvdb": 264663, "imdb": null}, "title": "Two", "seasons": [
+                   {"number": 1, "is_specials": false, "episodes": [
+                    {"id": {"tvdb": 3}, "number": 1, "is_watched": true, "watched_at": "2022-01-01T10:00:00Z"}]}]}]
+                """;
+
+        ImportService.Preview preview = imports.start(user, json, 1, null, true);
+
+        // Nothing could be settled, so the preview ends and says why for every row.
+        assertThat(preview.continuation()).isNull();
+        assertThat(preview.rows()).hasSize(3).allSatisfy(row -> assertThat(row.note()).isNotBlank());
+    }
+
+    @Test
     @DisplayName("what could not be read is said once, with the rows, not with every batch")
     void problemsComeWithTheRows() {
         String json = resource("tvtime-series-sample.json").strip();

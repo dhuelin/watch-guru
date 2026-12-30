@@ -56,6 +56,22 @@ public class ImportMatcher {
     private static final Duration EPISODE_LIST_MAX_AGE = Duration.ofHours(1);
 
     /**
+     * What is learnt about one file and holds for the whole of it, over the
+     * several calls it may take ({@link #matchBatch}). Not for use by two
+     * calls at once.
+     */
+    static final class Learnt {
+        /**
+         * Provider ids found for TVDB and IMDb ids, 0 for "the provider
+         * knows none": a series with four hundred episode rows is looked up
+         * once and not once per call.
+         */
+        final Map<String, Long> external = new HashMap<>();
+        /** Names the provider has no single title for: not asked about again. */
+        final Map<String, ProviderMatch> withoutTitle = new HashMap<>();
+    }
+
+    /**
      * What one {@link #matchCounting} call keeps to itself.
      *
      * <p>Per call and never on the bean: this is a singleton, and a sync and
@@ -71,13 +87,9 @@ public class ImportMatcher {
         /** The note of a row that waits for a lookup, by its title. */
         final Map<String, String> waiting = new HashMap<>();
         final Set<Long> refreshed = new HashSet<>();
-        /**
-         * Provider ids found for TVDB and IMDb ids, 0 for "the provider
-         * knows none". Handed in by the caller when it matches one file over
-         * several calls, so a series with four hundred episode rows is
-         * looked up once and not once per call.
-         */
-        Map<String, Long> external = new HashMap<>();
+        Learnt learnt = new Learnt();
+        /** What the provider answered about a name in this pass. */
+        final Map<String, ProviderMatch> byName = new HashMap<>();
         /** Titles by type and provider id, so a series' thousand episode rows load it once. */
         final Map<String, Optional<Title>> byProviderId = new HashMap<>();
         /** Each series' episodes by "season:episode", loaded in one query when first needed. */
@@ -153,7 +165,7 @@ public class ImportMatcher {
 
     /** {@link #match}, also saying how much of the budget it used. */
     public Counted matchCounting(List<ImportRow> rows, int providerLookups) {
-        return matchCounting(rows, providerLookups, null, new HashMap<>());
+        return matchBatch(rows, providerLookups, null, new Learnt(), false);
     }
 
     /**
@@ -163,11 +175,18 @@ public class ImportMatcher {
      * @param timeLimit how long lookups may go on for, or null for as long as
      *                  the budget lasts. A series lookup fetches every season,
      *                  so fifty of them can outlast a phone's patience
-     * @param external  provider ids already found for external ids; read and
+     * @param learnt    what earlier calls learnt about this file; read and
      *                  added to
+     * @param moreCalls whether another call follows for what is left. This
+     *                  one then stops at the first row that needs a lookup it
+     *                  no longer has, and answers the rows up to there: the
+     *                  next call reads the rest anyway. Unless nothing was
+     *                  settled before that row, when all the others are gone
+     *                  through for what needs no lookup: a provider that
+     *                  fails on the first rows must not cost those
      */
-    public Counted matchCounting(List<ImportRow> rows, int providerLookups, Duration timeLimit,
-                                 Map<String, Long> external) {
+    Counted matchBatch(List<ImportRow> rows, int providerLookups, Duration timeLimit, Learnt learnt,
+                       boolean moreCalls) {
         List<MatchedRow> matched = new ArrayList<>(rows.size());
         Set<Integer> refusedRows = new HashSet<>();
         Set<Integer> unreachableRows = new HashSet<>();
@@ -177,7 +196,7 @@ public class ImportMatcher {
         // distinct names.
         Pass pass = new Pass();
         pass.budget = Math.max(providerLookups, 0);
-        pass.external = external;
+        pass.learnt = learnt;
         if (timeLimit != null) {
             pass.deadline = System.nanoTime() + timeLimit.toNanos();
             if (pass.deadline == 0) {
@@ -185,8 +204,15 @@ public class ImportMatcher {
             }
         }
         int firstRefused = -1;
+        boolean stops = moreCalls;
 
         for (ImportRow originalRow : rows) {
+            if (stops && firstRefused >= 0) {
+                if (matched.size() > refusedRows.size()) {
+                    break;
+                }
+                stops = false;
+            }
             // Out of time, the rest waits for the next call untouched. At
             // least one row is always settled, so every call gets somewhere.
             if (!matched.isEmpty() && pass.pastDeadline()) {
@@ -205,7 +231,7 @@ public class ImportMatcher {
 
             if (local == null && row.tmdbId() == null && row.titleType() != null && externalKey(row) != null) {
                 String key = externalKey(row);
-                Long found = pass.external.get(key);
+                Long found = pass.learnt.external.get(key);
                 if (found == null && !pass.canLookUp() && row.tvdbId() != null) {
                     // A TVDB row is never matched by name: TV Time gives no
                     // year, and "The Office" would find whichever one the
@@ -242,7 +268,7 @@ public class ImportMatcher {
                         matched.add(MatchedRow.unmatched(row, Words.say("import.match.unreachable", said(row))));
                         continue;
                     }
-                    pass.external.put(key, found);
+                    pass.learnt.external.put(key, found);
                 }
                 if (found != null && found != 0L) {
                     row = row.withIds(found, null);
@@ -308,7 +334,9 @@ public class ImportMatcher {
             }
 
             if (local == null) {
-                if (!pass.canLookUp()) {
+                String name = nameKey(row);
+                ProviderMatch provider = pass.byName.getOrDefault(name, pass.learnt.withoutTitle.get(name));
+                if (provider == null && !pass.canLookUp()) {
                     if (firstRefused < 0) {
                         firstRefused = matched.size();
                     }
@@ -316,8 +344,17 @@ public class ImportMatcher {
                     matched.add(MatchedRow.unmatched(row, outOfLookups(pass, row, providerLookups)));
                     continue;
                 }
-                pass.budget--;
-                ProviderMatch provider = fromProvider(row, pass);
+                if (provider == null) {
+                    pass.budget--;
+                    provider = fromProvider(row, pass);
+                    if (!provider.unavailable()) {
+                        // A Netflix series is one row per episode, all by the same name.
+                        pass.byName.put(name, provider);
+                        if (provider.title() == null && !provider.notSaved()) {
+                            pass.learnt.withoutTitle.put(name, provider);
+                        }
+                    }
+                }
                 if (provider.unavailable()) {
                     unreachableRows.add(matched.size());
                     matched.add(MatchedRow.unmatched(row, Words.say("import.match.unreachable_file", said(row))));
@@ -366,6 +403,11 @@ public class ImportMatcher {
         return pass.waiting.computeIfAbsent(row.titleText(), title -> providerLookups > 0
                 ? Words.say("import.match.out_of_lookups", said(row))
                 : Words.say("import.match.no_lookups", said(row)));
+    }
+
+    /** What {@link #fromProvider} goes by: rows alike in this get the same answer. */
+    private static String nameKey(ImportRow row) {
+        return row.titleType() + ":" + row.year() + ":" + row.titleText().trim().toLowerCase(Locale.ROOT);
     }
 
     /** What a note calls a row: the start of its title. */
