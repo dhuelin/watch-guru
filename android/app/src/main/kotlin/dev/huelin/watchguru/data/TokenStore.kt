@@ -59,6 +59,13 @@ interface TokenStore {
      * leak the previous user's watch history. See [LocalDataCleaner].
      */
     fun clear()
+
+    /**
+     * Set from the tap on Sign out until everything of the session is gone
+     * from this phone, and kept when the app is closed in between: the next
+     * start finishes it ([SessionEnd]).
+     */
+    var signingOut: Boolean
 }
 
 /** For tests and previews. */
@@ -66,6 +73,9 @@ class InMemoryTokenStore(initial: Tokens? = null) : TokenStore {
 
     @Volatile
     private var tokens: Tokens? = initial
+
+    @Volatile
+    override var signingOut = false
 
     override fun tokens(): Tokens? = tokens
 

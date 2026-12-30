@@ -96,8 +96,11 @@ class SignInViewModel @Inject constructor(
     val accountError: StateFlow<String?> = _accountError.asStateFlow()
 
     init {
+        // Before the tokens are looked at: they may be left from a sign-out.
+        sessionEnd.finishIfCutOff()
+        // In this order: the end may complete between the two questions.
         _state.value =
-            if (tokens.tokens() == null || sessionEnd.underWay) AuthState.SignedOut else AuthState.SignedIn
+            if (sessionEnd.underWay || tokens.tokens() == null) AuthState.SignedOut else AuthState.SignedIn
 
         // Every launch, not only the one after signing in: push services
         // reissue tokens without telling the app, so the only reliable policy

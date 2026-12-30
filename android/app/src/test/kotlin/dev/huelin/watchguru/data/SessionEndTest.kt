@@ -2,7 +2,11 @@ package dev.huelin.watchguru.data
 
 import dev.huelin.watchguru.api.apis.AuthenticationApi
 import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.CoroutineExceptionHandler
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -75,6 +79,52 @@ class SessionEndTest {
         advanceTimeBy(5_001)
         assertNull(store.tokens())
         assertFalse(end.underWay)
+    }
+
+    @Test
+    fun `a sign-out the app was closed in the middle of is finished at the next start`() = runTest {
+        val closed = FakePush(backgroundScope)
+        closed.devices.register()
+        closed.forgetHeld = CompletableDeferred()
+        // Its own scope ends with the process.
+        val process = TestScope(testScheduler)
+        process.end(closed).begin()
+        runCurrent()
+        process.backgroundScope.cancel()
+        assertEquals(first, store.tokens())
+        assertTrue(store.signingOut)
+
+        val end = end(FakePush(backgroundScope))
+        assertTrue(end.finishIfCutOff())
+        assertTrue(end.underWay)
+        // The screen and the application both ask.
+        assertFalse(end.finishIfCutOff())
+        runCurrent()
+        assertNull(store.tokens())
+        assertEquals(1, cleared)
+        assertFalse(store.signingOut)
+        assertFalse(end.finishIfCutOff())
+    }
+
+    @Test
+    fun `a session nobody signed out of stays`() = runTest {
+        assertFalse(end(FakePush(backgroundScope)).finishIfCutOff())
+        assertEquals(first, store.tokens())
+        assertEquals(0, cleared)
+    }
+
+    @Test
+    fun `clearing that fails does not come back at every start`() = runTest {
+        val scope = CoroutineScope(coroutineContext + SupervisorJob() + CoroutineExceptionHandler { _, _ -> })
+        val end = SessionEnd(
+            store, FakePush(backgroundScope).devices, SessionRepository(auth, Dispatchers.Unconfined),
+            { throw IOException("disk") }, scope,
+        )
+        end.begin()
+        runCurrent()
+        assertNull(store.tokens())
+        assertFalse(store.signingOut)
+        scope.cancel()
     }
 
     @Test

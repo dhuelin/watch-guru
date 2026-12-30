@@ -89,10 +89,19 @@ class EncryptedTokenStore(context: Context) : TokenStore {
             .commit()
     }
 
+    override var signingOut: Boolean
+        get() = prefs.getBoolean(KEY_SIGNING_OUT, false)
+        set(value) {
+            // commit(), not apply(): it is there for an app that is closed in
+            // the next moment.
+            prefs.edit().putBoolean(KEY_SIGNING_OUT, value).commit()
+        }
+
     private companion object {
         const val FILE_NAME = "watch-guru-auth"
         const val KEY_ACCESS = "access_token"
         const val KEY_REFRESH = "refresh_token"
         const val KEY_EXPIRES_AT = "access_token_expires_at"
+        const val KEY_SIGNING_OUT = "signing_out"
     }
 }

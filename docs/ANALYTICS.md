@@ -317,6 +317,8 @@ only (debug builds have no Firebase config, as above).
   request or response body is attached. Also `sync.lost`, when changes that
   waited offline were given up (#412): it carries how many (Android in
   `api_status`, iOS as `count` beside the report) and nothing about which.
+  Android also reports `signout.unfinished`, with nothing beside it, when a
+  sign-out that was cut off could not be finished at a start (#582).
 - **No heap dumps.** On Android 17 and later Crashlytics can also upload a copy
   of the app's memory after a crash. It is off unless somebody sets it up in
   the Firebase console or CLI, and it has to stay off: such a copy can hold the
