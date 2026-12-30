@@ -69,14 +69,4 @@ object HistoryDays {
         )
             .filter { it.isNotBlank() }
             .joinToString(" · ")
-
-    /**
-     * How many separate viewings a day holds, said in one line.
-     *
-     * A count rather than a list of titles: the titles are directly underneath,
-     * and repeating them in the header would be noise a screen reader has to
-     * hear twice.
-     */
-    fun spokenSummary(day: Day): String =
-        if (day.events.size == 1) "1 viewing" else "${day.events.size} viewings"
 }

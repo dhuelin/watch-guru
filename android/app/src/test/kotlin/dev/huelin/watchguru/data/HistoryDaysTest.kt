@@ -101,15 +101,6 @@ class HistoryDaysTest {
     }
 
     @Test
-    fun `a day says how much viewing it holds`() {
-        val one = HistoryDays.Day(LocalDate.of(2026, 9, 13), listOf(event(1)))
-        val several = HistoryDays.Day(LocalDate.of(2026, 9, 13), listOf(event(1), event(2)))
-
-        assertEquals("1 viewing", HistoryDays.spokenSummary(one))
-        assertEquals("2 viewings", HistoryDays.spokenSummary(several))
-    }
-
-    @Test
     fun `a film rewatch has no stray separator in front`() {
         // Films have no episode code, and the row used to read " · rewatch".
         val film = event(1).copy(rewatch = true)

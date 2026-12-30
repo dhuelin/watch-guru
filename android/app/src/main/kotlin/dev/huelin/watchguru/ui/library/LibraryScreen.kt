@@ -28,14 +28,11 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.ListAlt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.FilterAlt
 import androidx.compose.material.icons.outlined.MoreVert
 import androidx.compose.material.icons.outlined.Search
@@ -55,8 +52,6 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextField
-import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -70,12 +65,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -85,7 +77,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
@@ -98,6 +89,7 @@ import dev.huelin.watchguru.api.models.WatchlistItemResponse
 import dev.huelin.watchguru.data.CollectionLayout
 import dev.huelin.watchguru.data.LibrarySort
 import dev.huelin.watchguru.data.UsageEvent
+import dev.huelin.watchguru.ui.components.BarSearchField
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
 import dev.huelin.watchguru.ui.components.GestureTipCard
@@ -224,8 +216,9 @@ fun LibraryScreen(
                         if (text == null) {
                             Text(stringResource(R.string.tab_library))
                         } else {
-                            LibrarySearchField(
+                            BarSearchField(
                                 text = text,
+                                placeholder = stringResource(R.string.favourites_search),
                                 takeFocus = openingSearch,
                                 onFocusTaken = { openingSearch = false },
                                 onChange = viewModel::search,
@@ -338,6 +331,8 @@ fun LibraryScreen(
                         gridState.requestScrollToItem(0)
                     }
                 }
+                // Clear of the keyboard, which covers the lower half.
+                val messageAt = if (query != null) Arrangement.Top else Arrangement.Center
                 when {
                     content != null && layout == CollectionLayout.LIST -> LazyColumn(
                         // A readable width on a tablet, centred, rather than rows
@@ -383,6 +378,7 @@ fun LibraryScreen(
                         ErrorView(
                             failure = (items as UiState.Error).failure,
                             onRetry = viewModel::refresh,
+                            verticalArrangement = messageAt,
                         )
                     }
 
@@ -394,6 +390,7 @@ fun LibraryScreen(
                                 message = stringResource(R.string.empty_search, searched),
                                 actionLabel = stringResource(R.string.action_clear_search),
                                 onAction = { viewModel.search("") },
+                                verticalArrangement = messageAt,
                             )
                         } else if (animeOnly) {
                             // The library has titles, just no anime among them.
@@ -427,50 +424,6 @@ fun LibraryScreen(
             }
         }
     }
-}
-
-/** The search box in the bar's place, ready to type into (#461). */
-@Composable
-private fun LibrarySearchField(
-    text: String,
-    takeFocus: Boolean,
-    onFocusTaken: () -> Unit,
-    onChange: (String) -> Unit,
-) {
-    val focus = remember { FocusRequester() }
-    val keyboard = LocalSoftwareKeyboardController.current
-    // Only from the button: not again after a rotation or a selection, over
-    // the results.
-    LaunchedEffect(takeFocus) {
-        if (!takeFocus) return@LaunchedEffect
-        focus.requestFocus()
-        onFocusTaken()
-    }
-    TextField(
-        value = text,
-        onValueChange = onChange,
-        placeholder = { Text(stringResource(R.string.favourites_search), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-        singleLine = true,
-        // The bar would lend it the size of a title.
-        textStyle = MaterialTheme.typography.bodyLarge,
-        trailingIcon = {
-            if (text.isNotEmpty()) {
-                IconButton(onClick = { onChange("") }) {
-                    Icon(Icons.Outlined.Close, contentDescription = stringResource(R.string.action_clear_search))
-                }
-            }
-        },
-        keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-        // The list narrows as one types; Search only puts the keyboard away.
-        keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
-        colors = TextFieldDefaults.colors(
-            focusedContainerColor = Color.Transparent,
-            unfocusedContainerColor = Color.Transparent,
-            focusedIndicatorColor = Color.Transparent,
-            unfocusedIndicatorColor = Color.Transparent,
-        ),
-        modifier = Modifier.fillMaxWidth().focusRequester(focus),
-    )
 }
 
 /** Layout and order in one menu, as on iOS, so the bar keeps its few buttons. */

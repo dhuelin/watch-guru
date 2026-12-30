@@ -140,6 +140,27 @@ class HistoryViewModel @Inject constructor(
     /** What the foot of the list shows: nothing, a spinner or a retry. */
     val end: StateFlow<HistoryEnd> = pages.end
 
+    private val _arrangement = MutableStateFlow(0)
+
+    /**
+     * Counts the times other filters brought other rows: the list starts at
+     * its top then. By key it would stay with the day it had on top, which is
+     * far down once a filter is off again.
+     */
+    val arrangement: StateFlow<Int> = _arrangement.asStateFlow()
+
+    /** The filters changed, and their first page has not arrived yet. */
+    private var rearranging = false
+
+    /**
+     * The words the rows were last asked for with, null when that failed: the
+     * same words are then worth asking for again.
+     */
+    private var askedQuery: String? = null
+
+    /** What is searched for: a space typed after a word is no other search. */
+    private val words: String get() = _query.value.trim()
+
     private var loading: Job? = null
     private var loadingMore: Job? = null
 
@@ -156,8 +177,17 @@ class HistoryViewModel @Inject constructor(
 
     /** The first page, as the filters stand now: a pull, a filter, a retry. */
     fun refresh() {
+        // A pull before the pause in typing is over is that search already.
+        if (askedQuery != null && words != askedQuery) rearranging = true
+        askedQuery = words
         val asked = asked()
         load { pages.first(asked) }
+    }
+
+    /** The first page of other filters, shown from its top. */
+    private fun rearrange() {
+        rearranging = true
+        refresh()
     }
 
     /**
@@ -176,17 +206,25 @@ class HistoryViewModel @Inject constructor(
             _events.value = when (val current = _events.value) {
                 is UiState.Content -> UiState.Refreshing(current.value)
                 // A second load while the first is on its way keeps the rows
-                // too: the skeleton would take the search box, and with it
-                // the keyboard, from somebody still typing.
+                // too: the skeleton would flash with every pause in typing.
                 is UiState.Refreshing -> current
                 else -> UiState.Loading
             }
             when (val loaded = read()) {
-                HistoryPages.Loaded.Done -> show()
+                HistoryPages.Loaded.Done -> {
+                    if (rearranging) {
+                        rearranging = false
+                        _arrangement.value++
+                    }
+                    show()
+                }
                 // A reload that failed left its list, which stays. A first
                 // page that failed left none, whatever the rows before it.
                 is HistoryPages.Loaded.Failed ->
-                    if (pages.isLoaded) show() else _events.value = UiState.Error(loaded.failure)
+                    if (pages.isLoaded) show() else {
+                        askedQuery = null
+                        _events.value = UiState.Error(loaded.failure)
+                    }
                 HistoryPages.Loaded.Replaced -> Unit
             }
         }
@@ -210,7 +248,7 @@ class HistoryViewModel @Inject constructor(
         val range = _range.value
         val type = _type.value.api
         val serviceId = _serviceId.value
-        val query = _query.value
+        val query = words
         return { after, size ->
             repository.history(
                 after = after,
@@ -243,6 +281,7 @@ class HistoryViewModel @Inject constructor(
     }
 
     fun setQuery(query: String) {
+        if (_query.value == query) return
         _narrowed.value = true
         _query.value = query
     }
@@ -251,14 +290,14 @@ class HistoryViewModel @Inject constructor(
         if (_type.value == type) return
         _narrowed.value = true
         _type.value = type
-        refresh()
+        rearrange()
     }
 
     fun setService(serviceId: Long?) {
         if (_serviceId.value == serviceId) return
         _narrowed.value = true
         _serviceId.value = serviceId
-        refresh()
+        rearrange()
     }
 
     /** Scopes the timeline to a span of days, or to all of them. */
@@ -266,7 +305,7 @@ class HistoryViewModel @Inject constructor(
         if (_range.value == range) return
         _narrowed.value = true
         _range.value = range
-        refresh()
+        rearrange()
     }
 
     /** Every filter off, from the message that nothing matches. */
@@ -275,7 +314,7 @@ class HistoryViewModel @Inject constructor(
         _type.value = HistoryType.ALL
         _serviceId.value = null
         _range.value = DateRange.any()
-        refresh()
+        rearrange()
     }
 
     /**
@@ -419,7 +458,8 @@ class HistoryViewModel @Inject constructor(
      */
     private fun watchTheSearchBox() {
         viewModelScope.launch {
-            _query.drop(1).debounce(300).collect { refresh() }
+            // Not again when a chip or "Show all" has asked with these words.
+            _query.drop(1).debounce(300).collect { if (words != askedQuery) rearrange() }
         }
     }
 }

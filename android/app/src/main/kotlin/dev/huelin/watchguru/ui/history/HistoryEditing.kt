@@ -22,7 +22,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.ModalBottomSheetProperties
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
@@ -73,67 +72,49 @@ private val EditDayFormat: DateTimeFormatter =
     DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)
 
 /**
- * One filter row, above everything it scopes.
+ * One row of chips above everything it scopes, as in the Library and on iOS:
+ * what kind of thing, then when, then where. It stays while the list under it
+ * scrolls (#515).
  *
- * Search, then what kind of thing, then where it was watched -- the same order
- * somebody would say them. Every change is a fresh request rather than a filter
- * over the page already loaded: the history is paged, and filtering a page
- * would search the last fifty viewings while calling itself a search of the
- * history.
+ * Every change is a fresh request rather than a filter over the page already
+ * loaded: the history is paged, and filtering a page would search the last
+ * fifty viewings while calling itself a search of the history.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun Filters(
-    query: String,
     type: HistoryType,
     serviceId: Long?,
     range: DateRange,
     services: List<StreamingServiceResponse>,
-    onQuery: (String) -> Unit,
     onType: (HistoryType) -> Unit,
     onService: (Long?) -> Unit,
     onRange: (DateRange) -> Unit,
 ) {
     var pickingRange by rememberSaveable { mutableStateOf(false) }
     var pickingService by rememberSaveable { mutableStateOf(false) }
-    Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)) {
-        OutlinedTextField(
-            value = query,
-            onValueChange = onQuery,
-            singleLine = true,
-            label = { Text(stringResource(R.string.history_search_label)) },
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(top = 8.dp).horizontalScroll(rememberScrollState()),
-        ) {
-            HistoryType.entries.forEach { option ->
-                FilterChip(
-                    selected = type == option,
-                    onClick = { onType(option) },
-                    label = { Text(stringResource(option.label())) },
-                    modifier = Modifier.padding(end = 8.dp),
-                )
-            }
-        }
-
-        Row(modifier = Modifier.fillMaxWidth().padding(top = 4.dp)) {
-            // "What did I watch last October" is the question, so the span of
-            // days is a filter like any other rather than something buried in a
-            // menu.
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        HistoryType.entries.forEach { option ->
             FilterChip(
-                selected = !range.isAnyTime,
-                onClick = { pickingRange = true },
-                label = { Text(range.label()) },
+                selected = type == option,
+                onClick = { onType(option) },
+                label = { Text(stringResource(option.label())) },
             )
-            if (!range.isAnyTime) {
-                TextButton(onClick = { onRange(DateRange.any()) }) {
-                    Text(stringResource(R.string.history_clear_dates))
-                }
-            }
         }
-
+        // "What did I watch last October" is the question, so the span of
+        // days is a filter like any other rather than something buried in a
+        // menu.
+        FilterChip(
+            selected = !range.isAnyTime,
+            onClick = { pickingRange = true },
+            label = { Text(range.label()) },
+            trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+        )
         if (services.isNotEmpty()) {
             // One chip that opens a searchable list (#537), not a chip per
             // service: a country's sixty services are a row nobody scrolls.
@@ -145,7 +126,6 @@ fun Filters(
                         ?: stringResource(R.string.history_any_service))
                 },
                 trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
-                modifier = Modifier.padding(top = 4.dp),
             )
         }
     }
@@ -206,6 +186,11 @@ private fun DateRangeDialog(
             }) { Text(stringResource(R.string.action_done)) }
         },
         dismissButton = {
+            if (!range.isAnyTime) {
+                TextButton(onClick = { onPick(DateRange.any()) }) {
+                    Text(stringResource(R.string.history_clear_dates))
+                }
+            }
             TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
         },
     ) {
