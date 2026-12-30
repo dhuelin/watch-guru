@@ -292,6 +292,7 @@
     <string name="cd_mark_next_episode">Mark %1$s of %2$s watched</string>
     <string name="cd_more_actions">More actions for %1$s</string>
     <string name="cd_your_rating">Your rating out of ten</string>
+    <string name="cd_remove_rating">Remove rating</string>
     <string name="cd_loading">Loading</string>
     <string name="cd_show_password">Show password</string>
     <string name="cd_hide_password">Hide password</string>

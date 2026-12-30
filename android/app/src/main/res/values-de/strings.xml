@@ -256,6 +256,7 @@
     <string name="cd_mark_next_episode">%1$s von %2$s als gesehen markieren</string>
     <string name="cd_more_actions">Weitere Aktionen für %1$s</string>
     <string name="cd_your_rating">Deine Bewertung, von eins bis zehn</string>
+    <string name="cd_remove_rating">Bewertung entfernen</string>
     <string name="cd_loading">Wird geladen</string>
     <string name="cd_show_password">Passwort anzeigen</string>
     <string name="cd_hide_password">Passwort ausblenden</string>

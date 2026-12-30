@@ -355,10 +355,13 @@ struct RatingBlock: View {
     let setRating: (Int?) -> Void
 
     @ScaledMetric(relativeTo: .largeTitle) private var starSize: CGFloat = 34
-    /// The value under the finger while it is down, nil otherwise. Gesture
-    /// state, so it resets itself when the scroll view or the sheet takes the
-    /// touch over and the drag never ends.
-    @GestureState private var dragging: Int?
+    /// The drag under way, nil otherwise. Gesture state, so it resets itself
+    /// when the scroll view or the sheet takes the touch over and the drag
+    /// never ends.
+    @GestureState private var slide: Slide?
+    /// How the latest drag began, for its end: the state above may be gone by
+    /// then.
+    @State private var begun: Slide?
 
     /// Counts taps, for the click a slide gives with each value.
     @State private var taps = 0
@@ -376,6 +379,8 @@ struct RatingBlock: View {
         self.setRating = setRating
     }
 
+    /// The value under the finger while it slides.
+    private var dragging: Int? { slide?.value }
     private var shown: Int? { dragging ?? rating }
 
     var body: some View {
@@ -410,6 +415,11 @@ struct RatingBlock: View {
                     @unknown default: break
                     }
                 }
+                .accessibilityActions {
+                    if rating != nil {
+                        Button("Remove rating") { commit(nil, toggles: false) }
+                    }
+                }
 
             Text("Slide across the stars, or tap. Tap your rating again to remove it.")
                 .font(.footnote)
@@ -438,21 +448,42 @@ struct RatingBlock: View {
             taps += 1
             commit(value(at: point.x, cell: cell))
         }
-        // Only sideways: a finger that scrolls the screen from here must not
-        // leave a rating behind.
-        .gesture(
-            DragGesture(minimumDistance: 8)
-                .updating($dragging) { drag, state, _ in
-                    state = !isBusy && isSlide(drag) ? value(at: drag.location.x, cell: cell) : nil
+        // Beside the scrolling it stands in, not instead of it: a drag of its
+        // own would stop the screen from scrolling with a finger that starts
+        // here.
+        .simultaneousGesture(
+            DragGesture(minimumDistance: 10)
+                .updating($slide) { drag, state, _ in
+                    var now = state ?? Slide(drag)
+                    now.value = now.isSideways && !isBusy ? value(at: drag.location.x, cell: cell) : nil
+                    state = now
+                }
+                .onChanged { drag in
+                    if begun?.start != drag.startLocation { begun = Slide(drag) }
                 }
                 .onEnded { drag in
-                    if isSlide(drag) { commit(value(at: drag.location.x, cell: cell), toggles: false) }
+                    let slide = begun?.start == drag.startLocation ? begun : nil
+                    begun = nil
+                    if (slide ?? Slide(drag)).isSideways {
+                        commit(value(at: drag.location.x, cell: cell), toggles: false)
+                    }
                 }
         )
     }
 
-    private func isSlide(_ drag: DragGesture.Value) -> Bool {
-        abs(drag.translation.width) > abs(drag.translation.height)
+    /// One drag. Which way it goes is settled once, as it begins, as Android
+    /// does: a finger that scrolls the screen must not leave a rating behind,
+    /// and one that slides back to where it began still means the value there.
+    private struct Slide {
+        let start: CGPoint
+        let isSideways: Bool
+        /// The value under the finger.
+        var value: Int?
+
+        init(_ drag: DragGesture.Value) {
+            start = drag.startLocation
+            isSideways = abs(drag.translation.width) > abs(drag.translation.height)
+        }
     }
 
     /// 1 to 10 for a point along the row: each star's left half is the odd

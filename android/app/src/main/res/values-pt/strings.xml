@@ -298,6 +298,7 @@
     <string name="cd_mark_next_episode">Marcar %1$s de %2$s como assistido</string>
     <string name="cd_more_actions">Mais ações para %1$s</string>
     <string name="cd_your_rating">Sua nota de zero a dez</string>
+    <string name="cd_remove_rating">Remover nota</string>
     <string name="cd_loading">Carregando</string>
     <string name="cd_show_password">Mostrar a senha</string>
     <string name="cd_hide_password">Ocultar a senha</string>

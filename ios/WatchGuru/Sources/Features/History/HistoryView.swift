@@ -165,7 +165,7 @@ struct HistoryView: View {
         } else {
             switch model.state {
             case .loading:
-                SkeletonList(style: .insetGrouped)
+                SkeletonList(posterWidth: 40, style: .insetGrouped)
             case .failed(let failure):
                 FailureView(failure: failure) { Task { await model.load() } }
             default:

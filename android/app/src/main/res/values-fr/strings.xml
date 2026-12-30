@@ -298,6 +298,7 @@
     <string name="cd_mark_next_episode">Marquer %1$s de %2$s comme vu</string>
     <string name="cd_more_actions">Plus d\'actions pour %1$s</string>
     <string name="cd_your_rating">Votre note sur dix</string>
+    <string name="cd_remove_rating">Retirer la note</string>
     <string name="cd_loading">Chargement</string>
     <string name="cd_show_password">Afficher le mot de passe</string>
     <string name="cd_hide_password">Masquer le mot de passe</string>

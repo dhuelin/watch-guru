@@ -71,9 +71,11 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.semantics
@@ -450,12 +452,14 @@ internal fun RatingBlock(
     val shown = dragging ?: rating
     val latestBusy by rememberUpdatedState(busy)
     val latestRating by rememberUpdatedState(rating)
+    val latestOnRating by rememberUpdatedState(onRating)
+    val removeLabel = stringResource(R.string.cd_remove_rating)
 
     fun commit(picked: Int?, toggles: Boolean): Boolean {
         if (latestBusy) return false
         val next = if (toggles && picked == latestRating) null else picked
         if (next == latestRating) return false
-        onRating(next)
+        latestOnRating(next)
         return true
     }
 
@@ -494,7 +498,11 @@ internal fun RatingBlock(
             modifier = Modifier
                 .onSizeChanged { width = it.width.coerceAtLeast(1) }
                 .pointerInput(Unit) {
-                    detectTapGestures { offset -> commit(valueAt(offset.x), toggles = true) }
+                    detectTapGestures { offset ->
+                        if (commit(valueAt(offset.x), toggles = true)) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        }
+                    }
                 }
                 .pointerInput(Unit) {
                     detectHorizontalDragGestures(
@@ -514,6 +522,11 @@ internal fun RatingBlock(
                     setProgress { target ->
                         val rounded = target.roundToInt().coerceIn(0, 10)
                         commit(rounded.takeIf { it > 0 }, toggles = false)
+                    }
+                    if (rating != null) {
+                        customActions = listOf(
+                            CustomAccessibilityAction(removeLabel) { commit(null, toggles = false) },
+                        )
                     }
                 },
         ) {
