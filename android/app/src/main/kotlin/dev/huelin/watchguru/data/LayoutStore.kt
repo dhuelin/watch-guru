@@ -1,6 +1,7 @@
 package dev.huelin.watchguru.data
 
 import android.content.Context
+import android.content.SharedPreferences
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -19,9 +20,11 @@ enum class CollectionLayout { GRID, LIST }
  * was chosen yet, so the screen uses its own default.
  */
 @Singleton
-class LayoutStore @Inject constructor(@ApplicationContext context: Context) {
+class LayoutStore(private val prefs: SharedPreferences) {
 
-    private val prefs = context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE)
+    @Inject
+    constructor(@ApplicationContext context: Context) :
+        this(context.getSharedPreferences(FILE_NAME, Context.MODE_PRIVATE))
 
     private val _library = MutableStateFlow(read(KEY_LIBRARY))
     val library: StateFlow<CollectionLayout?> = _library.asStateFlow()

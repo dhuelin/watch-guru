@@ -150,10 +150,14 @@ class HomeViewModel @Inject constructor(
             // still in flight, so overlapping reloads never flash the skeleton.
             val previous = kept(_upNext.value, quiet)
             _upNext.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
+            var copyShown = false
             val result = if (previous == null) {
                 withKeptCopyMeanwhile(
                     kept = { repository.lastUpNext()?.takeIf { it.isNotEmpty() } },
-                    show = { _upNext.value = UiState.Refreshing(it) },
+                    show = {
+                        _upNext.value = UiState.Refreshing(it)
+                        copyShown = true
+                    },
                 ) { retryingFirstLoad { repository.upNext() } }
             } else {
                 repository.upNext()
@@ -165,9 +169,13 @@ class HomeViewModel @Inject constructor(
                 // quietly every few minutes, and a blip on the network must
                 // not swap Up Next for an error page.
                 // Nor may it take away a copy that came up while a first load
-                // was slow, as it is by now.
-                is ApiResult.Failure -> (previous ?: _upNext.value.contentOrNull())
-                    ?.let { UiState.Content(it) } ?: UiState.Error(result)
+                // was slow, also when its last card has been dealt with since.
+                is ApiResult.Failure -> when {
+                    copyShown -> _upNext.value.contentOrNull().orEmpty()
+                        .let { if (it.isEmpty()) UiState.Empty else UiState.Content(it) }
+                    previous != null -> UiState.Content(previous)
+                    else -> UiState.Error(result)
+                }
             }
         }
     }

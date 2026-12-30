@@ -154,6 +154,14 @@ final class TraktModel {
             onSyncFinished?()
             await load()
         } catch {
+            // No answer in time is not a failed sync: the first one can take
+            // longer than a request waits (#439). While the server says it is
+            // at it, that is followed.
+            if case .offline = error, let status = try? await client.traktStatus() {
+                state = .content(status)
+                followIfRunning()
+                if followTask != nil { return }
+            }
             failureMessage = "That sync did not work. Try again."
             UsageAnalytics.log(.errorShown(.sync))
         }

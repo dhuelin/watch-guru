@@ -416,7 +416,7 @@ spinner over a blank screen is not a loading state; it is the absence of one.
   after the taste setup (#416): the series on the Watchlist to start, or
   **Bring your history** when there are none.
 - **Loading** — skeleton rows at the real row height, so nothing jumps when
-  data lands. Cached content shows immediately and refreshes underneath.
+  data lands. What is on screen stays while it is read again.
   Screens that aren't lists get a placeholder of their own shape: the title
   screen, Statistics, and profiles (own, a friend's, Friends). A spinner is
   only for a short action inside a button or a sheet, or for the next page
@@ -429,6 +429,7 @@ spinner over a blank screen is not a loading state; it is the absence of one.
   never show one.
 - **Slow** — Up Next and Library show the list as last seen when a first
   load has taken five seconds, and swap in the answer when it comes (#439).
+  Until it has come, the screen asks again on return and after a change.
   A request that hears nothing for 30 seconds counts as offline.
 - **Error** — says what failed and what still works. Distinguish "we couldn't
   reach the catalogue" from "you're offline".

@@ -46,6 +46,20 @@ final class LibraryModel {
     /// they would be the wrong ones.
     private var shownFilter: WatchlistControllerAPI.Status_listWatchlist?
 
+    /// The rows are the copy from last time, which came up while a load was
+    /// slow, and no answer has replaced them yet (#439).
+    private var isKeptCopy = false
+
+    /// Nothing is known yet, or only what was known last time: the screen
+    /// asks when it is back.
+    var wantsAnswer: Bool {
+        if case .loading = state { return true }
+        return isKeptCopy
+    }
+
+    /// Changes made here and still being sent.
+    private var changesUnderWay = 0
+
     func load() async {
         loadGeneration += 1
         let generation = loadGeneration
@@ -61,6 +75,7 @@ final class LibraryModel {
             state = .refreshing(current)
         } else {
             state = .loading
+            isKeptCopy = false
         }
         // Only the whole library is kept, not one status of it.
         let meanwhile = keepsRows || filter != nil ? nil : Task { await showKeptCopy(for: generation) }
@@ -76,6 +91,7 @@ final class LibraryModel {
             guard generation == loadGeneration else { return }
             shownFilter = filter
             state = items.isEmpty ? .empty : .content(items)
+            isKeptCopy = false
         } catch {
             guard generation == loadGeneration else { return }
             // A refresh of a library on screen that fails or is cut short
@@ -83,7 +99,8 @@ final class LibraryModel {
             // more than an error page in its place. The rows as they are
             // now, that is: a removal or status change made while it ran
             // already replaced them and stays (#373).
-            if keepsRows {
+            // So does the copy that came up while a first load was slow.
+            if keepsRows || state.value != nil {
                 state = Self.settled(state)
                 return
             }
@@ -93,8 +110,7 @@ final class LibraryModel {
                 state = sameFilter ? before : .loading
                 return
             }
-            // The copy that came up while a first load was slow stays too.
-            state = state.value == nil ? .failed(error) : Self.settled(state)
+            state = .failed(error)
         }
     }
 
@@ -106,14 +122,25 @@ final class LibraryModel {
         guard !Task.isCancelled, generation == loadGeneration, case .loading = state else { return }
         shownFilter = nil
         state = .refreshing(kept)
+        isKeptCopy = true
     }
 
     /// Makes a reload still reading pages keep its answer to itself (#400).
     /// It asked before the change about to be made, so landing after it
     /// would put a removed row back or undo a new status until the next
     /// load. The rows on screen are set by the change itself.
+    /// ``changeMade()`` follows once the change has been sent.
     private func dropLoadInFlight() {
         loadGeneration += 1
+        changesUnderWay += 1
+    }
+
+    /// Asks again where the load dropped for a change was the first answer:
+    /// the rows are from last time then, perhaps from days ago, and would
+    /// stay. After the last change, which the answer then has in it.
+    private func changeMade() {
+        changesUnderWay -= 1
+        if changesUnderWay == 0, isKeptCopy { Task { await load() } }
     }
 
     /// What a refresh that kept the rows leaves once it ends without an
@@ -132,6 +159,7 @@ final class LibraryModel {
     func remove(_ item: WatchlistItemResponse) async {
         guard let before = state.value else { return }
         dropLoadInFlight()
+        defer { changeMade() }
         let remaining = before.filter { $0.id != item.id }
         // Empty rather than an empty list, so the screen says the library
         // is empty instead of showing nothing under the chips.
@@ -162,6 +190,7 @@ final class LibraryModel {
         let changing = before.filter { itemIds.contains($0.id) && $0.status != status.itemStatus }
         guard !changing.isEmpty else { return false }
         dropLoadInFlight()
+        defer { changeMade() }
 
         let after: [WatchlistItemResponse] = before.compactMap { item in
             guard itemIds.contains(item.id) else { return item }
@@ -190,6 +219,7 @@ final class LibraryModel {
     func remove(itemIds: Set<Int64>) async {
         guard let before = state.value, !itemIds.isEmpty else { return }
         dropLoadInFlight()
+        defer { changeMade() }
         let remaining = before.filter { !itemIds.contains($0.id) }
         state = remaining.isEmpty ? .empty : .content(remaining)
 

@@ -58,7 +58,7 @@ struct LibraryView: View {
                 seenWatchRevision = session.watchRevision
                 model = created
                 await created.load()
-            } else if let model, case .loading = model.state {
+            } else if let model, model.wantsAnswer {
                 // A first load cut short by leaving the tab is tried again
                 // (#298).
                 await model.load()

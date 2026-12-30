@@ -67,6 +67,15 @@ class LibraryViewModel @Inject constructor(
     /** The filter the titles on screen were loaded for (#345). */
     private var shownFilter: WatchlistControllerApi.StatusListWatchlist? = null
 
+    /**
+     * The titles on screen are the copy from last time, which came up while a
+     * load was slow, and no answer has replaced them yet (#439).
+     */
+    private var keptCopy = false
+
+    /** Changes made here and still being sent. */
+    private var changesUnderWay = 0
+
     init {
         refresh()
         // The taste setup (and region changes) can add to the library from
@@ -106,6 +115,7 @@ class LibraryViewModel @Inject constructor(
             // rather than the previous filter's titles under its chip (#345).
             val previous = _items.value.contentOrNull().takeIf { shownFilter == filter }
             _items.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
+            if (previous == null) keptCopy = false
 
             // A first load is retried quietly before it shows an error (#298).
             val result = if (previous == null) {
@@ -114,6 +124,7 @@ class LibraryViewModel @Inject constructor(
                     kept = { if (filter == null) repository.keptLibrary()?.takeIf { it.isNotEmpty() } else null },
                     show = {
                         shownFilter = filter
+                        keptCopy = true
                         _items.value = UiState.Refreshing(it)
                     },
                 ) { retryingFirstLoad { repository.library(status = filter) } }
@@ -123,6 +134,7 @@ class LibraryViewModel @Inject constructor(
             _items.value = when (result) {
                 is ApiResult.Success -> {
                     shownFilter = filter
+                    keptCopy = false
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 }
                 is ApiResult.Failure -> afterFailure(
@@ -149,6 +161,7 @@ class LibraryViewModel @Inject constructor(
         // are now.
         loading?.cancel()
         _items.value = UiState.Content(before.filterNot { it.id == item.id })
+        changesUnderWay += 1
 
         viewModelScope.launch {
             // Queued is a success for the purposes of the undo snackbar: the
@@ -163,8 +176,17 @@ class LibraryViewModel @Inject constructor(
                 _items.value = UiState.Content(before)
                 _actionFailure.value = written.failure
             }
+            changesUnderWay -= 1
+            if (needsAnswer()) refresh()
         }
     }
+
+    /**
+     * Whether the load dropped for a change was the first answer: the titles
+     * are from last time then, perhaps from days ago, and would stay. Asked
+     * after the last change, which the answer then has in it.
+     */
+    private fun needsAnswer(): Boolean = keptCopy && changesUnderWay == 0
 
     /**
      * The library items ticked for a quick status (#159), or null when not
@@ -244,6 +266,7 @@ class LibraryViewModel @Inject constructor(
         // As in remove: a reload in flight asked before this change.
         loading?.cancel()
         _items.value = if (after.isEmpty()) UiState.Empty else UiState.Content(after)
+        changesUnderWay += 1
 
         viewModelScope.launch {
             val update = UpdateWatchlistItem(status = UpdateWatchlistItem.Status.valueOf(status.status.name))
@@ -257,7 +280,8 @@ class LibraryViewModel @Inject constructor(
                     refused = true
                 }
             }
-            if (refused) refresh()
+            changesUnderWay -= 1
+            if (refused || needsAnswer()) refresh()
         }
     }
 

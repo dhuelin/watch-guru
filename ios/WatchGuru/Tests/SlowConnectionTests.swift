@@ -125,6 +125,110 @@ struct SlowConnectionTests {
         #expect(library.state.value?.map(\.id) == [1, 2])
     }
 
+    @Test func withoutACopyThereIsNothingToShow() async throws {
+        let gate = Gate()
+        server.answers { request in
+            await gate.pass()
+            return StubServer.usual(request)
+        }
+        let home = HomeModel(client: client, offline: offline, patience: .milliseconds(1))
+        let load = Task { await home.load() }
+        await gate.reached()
+        try await Task.sleep(for: .milliseconds(30))
+        #expect(home.state.value == nil)
+        gate.open()
+        await load.value
+    }
+
+    /// The first load belongs to the screen, and ends when a title is opened
+    /// from it.
+    @Test func leavingTheScreenKeepsTheLastListAndAsksAgainOnReturn() async throws {
+        let gate = Gate()
+        server.answers { request in
+            switch request.line {
+            case StubServer.Path.upNext: .json([Self.card(2)])
+            case "GET /api/v1/me/watchlist": .json([Self.item(1)])
+            default: StubServer.usual(request)
+            }
+        }
+        _ = try await offline.upNext()
+        _ = try await offline.library()
+        server.answers { request in
+            await gate.pass()
+            return StubServer.usual(request)
+        }
+
+        let home = HomeModel(client: client, offline: offline, patience: .milliseconds(1))
+        let library = LibraryModel(client: client, offline: offline, patience: .milliseconds(1))
+        let loads = [Task { await home.load() }, Task { await library.load() }]
+        await until { home.state.value != nil && library.state.value != nil }
+        loads.forEach { $0.cancel() }
+        for load in loads { await load.value }
+
+        #expect(home.state.value?.map(\.nextEpisodeId) == [2])
+        #expect(home.wantsAnswer)
+        #expect(library.state.value?.map(\.id) == [1])
+        #expect(library.wantsAnswer)
+        gate.open()
+    }
+
+    @Test func aChangeToTheLastListDoesNotLeaveItStanding() async throws {
+        let gate = Gate()
+        // Title 3 was added on another device since.
+        answers("GET /api/v1/me/watchlist", first: .json([Self.item(1), Self.item(2)]), gate: gate,
+                then: .json([Self.item(2), Self.item(3)]))
+        _ = try await offline.library()
+
+        let library = LibraryModel(client: client, offline: offline, patience: .milliseconds(1))
+        let load = Task { await library.load() }
+        await until { library.state.value != nil }
+        await library.remove(Self.item(1))
+        #expect(library.state.value?.map(\.id) == [2])
+
+        gate.open()
+        await load.value
+        await until { !library.wantsAnswer }
+        #expect(library.state.value?.map(\.id) == [2, 3])
+    }
+
+    @Test func aTitleTakenOutIsGoneFromTheLastListToo() async throws {
+        answers("GET /api/v1/me/watchlist", first: .json([Self.item(1), Self.item(2)]), gate: Gate(), then: .done)
+        _ = try await offline.library()
+
+        _ = await offline.removeFromLibrary(itemId: 1, mediaType: .tv, wasOnWatchlist: false)
+
+        #expect(await offline.keptLibrary()?.map(\.id) == [2])
+    }
+
+    @Test func aTraktSyncThatOutlastsTheRequestIsFollowed() async throws {
+        let sync = "POST /api/v1/me/streaming-accounts/trakt/sync"
+        let status = "GET /api/v1/me/streaming-accounts/trakt"
+        func answer(running: Bool) -> StubServer.Answer {
+            .json(TraktStatusResponse(
+                connected: true, recentRuns: [],
+                watchlistSync: WatchlistSyncResponse(
+                    addedHere: 0, addedThere: 0, enabled: false, removedHere: 0, removedThere: 0, running: running)))
+        }
+        let (busy, idle) = (answer(running: true), answer(running: false))
+        server.answers { request in
+            switch request.line {
+            case sync: .init(failure: .timedOut)
+            case status: busy
+            default: .done
+            }
+        }
+        let trakt = TraktModel(client: client)
+        await trakt.syncNow()
+        #expect(trakt.failureMessage == nil)
+        #expect(trakt.state.value?.watchlistSync.running == true)
+        trakt.stopFollowing()
+
+        // One that is not running did fail.
+        server.answers { $0.line == sync ? .init(failure: .timedOut) : idle }
+        await trakt.syncNow()
+        #expect(trakt.failureMessage != nil)
+    }
+
     /// The system's own limit is a minute.
     @Test func aRequestIsGivenUpAfterHalfAMinuteOfSilence() throws {
         func timeout(_ builder: URLSessionRequestBuilder<Bool>.Type) throws -> TimeInterval {

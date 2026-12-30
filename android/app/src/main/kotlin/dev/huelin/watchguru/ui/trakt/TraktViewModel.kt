@@ -170,7 +170,17 @@ class TraktViewModel @Inject constructor(
                         profileEvents.watchesChanged()
                     }
                 }
-                is ApiResult.Failure -> _error.value = R.string.trakt_sync_failed
+                is ApiResult.Failure -> {
+                    // No answer in time is not a failed sync: the first one
+                    // can take longer than a request waits (#439). While the
+                    // server says it is at it, that is followed.
+                    val status = if (result is ApiResult.Failure.Offline) repository.traktStatus() else null
+                    if (status is ApiResult.Success) {
+                        _status.value = UiState.Content(status.value)
+                        followIfRunning()
+                    }
+                    if (status == null || following?.isActive != true) _error.value = R.string.trakt_sync_failed
+                }
             }
             _busy.value = false
         }

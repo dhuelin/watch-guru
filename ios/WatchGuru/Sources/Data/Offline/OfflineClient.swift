@@ -161,10 +161,17 @@ actor OfflineClient {
         status filter: WatchlistControllerAPI.Status_listWatchlist?
     ) -> [WatchlistItemResponse] {
         let waiting = before + queue.pending().filter { !before.contains($0) }
-        if waiting.isEmpty { return items }
+        return Self.changed(items, by: waiting).filter { filter == nil || filter?.rawValue == $0.status.rawValue }
+    }
+
+    /// The library with these changes made to it.
+    private static func changed(
+        _ items: [WatchlistItemResponse], by changes: [PendingMutation]
+    ) -> [WatchlistItemResponse] {
+        if changes.isEmpty { return items }
         var removed: Set<Int64> = []
         var updates: [Int64: [UpdateWatchlistItem]] = [:]
-        for mutation in waiting {
+        for mutation in changes {
             switch mutation {
             case .removeFromLibrary(_, let itemId):
                 removed.insert(itemId)
@@ -191,7 +198,6 @@ actor OfflineClient {
                     shown.userRating = rating
                 }
             }
-            if let filter, filter.rawValue != shown.status.rawValue { return nil }
             return shown
         }
     }
@@ -250,8 +256,18 @@ actor OfflineClient {
     ///
     /// For a mark, the lists made before it are now wrong about that series:
     /// the one kept for a day without signal is corrected, and one still on
-    /// its way is corrected when it arrives.
+    /// its way is corrected when it arrives. A title taken out or changed is
+    /// so in the kept library too, or it would be back the next time that is
+    /// shown (#439).
     private func accepted(_ mutation: PendingMutation) {
+        switch mutation {
+        case .removeFromLibrary, .updateLibraryItem:
+            cache.amend(SnapshotCache.Key.library, as: [WatchlistItemResponse].self) {
+                Self.changed($0, by: [mutation])
+            }
+        default:
+            break
+        }
         guard let watched = mutation.watched else { return }
         let viewing = mutation.episodeMark.flatMap { mark in
             mark.clientRef.map { RecentMarks.Viewing(clientRef: $0, watchedAt: mark.watchedAt) }

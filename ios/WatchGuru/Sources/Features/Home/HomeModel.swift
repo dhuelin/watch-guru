@@ -61,6 +61,17 @@ final class HomeModel {
         return false
     }
 
+    /// The cards are the copy from last time, which came up while a load was
+    /// slow, and no answer has replaced them yet (#439).
+    private var isKeptCopy = false
+
+    /// Nothing is known yet, or only what was known last time: the screen
+    /// asks when it is back.
+    var wantsAnswer: Bool {
+        if case .loading = state { return true }
+        return isKeptCopy
+    }
+
     /// - Parameter quiet: leaves an empty Up Next as it is until the answer
     ///   is there.
     func load(quiet: Bool = true) async {
@@ -84,6 +95,7 @@ final class HomeModel {
             state = .refreshing(previous)
         } else {
             state = .loading
+            isKeptCopy = false
         }
         let meanwhile = previous == nil ? Task { await showKeptCopy(for: generation) } : nil
         defer { meanwhile?.cancel() }
@@ -95,8 +107,12 @@ final class HomeModel {
                 : try await offline.upNext()
             guard generation == loadGeneration else { return }
             state = entries.isEmpty ? .empty : .content(entries)
+            isKeptCopy = false
         } catch {
             guard generation == loadGeneration else { return }
+            // What was there before, or the copy that came up meanwhile, also
+            // when its last card has been dealt with since.
+            let cards = previous ?? (isKeptCopy ? state.value ?? [] : nil)
             // Cut short, not failed (#298): the task that asked went away
             // (the screen left, or the app went inactive for a moment at
             // launch). The request ends as "cancelled", which is nothing to
@@ -105,8 +121,8 @@ final class HomeModel {
             if Task.isCancelled {
                 // What was there before: cards, the empty message or the
                 // error. Never refreshing, which would leave a spinner on.
-                if let previous {
-                    state = Self.shown(previous, without: known)
+                if let cards {
+                    state = Self.shown(cards, without: known)
                 } else {
                     // After the taste setup what was there is not true any
                     // more: still to be read, which it is when the screen
@@ -119,10 +135,8 @@ final class HomeModel {
             // quietly every few minutes, and a blip on the network must not
             // swap Up Next for an error page. Without those marked since: a
             // card that was live again on one of them would be tapped again.
-            // Nor may it take away the copy that came up while a first load
-            // was slow, as it is by now.
-            if let shown = previous ?? state.value {
-                state = Self.shown(shown, without: known)
+            if let cards {
+                state = Self.shown(cards, without: known)
             } else {
                 state = .failed(error)
             }
@@ -136,6 +150,7 @@ final class HomeModel {
         // The answer, or another load, may have come meanwhile.
         guard !Task.isCancelled, generation == loadGeneration, case .loading = state else { return }
         state = .refreshing(kept)
+        isKeptCopy = true
     }
 
     private static func shown(_ entries: [UpNextResponse], without marked: Set<Int64>) -> ViewState<[UpNextResponse]> {

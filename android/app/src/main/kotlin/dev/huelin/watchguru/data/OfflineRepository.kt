@@ -110,7 +110,12 @@ class OfflineRepository(
         val result = if (generation == running) patient { replay(mutation) } else ApiResult.Failure.Offline
         when {
             generation != running -> ApiResult.Failure.Offline
-            else -> result.also { if (it.arrived) accepted(mutation) }
+            else -> result.also {
+                if (it.arrived) {
+                    accepted(mutation)
+                    keptLibraryChanged(mutation)
+                }
+            }
         }
     }
 
@@ -207,11 +212,19 @@ class OfflineRepository(
         filter: WatchlistControllerApi.StatusListWatchlist?,
     ): List<WatchlistItemResponse> {
         val waiting = (before + queue.pending()).distinct()
-        if (waiting.isEmpty()) return items
-        val removed = waiting.filterIsInstance<PendingMutation.RemoveFromLibrary>().mapTo(HashSet()) { it.itemId }
-        val updates = waiting.filterIsInstance<PendingMutation.UpdateLibraryItem>().groupBy { it.itemId }
-        return items.filterNot { it.id in removed }.mapNotNull { item ->
-            val changed = updates[item.id].orEmpty().fold(item) { entry, update ->
+        return changed(items, waiting).filter { filter == null || filter.value == it.status.value }
+    }
+
+    /** The library with these [changes] made to it. */
+    private fun changed(
+        items: List<WatchlistItemResponse>,
+        changes: List<PendingMutation>,
+    ): List<WatchlistItemResponse> {
+        if (changes.isEmpty()) return items
+        val removed = changes.filterIsInstance<PendingMutation.RemoveFromLibrary>().mapTo(HashSet()) { it.itemId }
+        val updates = changes.filterIsInstance<PendingMutation.UpdateLibraryItem>().groupBy { it.itemId }
+        return items.filterNot { it.id in removed }.map { item ->
+            updates[item.id].orEmpty().fold(item) { entry, update ->
                 entry.copy(
                     status = update.status
                         ?.let { name -> WatchlistItemResponse.Status.entries.firstOrNull { it.name == name } }
@@ -219,7 +232,22 @@ class OfflineRepository(
                     userRating = if (update.clearRating == true) null else update.rating?.toBigDecimal() ?: entry.userRating,
                 )
             }
-            changed.takeIf { filter == null || filter.value == it.status.value }
+        }
+    }
+
+    /**
+     * The server has taken a change to the library: made in the kept copy
+     * too, or a title taken out would be back the next time that is shown
+     * (#439). Off the main thread, since the copy is all of the library.
+     */
+    private suspend fun keptLibraryChanged(change: PendingMutation) {
+        if (change !is PendingMutation.RemoveFromLibrary && change !is PendingMutation.UpdateLibraryItem) return
+        withContext(io) {
+            synchronized(snapshots) {
+                cache.amend(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) {
+                    changed(it, listOf(change))
+                }
+            }
         }
     }
 
@@ -802,6 +830,7 @@ class OfflineRepository(
                 // Done, also when this version of the app cannot read what
                 // the server said about it.
                 result.arrived -> {
+                    keptLibraryChanged(build(0))
                     onWrite()
                     usage.forEach(onUsage)
                     Written.Sent
