@@ -141,7 +141,7 @@ class FutureDatesOverHttpTest {
                 "{\"watchedAt\":\"" + Instant.now().plus(3, ChronoUnit.DAYS) + "\"}", 400);
         newestIsNow();
 
-        // Later today is not: the pickers send midday of the chosen day.
+        // Later today is not: the pickers keep the entry's time of day.
         body(patch("/api/v1/me/watch-events/{id}", id),
                 "{\"watchedAt\":\"" + Instant.now().plus(3, ChronoUnit.HOURS) + "\"}", 200);
     }

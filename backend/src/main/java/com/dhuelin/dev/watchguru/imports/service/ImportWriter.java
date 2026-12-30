@@ -145,12 +145,6 @@ public class ImportWriter {
             return writeSeries(user, title, held, row.row());
         }
 
-        // Not every file's dates are checked when it is read, and the rows
-        // come back from the app (#611). Reported as a row not written.
-        if (row.row().watchedAt() != null && WatchedDates.stillToCome(row.row().watchedAt(), clock)) {
-            throw new IllegalArgumentException("watched on a day still to come: " + row.row().watchedAt());
-        }
-
         // A file is history, and most of it is often here already: synced
         // from a service, ticked by hand, or brought by another tracker's
         // file. A file only fills gaps (#409). Asked before the library entry
@@ -163,6 +157,12 @@ public class ImportWriter {
                 applyRating(held, row.row().rating());
             }
             return false;
+        }
+
+        // Not every file's dates are checked when it is read, and the rows
+        // come back from the app (#611). Reported as a row not written.
+        if (row.row().watchedAt() != null && WatchedDates.stillToCome(row.row().watchedAt(), clock)) {
+            throw new IllegalArgumentException("watched on a day still to come: " + row.row().watchedAt());
         }
 
         // The library entry first: a watch event for a title that is not in

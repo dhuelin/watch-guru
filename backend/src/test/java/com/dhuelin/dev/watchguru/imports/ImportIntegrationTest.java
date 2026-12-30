@@ -152,6 +152,23 @@ class ImportIntegrationTest {
     }
 
     @Test
+    @DisplayName("a day still to come does not matter where another source has the viewing")
+    void dayStillToComeOfAHeldViewingIsSkipped() {
+        ImportRow first = new ImportRow("letterboxd:1", filmName, 1996, null, null, null, null, null,
+                LocalDate.of(2024, 1, 15), null);
+        ImportRow again = new ImportRow("csv:1", filmName, 1996, null, null, null, null, null,
+                LocalDate.now(ZoneOffset.UTC).plusDays(2), new BigDecimal("8.0"));
+        imports.commit(user, List.of(MatchedRow.matched(first, film.getId(), filmName, null, null, null)));
+
+        ImportService.Result result = imports.commit(user,
+                List.of(MatchedRow.matched(again, film.getId(), filmName, null, null, null)));
+
+        assertThat(result.skipped()).isOne();
+        assertThat(result.problems()).isEmpty();
+        assertThat(eventCount()).isOne();
+    }
+
+    @Test
     @DisplayName("committing writes the watch, the library entry and the date from the file")
     void commitWritesTheHistory() {
         String csv = "title,year,type,watched_at\n" + filmName + ",1996,movie,2024-01-15\n";
