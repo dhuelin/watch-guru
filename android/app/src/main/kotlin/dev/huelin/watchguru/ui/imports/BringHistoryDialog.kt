@@ -33,7 +33,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ui.profile.NavRow
-import dev.huelin.watchguru.ui.profile.TileColors
+import dev.huelin.watchguru.ui.theme.TileColors
 import dev.huelin.watchguru.ui.trakt.TraktScreen
 import java.util.UUID
 

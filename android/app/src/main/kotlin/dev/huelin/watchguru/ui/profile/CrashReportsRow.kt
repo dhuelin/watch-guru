@@ -18,6 +18,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.analytics.CrashReporting
 import dev.huelin.watchguru.ui.components.IconTile
+import dev.huelin.watchguru.ui.theme.TileColors
 import kotlinx.coroutines.flow.StateFlow
 import javax.inject.Inject
 

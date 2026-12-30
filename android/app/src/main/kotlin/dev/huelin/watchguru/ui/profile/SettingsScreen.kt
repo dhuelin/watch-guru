@@ -69,6 +69,7 @@ import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.findActivity
 import dev.huelin.watchguru.ui.signin.SignInViewModel
 import dev.huelin.watchguru.ui.sync.SyncViewModel
+import dev.huelin.watchguru.ui.theme.TileColors
 
 /**
  * Everything on the profile that is a setting rather than about what the

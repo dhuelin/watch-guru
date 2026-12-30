@@ -136,8 +136,8 @@ import kotlinx.coroutines.launch
 // The stamps sit on poster artwork, the same in either theme. Everything on
 // the screen's own background uses the theme's positive and caution, which
 // pass AA as text.
-private val StampSeenColor = Color(0xFF2E9E62)
-private val StampNopeColor = Color(0xFFE0712C)
+private val StampSeenColor = Color(0xFF2E9E62) // a11y: artwork
+private val StampNopeColor = Color(0xFFE0712C) // a11y: artwork
 
 /**
  * The full-screen taste setup (#120): welcome, quick picks, the swipe deck
@@ -813,7 +813,7 @@ private fun TasteCardView(
             .fillMaxWidth()
             .aspectRatio(2f / 3f, matchHeightConstraintsFirst = true)
             .clip(RoundedCornerShape(24.dp))
-            .background(Color(0xFF2A2433)),
+            .background(Color(0xFF2A2433)), // a11y: artwork
     ) {
         if (card.posterUrl != null) {
             AsyncImage(
@@ -832,7 +832,7 @@ private fun TasteCardView(
         Stamp(stringResource(R.string.taste_stamp_nope), StampNopeColor, 14f, -dragX / threshold, Alignment.TopEnd)
         Stamp(
             stringResource(R.string.taste_stamp_want),
-            Color(0xFFCCB7FF),
+            Color(0xFFCCB7FF), // a11y: artwork
             0f,
             if (abs(dragX) < threshold / 2) -dragY / threshold else 0f,
             Alignment.Center,
@@ -868,10 +868,10 @@ private fun TasteCardView(
                     reason,
                     style = MaterialTheme.typography.labelMedium,
                     fontWeight = FontWeight.SemiBold,
-                    color = Color(0xFF1D0A3D),
+                    color = Color(0xFF1D0A3D), // a11y: artwork
                     modifier = Modifier
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFCCB7FF))
+                        .background(Color(0xFFCCB7FF)) // a11y: artwork
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 )
             }
@@ -923,7 +923,7 @@ private fun TasteCardView(
                     stringResource(R.string.taste_tap_for_details),
                     style = MaterialTheme.typography.labelLarge,
                     fontWeight = FontWeight.Bold,
-                    color = Color(0xFFCCB7FF),
+                    color = Color(0xFFCCB7FF), // a11y: artwork
                 )
             }
         }
