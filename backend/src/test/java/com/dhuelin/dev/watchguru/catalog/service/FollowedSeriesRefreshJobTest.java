@@ -14,10 +14,10 @@ import java.time.ZoneOffset;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
@@ -62,5 +62,7 @@ class FollowedSeriesRefreshJobTest {
         doThrow(new IllegalStateException("odd series")).when(catalog).refreshCurrentSeasons(2L);
 
         assertThat(job.refreshDue()).isEqualTo(3);
+        verify(catalog).refreshCurrentSeasons(3L);
+        verify(catalog).refreshCurrentSeasons(4L);
     }
 }

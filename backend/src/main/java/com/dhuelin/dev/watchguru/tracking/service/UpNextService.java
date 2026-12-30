@@ -120,7 +120,10 @@ public class UpNextService {
         // everything else, or fall off the end of the list.
         Map<Long, Instant> rank = new HashMap<>();
         next.forEach((titleId, episode) -> {
-            Instant at = lastWatched.getOrDefault(titleId, Instant.EPOCH);
+            // Null too when every watch is undated, as after setting a whole
+            // series to Watched.
+            Instant watched = lastWatched.get(titleId);
+            Instant at = watched == null ? Instant.EPOCH : watched;
             if (returned.containsKey(titleId)) {
                 Instant airedAt = loaded.get(episode.id()).getAirDate().atStartOfDay(ZoneOffset.UTC).toInstant();
                 at = at.isAfter(airedAt) ? at : airedAt;

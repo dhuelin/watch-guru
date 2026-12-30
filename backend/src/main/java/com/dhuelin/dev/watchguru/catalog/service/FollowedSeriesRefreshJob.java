@@ -93,7 +93,7 @@ public class FollowedSeriesRefreshJob {
                 refreshed++;
             } catch (RuntimeException e) {
                 // TMDB down or one odd series: the rest still get their turn,
-                // and this one is first in line tomorrow.
+                // and this one is among the first of the next run.
                 log.warn("Could not refresh series {}: {}", titleId, e.toString());
             }
         }
@@ -102,7 +102,11 @@ public class FollowedSeriesRefreshJob {
         }
         waiting.set(titles.countFollowedRunningSeriesFetchedBefore(before));
         if (waiting.get() > 0) {
-            log.warn("{} followed series are still due a refresh", waiting.get());
+            // Told apart, because only the second says that the runs are too
+            // small: a series TMDB no longer has fails in every one of them.
+            int failed = due.size() - refreshed;
+            log.warn("{} followed series are still due a refresh: {} failed, {} did not fit the run",
+                    waiting.get(), failed, Math.max(0, waiting.get() - failed));
         }
         return refreshed;
     }

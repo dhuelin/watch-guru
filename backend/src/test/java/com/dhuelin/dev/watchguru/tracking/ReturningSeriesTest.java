@@ -218,7 +218,7 @@ class ReturningSeriesTest {
     }
 
     @Test
-    @DisplayName("ten more series cost no more queries, and only the shown ones are read in full (#450)")
+    @DisplayName("ten more series cost no more queries (#450)")
     void queriesDoNotGrowWithTheLibrary() {
         watchedOneOfTwo("Watching 0", 2);
         cameBack("Back 0");
@@ -230,6 +230,28 @@ class ReturningSeriesTest {
         }
         assertThat(queries(() -> assertThat(upNext()).hasSize(12))).isEqualTo(few);
         assertThat(upNext.forUser(user.getId(), 3)).hasSize(3);
+    }
+
+    @Test
+    @DisplayName("series watched without a date are listed, last of all")
+    void undatedWatches() {
+        Title seen = series("Set to Watched");
+        episode(seen, 1, 1, daysAgo(300));
+        inLibrary(seen, WatchStatus.WATCHING);
+        watchlist.markSeriesWatched(user.getId(), seen.getId());
+        assertThat(jdbc.queryForObject("select count(watched_at) from episode_watch where user_id = ?",
+                Integer.class, user.getId())).isZero();
+        finishedDaysAgo(seen, 200);
+        Episode back = episode(seen, 2, 1, daysAgo(3));
+        assertThat(upNext()).extracting(entry -> entry.nextEpisode().getId()).containsExactly(back.getId());
+
+        for (int i = 0; i < 2; i++) {
+            watchedOneOfTwo("Undated " + i, 1);
+        }
+        jdbc.update("update episode_watch set watched_at = null where user_id = ?", user.getId());
+        watchedOneOfTwo("Dated", 1);
+        assertThat(upNext()).extracting(entry -> entry.title().getPrimaryTitle())
+                .hasSize(4).startsWith("Dated", "Set to Watched");
     }
 
     private void watchedOneOfTwo(String name, int daysAgo) {
