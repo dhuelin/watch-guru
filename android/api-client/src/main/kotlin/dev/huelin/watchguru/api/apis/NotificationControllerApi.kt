@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.NotificationSettingsResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.RegisterDevice
 import dev.huelin.watchguru.api.models.UpdateNotificationSettings
 import dev.huelin.watchguru.api.models.UpdateSeriesNotification
@@ -19,6 +20,7 @@ interface NotificationControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [NotificationSettingsResponse]
      */
@@ -31,6 +33,7 @@ interface NotificationControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param registerDevice 
      * @return [Unit]
@@ -44,6 +47,7 @@ interface NotificationControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param token 
      * @return [Unit]
@@ -57,6 +61,7 @@ interface NotificationControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param updateNotificationSettings 
      * @return [NotificationSettingsResponse]
@@ -70,6 +75,7 @@ interface NotificationControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param titleId 
      * @param updateSeriesNotification 

@@ -7,6 +7,7 @@ import okhttp3.RequestBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.PublicTitleResponse
 
 interface PublicTitleControllerApi {
@@ -17,6 +18,7 @@ interface PublicTitleControllerApi {
      * Responses:
      *  - 200: The title
      *  - 404: Not in the catalogue, or not for everyone
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param kind 
      * @param providerId 

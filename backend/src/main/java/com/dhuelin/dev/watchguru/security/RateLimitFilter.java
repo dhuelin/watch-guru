@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.security;
 
+import com.dhuelin.dev.watchguru.common.ProblemWriter;
 import com.github.benmanes.caffeine.cache.Cache;
 import com.github.benmanes.caffeine.cache.Caffeine;
 import jakarta.servlet.FilterChain;
@@ -12,7 +13,6 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
-import org.springframework.http.MediaType;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationToken;
@@ -219,12 +219,9 @@ public class RateLimitFilter extends OncePerRequestFilter {
             return false;
         }
         long retryAfter = Math.max(1, ((window + 1) * length.toMillis() - nowMillis + 999) / 1000);
-        response.setStatus(HttpStatus.TOO_MANY_REQUESTS.value());
         response.setHeader("Retry-After", Long.toString(retryAfter));
-        response.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
-        response.getWriter().write("""
-                {"type":"about:blank","title":"Too Many Requests","status":429,\
-                "detail":"Too many requests. Please wait a moment and try again."}""");
+        ProblemWriter.write(response, HttpStatus.TOO_MANY_REQUESTS,
+                "Too many requests. Please wait a moment and try again.");
         return true;
     }
 

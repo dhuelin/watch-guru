@@ -219,6 +219,7 @@ Class | Method | HTTP request | Description
  - [PlexAccountStatusResponse](docs/PlexAccountStatusResponse.md)
  - [PlexAuthorizationResponse](docs/PlexAuthorizationResponse.md)
  - [PreviewImport](docs/PreviewImport.md)
+ - [ProblemResponse](docs/ProblemResponse.md)
  - [PublicProfileResponse](docs/PublicProfileResponse.md)
  - [PublicStatsResponse](docs/PublicStatsResponse.md)
  - [PublicTitleResponse](docs/PublicTitleResponse.md)

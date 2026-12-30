@@ -13,6 +13,7 @@ import dev.huelin.watchguru.api.models.HandleCheckResponse
 import dev.huelin.watchguru.api.models.LikeActivityResponse
 import dev.huelin.watchguru.api.models.LikesResponse
 import dev.huelin.watchguru.api.models.OwnSocialProfileResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.Recommend
 import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.ReportUser
@@ -29,6 +30,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @return [Unit]
@@ -42,6 +44,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @return [Unit]
@@ -55,6 +58,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @return [HandleCheckResponse]
@@ -68,6 +72,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @return [Unit]
@@ -81,6 +86,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [Unit]
      */
@@ -93,6 +99,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param id 
      * @return [Unit]
@@ -106,6 +113,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @return [FollowResponse]
@@ -119,6 +127,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param cursor  (optional)
      * @return [FeedPageResponse]
@@ -132,6 +141,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @return [SocialProfileResponse]
@@ -145,6 +155,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [SocialStatusResponse]
      */
@@ -157,6 +168,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @param cursor  (optional)
@@ -171,6 +183,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param titleId 
      * @return [TitleWatchersResponse]
@@ -184,6 +197,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param viewingId 
      * @return [LikesResponse]
@@ -197,6 +211,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param page  (optional, default to 0)
      * @return [kotlin.collections.List<SocialUserResponse>]
@@ -210,6 +225,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param page  (optional, default to 0)
      * @return [kotlin.collections.List<SocialUserResponse>]
@@ -223,6 +239,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param page  (optional, default to 0)
      * @return [kotlin.collections.List<LikeActivityResponse>]
@@ -236,6 +253,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param page  (optional, default to 0)
      * @return [kotlin.collections.List<RecommendationResponse>]
@@ -249,6 +267,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @param page  (optional, default to 0)
@@ -264,6 +283,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @param page  (optional, default to 0)
@@ -279,6 +299,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param viewingId 
      * @return [kotlin.collections.List<SocialUserResponse>]
@@ -292,6 +313,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param through  (optional)
      * @return [Unit]
@@ -305,6 +327,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param through  (optional)
      * @return [Unit]
@@ -318,6 +341,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param recommend 
      * @return [Unit]
@@ -331,6 +355,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @return [Unit]
@@ -344,6 +369,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param id 
      * @param reportUser 
@@ -358,6 +384,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @param reportUser 
@@ -372,6 +399,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param saveSocialProfile 
      * @return [OwnSocialProfileResponse]
@@ -385,6 +413,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param query 
      * @return [kotlin.collections.List<SocialUserResponse>]
@@ -398,6 +427,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @return [Unit]
@@ -411,6 +441,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @return [Unit]
@@ -424,6 +455,7 @@ interface SocialControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param viewingId 
      * @return [LikesResponse]

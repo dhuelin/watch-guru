@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.CompleteTrakt
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.SetWatchlistSync
 import dev.huelin.watchguru.api.models.SyncResultResponse
 import dev.huelin.watchguru.api.models.TraktAuthorizationResponse
@@ -20,6 +21,7 @@ interface TraktControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [TraktAuthorizationResponse]
      */
@@ -32,6 +34,7 @@ interface TraktControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param completeTrakt 
      * @return [TraktStatusResponse]
@@ -45,6 +48,7 @@ interface TraktControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [Unit]
      */
@@ -57,6 +61,7 @@ interface TraktControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [TraktStatusResponse]
      */
@@ -69,6 +74,7 @@ interface TraktControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param setWatchlistSync 
      * @return [TraktStatusResponse]
@@ -82,6 +88,7 @@ interface TraktControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [SyncResultResponse]
      */

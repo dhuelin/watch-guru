@@ -7,6 +7,7 @@ import okhttp3.RequestBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.UpdateProfile
 import dev.huelin.watchguru.api.models.UserResponse
 
@@ -17,6 +18,7 @@ interface MeControllerApi {
      * 
      * Responses:
      *  - 204: No Content
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [Unit]
      */
@@ -29,6 +31,7 @@ interface MeControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [UserResponse]
      */
@@ -41,6 +44,7 @@ interface MeControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param updateProfile 
      * @return [UserResponse]

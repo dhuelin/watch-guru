@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.AppConfigResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 
 interface AppConfigControllerApi {
     /**
@@ -16,6 +17,7 @@ interface AppConfigControllerApi {
      * 
      * Responses:
      *  - 200: The versions; a missing value means any version is fine
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @return [AppConfigResponse]
      */

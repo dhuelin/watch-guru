@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.security.password;
 
+import com.dhuelin.dev.watchguru.common.ProblemCode;
 import com.dhuelin.dev.watchguru.mail.MailProperties;
 import com.dhuelin.dev.watchguru.mail.Mailer;
 import com.dhuelin.dev.watchguru.security.ClientAddress;
@@ -224,7 +225,7 @@ public class PasswordAuthService {
                 // that exists, and does not hand one over on an address
                 // match (CurrentUserService); the person signs in the way
                 // they began.
-                throw new PasswordAuthException(HttpStatus.CONFLICT, "account_conflict",
+                throw new PasswordAuthException(HttpStatus.CONFLICT, ProblemCode.ACCOUNT_CONFLICT,
                         "An account already uses this address. Sign in the way you first did.");
             }
             // A row from before sign-in existed: the proven address claims it.
@@ -405,7 +406,7 @@ public class PasswordAuthService {
         }
         List<PendingCode> open = mine.stream().filter(pending -> pending.attempts() < CODE_ATTEMPTS).toList();
         if (open.isEmpty()) {
-            throw new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts",
+            throw new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, ProblemCode.TOO_MANY_ATTEMPTS,
                     "Too many wrong codes. Ask for a new one.");
         }
         String presented = code == null ? "" : code.trim();
@@ -443,7 +444,7 @@ public class PasswordAuthService {
     /** The refusal for a request for a code while the address, or this client for it, has had its share. */
     private Optional<PasswordAuthException> codePause(String email, String client, Instant now) {
         return waitFor(CODE_LIMITS, email, client, now)
-                .map(wait -> new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_codes",
+                .map(wait -> new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, ProblemCode.TOO_MANY_CODES,
                         "Too many codes were sent to this address. Try again later.", wait));
     }
 
@@ -515,7 +516,7 @@ public class PasswordAuthService {
     /** The refusal for a password sign-in while this client, or the address, is paused. */
     private Optional<PasswordAuthException> passwordPause(String email, String client, Instant now) {
         return waitFor(PASSWORD_LIMITS, email, client, now)
-                .map(wait -> new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, "too_many_attempts",
+                .map(wait -> new PasswordAuthException(HttpStatus.TOO_MANY_REQUESTS, ProblemCode.TOO_MANY_ATTEMPTS,
                         "Too many tries. Try again later, or reset your password.", wait));
     }
 
@@ -634,11 +635,11 @@ public class PasswordAuthService {
 
     static void checkPassword(String password) {
         if (password == null || password.codePointCount(0, password.length()) < MIN_LENGTH) {
-            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, "weak_password",
+            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, ProblemCode.WEAK_PASSWORD,
                     "Use at least " + MIN_LENGTH + " characters.");
         }
         if (password.getBytes(StandardCharsets.UTF_8).length > MAX_BYTES) {
-            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, "weak_password",
+            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, ProblemCode.WEAK_PASSWORD,
                     "That password is too long. Use up to 64 characters.");
         }
     }
@@ -648,7 +649,7 @@ public class PasswordAuthService {
     static String normalise(String email) {
         String normalised = email == null ? "" : email.trim().toLowerCase(Locale.ROOT);
         if (normalised.length() > 320 || !EMAIL.matcher(normalised).matches()) {
-            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, "invalid_email",
+            throw new PasswordAuthException(HttpStatus.BAD_REQUEST, ProblemCode.INVALID_EMAIL,
                     "That doesn't look like an email address.");
         }
         return normalised;
@@ -676,7 +677,7 @@ public class PasswordAuthService {
     /** The code routes exist only while a mailed code can arrive. */
     private void requireMail() {
         if (!mailer.available()) {
-            throw new PasswordAuthException(HttpStatus.NOT_FOUND, "not_available",
+            throw new PasswordAuthException(HttpStatus.NOT_FOUND, ProblemCode.NOT_AVAILABLE,
                     "Signing up with email is not available.");
         }
     }
@@ -751,12 +752,12 @@ public class PasswordAuthService {
     }
 
     private static PasswordAuthException invalidCredentials() {
-        return new PasswordAuthException(HttpStatus.UNAUTHORIZED, "invalid_credentials",
+        return new PasswordAuthException(HttpStatus.UNAUTHORIZED, ProblemCode.INVALID_CREDENTIALS,
                 "That email and password don't match.");
     }
 
     private static PasswordAuthException invalidCode() {
-        return new PasswordAuthException(HttpStatus.BAD_REQUEST, "invalid_code",
+        return new PasswordAuthException(HttpStatus.BAD_REQUEST, ProblemCode.INVALID_CODE,
                 "That code isn't right or has expired.");
     }
 }

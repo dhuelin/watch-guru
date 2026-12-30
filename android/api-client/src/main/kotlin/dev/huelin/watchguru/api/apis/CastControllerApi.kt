@@ -8,6 +8,7 @@ import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
 import dev.huelin.watchguru.api.models.CastMemberResponse
+import dev.huelin.watchguru.api.models.ProblemResponse
 
 interface CastControllerApi {
     /**
@@ -16,6 +17,7 @@ interface CastControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param titleId 
      * @return [kotlin.collections.List<CastMemberResponse>]

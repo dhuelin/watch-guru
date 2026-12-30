@@ -7,6 +7,7 @@ import okhttp3.RequestBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.PublicProfileResponse
 
 interface PublicProfileControllerApi {
@@ -17,6 +18,7 @@ interface PublicProfileControllerApi {
      * Responses:
      *  - 200: The profile
      *  - 404: No such page: unknown, switched off, private, hidden or banned
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param handle 
      * @return [PublicProfileResponse]

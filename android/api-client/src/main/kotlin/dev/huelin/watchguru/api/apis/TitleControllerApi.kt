@@ -7,6 +7,7 @@ import okhttp3.RequestBody
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 
+import dev.huelin.watchguru.api.models.ProblemResponse
 import dev.huelin.watchguru.api.models.SearchResponse
 import dev.huelin.watchguru.api.models.SeasonsResponse
 import dev.huelin.watchguru.api.models.TitleResponse
@@ -18,6 +19,7 @@ interface TitleControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param page  (optional, default to 1)
      * @param language  (optional)
@@ -32,6 +34,7 @@ interface TitleControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param titleId 
      * @return [SeasonsResponse]
@@ -45,6 +48,7 @@ interface TitleControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param titleId 
      * @param region  (optional)
@@ -59,6 +63,7 @@ interface TitleControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param page  (optional, default to 1)
      * @param language  (optional)
@@ -83,6 +88,7 @@ interface TitleControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param titleType 
      * @param providerId 
@@ -98,6 +104,7 @@ interface TitleControllerApi {
      * 
      * Responses:
      *  - 200: OK
+     *  - 0: Refused or failed. A 401 may come without a body
      *
      * @param query 
      * @param page  (optional, default to 1)
