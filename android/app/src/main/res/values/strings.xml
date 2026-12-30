@@ -475,6 +475,8 @@
     <string name="change_refused">Your change could not be applied.</string>
     <string name="change_refused_episode">Your change to %1$s could not be applied.</string>
     <string name="snackbar_marked_watched">Marked %1$s of %2$s watched</string>
+    <string name="snackbar_added_to_library">Added %1$s to your library</string>
+    <string name="snackbar_marked_and_added">%1$s. Added to your library.</string>
     <string name="snackbar_marked_caught_up">Marked %1$s watched. You\'re all caught up on %2$s.</string>
     <string name="up_next_menu">More actions</string>
     <string name="action_mark_episode_watched">Mark %1$s watched</string>

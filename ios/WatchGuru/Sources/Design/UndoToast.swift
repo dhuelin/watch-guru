@@ -115,7 +115,7 @@ final class UndoCenter {
         // would take away the word about the one that was not, and its Retry
         // (#414). Shake still undoes this one.
         if current?.retry == nil {
-            var spoken = AttributedString(String(localized: "\(message). Undo is available."))
+            var spoken = AttributedString(UndoMessages.undoable(message))
             // VoiceOver is still reading the button that was pressed.
             spoken.accessibilitySpeechAnnouncementPriority = .high
             AccessibilityNotification.Announcement(spoken).post()
@@ -144,7 +144,7 @@ final class UndoCenter {
             undo()
             return true
         }
-        var spoken = AttributedString(String(localized: "\(message). Undo is available."))
+        var spoken = AttributedString(UndoMessages.undoable(message))
         spoken.accessibilitySpeechAnnouncementPriority = .high
         AccessibilityNotification.Announcement(spoken).post()
         show(offer)
@@ -490,6 +490,17 @@ enum UndoMessages {
         title.isEmpty
             ? String(localized: "Marked \(count) episodes watched")
             : String(localized: "Marked \(count) episodes of \(title) watched")
+    }
+
+    /// What was marked, when that put the series in the library too (#491).
+    static func adding(_ message: String) -> String {
+        String(localized: "\(message). Added to your library.")
+    }
+
+    /// What VoiceOver says, for a message with a full stop of its own or none.
+    static func undoable(_ message: String) -> String {
+        let message = message.hasSuffix(".") ? String(message.dropLast()) : message
+        return String(localized: "\(message). Undo is available.")
     }
 
     /// "Put Severance on hold", for a series taken off Up Next (#458).

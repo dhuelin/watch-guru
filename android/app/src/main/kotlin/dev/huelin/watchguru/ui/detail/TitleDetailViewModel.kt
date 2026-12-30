@@ -169,6 +169,10 @@ class TitleDetailViewModel @Inject constructor(
     private val _refused = MutableStateFlow<Refused?>(null)
     val refused: StateFlow<Refused?> = _refused.asStateFlow()
 
+    /** A series the first mark put in the library, until the user has been told. */
+    private val _added = MutableStateFlow<Added?>(null)
+    val added: StateFlow<Added?> = _added.asStateFlow()
+
     // What is on screen is always these three, in this order (#413, #414):
     // what the server said last, the changes made since that it does not
     // reflect, and the changes on their way. So a change shows with the tap,
@@ -530,6 +534,7 @@ class TitleDetailViewModel @Inject constructor(
         val episode = all.flatMap { it.episodes }.firstOrNull { it.id == episodeId }
         // Counted before the write, from the list on screen.
         val earlier = episode?.takeIf { !currentlyWatched }?.let { earlierUnwatched(it, all) } ?: 0
+        val first = !currentlyWatched && startsTracking
         viewModelScope.launch {
             val written = make(
                 TitleChange.Episode(episodeId, watched = !currentlyWatched),
@@ -545,6 +550,7 @@ class TitleDetailViewModel @Inject constructor(
                     offline.markEpisodeWatched(episodeId, titleId, UsageEvent.EpisodeSource.DETAILS)
                 }
             }
+            if (first && written == OfflineRepository.Written.Sent) sayAdded()
             // Not from the episode sheet, which is about the one episode.
             if (written !is OfflineRepository.Written.Failed && offerCatchUp && episode != null && earlier > 0) {
                 _marked.value = null
@@ -571,11 +577,14 @@ class TitleDetailViewModel @Inject constructor(
         val before = statusNow
         // This one included.
         val asked = statusesAsked + 1
+        val first = startsTracking
         viewModelScope.launch {
             val written = make(TitleChange.UpTo(episodeId), owes = Read.WATCHED, retry = { markUpTo(episodeId) }) {
                 offline.markWatchedUpTo(episodeId, titleId)
             }
-            if (written !is OfflineRepository.Written.Failed) offerUndo(ticking, before, asked)
+            if (written !is OfflineRepository.Written.Failed) {
+                offerUndo(ticking, before, asked, added = first && written == OfflineRepository.Written.Sent)
+            }
         }
     }
 
@@ -598,6 +607,7 @@ class TitleDetailViewModel @Inject constructor(
         val before = statusNow
         // This one included.
         val asked = statusesAsked + 1
+        val starts = startsTracking
         viewModelScope.launch {
             val written = make(
                 TitleChange.Season(seasonNumber),
@@ -605,11 +615,13 @@ class TitleDetailViewModel @Inject constructor(
                 retry = { markSeason(seasonNumber) },
             ) { offline.markSeasonWatched(titleId, seasonNumber) }
             if (written is OfflineRepository.Written.Failed) return@launch
+            val added = starts && written == OfflineRepository.Written.Sent
             if (first != null && earlier > 0) {
+                if (added) sayAdded()
                 _marked.value = null
                 _catchUpOffer.value = CatchUpOffer(episodeId = first.id, code = first.code, earlier = earlier)
             } else {
-                offerUndo(ticking, before, asked)
+                offerUndo(ticking, before, asked, added)
             }
         }
     }
@@ -635,10 +647,32 @@ class TitleDetailViewModel @Inject constructor(
     /**
      * @param before what the library entry said, which the marks may have moved
      * @param asked [statusesAsked] by then
+     * @param added whether the marks put the series in the library
      */
-    private fun offerUndo(ids: List<Long>, before: LibraryEntry.Status?, asked: Int) {
+    private fun offerUndo(ids: List<Long>, before: LibraryEntry.Status?, asked: Int, added: Boolean = false) {
         if (ids.isEmpty()) return
-        _marked.value = Marked(ids, _title.value.contentOrNull()?.primaryTitle.orEmpty(), before, asked)
+        _marked.value = Marked(ids, _title.value.contentOrNull()?.primaryTitle.orEmpty(), before, asked, added)
+    }
+
+    /**
+     * Whether the next mark is what puts the series in the library: the server
+     * adds one that is not there with its first episode (#407), and the screen
+     * says so (#491). Not again for a second tick made before the entry of the
+     * first has been read.
+     */
+    private val startsTracking: Boolean
+        get() {
+            val title = _title.value.contentOrNull() ?: return false
+            return title.library == null && _adding.value == Adding.NO && (kept + underway).none { it.ticks }
+        }
+
+    private fun sayAdded() {
+        _added.value = Added(_title.value.contentOrNull()?.primaryTitle ?: return)
+    }
+
+    /** The user has been told. */
+    fun addedShown(added: Added) {
+        if (_added.value === added) _added.value = null
     }
 
     /**
@@ -909,6 +943,7 @@ class TitleDetailViewModel @Inject constructor(
     private fun logEpisode(next: Long, code: String?, name: String?) {
         if (_marking.value) return
         _catchUpOffer.value = null
+        val first = startsTracking
 
         viewModelScope.launch {
             // Busy until the mark is in: a double tap would log two episodes.
@@ -940,6 +975,7 @@ class TitleDetailViewModel @Inject constructor(
                 // Kept until the new figure arrives, so the line does not blink.
                 streak = previous?.streak,
             )
+            if (first && written == OfflineRepository.Written.Sent) sayAdded()
             // What was said about the episode before this one goes to the
             // server in the background: Next must not wait on it.
             previous?.let { saveReview(it) }
@@ -1076,8 +1112,18 @@ class TitleDetailViewModel @Inject constructor(
      * @param ids in the order they aired
      * @param status what the library entry said before, if there was one
      * @param asked how often a status had been asked for by then
+     * @param added whether this put the series in the library
      */
-    class Marked(val ids: List<Long>, val title: String, val status: LibraryEntry.Status?, val asked: Int)
+    class Marked(
+        val ids: List<Long>,
+        val title: String,
+        val status: LibraryEntry.Status?,
+        val asked: Int,
+        val added: Boolean = false,
+    )
+
+    /** A series that is in the library since its first mark. Not a data class, as [Marked]. */
+    class Added(val title: String)
 
     companion object {
         /**

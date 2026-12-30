@@ -415,6 +415,52 @@ struct MarksAtOnceTests {
         #expect(undo.current?.isError == true)
     }
 
+    @Test("the first mark says that it put the series in the library, once")
+    func firstMarkAdds() async throws {
+        let series = SeriesOnServer(watched: [], status: nil)
+        let model = await screen(series)
+        let name = "Severance"
+
+        await model.toggleEpisode(try row(101, on: model))
+        await model.settled()
+        #expect(model.state.value?.library?.status == .watching)
+        #expect(undo.current?.message == UndoMessages.adding(UndoMessages.marked("S01E01", of: name)))
+
+        await model.toggleEpisode(try row(102, on: model))
+        await model.settled()
+        #expect(undo.current?.message == UndoMessages.marked("S01E02", of: name))
+    }
+
+    @Test("so do the big button, a season and all up to here")
+    func firstMarksAdd() async throws {
+        let name = "Severance"
+        let button = await screen(SeriesOnServer(watched: [], status: nil))
+        await button.markNextEpisodeWatched()
+        #expect(undo.current?.message == UndoMessages.adding(UndoMessages.marked("S01E01", of: name)))
+
+        let whole = await screen(SeriesOnServer(watched: [], status: nil))
+        let season = try #require(whole.seasons?.seasons.first { $0.seasonNumber == 1 })
+        await whole.markSeason(season)
+        #expect(undo.current?.message == UndoMessages.adding(UndoMessages.marked(count: 3, of: name)))
+
+        let upTo = await screen(SeriesOnServer(watched: [], status: nil))
+        await upTo.markUpTo(try row(102, on: upTo))
+        #expect(undo.current?.message == UndoMessages.adding(UndoMessages.marked(count: 2, of: name)))
+    }
+
+    @Test("a first mark that waits for a connection says nothing of the library")
+    func firstMarkOffline() async throws {
+        let model = await screen(SeriesOnServer(watched: [], status: nil))
+        server.answers { _ in .unreachable }
+        await model.toggleEpisode(try row(101, on: model))
+        #expect(undo.current?.message == UndoMessages.marked("S01E01", of: "Severance"))
+    }
+
+    @Test("VoiceOver hears one full stop before the undo")
+    func spokenUndo() {
+        #expect(UndoMessages.undoable("Marked. Added.") == UndoMessages.undoable("Marked. Added"))
+    }
+
     @Test("a title added offline says that it waits")
     func addedOffline() async throws {
         // A film: a series would ask for notifications next.

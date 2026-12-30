@@ -158,6 +158,16 @@ fun TitleDetailScreen(
 
     val permission = rememberNotificationPermission(snackbar)
 
+    // The first mark puts a series in the library, further up the page than
+    // where it was made (#491). Before the offer below, which waits its turn.
+    val added by viewModel.added.collectAsStateWithLifecycle()
+    val addedMessage = added?.let { stringResource(R.string.snackbar_added_to_library, it.title) }
+    LaunchedEffect(added) {
+        val news = added ?: return@LaunchedEffect
+        snackbar.showSnackbar(addedMessage.orEmpty())
+        viewModel.addedShown(news)
+    }
+
     // A snackbar rather than a dialog: someone who skipped a recap on purpose
     // should be able to ignore it. Keyed on the offer, so ticking another
     // episode replaces the question rather than queueing a second one.
@@ -185,7 +195,8 @@ fun TitleDetailScreen(
     // Several episodes marked with one tap: how many, and the way back (#415).
     val marked by viewModel.marked.collectAsStateWithLifecycle()
     val markedMessage = marked?.let {
-        pluralStringResource(R.plurals.snackbar_marked_episodes, it.ids.size, it.ids.size, it.title)
+        val words = pluralStringResource(R.plurals.snackbar_marked_episodes, it.ids.size, it.ids.size, it.title)
+        if (it.added) stringResource(R.string.snackbar_marked_and_added, words) else words
     }
     val undoLabel = stringResource(R.string.action_undo)
     LaunchedEffect(marked) {
