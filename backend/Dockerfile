@@ -80,9 +80,12 @@ USER watchguru:watchguru
 EXPOSE 8080
 
 # Container-aware heap sizing rather than a fixed -Xmx, so the same image
-# behaves on a 512MB and a 4GB allocation. The AOT cache from the training run
+# behaves on a 512MB and a 4GB allocation. 60% and not more: classes, compiled
+# code and threads need some 300MB beside the heap, and a heap that grows into
+# them on Fly's 1GB is ended by the kernel, without a word in the log (#451).
+# The AOT cache from the training run
 # above; -XX:+UseSerialGC must match it.
-ENV JAVA_OPTS="-XX:MaxRAMPercentage=75 -XX:InitialRAMPercentage=50 -XX:+ExitOnOutOfMemoryError -XX:+UseSerialGC -XX:AOTCache=app.aot"
+ENV JAVA_OPTS="-XX:MaxRAMPercentage=60 -XX:InitialRAMPercentage=50 -XX:+ExitOnOutOfMemoryError -XX:+UseSerialGC -XX:AOTCache=app.aot"
 
 # Deliberately no HEALTHCHECK. The JRE image carries no curl or wget, and
 # every sensible way to probe from inside would mean installing one just to

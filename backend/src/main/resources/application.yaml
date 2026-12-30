@@ -2,6 +2,11 @@ spring:
   application:
     name: watch-guru
 
+  # How long running requests get to finish when the app is stopped. Below
+  # kill_timeout in fly.toml, after which Fly stops waiting (#451).
+  lifecycle:
+    timeout-per-shutdown-phase: 30s
+
   docker:
     compose:
       lifecycle-management: start_and_stop

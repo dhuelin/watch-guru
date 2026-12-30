@@ -11,6 +11,18 @@
 app = "watch-guru-api"
 primary_region = "fra"
 
+# How a machine is stopped, on a deploy or a restart (#451). SIGTERM asks the
+# app to finish the requests it has in hand, which it gives itself 30 seconds
+# for (spring.lifecycle.timeout-per-shutdown-phase in application.yaml), so
+# this has to be longer. Fly's default is 5 seconds. ShutdownTest compares the
+# two.
+kill_signal = "SIGTERM"
+kill_timeout = 40
+
+# Room for a short peak. Without swap the kernel ends the app at once when the
+# machine runs out of memory, with nothing in the app's own log.
+swap_size_mb = 512
+
 [env]
   # Where this service is reachable from outside. The Plex webhook URL a user
   # pastes into their server and the Trakt OAuth redirect are both built from

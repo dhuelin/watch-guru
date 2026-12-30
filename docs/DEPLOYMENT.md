@@ -57,7 +57,13 @@ iOS, since macOS runner minutes cost several times a Linux minute.
 - Runs as an **unprivileged user**; `/app` stays root-owned, so it writes
   nothing outside `/tmp`.
 - `MaxRAMPercentage` rather than a fixed heap, so one image behaves sensibly on
-  a 512MB and a 4GB allocation.
+  a 512MB and a 4GB allocation. 60%, which leaves about 400MB of Fly's 1GB for
+  everything beside the heap; 512MB of swap takes a short peak. Whether the
+  machine ever ran out of memory: `flyctl machine status <id>` lists it under
+  the events.
+- **Stopping** (#451): Fly sends SIGTERM and waits 40 seconds, the app gives
+  running requests 30. A job on a schedule or a sync under way is cut off; it
+  goes on from what it had saved at its next run.
 
 There is deliberately **no `HEALTHCHECK`**: the JRE image carries no curl or
 wget, and installing one purely to call a URL the orchestrator can already
