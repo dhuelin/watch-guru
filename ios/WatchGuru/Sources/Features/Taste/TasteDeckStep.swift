@@ -13,6 +13,7 @@ struct TasteDeckStep: View {
     let done: () -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
     @State private var drag: CGSize = .zero
     @State private var leaving: TasteSetupModel.Verdict?
     @State private var details: OpenCard?
@@ -24,8 +25,11 @@ struct TasteDeckStep: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-            learning
-                .padding(.top, 10)
+            // First to go where large text needs the room for the card.
+            if !typeSize.isAccessibilitySize {
+                learning
+                    .padding(.top, 10)
+            }
             stack
                 .padding(.top, 12)
             buttons
@@ -36,6 +40,10 @@ struct TasteDeckStep: View {
         .padding(.horizontal, 20)
         .padding(.bottom, 12)
         .frame(maxWidth: 560)
+        // Nothing here scrolls, as the card has to stay under the finger:
+        // past this size the words around it ran off the screen. The same
+        // limit as on the card; the details sheet has text at any size.
+        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
         .sensoryFeedback(.selection, trigger: armed)
         .sensoryFeedback(.impact(weight: .light), trigger: model.swipedCount)
         .sheet(item: $details) { open in
@@ -74,6 +82,7 @@ struct TasteDeckStep: View {
                 Text("\(model.swipedCount) of about \(model.suggested)")
                     .font(.subheadline.weight(.semibold))
                     .monospacedDigit()
+                    .multilineTextAlignment(.center)
                 Spacer()
 
                 Button("Done", action: done)

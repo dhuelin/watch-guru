@@ -166,6 +166,10 @@ final class Session {
     /// empty (#416).
     var libraryFilling = false
 
+    /// Counts "Find something to watch" (#565): Search starts over then,
+    /// rather than with the last search still in it.
+    var freshSearches = 0
+
     /// Undo for marks, shared by every screen (#224).
     let undo = UndoCenter()
 

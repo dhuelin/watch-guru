@@ -30,12 +30,16 @@ import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.BasicText
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -46,6 +50,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -65,7 +70,10 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.util.Consumer
 import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -309,7 +317,7 @@ private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkO
                                 selected = selected,
                                 onClick = { select(destination, selected) },
                                 icon = { DestinationIcon(destination, friendsWaiting) },
-                                label = { Text(stringResource(destination.label)) },
+                                label = { DestinationLabel(destination) },
                             )
                         }
                     }
@@ -344,7 +352,7 @@ private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkO
                                         selected = selected,
                                         onClick = { select(destination, selected) },
                                         icon = { DestinationIcon(destination, friendsWaiting) },
-                                        label = { Text(stringResource(destination.label)) },
+                                        label = { DestinationLabel(destination) },
                                     )
                                 }
                             }
@@ -398,6 +406,28 @@ private fun SignedInScaffold(signIn: SignInViewModel, waitingLink: Uri?, onLinkO
 @Composable
 private fun Modifier.sidesPadding(): Modifier =
     windowInsetsPadding(WindowInsets.systemBars.union(WindowInsets.displayCutout).only(WindowInsetsSides.Horizontal))
+
+/**
+ * A tab's name on one line. Large text makes it larger only as far as a fifth
+ * of the screen allows: names are single words, which broke in the middle.
+ */
+@Composable
+private fun DestinationLabel(destination: TopLevelDestination) {
+    val density = LocalDensity.current
+    val color = LocalContentColor.current
+    CompositionLocalProvider(
+        LocalDensity provides Density(density.density, density.fontScale.coerceAtMost(1.3f)),
+    ) {
+        BasicText(
+            text = stringResource(destination.label),
+            style = LocalTextStyle.current,
+            color = { color },
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            autoSize = TextAutoSize.StepBased(minFontSize = 8.sp, maxFontSize = 12.sp, stepSize = 0.25.sp),
+        )
+    }
+}
 
 /** A tab's icon; on Friends with how many requests and recommendations wait. */
 @Composable

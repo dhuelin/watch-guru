@@ -77,6 +77,7 @@ struct StatsView: View {
                     Text("Nothing watched in this period.")
                         .font(.body)
                         .foregroundStyle(Color.textSecondary)
+                    FindSomethingButton()
                     StreakTiles(stats: stats)
                     if let byDay = stats.byDay {
                         ActivityGrid(byDay: byDay)

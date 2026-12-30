@@ -112,6 +112,7 @@ private struct TasteWelcomeStep: View {
     let next: () -> Void
     let skip: () -> Void
     @State private var bringingHistory = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -126,11 +127,15 @@ private struct TasteWelcomeStep: View {
             // off the screen.
             ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-            fan
-                .frame(maxWidth: .infinity)
-                .frame(height: 300)
-                .padding(.top, 8)
-                .accessibilityHidden(true)
+            // Decoration: at the accessibility sizes it would push the
+            // headline off the screen.
+            if !typeSize.isAccessibilitySize {
+                fan
+                    .frame(maxWidth: .infinity)
+                    .frame(height: 300)
+                    .padding(.top, 8)
+                    .accessibilityHidden(true)
+            }
 
             Text("Let's learn your taste")
                 .font(.largeTitle.bold())
@@ -148,6 +153,9 @@ private struct TasteWelcomeStep: View {
                 GestureHint(systemImage: "arrow.left", tint: .caution, text: "Not interested") // a11y: physical
             }
             .padding(.top, 20)
+            // With the words, not under them, where three lines each would
+            // leave the words no room.
+            if typeSize.isAccessibilitySize { secondary }
             }
             }
             .scrollBounceBehavior(.basedOnSize)
@@ -159,25 +167,7 @@ private struct TasteWelcomeStep: View {
             .controlSize(.large)
             .buttonBorderShape(.capsule)
             .padding(.top, 12)
-            // Somebody switching apps (#254) brings their history first, so
-            // the deck does not ask about titles they already logged. Right
-            // under the primary action, as the secondary choice, not fine print.
-            Button {
-                bringingHistory = true
-            } label: {
-                Text("Coming from TV Time, Trakt or Letterboxd?")
-                    .font(.subheadline.weight(.semibold))
-                    .multilineTextAlignment(.center)
-                    .frame(maxWidth: .infinity, minHeight: 44)
-                    .contentShape(.rect)
-            }
-            .padding(.top, 4)
-            Text("Takes about two minutes. You can do it again in Profile.")
-                .font(.footnote)
-                .foregroundStyle(Color.textSecondary)
-                .frame(maxWidth: .infinity)
-                .multilineTextAlignment(.center)
-                .padding(.top, 4)
+            if !typeSize.isAccessibilitySize { secondary }
         }
         .sheet(isPresented: $bringingHistory) {
             BringHistoryView()
@@ -185,6 +175,29 @@ private struct TasteWelcomeStep: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
         .frame(maxWidth: 560)
+    }
+
+    /// Somebody switching apps (#254) brings their history first, so the deck
+    /// does not ask about titles they already logged. Right under the primary
+    /// action, as the secondary choice, not fine print.
+    @ViewBuilder
+    private var secondary: some View {
+        Button {
+            bringingHistory = true
+        } label: {
+            Text("Coming from TV Time, Trakt or Letterboxd?")
+                .font(.subheadline.weight(.semibold))
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .contentShape(.rect)
+        }
+        .padding(.top, 4)
+        Text("Takes about two minutes. You can do it again in Profile.")
+            .font(.footnote)
+            .foregroundStyle(Color.textSecondary)
+            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(.center)
+            .padding(.top, 4)
     }
 
     /// The first three cards of the deck, fanned out: the deck is loading
@@ -440,8 +453,11 @@ private struct TasteSummaryStep: View {
                     .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
                     .padding(.top, 26)
                 }
+                // Inside the scroll view, so the posters can run to its edge.
+                .padding(.horizontal, Self.margin)
             }
 
+            Group {
             Button(action: done) {
                 (firstTime ? Text("Go to Up Next") : Text("Done")).frame(maxWidth: .infinity)
             }
@@ -452,11 +468,14 @@ private struct TasteSummaryStep: View {
             Button("Keep swiping", action: keepSwiping)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .padding(.top, 4)
+            }
+            .padding(.horizontal, Self.margin)
         }
-        .padding(.horizontal, 24)
         .padding(.bottom, 16)
         .frame(maxWidth: 560)
     }
+
+    private static let margin: CGFloat = 24
 
     /// The series marked as watched, to pick the ones still being watched
     /// (#416): those go to Up Next, which would otherwise be empty after the
@@ -490,7 +509,10 @@ private struct TasteSummaryStep: View {
                                 Text(verbatim: swiped.card.title)
                                     .font(.footnote.weight(.semibold))
                                     .foregroundStyle(.primary)
-                                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2)
+                                    // Room for all its lines in every one: the row is as
+                                    // high as its first, and squeezed the poster of a
+                                    // title that needed more.
+                                    .lineLimit(typeSize.isAccessibilitySize ? 4 : 2, reservesSpace: true)
                                     .multilineTextAlignment(.leading)
                             }
                             .frame(width: min(scaledPoster, 144))
@@ -501,6 +523,9 @@ private struct TasteSummaryStep: View {
                     }
                 }
             }
+            // To the screen's edge, starting in line with the text.
+            .contentMargins(.horizontal, Self.margin, for: .scrollContent)
+            .padding(.horizontal, -Self.margin)
             .padding(.top, 12)
         }
     }

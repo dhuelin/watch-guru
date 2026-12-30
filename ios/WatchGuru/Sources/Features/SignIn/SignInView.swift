@@ -53,6 +53,8 @@ struct SignInView: View {
                             .font(.body)
                             .foregroundStyle(Color.textSecondary)
                     }
+                    // Whole, whatever the height: the page scrolls.
+                    .fixedSize(horizontal: false, vertical: true)
                     .multilineTextAlignment(.center)
                     .padding(.top, 24)
 

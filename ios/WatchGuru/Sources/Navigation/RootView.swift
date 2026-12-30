@@ -18,7 +18,10 @@ struct RootView: View {
 
     var body: some View {
         tabs
-        .environment(\.openSearch, { tab = .search })
+        .environment(\.openSearch, {
+            session.freshSearches += 1
+            tab = .search
+        })
         .environment(\.openLibrary, { tab = .library })
         // Changes waiting to sync show at the bottom of each tab
         // (`syncStatus()`), not above the whole tab view (#231).

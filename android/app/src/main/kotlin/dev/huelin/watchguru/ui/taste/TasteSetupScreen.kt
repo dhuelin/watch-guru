@@ -92,6 +92,7 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.util.VelocityTracker
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -101,8 +102,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -140,6 +143,9 @@ import kotlinx.coroutines.launch
 // pass AA as text.
 private val StampSeenColor = Color(0xFF2E9E62) // a11y: artwork
 private val StampNopeColor = Color(0xFFE0712C) // a11y: artwork
+
+/** The summary's margin at the sides; its row of posters runs over it. */
+private val SummaryMargin = 24.dp
 
 /**
  * The full-screen taste setup (#120): welcome, quick picks, the swipe deck
@@ -590,6 +596,7 @@ private fun DeckStep(viewModel: TasteViewModel) {
                 val nopeLabel = stringResource(R.string.taste_not_interested)
                 val skipLabel = stringResource(R.string.taste_dont_know_it)
                 val detailsLabel = stringResource(R.string.taste_show_details)
+                val spoken = spokenCard(top)
                 TasteCardView(
                     card = top,
                     dragX = dragX,
@@ -656,12 +663,13 @@ private fun DeckStep(viewModel: TasteViewModel) {
                         // Merged, so TalkBack focuses the card itself and
                         // offers the four choices as its actions.
                         .semantics(mergeDescendants = true) {
+                            contentDescription = spoken
+                            onClick(label = detailsLabel) { viewModel.openDetails(top); true }
                             customActions = listOf(
                                 CustomAccessibilityAction(seenLabel) { decide(TasteVerdict.SEEN); true },
                                 CustomAccessibilityAction(wantLabel) { decide(TasteVerdict.WANT); true },
                                 CustomAccessibilityAction(nopeLabel) { decide(TasteVerdict.NOT_INTERESTED); true },
                                 CustomAccessibilityAction(skipLabel) { decide(TasteVerdict.SKIP); true },
-                                CustomAccessibilityAction(detailsLabel) { viewModel.openDetails(top); true },
                             )
                         },
                 )
@@ -881,7 +889,10 @@ private fun TasteCardView(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .clickable(onClickLabel = stringResource(R.string.taste_show_details), onClick = onDetails),
+                    // The card says and does this itself for TalkBack: a
+                    // button inside it kept the title out of what is read.
+                    .clearAndSetSemantics {}
+                    .clickable(onClick = onDetails),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -931,6 +942,23 @@ private fun TasteCardView(
         }
     }
     }
+}
+
+/** The whole card for TalkBack, the title first. */
+@Composable
+private fun spokenCard(card: TasteCard): String {
+    val kind = stringResource(
+        if (card.titleType == TasteCard.TitleType.MOVIE) R.string.taste_kind_movie else R.string.taste_kind_one_series,
+    )
+    return listOfNotNull(
+        card.title,
+        kind,
+        card.releaseDate?.year?.toString(),
+        reasonText(card),
+        card.genres.joinToString(", ").ifEmpty { null },
+        card.providerRating?.takeIf { it.signum() > 0 }?.let { "★ " + scoreText(it) },
+        card.overview?.takeIf { it.isNotBlank() },
+    ).joinToString(", ")
 }
 
 @Composable
@@ -992,7 +1020,7 @@ private fun DetailsDecisionBar(onDecide: (TasteVerdict) -> Unit) {
 private fun SummaryStep(viewModel: TasteViewModel) {
     val unsaved by viewModel.unsaved.collectAsStateWithLifecycle()
     val profile by viewModel.profile.collectAsStateWithLifecycle()
-    Column(Modifier.fillMaxSize().padding(horizontal = 24.dp, vertical = 8.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = SummaryMargin, vertical = 8.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
             Icon(
                 Icons.Outlined.Check,
@@ -1030,10 +1058,21 @@ private fun SummaryStep(viewModel: TasteViewModel) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(top = 24.dp),
                 )
-                Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CountTile(p.seen, stringResource(R.string.taste_count_seen), MaterialTheme.colorScheme.positive, Modifier.weight(1f))
-                    CountTile(p.want, stringResource(R.string.taste_count_want), MaterialTheme.colorScheme.primary, Modifier.weight(1f))
-                    CountTile(p.notInterested, stringResource(R.string.taste_not_interested), MaterialTheme.colorScheme.caution, Modifier.weight(1f))
+                val counts = @Composable { tile: Modifier ->
+                    CountTile(p.seen, stringResource(R.string.taste_count_seen), MaterialTheme.colorScheme.positive, tile)
+                    CountTile(p.want, stringResource(R.string.taste_count_want), MaterialTheme.colorScheme.primary, tile)
+                    CountTile(p.notInterested, stringResource(R.string.taste_not_interested), MaterialTheme.colorScheme.caution, tile)
+                }
+                // Under each other with large text, where a third of the
+                // width broke words in the middle.
+                if (LocalDensity.current.fontScale >= 1.3f) {
+                    Column(Modifier.fillMaxWidth().padding(top = 10.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        counts(Modifier.fillMaxWidth())
+                    }
+                } else {
+                    Row(Modifier.fillMaxWidth().padding(top = 10.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        counts(Modifier.weight(1f))
+                    }
                 }
                 if (top.isNotEmpty()) {
                     Text(
@@ -1149,7 +1188,16 @@ private fun StillWatching(viewModel: TasteViewModel) {
         modifier = Modifier.padding(top = 4.dp),
     )
     LazyRow(
-        modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+        // Over the screen's margin to its edge, starting in line with the text.
+        modifier = Modifier
+            .layout { measurable, constraints ->
+                val margin = SummaryMargin.roundToPx()
+                val wide = constraints.maxWidth + 2 * margin
+                val row = measurable.measure(constraints.copy(minWidth = wide, maxWidth = wide))
+                layout(constraints.maxWidth, row.height) { row.place(-margin, 0) }
+            }
+            .padding(top = 12.dp),
+        contentPadding = PaddingValues(horizontal = SummaryMargin),
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         items(series, key = { viewModel.key(it.card) }) { swiped ->
