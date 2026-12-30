@@ -39,11 +39,7 @@ struct CastRow: View {
                 .frame(width: photo, height: photo)
                 .overlay {
                     if let url = member.profileUrl.flatMap(URL.init(string:)) {
-                        AsyncImage(url: url) { image in
-                            image.resizable().scaledToFill()
-                        } placeholder: {
-                            initials(member.name)
-                        }
+                        RemoteImage(url: url) { initials(member.name) } fallback: { initials(member.name) }
                     } else {
                         initials(member.name)
                     }

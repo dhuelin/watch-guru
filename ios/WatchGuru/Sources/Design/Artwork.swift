@@ -27,19 +27,19 @@ struct PosterView: View {
             .aspectRatio(Artwork.posterAspectRatio, contentMode: .fit)
             .overlay {
                 if let url {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        ProgressView()
-                    }
+                    RemoteImage(url: url) { ProgressView() } fallback: { initials }
                 } else {
-                    Text(Self.initials(of: title))
-                        .font(.title2)
-                        .foregroundStyle(.secondary)
+                    initials
                 }
             }
             .clipShape(RoundedRectangle(cornerRadius: 8))
             .accessibilityLabel(Text("Poster for \(title)"))
+    }
+
+    private var initials: some View {
+        Text(Self.initials(of: title))
+            .font(.title2)
+            .foregroundStyle(.secondary)
     }
 
     /// `nonisolated` because it is pure: a String in, a String out, no view
@@ -77,19 +77,9 @@ struct BackdropView: View {
             .frame(maxWidth: .infinity)
             .overlay {
                 if let url {
-                    AsyncImage(url: url) { image in
-                        image.resizable().scaledToFill()
-                    } placeholder: {
-                        Color.clear
-                    }
-                } else if let fallbackURL {
-                    AsyncImage(url: fallbackURL) { image in
-                        image.resizable().scaledToFill()
-                            .blur(radius: 28, opaque: true)
-                            .opacity(0.7)
-                    } placeholder: {
-                        Color.clear
-                    }
+                    RemoteImage(url: url) { Color.clear } fallback: { blurred }
+                } else {
+                    blurred
                 }
             }
             .clipped()
@@ -107,5 +97,13 @@ struct BackdropView: View {
                 )
             }
             .accessibilityHidden(true)
+    }
+
+    @ViewBuilder
+    private var blurred: some View {
+        if let fallbackURL {
+            RemoteImage(url: fallbackURL, blur: 28) { Color.clear } fallback: { Color.clear }
+                .opacity(0.7)
+        }
     }
 }

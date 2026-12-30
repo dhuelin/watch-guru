@@ -312,6 +312,7 @@ final class Session {
         signIn.onStarting = { session in
             await owner.handOver(to: session.accountId) {
                 URLCache.shared.removeAllCachedResponses()
+                ImageLoader.shared.clear()
                 // Google's own record of the last person, as on sign-out.
                 GIDSignIn.sharedInstance.signOut()
                 await forgetPerson()

@@ -141,6 +141,10 @@ final class StubServer: @unchecked Sendable {
         return answer
     }
 
+    /// The URL session that reaches the stub servers, for what does not go
+    /// through the generated client.
+    static var session: URLSession { StubProtocol.session }
+
     // MARK: - Finding the server a request is for
 
     /// The servers of the tests under way. Never emptied: a few dozen small
