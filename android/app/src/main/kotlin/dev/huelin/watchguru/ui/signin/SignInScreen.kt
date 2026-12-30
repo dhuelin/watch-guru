@@ -1,5 +1,6 @@
 package dev.huelin.watchguru.ui.signin
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -9,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -188,6 +188,7 @@ fun SignInScreen(
                     if (onSignInWithApple != null) {
                         SignInButton(
                             label = stringResource(R.string.action_sign_in_apple),
+                            logo = R.drawable.ic_apple,
                             // Only once the browser has come back: a spinner
                             // while Apple's page is open would wait on a page the
                             // user may simply leave.
@@ -199,6 +200,7 @@ fun SignInScreen(
                     }
                     SignInButton(
                         label = stringResource(R.string.action_sign_in_google),
+                        logo = R.drawable.ic_google,
                         busy = state == AuthState.SigningIn && !appleSigningIn,
                         enabled = state != AuthState.SigningIn,
                         onClick = onSignIn,
@@ -258,6 +260,7 @@ fun SignInScreen(
 @Composable
 private fun SignInButton(
     label: String,
+    @DrawableRes logo: Int,
     busy: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
@@ -276,7 +279,8 @@ private fun SignInButton(
         ),
         modifier = modifier
             .fillMaxWidth()
-            .height(54.dp),
+            // Grows with its label: at large text it takes two lines (#462).
+            .heightIn(min = 54.dp),
     ) {
         if (busy) {
             val progressLabel = stringResource(R.string.sign_in_progress)
@@ -288,7 +292,17 @@ private fun SignInButton(
                 color = colors.background,
             )
         } else {
-            Text(text = label, style = MaterialTheme.typography.titleMedium)
+            Image(
+                painter = painterResource(logo),
+                contentDescription = null,
+                modifier = Modifier.size(20.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.titleMedium,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.padding(start = 12.dp),
+            )
         }
     }
 }

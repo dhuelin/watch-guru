@@ -79,6 +79,7 @@ import dev.huelin.watchguru.ui.sync.OnNetworkReturn
 import dev.huelin.watchguru.ui.sync.SyncViewModel
 import dev.huelin.watchguru.ui.taste.TasteSetupOverlay
 import dev.huelin.watchguru.ui.taste.TasteViewModel
+import dev.huelin.watchguru.ui.theme.WatchGuruTheme
 import kotlinx.coroutines.flow.first
 
 /**
@@ -138,7 +139,9 @@ fun WatchGuruApp() {
     // Over the welcome, until it signs in or is closed (#213).
     emailSignIn?.let { flow ->
         if (authState != AuthState.SignedIn) {
-            EmailSignInDialog(flow = flow, onClose = signIn::closeEmailSignIn)
+            WatchGuruTheme(darkTheme = true, dynamicColor = false) {
+                EmailSignInDialog(flow = flow, onClose = signIn::closeEmailSignIn)
+            }
         }
     }
 }

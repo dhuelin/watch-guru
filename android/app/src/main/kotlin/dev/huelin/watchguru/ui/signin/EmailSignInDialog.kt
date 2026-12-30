@@ -17,6 +17,8 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Visibility
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -33,13 +35,17 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalAutofillManager
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -51,9 +57,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.huelin.watchguru.R
 import dev.huelin.watchguru.ui.signin.EmailSignIn.Step
@@ -66,6 +75,8 @@ import dev.huelin.watchguru.ui.signin.EmailSignIn.Step
  * content types, so Google Password Manager (or another autofill service)
  * fills them, suggests a strong password when signing up, offers to save it,
  * and fills the mailed code.
+ *
+ * Shown in the welcome's dark theme (#462): signing in is one look.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,6 +96,17 @@ fun EmailSignInDialog(flow: EmailSignIn, onClose: () -> Unit) {
         onDismissRequest = { if (!state.busy) leave() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
     ) {
+        // Its own window, with its own system bars: light icons, as on the
+        // welcome, whatever the phone's theme.
+        val view = LocalView.current
+        SideEffect {
+            (view.parent as? DialogWindowProvider)?.window?.let { window ->
+                WindowCompat.getInsetsController(window, view).apply {
+                    isAppearanceLightStatusBars = false
+                    isAppearanceLightNavigationBars = false
+                }
+            }
+        }
         Surface(Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
             // Back walks to sign in from the side steps, then closes.
             BackHandler(enabled = state.step == Step.SIGN_UP || state.step == Step.FORGOT) {
@@ -192,6 +214,8 @@ private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
 
         if (state.step == Step.SIGN_IN || state.step == Step.SIGN_UP || state.step == Step.RESET || state.asksPassword) {
             val newPassword = state.step == Step.SIGN_UP || state.step == Step.RESET
+            // Hidden again on the next step, and never kept.
+            var passwordShown by remember(state.step) { mutableStateOf(false) }
             OutlinedTextField(
                 value = state.password,
                 onValueChange = flow::onPassword,
@@ -204,7 +228,17 @@ private fun Form(state: EmailSignIn.State, flow: EmailSignIn) {
                     else -> null
                 },
                 singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
+                visualTransformation = if (passwordShown) VisualTransformation.None else PasswordVisualTransformation(),
+                trailingIcon = {
+                    IconButton(onClick = { passwordShown = !passwordShown }) {
+                        Icon(
+                            if (passwordShown) Icons.Outlined.VisibilityOff else Icons.Outlined.Visibility,
+                            contentDescription = stringResource(
+                                if (passwordShown) R.string.cd_hide_password else R.string.cd_show_password,
+                            ),
+                        )
+                    }
+                },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = ImeAction.Go),
                 keyboardActions = KeyboardActions(onGo = { flow.submit() }),
                 modifier = Modifier

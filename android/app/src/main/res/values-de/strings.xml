@@ -250,6 +250,8 @@
     <string name="cd_more_actions">Weitere Aktionen für %1$s</string>
     <string name="cd_your_rating">Deine Bewertung von zehn</string>
     <string name="cd_loading">Wird geladen</string>
+    <string name="cd_show_password">Passwort anzeigen</string>
+    <string name="cd_hide_password">Passwort ausblenden</string>
     <string name="cd_delete_entry">Diesen Eintrag für %1$s löschen</string>
 
     <string name="detail_about">Handlung</string>
