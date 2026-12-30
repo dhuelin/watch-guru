@@ -52,6 +52,8 @@ import dev.huelin.watchguru.R
 import dev.huelin.watchguru.api.models.FlagQuiz
 import dev.huelin.watchguru.api.models.QuizSummaryResponse
 import dev.huelin.watchguru.data.QuizLevel
+import dev.huelin.watchguru.ui.theme.caution
+import dev.huelin.watchguru.ui.theme.positive
 import java.util.Locale
 
 /** How hard the author says the quiz is. */
@@ -70,11 +72,11 @@ internal fun levelLabel(level: QuizLevel): Int = when (level) {
     QuizLevel.HARD -> R.string.social_quiz_level_hard
 }
 
+@Composable
 private fun levelColor(level: QuizLevel): Color = when (level) {
-    // Dark enough for small text on their own 15% tint, in light and dark themes.
-    QuizLevel.EASY -> Color(0xFF1B7F3B)
-    QuizLevel.MEDIUM -> Color(0xFFB45309)
-    QuizLevel.HARD -> Color(0xFFC62828)
+    QuizLevel.EASY -> MaterialTheme.colorScheme.positive
+    QuizLevel.MEDIUM -> MaterialTheme.colorScheme.caution
+    QuizLevel.HARD -> MaterialTheme.colorScheme.error
 }
 
 /** "Season 1 only", "Seasons 1–3"; null for the whole series or a film. */
@@ -115,13 +117,12 @@ private val UNTAKEN_QUIZ_REASONS = listOf(FlagQuiz.Reason.OFFENSIVE, FlagQuiz.Re
 /** A small coloured capsule: how hard a quiz is. */
 @Composable
 internal fun DifficultyPill(level: QuizLevel) {
-    val color = levelColor(level)
     Text(
         text = stringResource(levelLabel(level)),
         style = MaterialTheme.typography.labelSmall,
-        color = color,
+        color = levelColor(level),
         modifier = Modifier
-            .background(color.copy(alpha = 0.15f), RoundedCornerShape(50))
+            .background(MaterialTheme.colorScheme.surfaceContainerHighest, RoundedCornerShape(50))
             .padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
@@ -136,7 +137,7 @@ internal fun StarsSummary(average: Double?, count: Int) {
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
     ) {
-        Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFFB300), modifier = Modifier.size(14.dp))
+        Icon(Icons.Filled.Star, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(14.dp))
         Text(" $shown ($count)", style = MaterialTheme.typography.labelSmall)
     }
 }
@@ -160,7 +161,7 @@ internal fun QuizBadges(item: QuizSummaryResponse) {
             Text(
                 stringResource(R.string.social_quiz_spoilers),
                 style = MaterialTheme.typography.labelSmall,
-                color = Color(0xFFEF6C00),
+                color = MaterialTheme.colorScheme.caution,
             )
         }
         if (item.hidden) {
@@ -216,7 +217,7 @@ internal fun RateQuizCard(
                     Icon(
                         imageVector = if (filled) Icons.Filled.Star else Icons.Outlined.StarOutline,
                         contentDescription = label,
-                        tint = if (filled) Color(0xFFFFB300) else MaterialTheme.colorScheme.onSurfaceVariant,
+                        tint = if (filled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }

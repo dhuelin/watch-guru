@@ -3,7 +3,8 @@
 
 1. Contrast: every text colour pair of the theme, on both platforms, in light
    and dark (and iOS Increase Contrast), measured with the WCAG 2 formula.
-   Text needs 4.5:1 (AA).
+   Text needs 4.5:1 (AA); on Android the outline, the heart and the icons on
+   the coloured tiles need 3:1.
 2. iOS: system green, orange, yellow or red, used in any way (foreground,
    tint, UIKit system colour). They measure 2.0
    to 3.2:1 on the light screen, so text in them fails AA. Use Color.positive,
@@ -16,6 +17,9 @@
 5. iOS: .buttonStyle(.borderedProminent) outside ProminentAction.swift. It
    draws a white label on the accent, about 1.8:1 on the dark-mode accent
    (#223). Use .prominentAction().
+6. Android: a colour value (Color(0x...)) outside ui/theme/, where nothing
+   above measures it. Use a role. A colour on artwork, the same in either
+   theme, may opt out with "a11y: artwork" on the same line.
 
 Exits 1 and lists every problem.
 """
@@ -31,6 +35,7 @@ ANDROID = ROOT / "android" / "app" / "src" / "main" / "kotlin"
 THEME = ANDROID / "dev" / "huelin" / "watchguru" / "ui" / "theme" / "Theme.kt"
 
 AA_TEXT = 4.5
+AA_GLYPH = 3.0
 
 
 def luminance(hex_rgb):
@@ -113,17 +118,34 @@ def check_contrast(problems):
     # Android: each on-role on its role, and the text roles on every surface.
     surfaces = ["background", "surface", "surfaceContainerLowest", "surfaceContainerLow",
                 "surfaceContainer", "surfaceContainerHigh", "surfaceContainerHighest"]
-    text_roles = ["onSurface", "onSurfaceVariant", "primary", "tertiary", "error", "positive", "caution"]
+    text_roles = ["onSurface", "onSurfaceVariant", "primary", "secondary", "tertiary", "error", "positive", "caution"]
     pairs = [("onPrimary", "primary"), ("onPrimaryContainer", "primaryContainer"),
-             ("onSecondaryContainer", "secondaryContainer"), ("onSurfaceVariant", "surfaceVariant")]
+             ("onSecondaryContainer", "secondaryContainer"), ("onSurfaceVariant", "surfaceVariant"),
+             ("onTertiaryContainer", "tertiaryContainer"), ("onErrorContainer", "errorContainer"),
+             ("onSurfaceVariant", "errorContainer")]
+    theme = THEME.read_text()
+    like = re.search(r"LikeRed = Color\(0xFF([0-9A-Fa-f]{6})\)", theme).group(1).upper()
+    tiles = re.search(r"object TileColors \{(.*?)\n\}", theme, re.S).group(1)
+    for name, value in re.findall(r"val (\w+) = Color\(0xFF([0-9A-Fa-f]{6})\)", tiles):
+        ratio = contrast("FFFFFF", value.upper())
+        if ratio < AA_GLYPH:
+            problems.append(f"Android white on TileColors.{name}: {ratio:.2f}:1, needs {AA_GLYPH}")
     for mode, roles in android_schemes().items():
-        checks = list(pairs) + [(t, s) for t in text_roles for s in surfaces]
-        for fg, bg in checks:
+        roles["LikeRed"] = like
+        checks = [(fg, bg, AA_TEXT) for fg, bg in pairs]
+        checks += [(t, s, AA_TEXT) for t in text_roles for s in surfaces]
+        checks += [(g, s, AA_GLYPH) for g in ("outline", "LikeRed") for s in surfaces]
+        # Material's own value would show, which nobody has measured. The
+        # outline variant is decoration: defined, but held to no ratio.
+        used = {role for fg, bg, _ in checks for role in (fg, bg)} | {"outlineVariant"}
+        for role in sorted(used - roles.keys()):
+            problems.append(f"Android {role} ({mode}): not defined in Theme.kt")
+        for fg, bg, needed in checks:
             if fg not in roles or bg not in roles:
                 continue
             ratio = contrast(roles[fg], roles[bg])
-            if ratio < AA_TEXT:
-                problems.append(f"Android {fg} on {bg} ({mode}): {ratio:.2f}:1, needs {AA_TEXT}")
+            if ratio < needed:
+                problems.append(f"Android {fg} on {bg} ({mode}): {ratio:.2f}:1, needs {needed}")
 
 
 # Any use, not just foregroundStyle: .tint() colours a bordered button's
@@ -142,6 +164,10 @@ ANDROID_DIRECTIONAL = re.compile(
     r"|NavigateBefore|NavigateNext|Send|List|Undo|Redo|Logout|Login|OpenInNew|Help|Sort|ReadMore"
     r"|LastPage|FirstPage|TrendingUp|ShowChart|VolumeUp|Comment|Chat|Article|Note|Reply|ReplyAll"
     r"|Forward|CallMade|CallReceived|ExitToApp|LibraryBooks|ManageSearch|StarHalf)\b"
+)
+# Black, white and transparent are for scrims and artwork, so they pass.
+ANDROID_COLOUR = re.compile(
+    r"\bColor\(\s*(0x|red\s*=|$)|\bColor\.(Red|Green|Blue|Yellow|Cyan|Magenta|Gray|LightGray|DarkGray|hsl|hsv)\b"
 )
 
 
@@ -169,6 +195,11 @@ def check_sources(problems):
             if match:
                 problems.append(f"{path.relative_to(ROOT)}:{number}: Icons.{match.group(1)} does not mirror in RTL;"
                                 " use Icons.AutoMirrored")
+            if (ANDROID_COLOUR.search(line) and not line.lstrip().startswith(("//", "*", "/*"))
+                    and "a11y: artwork" not in line
+                    and THEME.parent not in path.parents):
+                problems.append(f"{path.relative_to(ROOT)}:{number}: a colour value outside ui/theme/;"
+                                " use a role, which is measured")
 
 
 def main():

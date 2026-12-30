@@ -101,6 +101,7 @@ import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.WatchedDialog
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
+import dev.huelin.watchguru.ui.components.posterCellWidth
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.style
 
@@ -315,7 +316,7 @@ fun SearchScreen(
             val listState = key(scope, shelf) { rememberLazyListState() }
             when {
                 content != null && layout == CollectionLayout.GRID -> LazyVerticalGrid(
-                    columns = GridCells.Adaptive(minSize = 96.dp),
+                    columns = GridCells.Adaptive(minSize = posterCellWidth()),
                     state = gridState,
                     modifier = Modifier.fillMaxSize().nestedScroll(hideKeyboardOnScroll),
                     contentPadding = PaddingValues(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 16.dp),

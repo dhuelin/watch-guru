@@ -1,5 +1,7 @@
 package dev.huelin.watchguru.ui.components
 
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.disabled
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Spring
@@ -40,6 +42,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import dev.huelin.watchguru.R
@@ -85,6 +88,15 @@ fun ProgressStrip(fraction: Float, modifier: Modifier = Modifier) {
         )
     }
 }
+
+/**
+ * The narrowest a poster in a grid may be: three across on a phone, two with
+ * large text, where a narrower one held a word or less per line. Not wider
+ * than two of them fit on a 320dp screen.
+ */
+@Composable
+@ReadOnlyComposable
+fun posterCellWidth(): Dp = 96.dp * LocalDensity.current.fontScale.coerceIn(1f, 1.4f)
 
 /**
  * An episode still at 16:9, the hero artwork on Up Next. TMDB has no still
