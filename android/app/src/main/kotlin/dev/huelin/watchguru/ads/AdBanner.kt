@@ -6,8 +6,11 @@ import android.os.Looper
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.HorizontalDivider
@@ -44,9 +47,11 @@ import dev.huelin.watchguru.BuildConfig
  * A hairline above it keeps it visibly apart from the app's own content and
  * from the navigation bar below, so it never reads as part of the UI and is
  * not tapped by mistake on the way to a tab.
+ *
+ * @param atBottomEdge nothing is below it, so it clears the gesture area itself
  */
 @Composable
-fun AdBanner(canShowAds: Boolean, modifier: Modifier = Modifier) {
+fun AdBanner(canShowAds: Boolean, atBottomEdge: Boolean, modifier: Modifier = Modifier) {
     if (!canShowAds) return
 
     val context = LocalContext.current
@@ -81,8 +86,13 @@ fun AdBanner(canShowAds: Boolean, modifier: Modifier = Modifier) {
 
     // Always composed, so the view is in the window from the start, and
     // collapsed to nothing until an ad has arrived.
+    val below = if (atBottomEdge) {
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    } else {
+        0.dp
+    }
     val height by animateDpAsState(
-        targetValue = if (loaded) BANNER_SLOT_HEIGHT else 0.dp,
+        targetValue = if (loaded) BANNER_SLOT_HEIGHT + below else 0.dp,
         label = "banner height",
     )
     Column(
