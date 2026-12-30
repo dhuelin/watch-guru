@@ -531,8 +531,11 @@ actor WatchGuruClient {
         try await run { try await WatchHistoryControllerAPI.getMonthlyWrap(apiConfiguration: $0) }
     }
 
+    /// The most series the server puts on Up Next (#512).
+    static let upNextLimit = 50
+
     /// The next unwatched episode of every series in progress.
-    func upNext(limit: Int = 20) async throws(APIFailure) -> [UpNextResponse] {
+    func upNext(limit: Int = WatchGuruClient.upNextLimit) async throws(APIFailure) -> [UpNextResponse] {
         try await run { try await WatchHistoryControllerAPI.getUpNext(limit: limit, apiConfiguration: $0) }
     }
 

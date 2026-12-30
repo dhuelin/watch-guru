@@ -819,6 +819,8 @@
     <!-- Poster-first redesign (Dec 2026): Up Next's shelves and the line under a library poster. -->
     <string name="shelf_continue_watching">Continuar assistindo</string>
     <string name="shelf_your_queue">Sua fila</string>
+    <string name="up_next_more">A seguir mostra até %1$d séries. Se houver mais, elas estão na Biblioteca.</string>
+    <string name="up_next_open_library">Abrir Biblioteca</string>
     <!-- Library row: episodes still to watch. -->
     <string name="library_episodes_left">Faltam %1$d</string>
     <string name="library_progress_short">%1$d de %2$d assistidos</string>

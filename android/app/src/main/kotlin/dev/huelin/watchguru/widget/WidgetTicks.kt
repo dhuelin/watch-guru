@@ -2,6 +2,7 @@ package dev.huelin.watchguru.widget
 
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.OfflineRepository.Written
+import dev.huelin.watchguru.data.UP_NEXT_LIMIT
 import dev.huelin.watchguru.widget.WidgetMark.Phase
 import java.time.Duration
 import kotlinx.coroutines.CoroutineScope
@@ -245,7 +246,11 @@ internal class WidgetTicks<A>(
         /** How long a new button in Undo's place does nothing. */
         const val SETTLE_MS = 1_000L
 
-        /** How many series are asked for: more than are drawn, see [seenElsewhere]. */
-        const val UP_NEXT_READ = 20
+        /**
+         * How many series are asked for: more than are drawn, see
+         * [seenElsewhere], and as many as the app asks for, since both keep
+         * what they read in the same place.
+         */
+        const val UP_NEXT_READ = UP_NEXT_LIMIT
     }
 }

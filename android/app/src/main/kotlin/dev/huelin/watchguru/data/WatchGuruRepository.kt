@@ -60,6 +60,9 @@ import kotlinx.coroutines.withContext
 import retrofit2.Response
 import java.io.IOException
 
+/** The most series the server puts on Up Next (#512). */
+const val UP_NEXT_LIMIT = 50
+
 /**
  * The app's single door to the backend.
  *
@@ -211,7 +214,7 @@ class WatchGuruRepository(
         call { history.deleteWatchEvent(eventId) }
 
     /** The next unwatched episode of every series in progress. */
-    suspend fun upNext(limit: Int = 20): ApiResult<List<UpNextResponse>> =
+    suspend fun upNext(limit: Int = UP_NEXT_LIMIT): ApiResult<List<UpNextResponse>> =
         call { history.getUpNext(limit) }
 
     /** Episodes of the series in the library airing between two days, both inclusive, in calendar order. */

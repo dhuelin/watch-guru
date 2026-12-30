@@ -129,7 +129,7 @@ struct RootView: View {
                 // HomeView brings its own container: a split view at regular
                 // width.
                 Tab("Home", systemImage: "house", value: AppTab.home) {
-                    HomeView().undoBanner().syncStatus().adBanner()
+                    HomeView { tab = .library }.undoBanner().syncStatus().adBanner()
                 }
                 // The system's search tab (#227): its own title and symbol,
                 // set apart at the trailing end of the bar on iOS 26 and at
@@ -154,7 +154,7 @@ struct RootView: View {
             .tabBarMinimizesOnScroll()
         } else {
             TabView(selection: $tab) {
-                HomeView()
+                HomeView { tab = .library }
                     .undoBanner().syncStatus().adBanner()
                     .tag(AppTab.home)
                     .tabItem { Label("Home", systemImage: "house") }
