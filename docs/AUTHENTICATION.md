@@ -178,10 +178,11 @@ Why it is built this way:
   mail, and a separate one for renewing or ending a session
   (`RateLimitFilter`).
 - **The counts are kept in the database** (`sign_in_counter`), so a deploy
-  does not hand out a new allowance. A row is a hash of what is counted for
-  whom (the address, the client's network address, or both), a
-  number and when its window began; rows are cleared by the first nightly
-  cleanup after they are a day old. The log has a line when a limit is
+  does not hand out a new allowance. A row is a keyed hash (HMAC, with a key made
+  from the session secret) of what is counted for whom (the address, the
+  client's network address, or both), a number, and when its window began
+  and ends; an hourly cleanup clears rows whose window is over. A new
+  session secret starts every count again. The log has a line when a limit is
   reached: INFO for one client's share, WARN for an address's, with
   the start of the counter's key and never the address; the line for one
   client over all addresses names no key.

@@ -1,5 +1,6 @@
 package com.dhuelin.dev.watchguru.security.password;
 
+import com.dhuelin.dev.watchguru.config.AuthProperties;
 import com.dhuelin.dev.watchguru.mail.Mailer;
 import com.dhuelin.dev.watchguru.security.session.SessionService;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
@@ -21,6 +22,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -81,6 +83,8 @@ class PasswordAuthOverHttpTest {
     private static final Pattern CODE = Pattern.compile("\\b(\\d{6})\\b");
     private static final String PASSWORD = "correct horse battery";
 
+    @Autowired
+    private SignInCounters counters;
     @Autowired private MockMvc mvc;
     @Autowired private CapturingMailer mailer;
     @Autowired private AppUserRepository users;
@@ -213,14 +217,14 @@ class PasswordAuthOverHttpTest {
     }
 
     /** What is counted for an address, and for the address together with a client. */
-    private static List<String> counterKeys(String address, String client) {
+    private List<String> counterKeys(String address, String client) {
         List<String> keys = new ArrayList<>();
         for (String name : List.of("codes-hour", "codes-day", "password-day")) {
-            keys.add(PasswordAuthService.hash(name, address));
+            keys.add(counters.key(name, address));
         }
         for (String name : List.of("codes-hour-client", "codes-day-client", "password-client",
                 "password-day-client")) {
-            keys.add(PasswordAuthService.hash(name, address + "|ip:" + client));
+            keys.add(counters.key(name, address + "|ip:" + client));
         }
         return keys;
     }
@@ -232,8 +236,9 @@ class PasswordAuthOverHttpTest {
             keys.addAll(counterKeys(address, asking.address));
         }
         for (String key : keys) {
-            jdbc.update("UPDATE sign_in_counter SET window_start = window_start - ?::interval WHERE counter_key = ?",
-                    interval, key);
+            jdbc.update("UPDATE sign_in_counter SET window_start = window_start - ?::interval,"
+                            + " window_end = window_end - ?::interval WHERE counter_key = ?",
+                    interval, interval, key);
         }
     }
 
@@ -744,14 +749,72 @@ class PasswordAuthOverHttpTest {
                 .andExpect(result -> assertThat(Long.parseLong(result.getResponse().getHeader("Retry-After")))
                         .isBetween(3600L, 86_400L));
 
-        // The next day the address has its codes again, and the nightly cleanup drops the old counts.
+        // The next day the address has its codes again, and the hourly cleanup drops the old counts.
         later("25 hours", email, device, second, third, fourth);
-        passwordAuth.purgeExpiredCodes();
+        passwordAuth.purgeCounters();
         for (Device asked : List.of(device, second, third, fourth)) {
             assertThat(jdbc.queryForObject("SELECT count(*) FROM sign_in_counter WHERE counter_key = ANY (?)",
                     Integer.class, (Object) counterKeys(email, asked.address).toArray(String[]::new))).isZero();
         }
         from(fourth.address, "sign-up", fourth.signUp(email, PASSWORD)).andExpect(status().isAccepted());
+    }
+
+    @Test
+    @DisplayName("the cleanup drops a short window soon after its end, and leaves the longer ones")
+    void countersGoWhenTheirWindowEnds() throws Exception {
+        signUp();
+        call("session", body("email", email, "password", "a typo")).andExpect(status().isUnauthorized());
+        String who = email + "|ip:" + device.address;
+        later("16 minutes", email, device);
+        // One from before the window had an end in the table.
+        String old = counters.key("password-day", "old-" + email);
+        jdbc.update("INSERT INTO sign_in_counter (counter_key, hits, window_start) VALUES (?, 1, now())", old);
+
+        passwordAuth.purgeCounters();
+
+        assertThat(counted(counters.key("password-client", who))).as("fifteen minutes").isZero();
+        assertThat(counted(counters.key("password-day-client", who))).as("a day").isOne();
+        assertThat(counted(old)).isOne();
+        jdbc.update("UPDATE sign_in_counter SET window_start = now() - interval '25 hours' WHERE counter_key = ?", old);
+        passwordAuth.purgeCounters();
+        assertThat(counted(old)).isZero();
+    }
+
+    private int counted(String key) {
+        return jdbc.queryForObject("SELECT count(*) FROM sign_in_counter WHERE counter_key = ?", Integer.class, key);
+    }
+
+    @Test
+    @DisplayName("a counter that starts again gets a new end, so the cleanup leaves it")
+    void restartedCounterIsKept() {
+        String key = counters.key("password-client", "restart-" + email);
+        Instant first = Instant.now().minus(Duration.ofMinutes(20));
+        counters.hit(key, PasswordAuthService.PAUSE, first);
+        counters.hit(key, PasswordAuthService.PAUSE, first.plus(Duration.ofMinutes(18)));
+
+        counters.purge(Instant.now());
+
+        assertThat(counted(key)).isOne();
+        // And goes when that window is over.
+        counters.purge(first.plus(Duration.ofMinutes(34)));
+        assertThat(counted(key)).isZero();
+    }
+
+    @Test
+    @DisplayName("a counter's key depends on the server's secret")
+    void keysNeedTheServersSecret() {
+        String one = withSecret("one-secret-of-more-than-32-bytes-for-a-test").key("password-day", email);
+
+        assertThat(one).hasSize(64)
+                .isEqualTo(withSecret("one-secret-of-more-than-32-bytes-for-a-test").key("password-day", email))
+                .isNotEqualTo(withSecret("two-secret-of-more-than-32-bytes-for-a-test").key("password-day", email))
+                .isNotEqualTo(counters.key("password-day", email));
+        assertThat(counters.key("password-day", email)).isNotEqualTo(counters.key("codes-day", email));
+    }
+
+    private static SignInCounters withSecret(String secret) {
+        return new SignInCounters(null, new AuthProperties(null, null, true, new AuthProperties.Session(
+                secret, "issuer", "audience", Duration.ofMinutes(15), Duration.ofDays(30), Duration.ofSeconds(60))));
     }
 
     @Test
@@ -910,7 +973,7 @@ class PasswordAuthOverHttpTest {
         Device stranger = new Device();
         // All but one of its share, as if made today in rounds with pauses in between.
         jdbc.update("INSERT INTO sign_in_counter (counter_key, hits, window_start) VALUES (?, ?, now())",
-                PasswordAuthService.hash("password-day-client", email + "|ip:" + stranger.address),
+                counters.key("password-day-client", email + "|ip:" + stranger.address),
                 PasswordAuthService.FAILURES_PER_DAY_AND_CLIENT - 1);
         from(stranger.address, "session", body("email", email, "password", "the last of its share"))
                 .andExpect(status().isUnauthorized());
@@ -939,7 +1002,7 @@ class PasswordAuthOverHttpTest {
         // All but two, over many addresses.
         jdbc.update("INSERT INTO sign_in_counter (counter_key, hits, window_start) VALUES (?, ?, now())"
                         + " ON CONFLICT (counter_key) DO UPDATE SET hits = EXCLUDED.hits, window_start = now()",
-                PasswordAuthService.hash("password-hour-of-client", "ip:" + stranger.address),
+                counters.key("password-hour-of-client", "ip:" + stranger.address),
                 PasswordAuthService.FAILURES_PER_HOUR_OF_CLIENT - 2);
         String next = "next-" + UUID.randomUUID() + "@example.test";
         from(stranger.address, "session", body("email", next, "password", "a leaked one"))
@@ -964,7 +1027,7 @@ class PasswordAuthOverHttpTest {
         signUp();
         // Ninety-nine from all over, as if made today.
         jdbc.update("INSERT INTO sign_in_counter (counter_key, hits, window_start) VALUES (?, ?, now())",
-                PasswordAuthService.hash("password-day", email), PasswordAuthService.FAILURES_PER_DAY - 1);
+                counters.key("password-day", email), PasswordAuthService.FAILURES_PER_DAY - 1);
         Device stranger = new Device();
         from(stranger.address, "session", body("email", email, "password", "the hundredth"))
                 .andExpect(status().isUnauthorized());
