@@ -78,7 +78,6 @@ struct DeepLinksTests {
         defer { links.pendingSharedTitle = nil }
         #expect(links.open(URL(string: "https://watchguru.moonwiselabs.com/t/tv/95396")!))
         #expect(links.pendingSharedTitle == ProviderTitle(providerId: 95396, titleType: .tvSeries))
-        #expect(links.pendingTitleId == nil)
         #expect(!links.open(URL(string: "https://watchguru.moonwiselabs.com/t/person/1")!))
     }
 

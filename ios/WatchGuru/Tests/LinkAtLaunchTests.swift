@@ -35,6 +35,21 @@ struct LinkAtLaunchTests {
         #expect(await pushes(1, in: window))
     }
 
+    /// From the system to the app, as a tap on a widget arrives. The app the
+    /// tests run in is signed out, so nobody takes the title away.
+    @Test("the system's first link reaches the app, and the next one")
+    func throughTheSystem() async throws {
+        DeepLinks.shared.pendingTitleId = nil
+        defer { DeepLinks.shared.pendingTitleId = nil }
+        for id: Int64 in [71, 72] {
+            #expect(await UIApplication.shared.open(try #require(URL(string: "watchguru://titles/\(id)"))))
+            for _ in 0..<100 where DeepLinks.shared.pendingTitleId != id {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            #expect(DeepLinks.shared.pendingTitleId == id)
+        }
+    }
+
     /// Home as the app shows it: in a tab, on a server that does not answer.
     private func home() throws -> UIWindow {
         let scene = try #require(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }.first)
