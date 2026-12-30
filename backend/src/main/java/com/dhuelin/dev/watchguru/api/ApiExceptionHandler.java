@@ -28,11 +28,15 @@ import org.springframework.http.HttpStatusCode;
 import org.springframework.http.ProblemDetail;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.jdbc.UncategorizedSQLException;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.WebRequest;
+import org.springframework.web.servlet.HandlerMapping;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
 import java.util.stream.Collectors;
@@ -242,13 +246,13 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
 
     /**
      * The same from plain SQL: Spring does not know Postgres' state for a
-     * lock timeout and calls it uncategorized. Any other is
-     * nothing expected.
+     * lock timeout and calls it uncategorized. Any other is as unexpected as
+     * the rest.
      */
     @ExceptionHandler(UncategorizedSQLException.class)
     org.springframework.http.ResponseEntity<ProblemDetail> onUncategorized(
-            UncategorizedSQLException e, HttpServletResponse response) throws Exception {
-        return DatabaseTrouble.isLockTimeout(e) ? busy(e) : onAnythingElse(e, response);
+            UncategorizedSQLException e, WebRequest request, HttpServletResponse response) throws Exception {
+        return DatabaseTrouble.isLockTimeout(e) ? busy(e) : onAnythingElse(e, request, response);
     }
 
     /**
@@ -258,17 +262,45 @@ public class ApiExceptionHandler extends ResponseEntityExceptionHandler {
      * <p>Rethrown once an answer is on its way: the container then breaks the
      * connection off, where a normal end would pass half an export off as a
      * whole one.
+     *
+     * <p>Because this matches everything, Spring no longer looks at causes:
+     * an exception handled above has to arrive here as itself, not wrapped.
      */
     @ExceptionHandler(Exception.class)
-    org.springframework.http.ResponseEntity<ProblemDetail> onAnythingElse(Exception e, HttpServletResponse response)
-            throws Exception {
+    org.springframework.http.ResponseEntity<ProblemDetail> onAnythingElse(
+            Exception e, WebRequest request, HttpServletResponse response) throws Exception {
         if (response.isCommitted()) {
             throw e;
         }
-        log.error("A request failed", e);
+        logFailure(e, request);
         return org.springframework.http.ResponseEntity.internalServerError()
                 .body(ProblemDetail.forStatusAndDetail(HttpStatus.INTERNAL_SERVER_ERROR,
                         "Something went wrong. Please try again later."));
+    }
+
+    /** Not ours: Spring Security turns these into its 401 and 403. */
+    @ExceptionHandler({AccessDeniedException.class, AuthenticationException.class})
+    void onSecurity(Exception e) throws Exception {
+        throw e;
+    }
+
+    /**
+     * What the base class answers with a 500, such as a response that cannot
+     * be written as JSON, it answers without a word in the log.
+     */
+    @Override
+    protected org.springframework.http.ResponseEntity<Object> handleExceptionInternal(
+            Exception e, Object body, HttpHeaders headers, HttpStatusCode status, WebRequest request) {
+        if (status.is5xxServerError()) {
+            logFailure(e, request);
+        }
+        return super.handleExceptionInternal(e, body, headers, status, request);
+    }
+
+    private static void logFailure(Exception e, WebRequest request) {
+        // The route's pattern, never the address: a webhook's holds its secret.
+        log.error("A request failed: {}", request.getAttribute(
+                HandlerMapping.BEST_MATCHING_PATTERN_ATTRIBUTE, RequestAttributes.SCOPE_REQUEST), e);
     }
 
     private static org.springframework.http.ResponseEntity<ProblemDetail> busy(DataAccessException e) {

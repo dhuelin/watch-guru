@@ -5,8 +5,12 @@ import com.dhuelin.dev.watchguru.social.SocialException;
 import jakarta.servlet.http.HttpServletResponse;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.springframework.boot.test.system.CapturedOutput;
+import org.springframework.boot.test.system.OutputCaptureExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -30,6 +34,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /** Every refusal is a problem response, whoever raised it (#476). */
+@ExtendWith(OutputCaptureExtension.class)
 class ProblemResponsesTest {
 
     @RestController
@@ -58,6 +63,20 @@ class ProblemResponsesTest {
         @GetMapping("/broken")
         String broken() {
             throw new IllegalStateException("somebody@example.com");
+        }
+
+        @GetMapping("/unwritable")
+        Map<String, Object> unwritable() {
+            return Map.of("value", new Object() {
+                public String getName() {
+                    throw new IllegalStateException("a broken getter");
+                }
+            });
+        }
+
+        @GetMapping("/denied")
+        String denied() {
+            throw new AccessDeniedException("not yours");
         }
 
         @GetMapping("/half")
@@ -116,11 +135,25 @@ class ProblemResponsesTest {
 
     @Test
     @DisplayName("anything unexpected is a plain 500 that gives nothing away")
-    void unexpected() throws Exception {
+    void unexpected(CapturedOutput output) throws Exception {
         mvc.perform(get("/broken"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
                 .andExpect(content().string(not(containsString("example.com"))));
+        assertThat(output).contains("A request failed: /broken");
+    }
+
+    @Test
+    @DisplayName("an answer that cannot be written is logged, not only answered")
+    void unwritable(CapturedOutput output) throws Exception {
+        mvc.perform(get("/unwritable")).andExpect(status().isInternalServerError());
+        assertThat(output).contains("A request failed: /unwritable").contains("a broken getter");
+    }
+
+    @Test
+    @DisplayName("Spring Security's refusals are left to it")
+    void security() {
+        assertThatThrownBy(() -> mvc.perform(get("/denied"))).hasRootCauseInstanceOf(AccessDeniedException.class);
     }
 
     @Test
