@@ -76,6 +76,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -775,7 +776,9 @@ private fun LibraryRow(
                             modifier = Modifier.size(16.dp),
                         )
                         progress != null && progress.airedEpisodes > progress.watchedEpisodes -> Text(
-                            text = stringResource(R.string.library_episodes_left, progress.airedEpisodes - progress.watchedEpisodes),
+                            text = (progress.airedEpisodes - progress.watchedEpisodes).let { left ->
+                                pluralStringResource(R.plurals.episodes_left, left, left)
+                            },
                             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )

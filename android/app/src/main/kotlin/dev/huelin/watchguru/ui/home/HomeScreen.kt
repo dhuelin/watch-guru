@@ -108,6 +108,8 @@ import dev.huelin.watchguru.ui.components.ShelfTitle
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.Still
 import dev.huelin.watchguru.ui.components.SwipeToMark
+import dev.huelin.watchguru.ui.components.TagLabel
+import dev.huelin.watchguru.ui.components.TitleRowMetrics
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
@@ -591,7 +593,7 @@ private fun UpNextHeroCard(
                 transitionSpec = {
                     fadeIn(tween(EPISODE_FADE_MILLIS)) togetherWith ExitTransition.KeepUntilTransitionsFinished
                 },
-            ) { shown -> HeroEpisode(shown) }
+            ) { shown -> HeroEpisode(shown, done = done || shown.nextEpisodeId != entry.nextEpisodeId) }
             CheckCircleButton(
                 filled = true,
                 done = done,
@@ -672,29 +674,44 @@ private fun UpNextMenu(
 
 /** What the large card says about its episode: the still, its place, its name. */
 @Composable
-private fun HeroEpisode(entry: UpNextResponse) {
+private fun HeroEpisode(entry: UpNextResponse, done: Boolean) {
     // Large words would reach above the scrim: below the still instead.
     val below = LocalDensity.current.fontScale >= 1.3f
     // The next episode fades in over the last one, which must not show through
     // the words.
     Column(Modifier.background(MaterialTheme.colorScheme.card)) {
-        HeroStill(entry, words = !below)
+        HeroStill(entry, done, words = !below)
         if (below) {
-            HeroWords(
-                entry,
-                title = MaterialTheme.colorScheme.onSurface,
-                episode = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
+            Column(
                 // Clear of the round button in the card's corner.
                 modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 72.dp, bottom = 14.dp).heightIn(min = 48.dp),
-            )
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+                HeroWords(
+                    entry,
+                    title = MaterialTheme.colorScheme.onSurface,
+                    episode = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 2,
+                )
+                val left = entry.leftWith(done)
+                if (left > 0) {
+                    Text(
+                        text = pluralStringResource(R.plurals.episodes_left, left, left),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // The progress strip says as much.
+                        modifier = Modifier.clearAndSetSemantics {},
+                    )
+                }
+                if (entry.isNew()) TagLabel(stringResource(R.string.badge_new))
+            }
         }
     }
 }
 
 /** The still of the next episode with its place, and with [words] the names over a scrim. */
 @Composable
-private fun HeroStill(entry: UpNextResponse, words: Boolean) {
+private fun HeroStill(entry: UpNextResponse, done: Boolean, words: Boolean) {
     Box {
         Still(url = entry.nextEpisodeStillUrl, fallbackUrl = entry.posterUrl, title = entry.primaryTitle)
         if (words) {
@@ -720,21 +737,35 @@ private fun HeroStill(entry: UpNextResponse, words: Boolean) {
                     .padding(start = 14.dp, end = 72.dp, bottom = 14.dp),
             )
         }
-        Text(
-            text = EpisodePlace.short(entry.nextEpisodeCode, LocalResources.current),
-            style = MaterialTheme.typography.labelMedium,
-            fontWeight = FontWeight.Bold,
-            color = Color.White,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                // Said once, in the episode name line, not twice. With no
-                // name there is no such line, so the badge says it.
-                .then(if (entry.nextEpisodeName != null) Modifier.clearAndSetSemantics {} else Modifier)
-                .padding(12.dp)
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color.Black.copy(alpha = 0.55f))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-        )
+        Row(
+            modifier = Modifier.align(Alignment.TopStart).padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            val resources = LocalResources.current
+            val place = EpisodePlace.short(entry.nextEpisodeCode, resources)
+            val spoken = EpisodePlace.spoken(entry.nextEpisodeCode, resources)
+            val left = entry.leftWith(done)
+            Text(
+                // Large words go under the still, with the rest.
+                text = if (left > 0 && words) "$place · ${pluralStringResource(R.plurals.episodes_left, left, left)}" else place,
+                style = MaterialTheme.typography.labelMedium,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    // Said once, in the episode name line, not twice. With no
+                    // name there is no such line, so the badge says it. How
+                    // many are left, the progress strip says.
+                    .clearAndSetSemantics { if (entry.nextEpisodeName == null) contentDescription = spoken }
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black.copy(alpha = 0.55f))
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+            if (entry.isNew() && words) {
+                TagLabel(stringResource(R.string.badge_new), color = Color.Black, background = Color.White)
+            }
+        }
     }
 }
 
@@ -765,10 +796,6 @@ private fun HeroWords(entry: UpNextResponse, title: Color, episode: Color, maxLi
         }
     }
 }
-
-/** How many are watched, with the one just marked already among them. */
-private fun UpNextResponse.watchedWith(done: Boolean): Int =
-    if (done) minOf(watchedEpisodes + 1, airedEpisodes) else watchedEpisodes
 
 /**
  * One series in the queue under the cards: a small poster, the episode, how
@@ -828,12 +855,24 @@ private fun UpNextQueueRow(
                 Poster(url = entry.posterUrl, title = entry.primaryTitle, modifier = Modifier.width(48.dp))
 
                 Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                    Text(
-                        text = entry.primaryTitle,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
+                    // With large text the tag goes under the name, which it
+                    // would leave no room for.
+                    val large = LocalDensity.current.fontScale >= 1.3f
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            text = entry.primaryTitle,
+                            style = MaterialTheme.typography.titleMedium,
+                            maxLines = TitleRowMetrics.titleMaxLines(),
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f, fill = false),
+                        )
+                        if (entry.isNew() && !large) {
+                            TagLabel(stringResource(R.string.badge_new), Modifier.padding(start = 8.dp))
+                        }
+                    }
+                    if (entry.isNew() && large) {
+                        TagLabel(stringResource(R.string.badge_new), Modifier.padding(vertical = 4.dp))
+                    }
                     // Read short, heard in full (#381).
                     val heard = queueEpisodeLine(entry, LocalResources.current, spoken = true)
                     Text(
@@ -853,17 +892,30 @@ private fun UpNextQueueRow(
                         entry.airedEpisodes,
                     )
                     val hasProgress = entry.airedEpisodes > 0
-                    LinearProgressIndicator(
-                        progress = { if (hasProgress) watched.toFloat() / entry.airedEpisodes else 0f },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 8.dp)
-                            .alpha(if (hasProgress) 1f else 0f)
-                            .then(
-                                if (hasProgress) Modifier.semantics { contentDescription = progressLabel }
-                                else Modifier.clearAndSetSemantics {},
-                            ),
-                    )
+                    val left = entry.leftWith(done)
+                    Row(modifier = Modifier.padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        LinearProgressIndicator(
+                            progress = { if (hasProgress) watched.toFloat() / entry.airedEpisodes else 0f },
+                            modifier = Modifier
+                                .weight(1f)
+                                .alpha(if (hasProgress) 1f else 0f)
+                                .then(
+                                    if (hasProgress) Modifier.semantics { contentDescription = progressLabel }
+                                    else Modifier.clearAndSetSemantics {},
+                                ),
+                        )
+                        Text(
+                            text = pluralStringResource(R.plurals.episodes_left, left, left),
+                            style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = TitleRowMetrics.TABULAR_DIGITS),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            modifier = Modifier
+                                .padding(start = 8.dp)
+                                .alpha(if (left > 0) 1f else 0f)
+                                // The bar beside it says as much.
+                                .clearAndSetSemantics {},
+                        )
+                    }
                 }
 
                 CheckCircleButton(

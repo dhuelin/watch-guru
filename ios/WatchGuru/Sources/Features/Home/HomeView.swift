@@ -463,9 +463,6 @@ private struct UpNextRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// With the one just marked, which the server has not counted here yet.
-    private var watched: Int { entry.watched(with: done) }
-
     var body: some View {
         // At accessibility sizes the poster goes above the text rather than
         // beside it, and the lines may wrap: beside it, a title was cut to
@@ -484,7 +481,7 @@ private struct UpNextRow: View {
             VStack(alignment: .leading, spacing: 4) {
                 selectable {
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.primaryTitle).font(.headline).lineLimit(large ? 3 : 1)
+                        UpNextName(entry: entry)
 
                         Text(episodeLabel())
                             .font(.subheadline)
@@ -494,15 +491,7 @@ private struct UpNextRow: View {
 
                         // Always laid out, hidden when there is nothing to
                         // count, so every queue row is the same height.
-                        ProgressView(
-                            value: Double(watched),
-                            total: Double(max(entry.airedEpisodes, 1))
-                        )
-                        .opacity(entry.airedEpisodes > 0 ? 1 : 0)
-                        .accessibilityHidden(entry.airedEpisodes == 0)
-                        .accessibilityLabel(
-                            "\(watched) of \(entry.airedEpisodes) episodes watched"
-                        )
+                        UpNextProgress(entry: entry, done: done)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -715,9 +704,9 @@ private struct UpNextHeroCard: View {
     private var watched: Int { entry.watched(with: done) }
 
     var body: some View {
-        // At accessibility sizes the words go under the picture rather than
+        // At the largest sizes the words go under the picture rather than
         // over it, where they would cover the still and still not fit.
-        let textBelow = typeSize.isAccessibilitySize
+        let textBelow = typeSize >= .xxxLarge
 
         VStack(alignment: .leading, spacing: 0) {
             ZStack(alignment: .bottomTrailing) {
@@ -753,14 +742,21 @@ private struct UpNextHeroCard: View {
                             }
                         }
                         .overlay(alignment: .topLeading) {
-                            Text(EpisodePlace.short(entry.nextEpisodeCode))
-                                .font(.caption.weight(.bold))
-                                .foregroundStyle(.white)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 4)
-                                .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
-                                .padding(12)
-                                .accessibilityHidden(true)
+                            HStack(spacing: 6) {
+                                // Large words go under the still: beside the
+                                // tag they would not fit on it.
+                                (textBelow ? place : badge)
+                                    .font(.caption.weight(.bold))
+                                    .foregroundStyle(.white)
+                                    .padding(.horizontal, 8)
+                                    .padding(.vertical, 4)
+                                    .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: 8))
+                                if entry.isNew(), !textBelow {
+                                    TagLabel(text: String(localized: "New"), colour: .black, background: .white).fixedSize()
+                                }
+                            }
+                            .padding(12)
+                            .accessibilityHidden(true)
                         }
                         .contentShape(Rectangle())
                         // A new picture with new words, faded in over the old
@@ -790,13 +786,31 @@ private struct UpNextHeroCard: View {
             }
 
             if textBelow {
-                labels
-                    .padding(14)
-                    .accessibilityHidden(true)
+                VStack(alignment: .leading, spacing: 6) {
+                    labels
+                    if entry.left(with: done) > 0 {
+                        Text("\(entry.left(with: done)) left")
+                            .font(.subheadline)
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    if entry.isNew() {
+                        TagLabel(text: String(localized: "New")).lineLimit(1).minimumScaleFactor(0.5)
+                    }
+                }
+                .padding(14)
+                .accessibilityHidden(true)
             }
         }
         .background(Color.cardBackground)
         .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+    }
+
+    private var place: Text { Text(verbatim: EpisodePlace.short(entry.nextEpisodeCode)) }
+
+    /// The episode's place and how many are left.
+    private var badge: Text {
+        let left = entry.left(with: done)
+        return left > 0 ? place + Text(verbatim: " · ") + Text("\(left) left") : place
     }
 
     private var labels: some View {
@@ -823,6 +837,9 @@ private struct UpNextHeroCard: View {
 
     private var accessibilityText: Text {
         var text = Text(entry.primaryTitle) + Text(verbatim: ", ") + Text(episodeLine)
+        if entry.isNew() {
+            text = text + Text(verbatim: ", ") + Text("New")
+        }
         if entry.airedEpisodes > 0 {
             text = text + Text(verbatim: ", ")
                 + Text("\(watched) of \(entry.airedEpisodes) episodes watched")
@@ -841,9 +858,6 @@ private struct UpNextQueueRow: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    /// With the one just marked, which the server has not counted here yet.
-    private var watched: Int { entry.watched(with: done) }
-
     /// The episode's place, read short or heard in full (#381), and its name.
     private func line(_ place: (String) -> String) -> String {
         entry.nextEpisodeName.map { "\(place(entry.nextEpisodeCode)) · \($0)" } ?? place(entry.nextEpisodeCode)
@@ -857,9 +871,7 @@ private struct UpNextQueueRow: View {
                         .frame(width: typeSize.isAccessibilitySize ? 64 : 46)
 
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(entry.primaryTitle)
-                            .font(.headline)
-                            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
+                        UpNextName(entry: entry)
                         Text(line(EpisodePlace.short))
                             .font(.subheadline)
                             .foregroundStyle(Color.textSecondary)
@@ -867,15 +879,7 @@ private struct UpNextQueueRow: View {
                             .accessibilityLabel(line(EpisodePlace.spoken))
                         // Always laid out, hidden when there is nothing to
                         // count, so every queue row is the same height.
-                        ProgressView(
-                            value: Double(watched),
-                            total: Double(max(entry.airedEpisodes, 1))
-                        )
-                        .opacity(entry.airedEpisodes > 0 ? 1 : 0)
-                        .accessibilityHidden(entry.airedEpisodes == 0)
-                        .accessibilityLabel(
-                            "\(watched) of \(entry.airedEpisodes) episodes watched"
-                        )
+                        UpNextProgress(entry: entry, done: done)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
                 }
@@ -896,11 +900,69 @@ private struct UpNextQueueRow: View {
     }
 }
 
-private extension UpNextResponse {
+/// How far in, and how many episodes are left.
+private struct UpNextProgress: View {
+    let entry: UpNextResponse
+    let done: Bool
 
-    /// How many episodes are watched, counting the one just marked.
-    func watched(with done: Bool) -> Int {
-        done ? min(watchedEpisodes + 1, max(airedEpisodes, watchedEpisodes)) : watchedEpisodes
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let watched = entry.watched(with: done)
+        let left = entry.left(with: done)
+        // Beside large words there is no room for the bar, nor always for them.
+        let large = typeSize.isAccessibilitySize
+        let layout = large
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+
+        layout {
+            ProgressView(
+                value: Double(watched),
+                total: Double(max(entry.airedEpisodes, 1))
+            )
+            .opacity(entry.airedEpisodes > 0 ? 1 : 0)
+            .accessibilityHidden(entry.airedEpisodes == 0)
+            .accessibilityLabel("\(watched) of \(entry.airedEpisodes) episodes watched")
+            Text("\(left) left")
+                .font(.caption)
+                .foregroundStyle(Color.textSecondary)
+                .monospacedDigit()
+                .fixedSize(horizontal: !large, vertical: false)
+                .opacity(left > 0 ? 1 : 0)
+                // The bar beside it says as much.
+                .accessibilityHidden(true)
+        }
+    }
+}
+
+/// The series' name, with a tag when its next episode is new.
+private struct UpNextName: View {
+    let entry: UpNextResponse
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let large = typeSize.isAccessibilitySize
+        // Under the name before the largest sizes too: a narrow phone would
+        // cut the name to a few letters.
+        let below = typeSize >= .xLarge
+        let layout = below
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+            : AnyLayout(HStackLayout(spacing: 8))
+
+        layout {
+            Text(entry.primaryTitle)
+                .font(.headline)
+                .lineLimit(large ? 3 : 1)
+            if entry.isNew() {
+                TagLabel(text: String(localized: "New"))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    // Beside the name, it is the name that gives way.
+                    .fixedSize(horizontal: !below, vertical: false)
+            }
+        }
     }
 }
 

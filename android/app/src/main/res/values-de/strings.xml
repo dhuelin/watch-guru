@@ -787,7 +787,10 @@
     <string name="up_next_more">„Als Nächstes“ zeigt bis zu %1$d Serien. Weitere findest du in der Bibliothek.</string>
     <string name="up_next_open_library">Bibliothek öffnen</string>
     <!-- Library row: episodes still to watch. -->
-    <string name="library_episodes_left">%1$d offen</string>
+    <plurals name="episodes_left">
+        <item quantity="one">%1$d offen</item>
+        <item quantity="other">%1$d offen</item>
+    </plurals>
     <string name="library_progress_short">%1$d von %2$d gesehen</string>
     <string name="episode_place">S%1$d F%2$d</string>
     <string name="episode_place_episode">F%1$d</string>
@@ -986,6 +989,7 @@
     <string name="cd_next_month">Nächster Monat</string>
     <string name="cd_new_episodes">Neue Folgen</string>
     <string name="badge_series_premiere">Serienstart</string>
+    <string name="badge_new">Neu</string>
     <string name="badge_new_season">Neue Staffel</string>
     <string name="badge_mid_season_finale">Midseason-Finale</string>
     <string name="badge_season_finale">Staffelfinale</string>

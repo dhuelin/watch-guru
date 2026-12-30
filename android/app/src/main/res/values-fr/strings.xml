@@ -864,7 +864,11 @@
     <string name="up_next_more">« À suivre » affiche jusqu’à %1$d séries. S’il y en a d’autres, elles sont dans votre bibliothèque.</string>
     <string name="up_next_open_library">Ouvrir la bibliothèque</string>
     <!-- Library row: episodes still to watch. -->
-    <string name="library_episodes_left">Encore %1$d</string>
+    <plurals name="episodes_left">
+        <item quantity="one">Encore %1$d</item>
+        <item quantity="many">Encore %1$d</item>
+        <item quantity="other">Encore %1$d</item>
+    </plurals>
     <string name="library_progress_short">%1$d sur %2$d vus</string>
     <string name="episode_place">S%1$d É%2$d</string>
     <string name="episode_place_episode">É%1$d</string>
@@ -1069,6 +1073,7 @@
     <string name="cd_next_month">Mois suivant</string>
     <string name="cd_new_episodes">Nouveaux épisodes</string>
     <string name="badge_series_premiere">Première de la série</string>
+    <string name="badge_new">Nouveau</string>
     <string name="badge_new_season">Nouvelle saison</string>
     <string name="badge_mid_season_finale">Final de mi-saison</string>
     <string name="badge_season_finale">Final de saison</string>

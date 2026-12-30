@@ -46,6 +46,7 @@ import kotlinx.serialization.encoding.Encoder
  * @param following 
  * @param lastWatchedAt 
  * @param libraryItemId 
+ * @param nextEpisodeAirDate 
  * @param nextEpisodeName 
  * @param nextEpisodeStillUrl 
  * @param posterUrl 
@@ -80,6 +81,9 @@ data class UpNextResponse (
 
     @SerialName(value = "libraryItemId")
     val libraryItemId: kotlin.Long? = null,
+
+    @Contextual @SerialName(value = "nextEpisodeAirDate")
+    val nextEpisodeAirDate: java.time.LocalDate? = null,
 
     @SerialName(value = "nextEpisodeName")
     val nextEpisodeName: kotlin.String? = null,

@@ -13,6 +13,7 @@ public struct UpNextResponse: Sendable, Codable, Hashable {
     public var following: [UpNextFollowing]?
     public var lastWatchedAt: Date?
     public var libraryItemId: Int64?
+    public var nextEpisodeAirDate: Date?
     public var nextEpisodeCode: String
     public var nextEpisodeId: Int64
     public var nextEpisodeName: String?
@@ -22,11 +23,12 @@ public struct UpNextResponse: Sendable, Codable, Hashable {
     public var titleId: Int64
     public var watchedEpisodes: Int
 
-    public init(airedEpisodes: Int, following: [UpNextFollowing]? = nil, lastWatchedAt: Date? = nil, libraryItemId: Int64? = nil, nextEpisodeCode: String, nextEpisodeId: Int64, nextEpisodeName: String? = nil, nextEpisodeStillUrl: String? = nil, posterUrl: String? = nil, primaryTitle: String, titleId: Int64, watchedEpisodes: Int) {
+    public init(airedEpisodes: Int, following: [UpNextFollowing]? = nil, lastWatchedAt: Date? = nil, libraryItemId: Int64? = nil, nextEpisodeAirDate: Date? = nil, nextEpisodeCode: String, nextEpisodeId: Int64, nextEpisodeName: String? = nil, nextEpisodeStillUrl: String? = nil, posterUrl: String? = nil, primaryTitle: String, titleId: Int64, watchedEpisodes: Int) {
         self.airedEpisodes = airedEpisodes
         self.following = following
         self.lastWatchedAt = lastWatchedAt
         self.libraryItemId = libraryItemId
+        self.nextEpisodeAirDate = nextEpisodeAirDate
         self.nextEpisodeCode = nextEpisodeCode
         self.nextEpisodeId = nextEpisodeId
         self.nextEpisodeName = nextEpisodeName
@@ -42,6 +44,7 @@ public struct UpNextResponse: Sendable, Codable, Hashable {
         case following
         case lastWatchedAt
         case libraryItemId
+        case nextEpisodeAirDate
         case nextEpisodeCode
         case nextEpisodeId
         case nextEpisodeName
@@ -60,6 +63,7 @@ public struct UpNextResponse: Sendable, Codable, Hashable {
         try container.encodeIfPresent(following, forKey: .following)
         try container.encodeIfPresent(lastWatchedAt, forKey: .lastWatchedAt)
         try container.encodeIfPresent(libraryItemId, forKey: .libraryItemId)
+        try container.encodeIfPresent(nextEpisodeAirDate, forKey: .nextEpisodeAirDate)
         try container.encode(nextEpisodeCode, forKey: .nextEpisodeCode)
         try container.encode(nextEpisodeId, forKey: .nextEpisodeId)
         try container.encodeIfPresent(nextEpisodeName, forKey: .nextEpisodeName)

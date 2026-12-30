@@ -392,7 +392,9 @@ public final class Responses {
              * (#458). Optional, so an app reading an older server does not offer
              * one.
              */
-            Long libraryItemId
+            Long libraryItemId,
+            /** When the next episode aired, so an app can mark a new one (#482). Null when undated. */
+            LocalDate nextEpisodeAirDate
     ) {
     }
 
