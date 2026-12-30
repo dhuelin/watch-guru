@@ -57,8 +57,7 @@ struct EmptyUpNext<Header: View>: View {
                     // For whoever has nothing here yet. With a Watchlist to
                     // start from it would be one offer too many.
                     if series.isEmpty {
-                        Button("Bring your history", action: bringHistory)
-                            .frame(minHeight: 44)
+                        BringHistoryButton(action: bringHistory)
                     }
                 }
                 .padding(.horizontal)

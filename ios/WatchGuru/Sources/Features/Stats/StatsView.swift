@@ -11,6 +11,7 @@ struct StatsView: View {
 
     @Environment(Session.self) private var session
     @State private var model: StatsModel?
+    @State private var bringingHistory = false
 
     var body: some View {
         Group {
@@ -29,6 +30,7 @@ struct StatsView: View {
                         Text("Mark something watched and this fills in.")
                     } actions: {
                         FindSomethingButton()
+                        BringHistoryButton { bringingHistory = true }
                     }
                 }
             } else {
@@ -43,6 +45,13 @@ struct StatsView: View {
                 model = created
                 await created.load()
             }
+        }
+        .sheet(isPresented: $bringingHistory) { BringHistoryView() }
+        // An import or a sync has ended, maybe after its sheet was closed:
+        // the screen may no longer be empty.
+        .onChange(of: session.watchRevision) {
+            guard let model, case .empty = model.state else { return }
+            Task { await model.load() }
         }
         .screenView(.stats)
     }

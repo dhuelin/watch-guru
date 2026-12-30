@@ -71,6 +71,7 @@ import dev.huelin.watchguru.ui.components.failureMessage
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
+import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 
 // Localised rather than patterned. ofPattern("d MMM yyyy") takes its month
 // NAME from the default locale but keeps English field order and punctuation,
@@ -86,6 +87,7 @@ private val DayFormat: DateTimeFormatter =
 fun HistoryScreen(
     onBack: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenLibrary: () -> Unit,
     viewModel: HistoryViewModel = hiltViewModel(),
 ) {
     val events by viewModel.events.collectAsStateWithLifecycle()
@@ -95,6 +97,13 @@ fun HistoryScreen(
     val serviceId by viewModel.serviceId.collectAsStateWithLifecycle()
     val range by viewModel.range.collectAsStateWithLifecycle()
     val services by viewModel.services.collectAsStateWithLifecycle()
+    var bringingHistory by rememberSaveable { mutableStateOf(false) }
+    if (bringingHistory) {
+        BringHistoryDialog(
+            onDismiss = { bringingHistory = false },
+            onSeeLibrary = onOpenLibrary,
+        )
+    }
     // The id rather than the event: an id survives rotation without a custom
     // saver, and the event it names is in the list on screen anyway.
     var editingId by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -275,6 +284,8 @@ fun HistoryScreen(
                         message = stringResource(R.string.empty_history),
                         actionLabel = stringResource(R.string.action_find_something),
                         onAction = onOpenSearch,
+                        secondActionLabel = stringResource(R.string.bring_history_title),
+                        onSecondAction = { bringingHistory = true },
                     )
                 }
             }

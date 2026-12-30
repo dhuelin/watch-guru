@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -24,6 +25,7 @@ import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
@@ -82,6 +84,7 @@ private val WatchedOnFormat: DateTimeFormatter =
 @Composable
 fun ImportScreen(
     onBack: () -> Unit,
+    onSeeLibrary: (() -> Unit)?,
     viewModel: ImportViewModel = hiltViewModel(),
 ) {
     val stage by viewModel.stage.collectAsStateWithLifecycle()
@@ -147,6 +150,7 @@ fun ImportScreen(
             is ImportStage.Matching -> Busy(
                 message = stringResource(R.string.import_matching, current.done, current.total),
                 modifier = Modifier.padding(padding),
+                progress = fraction(current.done, current.total),
             )
 
             is ImportStage.Committing -> Busy(
@@ -156,6 +160,7 @@ fun ImportScreen(
                     stringResource(R.string.import_committing)
                 },
                 modifier = Modifier.padding(padding),
+                progress = fraction(current.done, current.total).takeIf { current.total > COMMIT_PROGRESS_FROM },
             )
 
             is ImportStage.Previewing -> Preview(
@@ -172,11 +177,16 @@ fun ImportScreen(
                 snackbar = snackbarHostState,
                 onAnother = viewModel::startOver,
                 onDone = onBack,
+                onSeeLibrary = onSeeLibrary,
                 modifier = Modifier.padding(padding),
             )
         }
     }
 }
+
+/** How far along, for the bar; null when there is nothing to measure. */
+private fun fraction(done: Int, total: Int): Float? =
+    if (total > 0) (done.toFloat() / total).coerceIn(0f, 1f) else null
 
 /** Below this many rows the commit is one request and needs no count. */
 private const val COMMIT_PROGRESS_FROM = 250
@@ -230,13 +240,20 @@ private fun ChooseFile(onChoose: () -> Unit, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun Busy(message: String, modifier: Modifier = Modifier) {
+private fun Busy(message: String, modifier: Modifier = Modifier, progress: Float? = null) {
     Column(
         modifier = modifier.fillMaxSize(),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        CircularProgressIndicator()
+        if (progress != null) {
+            LinearProgressIndicator(
+                progress = { progress },
+                modifier = Modifier.widthIn(max = 280.dp).fillMaxWidth(0.7f),
+            )
+        } else {
+            CircularProgressIndicator()
+        }
         Text(
             text = message,
             style = MaterialTheme.typography.bodyMedium,
@@ -592,6 +609,7 @@ private fun Finished(
     snackbar: SnackbarHostState,
     onAnother: () -> Unit,
     onDone: () -> Unit,
+    onSeeLibrary: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -623,8 +641,18 @@ private fun Finished(
             Notes(stringResource(R.string.import_problems_title), result.problems)
         }
         notificationAskCard(ready = result.imported > 0, snackbar = snackbar)?.invoke(Modifier.padding(top = 24.dp))
-        Button(onClick = onDone, modifier = Modifier.padding(top = 32.dp)) {
-            Text(stringResource(R.string.action_done))
+        // Not when nothing in the file was, or is now, in the library.
+        if (onSeeLibrary != null && result.imported + result.skipped > 0) {
+            Button(onClick = onSeeLibrary, modifier = Modifier.padding(top = 32.dp)) {
+                Text(stringResource(R.string.action_see_library))
+            }
+            TextButton(onClick = onDone) {
+                Text(stringResource(R.string.action_done))
+            }
+        } else {
+            Button(onClick = onDone, modifier = Modifier.padding(top = 32.dp)) {
+                Text(stringResource(R.string.action_done))
+            }
         }
         TextButton(onClick = onAnother) {
             Text(stringResource(R.string.action_import_another))

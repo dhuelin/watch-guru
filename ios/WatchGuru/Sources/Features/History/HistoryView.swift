@@ -9,6 +9,7 @@ struct HistoryView: View {
     @Environment(\.scenePhase) private var scenePhase
     @State private var model: HistoryModel?
     @State private var editing: WatchEventResponse?
+    @State private var bringingHistory = false
 
     var body: some View {
         // Not a Group: that hands its modifiers to whatever it holds, and the
@@ -40,6 +41,13 @@ struct HistoryView: View {
                     }
                 }
             }
+        }
+        .sheet(isPresented: $bringingHistory) { BringHistoryView() }
+        // An import or a sync has ended, maybe after its sheet was closed:
+        // the screen may no longer be empty.
+        .onChange(of: session.watchRevision) {
+            guard let model, case .empty = model.state else { return }
+            Task { await model.load() }
         }
         // Leaving ends the chance to undo, as it does on Android.
         .onDisappear { session.undo.settle() }
@@ -186,6 +194,7 @@ struct HistoryView: View {
                     .buttonStyle(.bordered)
             } else {
                 FindSomethingButton()
+                BringHistoryButton { bringingHistory = true }
             }
         }
     }

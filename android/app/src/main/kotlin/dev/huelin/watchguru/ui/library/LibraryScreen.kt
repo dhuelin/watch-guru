@@ -45,7 +45,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -88,6 +91,7 @@ import dev.huelin.watchguru.ui.components.WatchedDialog
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.failureMessage
 import dev.huelin.watchguru.ui.components.rememberGestureTip
+import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.navigation.TitleId
 import dev.huelin.watchguru.ui.theme.style
 
@@ -108,6 +112,14 @@ fun LibraryScreen(
     val selection by viewModel.selection.collectAsStateWithLifecycle()
 
     ReloadOnReturn(viewModel::returned)
+
+    // Here rather than in the empty screen that offers it, which the first
+    // imported titles replace. They reload the shelf by themselves.
+    var bringingHistory by rememberSaveable { mutableStateOf(false) }
+    if (bringingHistory) {
+        val close = { bringingHistory = false }
+        BringHistoryDialog(onDismiss = close, onSeeLibrary = close)
+    }
 
     // A refused removal or status change (#367), as on Search.
     val actionFailure by viewModel.actionFailure.collectAsStateWithLifecycle()
@@ -288,6 +300,8 @@ fun LibraryScreen(
                                 message = stringResource(R.string.empty_library),
                                 actionLabel = stringResource(R.string.action_find_something),
                                 onAction = onOpenSearch,
+                                secondActionLabel = stringResource(R.string.bring_history_title),
+                                onSecondAction = { bringingHistory = true },
                             )
                         }
                     }

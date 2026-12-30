@@ -32,6 +32,10 @@ final class ImportModel {
 
     private let client: WatchGuruClient
 
+    /// Called once an import has ended, however it ended: what is on other
+    /// screens may no longer be all there is.
+    var onCommitted: (() -> Void)?
+
     var stage: ImportStage = .choosing
     /// Rows sent so far while committing in slices, for the progress line.
     var commitProgress: (done: Int, total: Int)?
@@ -227,7 +231,10 @@ final class ImportModel {
         let source = UsageAnalytics.ImportSource(preview.source)
 
         stage = .committing(preview)
-        defer { commitProgress = nil }
+        defer {
+            commitProgress = nil
+            onCommitted?()
+        }
         // In slices: a TV Time history is ten thousand episodes, more than
         // the server takes in one request and longer than one should run.
         // Each row is written on its own and a repeat is a no-op, so a slice

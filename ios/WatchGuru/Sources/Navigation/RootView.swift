@@ -19,6 +19,7 @@ struct RootView: View {
     var body: some View {
         tabs
         .environment(\.openSearch, { tab = .search })
+        .environment(\.openLibrary, { tab = .library })
         // Changes waiting to sync show at the bottom of each tab
         // (`syncStatus()`), not above the whole tab view (#231).
         // On every return to the foreground, not on a timer: the moment worth

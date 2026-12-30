@@ -19,6 +19,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.History
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Share
@@ -74,6 +75,7 @@ import dev.huelin.watchguru.ui.components.InitialsAvatar
 import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.ReloadOnReturn
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.share.ShareCard
 import dev.huelin.watchguru.ui.share.rememberShareCardSharer
 
@@ -91,6 +93,7 @@ fun ProfileScreen(
     onOpenSettings: () -> Unit,
     onOpenTitle: (Long) -> Unit,
     onOpenTaste: () -> Unit,
+    onOpenLibrary: () -> Unit,
     viewModel: ProfileViewModel = hiltViewModel(),
 ) {
     val profile by viewModel.profile.collectAsStateWithLifecycle()
@@ -107,6 +110,17 @@ fun ProfileScreen(
     // A viewing logged elsewhere belongs at the top of the diary, so the
     // summary is re-read on the way back rather than shown as it was before.
     ReloadOnReturn(viewModel::loadSummary)
+
+    var bringingHistory by rememberSaveable { mutableStateOf(false) }
+    if (bringingHistory) {
+        BringHistoryDialog(
+            onDismiss = {
+                bringingHistory = false
+                viewModel.loadSummary()
+            },
+            onSeeLibrary = onOpenLibrary,
+        )
+    }
 
     val nameErrorMessage = stringResource(R.string.error_name_update)
     LaunchedEffect(nameError) {
@@ -213,7 +227,15 @@ fun ProfileScreen(
                     onClick = onOpenTaste,
                     tint = TileColors.pink,
                 )
-
+                // Here as well as in Settings: whoever comes from another app
+                // looks for it on the profile first (#455).
+                NavRow(
+                    icon = Icons.Outlined.FileDownload,
+                    title = stringResource(R.string.bring_history_title),
+                    supporting = stringResource(R.string.profile_import_detail),
+                    onClick = { bringingHistory = true },
+                    tint = TileColors.teal,
+                )
             }
 
             // Appearance stays reachable when the profile cannot load: it is

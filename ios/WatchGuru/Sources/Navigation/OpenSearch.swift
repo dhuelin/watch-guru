@@ -5,6 +5,10 @@ extension EnvironmentValues {
     /// nothing to show until something is watched (#416). Nil where there are
     /// no tabs to switch.
     @Entry var openSearch: (@MainActor () -> Void)?
+
+    /// Switches to the Library tab, from the end of an import (#455). Nil
+    /// where that is not the next step, as in the taste setup.
+    @Entry var openLibrary: (@MainActor () -> Void)?
 }
 
 /// "Find something to watch", under an empty screen's message.

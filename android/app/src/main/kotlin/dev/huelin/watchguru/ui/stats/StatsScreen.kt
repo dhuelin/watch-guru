@@ -34,7 +34,10 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -60,6 +63,7 @@ import dev.huelin.watchguru.ui.components.PullScrollable
 import dev.huelin.watchguru.ui.components.StatsSkeleton
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
+import dev.huelin.watchguru.ui.imports.BringHistoryDialog
 import dev.huelin.watchguru.ui.share.ShareCard
 import dev.huelin.watchguru.ui.share.rememberShareCardSharer
 import java.time.LocalDate
@@ -79,10 +83,18 @@ import java.util.Locale
 fun StatsScreen(
     onBack: () -> Unit,
     onOpenSearch: () -> Unit,
+    onOpenLibrary: () -> Unit,
     viewModel: StatsViewModel = hiltViewModel(),
 ) {
     val state by viewModel.stats.collectAsStateWithLifecycle()
     val period by viewModel.period.collectAsStateWithLifecycle()
+    var bringingHistory by rememberSaveable { mutableStateOf(false) }
+    if (bringingHistory) {
+        BringHistoryDialog(
+            onDismiss = { bringingHistory = false },
+            onSeeLibrary = onOpenLibrary,
+        )
+    }
 
     Scaffold(
         topBar = {
@@ -115,6 +127,8 @@ fun StatsScreen(
                                 message = stringResource(R.string.empty_stats),
                                 actionLabel = stringResource(R.string.action_find_something),
                                 onAction = onOpenSearch,
+                                secondActionLabel = stringResource(R.string.bring_history_title),
+                                onSecondAction = { bringingHistory = true },
                             )
                         }
                     }
