@@ -268,12 +268,14 @@ public class CatalogService {
      *
      * <p>When a season could not be fetched, the series stays as stale as it
      * was, so the next run takes it up again.
+     *
+     * @return whether every season asked for arrived
      */
     @Transactional(noRollbackFor = MetadataProviderException.class)
-    public void refreshCurrentSeasons(long titleId) {
+    public boolean refreshCurrentSeasons(long titleId) {
         Title title = titles.findById(titleId).orElse(null);
         if (title == null || title.getTitleType() != TitleType.TV_SERIES) {
-            return;
+            return true;
         }
         Instant fetchedBefore = title.getDetailFetchedAt();
         ProviderTitleDetail detail = provider.fetchDetail(TitleType.TV_SERIES, title.getTmdbId(), CANONICAL_LANGUAGE);
@@ -290,6 +292,7 @@ public class CatalogService {
             saved.setDetailFetchedAt(fetchedBefore);
             titles.save(saved);
         }
+        return missed == null;
     }
 
     private boolean isHeldInFull(Title title, ProviderSeasonSummary summary) {

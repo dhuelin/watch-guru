@@ -89,8 +89,9 @@ public class FollowedSeriesRefreshJob {
         int refreshed = 0;
         for (Long titleId : due) {
             try {
-                catalog.refreshCurrentSeasons(titleId);
-                refreshed++;
+                if (catalog.refreshCurrentSeasons(titleId)) {
+                    refreshed++;
+                }
             } catch (RuntimeException e) {
                 // TMDB down or one odd series: the rest still get their turn,
                 // and this one is among the first of the next run.
