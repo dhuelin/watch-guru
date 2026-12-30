@@ -174,25 +174,7 @@ struct HistoryView: View {
                     }
                 }
 
-                switch model.end {
-                case .loading:
-                    // A new identity each time a page is asked for: a
-                    // spinner that a list puts back in the same place shows
-                    // without its spokes.
-                    Section { ProgressView().id(model.asks).frame(maxWidth: .infinity) }
-                        .listRowBackground(Color.clear)
-                case .failed:
-                    // Scrolling no longer asks again once a page has failed,
-                    // so the way on is a button.
-                    Section {
-                        Button("Couldn't load more. Try again") {
-                            Task { await model.loadMore(retry: true) }
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                case .more, .complete:
-                    EmptyView()
-                }
+                ListEndRow(end: model.end) { await model.loadMore(retry: true) }
             }
             .listStyle(.insetGrouped)
             .pullToRefresh { await model.load() }

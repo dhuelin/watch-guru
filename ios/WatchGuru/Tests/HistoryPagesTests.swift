@@ -626,28 +626,6 @@ struct HistoryPagesTests {
         #expect(ids(pages).isEmpty)
     }
 
-    @Test func eachPageAskedForCountsOnceTheRetryToo() async {
-        let source = history([1, 2, 3, 4, 5])
-        let offline = Switch()
-        let pages = HistoryPages(pageSize: 2)
-        _ = await pages.first { after, size in
-            if offline.on { return .failure(.offline) }
-            return await source(after, size)
-        }
-        #expect(pages.asks == 0)
-
-        offline.on = true
-        _ = await pages.more()
-        #expect(pages.asks == 1)
-        // Refused after a page failed: no spinner, so no new one.
-        _ = await pages.more()
-        #expect(pages.asks == 1)
-
-        offline.on = false
-        _ = await pages.more(retry: true)
-        #expect(pages.asks == 2)
-    }
-
     // MARK: A list that moves while it is read
 
     @Test func fullPagesOfRowsAlreadyHereEndAtTheButtonNotInALoop() async {

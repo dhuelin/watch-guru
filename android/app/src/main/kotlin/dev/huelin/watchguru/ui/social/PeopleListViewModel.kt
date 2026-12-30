@@ -7,6 +7,7 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.data.ApiResult
 import dev.huelin.watchguru.data.SocialRepository
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.navigation.Routes
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -66,9 +67,12 @@ class PeopleListViewModel @Inject constructor(
     private val _accepted = MutableStateFlow<Set<String>>(emptySet())
     val accepted: StateFlow<Set<String>> = _accepted.asStateFlow()
 
+    private val _end = MutableStateFlow(ListEnd.COMPLETE)
+
+    /** What the foot of the list shows: nothing, a spinner or a retry. */
+    val end: StateFlow<ListEnd> = _end.asStateFlow()
+
     private var nextPage = 0
-    private var exhausted = false
-    private var loadingMore = false
 
     /**
      * A reload in flight with the rows still on screen (#343). A flag beside
@@ -93,9 +97,6 @@ class PeopleListViewModel @Inject constructor(
      */
     fun load() {
         val gen = ++generation
-        nextPage = 0
-        exhausted = false
-        loadingMore = false
         if (_people.value is UiState.Content) _refreshing.value = true else _people.value = UiState.Loading
         viewModelScope.launch {
             val result = fetch(0)
@@ -104,20 +105,23 @@ class PeopleListViewModel @Inject constructor(
             when (result) {
                 is ApiResult.Success -> {
                     nextPage = 1
-                    exhausted = result.value.size < PAGE_SIZE
+                    _end.value = ListEnd.after(result.value.size, full = PAGE_SIZE)
                     _people.value = if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 }
-                is ApiResult.Failure -> if (_people.value !is UiState.Content) _people.value = UiState.Error(result)
+                is ApiResult.Failure -> {
+                    _end.value = _end.value.afterFailedReload()
+                    if (_people.value !is UiState.Content) _people.value = UiState.Error(result)
+                }
             }
         }
     }
 
     /** Called as the last rows come into view. */
     fun loadMore() {
-        val current = (_people.value as? UiState.Content)?.value ?: return
+        if (_people.value !is UiState.Content) return
         // Not while the first page loads again: its answer resets the paging.
-        if (exhausted || loadingMore || _refreshing.value) return
-        loadingMore = true
+        if (_end.value != ListEnd.MORE || _refreshing.value) return
+        _end.value = ListEnd.LOADING
         val gen = generation
         viewModelScope.launch {
             val result = fetch(nextPage)
@@ -125,16 +129,22 @@ class PeopleListViewModel @Inject constructor(
             when (result) {
                 is ApiResult.Success -> {
                     nextPage++
-                    exhausted = result.value.size < PAGE_SIZE
+                    _end.value = ListEnd.after(result.value.size, full = PAGE_SIZE)
+                    // The rows as they are now: one answered meanwhile stays away.
+                    val current = (_people.value as? UiState.Content)?.value.orEmpty()
                     val seen = current.map { it.handle }.toSet()
-                    _people.value = UiState.Content(current + result.value.filter { it.handle !in seen })
+                    val rows = current + result.value.filter { it.handle !in seen }
+                    _people.value = if (rows.isEmpty()) UiState.Empty else UiState.Content(rows)
                 }
-                // Left to the next scroll to try again; the rows already
-                // shown are still right.
-                is ApiResult.Failure -> Unit
+                is ApiResult.Failure -> _end.value = ListEnd.FAILED
             }
-            loadingMore = false
         }
+    }
+
+    /** The button under a page that failed. */
+    fun retryMore() {
+        if (_end.value == ListEnd.FAILED) _end.value = ListEnd.MORE
+        loadMore()
     }
 
     private suspend fun fetch(page: Int): ApiResult<List<SocialUserResponse>> = when (kind) {

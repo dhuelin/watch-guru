@@ -33,7 +33,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -82,8 +81,10 @@ import dev.huelin.watchguru.api.models.RecommendationResponse
 import dev.huelin.watchguru.api.models.SocialStatusResponse
 import dev.huelin.watchguru.api.models.SocialUserResponse
 import dev.huelin.watchguru.api.models.Visibility
+import dev.huelin.watchguru.ui.components.AskForMore
 import dev.huelin.watchguru.ui.components.ErrorView
 import dev.huelin.watchguru.ui.components.FullScreenMessage
+import dev.huelin.watchguru.ui.components.ListEnd
 import dev.huelin.watchguru.ui.components.PeopleSkeleton
 import dev.huelin.watchguru.ui.components.ProfileSkeleton
 import dev.huelin.watchguru.ui.components.PullToRefresh
@@ -92,6 +93,7 @@ import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
 import dev.huelin.watchguru.ui.components.leavingTopBar
+import dev.huelin.watchguru.ui.components.listEnd
 
 /**
  * The Friends tab.
@@ -122,6 +124,7 @@ fun FriendsScreen(
     val results by viewModel.results.collectAsStateWithLifecycle()
     val feed by viewModel.feed.collectAsStateWithLifecycle()
     val feedMore by viewModel.feedMore.collectAsStateWithLifecycle()
+    val feedReloading by viewModel.feedReloading.collectAsStateWithLifecycle()
     val newestRecommendation by viewModel.newestRecommendation.collectAsStateWithLifecycle()
     val wanted by viewModel.wanted.collectAsStateWithLifecycle()
     val likes by viewModel.likes.collectAsStateWithLifecycle()
@@ -226,7 +229,9 @@ fun FriendsScreen(
                         onRetrySearch = viewModel::retrySearch,
                         feed = feed,
                         feedMore = feedMore,
+                        feedReloading = feedReloading,
                         onMoreFeed = viewModel::loadMoreFeed,
+                        onRetryMoreFeed = viewModel::retryMoreFeed,
                         onRetryFeed = viewModel::retryFeed,
                         newestRecommendation = newestRecommendation,
                         wanted = wanted,
@@ -325,8 +330,10 @@ private fun ProfileAndSearch(
     results: UiState<List<SocialUserResponse>>,
     onRetrySearch: () -> Unit,
     feed: UiState<List<FeedItemResponse>>,
-    feedMore: FeedMore,
+    feedMore: ListEnd,
+    feedReloading: Boolean,
     onMoreFeed: () -> Unit,
+    onRetryMoreFeed: () -> Unit,
     onRetryFeed: () -> Unit,
     newestRecommendation: RecommendationResponse?,
     wanted: Map<Long, WantState>,
@@ -401,7 +408,9 @@ private fun ProfileAndSearch(
                     own = own,
                     feed = feed,
                     more = feedMore,
+                    reloading = feedReloading,
                     onMore = onMoreFeed,
+                    onRetryMore = onRetryMoreFeed,
                     onRetry = onRetryFeed,
                     recommendation = newestRecommendation,
                     wanted = wanted,
@@ -561,8 +570,10 @@ private fun LazyListScope.profileItems(
 private fun LazyListScope.feedItems(
     own: OwnSocialProfileResponse,
     feed: UiState<List<FeedItemResponse>>,
-    more: FeedMore,
+    more: ListEnd,
+    reloading: Boolean,
     onMore: () -> Unit,
+    onRetryMore: () -> Unit,
     onRetry: () -> Unit,
     recommendation: RecommendationResponse?,
     wanted: Map<Long, WantState>,
@@ -601,9 +612,7 @@ private fun LazyListScope.feedItems(
                 feed.value,
                 key = { index, it -> "feed-$index-${it.id}" },
             ) { index, entry ->
-                if (index >= feed.value.size - 5) {
-                    LaunchedEffect(feed.value.size) { onMore() }
-                }
+                AskForMore(index, feed.value.size, canAsk = more == ListEnd.MORE && !reloading, onMore = onMore)
                 FeedCard(
                     item = entry,
                     want = wanted[entry.titleId],
@@ -615,21 +624,7 @@ private fun LazyListScope.feedItems(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 5.dp),
                 )
             }
-            when (more) {
-                FeedMore.LOADING -> item(key = "feed-more") {
-                    Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                        CircularProgressIndicator()
-                    }
-                }
-                // Scrolling no longer asks again once a page has failed, so
-                // the way on is a button.
-                FeedMore.FAILED -> item(key = "feed-more") {
-                    Box(Modifier.fillMaxWidth().padding(8.dp), contentAlignment = Alignment.Center) {
-                        TextButton(onClick = onMore) { Text(stringResource(R.string.list_more_failed)) }
-                    }
-                }
-                FeedMore.NONE, FeedMore.IDLE -> Unit
-            }
+            listEnd(more, onRetry = onRetryMore)
         }
         is UiState.Error -> item(key = "feed-error") {
             SocialErrorView(failure = feed.failure, onRetry = onRetry, verticalArrangement = Arrangement.Top)

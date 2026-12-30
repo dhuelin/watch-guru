@@ -110,10 +110,7 @@ final class HistoryModel {
     var range = DateRange.anyTime
 
     /// What the foot of the list shows: nothing, a spinner or a retry.
-    var end: HistoryEnd { pages.end }
-
-    /// Counts the pages asked for: the identity of the spinner at the foot.
-    var asks: Int { pages.asks }
+    var end: ListEnd { pages.end }
 
     /// Counts the times the rows were set. A row near the end that is still
     /// on screen then asks for the next page again: nothing would come into
