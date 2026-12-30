@@ -338,7 +338,7 @@
     <string name="notifications_card_title">Neue Folgen nicht verpassen</string>
     <string name="notifications_card_message">Watch Guru kann dich benachrichtigen, wenn eine neue Folge einer Serie erscheint, die du schaust.</string>
     <string name="action_allow_notifications">Benachrichtigungen erlauben</string>
-    <string name="notifications_no_devices">Dieses Gerät ist noch nicht für Benachrichtigungen registriert, hier kann also nichts ankommen.</string>
+    <string name="notifications_no_devices">Dieses Gerät ist noch nicht für Benachrichtigungen registriert.</string>
     <string name="notifications_series_detail">Diese Serien benachrichtigen dich nicht. Stummschalten kannst du eine Serie auf ihrer eigenen Seite; schalte sie hier wieder ein, um das aufzuheben.</string>
     <string name="notifications_series_heading">Stummgeschaltete Serien</string>
     <string name="notifications_no_series">Du hast nichts stummgeschaltet. Jede Serie in deiner Bibliothek kann dich benachrichtigen.</string>
@@ -533,7 +533,7 @@
     <string name="social_recommended_by">%1$s empfiehlt %2$s</string>
     <string name="social_recommendation_note">„%1$s“</string>
     <string name="social_recommendation_dismiss">Entfernen</string>
-    <string name="social_error_too_many_recommendations">Du hast heute schon viele Empfehlungen verschickt. Versuch es morgen wieder.</string>
+    <string name="social_error_too_many_recommendations">Du hast heute schon viele Empfehlungen verschickt. Versuch es bitte morgen wieder.</string>
     <string name="social_error_note_invalid">Eine Notiz darf höchstens 200 Zeichen lang sein.</string>
     <string name="social_error_title_not_found">Dieser Titel kann nicht empfohlen werden.</string>
     <plurals name="social_recommend_send_to">
@@ -1010,7 +1010,7 @@
     <string name="lists_delete">Liste löschen</string>
     <string name="lists_delete_question">%1$s löschen?</string>
     <string name="lists_delete_message">Die Titel bleiben in deiner Bibliothek.</string>
-    <string name="lists_empty">Noch keine Listen. Sammle Titel für eine Stimmung, eine Jahreszeit oder einen Freund, so viele Listen, wie du magst.</string>
+    <string name="lists_empty">Noch keine Listen. Sammle Titel für eine Stimmung, eine Jahreszeit oder einen Freund. Erstelle so viele Listen, wie du magst.</string>
     <string name="lists_no_titles">Noch keine Titel. Wähle auf der Seite eines Titels „Zur Liste hinzufügen“.</string>
     <string name="lists_add_to_list">Zur Liste hinzufügen</string>
     <string name="lists_add_note">Notiz hinzufügen</string>

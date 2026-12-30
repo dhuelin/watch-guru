@@ -2437,6 +2437,120 @@
         }
       }
     },
+    "%lld new likes" : {
+      "extractionState" : "manual",
+      "comment" : "The badge on Friends' Likes row, in short: \"3 new\". Its own key, because likes and recommendations have different genders.",
+      "localizations" : {
+        "en" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld new"
+                }
+              }
+            }
+          }
+        },
+        "de" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld neue"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld neue"
+                }
+              }
+            }
+          }
+        },
+        "es" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nuevo"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nuevos"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nuevos"
+                }
+              }
+            }
+          }
+        },
+        "fr" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nouveau"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nouveaux"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nouveaux"
+                }
+              }
+            }
+          }
+        },
+        "pt-BR" : {
+          "variations" : {
+            "plural" : {
+              "one" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld nova"
+                }
+              },
+              "many" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld novas"
+                }
+              },
+              "other" : {
+                "stringUnit" : {
+                  "state" : "translated",
+                  "value" : "%lld novas"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "%lld of %lld episodes" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -9179,13 +9293,13 @@
         }
       }
     },
-    "Choose Add to list on a title's page, or press and hold a title in your library." : {
+    "Choose Add to list on a title's page, or touch and hold a title in your library." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choose Add to list on a title's page, or press and hold a title in your library."
+            "value" : "Choose Add to list on a title's page, or touch and hold a title in your library."
           }
         },
         "de" : {
@@ -20571,7 +20685,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Todavía no hay títulos"
+            "value" : "Aún no hay títulos"
           }
         },
         "fr" : {
@@ -34268,37 +34382,37 @@
         }
       }
     },
-    "Told when a new episode of something you are watching airs." : {
+    "Get notified when a new episode of a series you're watching airs." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Told when a new episode of something you are watching airs."
+            "value" : "Get notified when a new episode of a series you're watching airs."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Du erfährst es, wenn eine neue Folge von etwas läuft, das du schaust."
+            "value" : "Lass dich benachrichtigen, wenn eine neue Folge einer Serie erscheint, die du schaust."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aviso cuando se emite un nuevo episodio de algo que estás viendo."
+            "value" : "Recibe un aviso cuando se emita un nuevo episodio de una serie que estás viendo."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Prévenu quand un nouvel épisode de ce que vous regardez est diffusé."
+            "value" : "Soyez prévenu quand un nouvel épisode d'une série que vous regardez est diffusé."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Aviso quando vai ao ar um novo episódio de algo que você está assistindo."
+            "value" : "Receba um aviso quando for ao ar um novo episódio de uma série que você está assistindo."
           }
         }
       }
@@ -35271,37 +35385,37 @@
         }
       }
     },
-    "Turn a series off on its own screen. Switching one back on here removes it from this list." : {
+    "These series will not notify you. Mute a series on its own page; switch it back on here to unmute it." : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Turn a series off on its own screen. Switching one back on here removes it from this list."
+            "value" : "These series will not notify you. Mute a series on its own page; switch it back on here to unmute it."
           }
         },
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Eine Serie schaltest du auf ihrem eigenen Bildschirm ab. Schaltest du sie hier wieder ein, verschwindet sie aus dieser Liste."
+            "value" : "Diese Serien benachrichtigen dich nicht. Stummschalten kannst du eine Serie auf ihrer eigenen Seite; schalte sie hier wieder ein, um das aufzuheben."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desactiva una serie en su propia pantalla. Si vuelves a activarla aquí, desaparece de esta lista."
+            "value" : "Estas series no te avisarán. Silencia una serie en su propia página; vuelve a activarla aquí para dejar de silenciarla."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Désactivez une série sur sa propre page. La réactiver ici la retire de cette liste."
+            "value" : "Ces séries ne vous préviendront pas. Mettez une série en sourdine sur sa propre page ; réactivez-la ici pour retirer la sourdine."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Desative uma série na própria tela dela. Ativá-la de novo aqui a remove desta lista."
+            "value" : "Estas séries não vão avisar você. Silencie uma série na própria página dela; reative aqui para tirar o silêncio."
           }
         }
       }

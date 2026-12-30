@@ -34,6 +34,9 @@ So scripts stand in for the compiler neither platform provides:
   sources has a catalogue entry, for both iOS bundles. Catches copy added to a
   screen and never added to the catalogue, which is how a string stops being
   translatable with nothing to say so.
+- **`tools/check-copy-parity.py`** — the two apps use the same words: same
+  English, same translations, and no message worded twice (#459). Run by both
+  apps' workflows.
 - **`tools/check-french.py`** — French says *vous* and uses its no-break
   spaces, on both platforms.
 - **The shared Translations check** (`.github/workflows/translations.yml`,

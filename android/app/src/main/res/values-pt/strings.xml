@@ -395,7 +395,7 @@
     <string name="notifications_card_title">Saiba quando saem novos episódios</string>
     <string name="notifications_card_message">O Watch Guru pode avisar quando for ao ar um novo episódio de uma série que você está assistindo.</string>
     <string name="action_allow_notifications">Permitir notificações</string>
-    <string name="notifications_no_devices">Este dispositivo ainda não está registrado para notificações, então nada pode chegar nele.</string>
+    <string name="notifications_no_devices">Este dispositivo ainda não está registrado para notificações.</string>
     <string name="notifications_series_detail">Estas séries não vão avisar você. Silencie uma série na própria página dela; reative aqui para tirar o silêncio.</string>
     <string name="notifications_series_heading">Séries silenciadas</string>
     <string name="notifications_no_series">Você não silenciou nada. Todas as séries da sua biblioteca podem avisar você.</string>
@@ -1095,7 +1095,7 @@
     <string name="lists_delete">Apagar lista</string>
     <string name="lists_delete_question">Apagar %1$s?</string>
     <string name="lists_delete_message">Os títulos continuam na sua biblioteca.</string>
-    <string name="lists_empty">Nenhuma lista ainda. Reúna títulos para um momento, uma estação ou um amigo, quantas listas quiser.</string>
+    <string name="lists_empty">Nenhuma lista ainda. Reúna títulos para um momento, uma estação ou um amigo. Crie quantas listas quiser.</string>
     <string name="lists_no_titles">Nenhum título ainda. Escolha “Adicionar a uma lista” na tela de um título.</string>
     <string name="lists_add_to_list">Adicionar a uma lista</string>
     <string name="lists_add_note">Adicionar nota</string>

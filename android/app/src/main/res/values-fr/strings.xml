@@ -395,7 +395,7 @@
     <string name="notifications_card_title">Ne manquez aucun nouvel épisode</string>
     <string name="notifications_card_message">Watch Guru peut vous prévenir quand un nouvel épisode d\'une série que vous regardez est diffusé.</string>
     <string name="action_allow_notifications">Autoriser les notifications</string>
-    <string name="notifications_no_devices">Cet appareil n\'est pas encore inscrit aux notifications, rien ne peut donc lui parvenir.</string>
+    <string name="notifications_no_devices">Cet appareil n\'est pas encore inscrit aux notifications.</string>
     <string name="notifications_series_detail">Ces séries ne vous préviendront pas. Mettez une série en sourdine sur sa propre page ; réactivez-la ici pour retirer la sourdine.</string>
     <string name="notifications_series_heading">Séries en sourdine</string>
     <string name="notifications_no_series">Vous n\'avez rien mis en sourdine. Toutes les séries de votre bibliothèque peuvent vous prévenir.</string>
@@ -1095,7 +1095,7 @@
     <string name="lists_delete">Supprimer la liste</string>
     <string name="lists_delete_question">Supprimer %1$s ?</string>
     <string name="lists_delete_message">Les titres restent dans votre bibliothèque.</string>
-    <string name="lists_empty">Aucune liste pour l\'instant. Rassemblez des titres pour une humeur, une saison ou un ami, autant de listes que vous voulez.</string>
+    <string name="lists_empty">Aucune liste pour l\'instant. Rassemblez des titres pour une humeur, une saison ou un ami. Créez autant de listes que vous voulez.</string>
     <string name="lists_no_titles">Aucun titre pour l\'instant. Choisissez « Ajouter à une liste » sur la page d\'un titre.</string>
     <string name="lists_add_to_list">Ajouter à une liste</string>
     <string name="lists_add_note">Ajouter une note</string>

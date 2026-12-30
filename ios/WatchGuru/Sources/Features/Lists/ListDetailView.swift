@@ -162,7 +162,7 @@ struct ListDetailView: View {
             ContentUnavailableView {
                 Label("No titles yet", systemImage: "text.badge.plus")
             } description: {
-                Text("Choose Add to list on a title's page, or press and hold a title in your library.")
+                Text("Choose Add to list on a title's page, or touch and hold a title in your library.")
             } actions: {
                 FindSomethingButton()
             }
