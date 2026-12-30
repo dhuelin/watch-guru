@@ -15,7 +15,7 @@ import UserNotifications
 /// to get it from there to a view.
 @MainActor
 @Observable
-final class PushTokens {
+final class PushTokens: PushSource {
 
     static let shared = PushTokens()
 
@@ -33,10 +33,14 @@ final class PushTokens {
     /// more than a switch that silently does nothing.
     private(set) var failure: String?
 
-    /// Called with each token APNs issues, so a token that arrives after the
-    /// permission prompt reaches the server at once rather than on the next
-    /// launch. Session sets it to register the device.
+    /// Called each time APNs answers with a token, so one that arrives after
+    /// the permission prompt reaches the server at once rather than on the
+    /// next launch. Session sets it to register the device.
     @ObservationIgnored var onNewToken: (@MainActor (String) async -> Void)?
+
+    /// Called when the user has answered the system prompt, whichever screen
+    /// asked. Session sets it to register the device after a yes.
+    @ObservationIgnored var onAnswer: (@MainActor (Bool) -> Void)?
 
     private init() {}
 
@@ -75,7 +79,7 @@ final class PushTokens {
         await permission() == .allowed
     }
 
-    /// Asks, once, and registers with APNs if the answer is yes.
+    /// Asks, once. ``onAnswer`` registers the phone if the answer is yes.
     ///
     /// iOS only ever shows this prompt once per install; afterwards the call
     /// returns the previous answer without showing anything, which is why the
@@ -85,20 +89,29 @@ final class PushTokens {
     func requestAuthorization() async -> Bool {
         let granted = (try? await UNUserNotificationCenter.current()
             .requestAuthorization(options: [.alert, .sound, .badge])) ?? false
-        if granted { registerWithAPNs() }
+        onAnswer?(granted)
         return granted
     }
 
     /// Asks APNs for a token. The answer arrives on the app delegate.
     func registerWithAPNs() {
+        // Said about an earlier attempt.
+        failure = nil
         UIApplication.shared.registerForRemoteNotifications()
     }
 
+    /// Nothing more is delivered here, and what was shown is gone. On the
+    /// phone itself, so it needs no network.
+    func stop() {
+        token = nil
+        UIApplication.shared.unregisterForRemoteNotifications()
+        UNUserNotificationCenter.current().removeAllDeliveredNotifications()
+    }
+
     fileprivate func received(_ token: String) {
-        let isNew = token != self.token
         self.token = token
         self.failure = nil
-        if isNew, let onNewToken { Task { await onNewToken(token) } }
+        if let onNewToken { Task { await onNewToken(token) } }
     }
 
     fileprivate func failed(_ message: String) {

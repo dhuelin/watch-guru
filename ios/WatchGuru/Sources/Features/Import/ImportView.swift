@@ -116,6 +116,13 @@ struct ImportView: View {
             } header: {
                 Text("Imported")
             }
+            if result.imported > 0, session.notifications.isOffered {
+                Section {
+                    NotificationAskCard()
+                        .listRowInsets(EdgeInsets())
+                        .listRowBackground(Color.clear)
+                }
+            }
             if !result.problems.isEmpty {
                 Section("Rows that could not be read") {
                     ForEach(result.problems, id: \.self) { problem in
@@ -129,6 +136,7 @@ struct ImportView: View {
                 Button("Import another file") { model.startOver() }
             }
         }
+        .offersNotifications(when: result.imported > 0)
     }
 }
 
