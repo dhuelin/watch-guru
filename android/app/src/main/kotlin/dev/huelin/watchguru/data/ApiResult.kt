@@ -1,5 +1,9 @@
 package dev.huelin.watchguru.data
 
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
 /**
  * The outcome of a call to the backend.
  *
@@ -159,8 +163,37 @@ suspend fun <T> retryingFirstLoad(
         // Only what may pass: an unexpected answer or an unreachable catalogue.
         // Offline, a refused session or a missing item would fail again.
         if (result !is ApiResult.Failure.Unexpected && result !is ApiResult.Failure.Upstream) return result
-        kotlinx.coroutines.delay(delayMs)
+        delay(delayMs)
         result = block()
     }
     return result
+}
+
+/** How long a first load may take before the list shows as it was last seen (#439). */
+const val KEPT_COPY_AFTER_MS = 5_000L
+
+/**
+ * Runs [load], and hands [show] the copy from last time if it takes longer than [patience] (#439).
+ *
+ * For a first load, when there is nothing on screen to keep. A connection that is slow rather than
+ * gone answers late or not at all, and the copy on the phone is worth more meanwhile than a skeleton
+ * for half a minute. The answer replaces it when it comes.
+ *
+ * @param kept the copy, or null when there is none worth showing
+ */
+suspend fun <T : Any, R> withKeptCopyMeanwhile(
+    kept: suspend () -> T?,
+    show: (T) -> Unit,
+    patience: Long = KEPT_COPY_AFTER_MS,
+    load: suspend () -> R,
+): R = coroutineScope {
+    val meanwhile = launch {
+        delay(patience)
+        kept()?.let(show)
+    }
+    try {
+        load()
+    } finally {
+        meanwhile.cancel()
+    }
 }

@@ -115,6 +115,12 @@ enum ViewState<Value> {
 /// is handed never crosses an isolation boundary.
 @MainActor
 enum FirstLoad {
+    /// How long a first load may take before the list shows as it was last
+    /// seen (#439). A connection that is slow rather than gone answers late
+    /// or not at all, and the copy on the phone is worth more meanwhile than
+    /// a skeleton for half a minute. The answer replaces it when it comes.
+    static let keptCopyAfter: Duration = .seconds(5)
+
     static let retryDelays: [Duration] = [.seconds(1), .seconds(3)]
 
     static func retrying<T>(

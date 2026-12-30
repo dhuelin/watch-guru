@@ -132,13 +132,21 @@ actor OfflineClient {
             if status == nil { cache.put(SnapshotCache.Key.library, items) }
             return withWaiting(items, before: waiting, status: status)
         } catch {
-            if case .offline = error, status == nil,
-               let cached: SnapshotCache.Cached<[WatchlistItemResponse]> =
-                    cache.get(SnapshotCache.Key.library) {
-                return withWaiting(cached.value, before: waiting, status: status)
-            }
+            if case .offline = error, status == nil, let kept = keptLibrary(before: waiting) { return kept }
             throw error
         }
+    }
+
+    /// The whole library as it was last seen, with the changes that wait in
+    /// it; nil when there is no copy.
+    func keptLibrary() -> [WatchlistItemResponse]? {
+        keptLibrary(before: queue.pending())
+    }
+
+    private func keptLibrary(before: [PendingMutation]) -> [WatchlistItemResponse]? {
+        guard let cached: SnapshotCache.Cached<[WatchlistItemResponse]> = cache.get(SnapshotCache.Key.library)
+        else { return nil }
+        return withWaiting(cached.value, before: before, status: nil)
     }
 
     /// The library with the changes that wait already in it (#413): without
@@ -207,13 +215,17 @@ actor OfflineClient {
             Task { await refreshComingUpWidget() }
             return shown
         } catch {
-            if case .offline = error,
-               let cached: SnapshotCache.Cached<[UpNextResponse]> =
-                    cache.get(SnapshotCache.Key.upNext) {
-                return withoutWaiting(cached.value)
-            }
+            if case .offline = error, let kept = keptUpNext() { return kept }
             throw error
         }
+    }
+
+    /// Up Next as it was last seen, less what a waiting mark has dealt with;
+    /// nil when there is no copy.
+    func keptUpNext() -> [UpNextResponse]? {
+        guard let cached: SnapshotCache.Cached<[UpNextResponse]> = cache.get(SnapshotCache.Key.upNext)
+        else { return nil }
+        return withoutWaiting(cached.value)
     }
 
     /// Up Next without what a waiting mark has dealt with (#412).

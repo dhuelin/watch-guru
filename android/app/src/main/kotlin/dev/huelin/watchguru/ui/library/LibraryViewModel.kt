@@ -13,6 +13,7 @@ import dev.huelin.watchguru.data.LayoutStore
 import dev.huelin.watchguru.data.OfflineRepository
 import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.retryingFirstLoad
+import dev.huelin.watchguru.data.withKeptCopyMeanwhile
 import dev.huelin.watchguru.ui.components.QuickStatus
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.WatchedQuestion
@@ -108,7 +109,14 @@ class LibraryViewModel @Inject constructor(
 
             // A first load is retried quietly before it shows an error (#298).
             val result = if (previous == null) {
-                retryingFirstLoad { repository.library(status = filter) }
+                withKeptCopyMeanwhile(
+                    // Only the whole library is kept, not one status of it.
+                    kept = { if (filter == null) repository.keptLibrary()?.takeIf { it.isNotEmpty() } else null },
+                    show = {
+                        shownFilter = filter
+                        _items.value = UiState.Refreshing(it)
+                    },
+                ) { retryingFirstLoad { repository.library(status = filter) } }
             } else {
                 repository.library(status = filter)
             }
@@ -117,7 +125,12 @@ class LibraryViewModel @Inject constructor(
                     shownFilter = filter
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 }
-                is ApiResult.Failure -> afterFailure(previous, sameFilter = shownFilter == filter, result)
+                is ApiResult.Failure -> afterFailure(
+                    // Or the copy that came up while a first load was slow.
+                    previous ?: _items.value.contentOrNull(),
+                    sameFilter = shownFilter == filter,
+                    result,
+                )
             }
         }
     }

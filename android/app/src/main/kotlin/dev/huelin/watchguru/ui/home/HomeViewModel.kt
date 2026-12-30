@@ -12,6 +12,7 @@ import dev.huelin.watchguru.data.ProfileEvents
 import dev.huelin.watchguru.data.WatchGuruRepository
 import dev.huelin.watchguru.data.WrapStore
 import dev.huelin.watchguru.data.retryingFirstLoad
+import dev.huelin.watchguru.data.withKeptCopyMeanwhile
 import dev.huelin.watchguru.ui.components.Refused
 import dev.huelin.watchguru.ui.components.UiState
 import dev.huelin.watchguru.ui.components.contentOrNull
@@ -149,14 +150,24 @@ class HomeViewModel @Inject constructor(
             // still in flight, so overlapping reloads never flash the skeleton.
             val previous = kept(_upNext.value, quiet)
             _upNext.value = previous?.let { UiState.Refreshing(it) } ?: UiState.Loading
-            val result = if (previous == null) retryingFirstLoad { repository.upNext() } else repository.upNext()
+            val result = if (previous == null) {
+                withKeptCopyMeanwhile(
+                    kept = { repository.lastUpNext()?.takeIf { it.isNotEmpty() } },
+                    show = { _upNext.value = UiState.Refreshing(it) },
+                ) { retryingFirstLoad { repository.upNext() } }
+            } else {
+                repository.upNext()
+            }
             _upNext.value = when (result) {
                 is ApiResult.Success ->
                     if (result.value.isEmpty()) UiState.Empty else UiState.Content(result.value)
                 // A failed refresh keeps the cards on screen: this also runs
                 // quietly every few minutes, and a blip on the network must
                 // not swap Up Next for an error page.
-                is ApiResult.Failure -> previous?.let { UiState.Content(it) } ?: UiState.Error(result)
+                // Nor may it take away a copy that came up while a first load
+                // was slow, as it is by now.
+                is ApiResult.Failure -> (previous ?: _upNext.value.contentOrNull())
+                    ?.let { UiState.Content(it) } ?: UiState.Error(result)
             }
         }
     }

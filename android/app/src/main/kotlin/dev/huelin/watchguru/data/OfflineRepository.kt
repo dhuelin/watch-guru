@@ -183,11 +183,15 @@ class OfflineRepository(
             return ApiResult.Success(withWaiting(result.value, waiting, status))
         }
         if (result is ApiResult.Failure.Offline && status == null) {
-            withContext(io) { cached(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) }
-                ?.let { return ApiResult.Success(withWaiting(it, waiting, status)) }
+            keptLibrary(waiting)?.let { return ApiResult.Success(it) }
         }
         return result
     }
+
+    /** The whole library as it was last seen, with the changes that wait in it; null when there is no copy. */
+    suspend fun keptLibrary(waiting: List<PendingMutation> = queue.pending()): List<WatchlistItemResponse>? =
+        withContext(io) { cached(SnapshotCache.LIBRARY, ListSerializer(WatchlistItemResponse.serializer())) }
+            ?.let { withWaiting(it, waiting, null) }
 
     /**
      * The library with the changes that wait already in it (#413): without
@@ -233,6 +237,9 @@ class OfflineRepository(
      */
     fun keptUpNext(): List<UpNextResponse>? =
         cached(SnapshotCache.UP_NEXT, ListSerializer(UpNextResponse.serializer()))?.let { withoutWaiting(it) }
+
+    /** [keptUpNext] for a screen: read off the main thread. */
+    suspend fun lastUpNext(): List<UpNextResponse>? = withContext(io) { keptUpNext() }
 
     /** Up Next from the server, or the failure to get it. */
     suspend fun upNextNow(limit: Int = UP_NEXT_LIMIT): ApiResult<List<UpNextResponse>> {

@@ -26,9 +26,14 @@ final class LibraryModel {
     private let client: WatchGuruClient
     private let offline: OfflineClient
 
-    init(client: WatchGuruClient, offline: OfflineClient) {
+    private let patience: Duration
+
+    /// - Parameter patience: how long a first load may take before the
+    ///   library shows as it was last seen.
+    init(client: WatchGuruClient, offline: OfflineClient, patience: Duration = FirstLoad.keptCopyAfter) {
         self.client = client
         self.offline = offline
+        self.patience = patience
     }
 
     /// Counts loads, so only the newest one may change what is shown: a
@@ -57,10 +62,13 @@ final class LibraryModel {
         } else {
             state = .loading
         }
+        // Only the whole library is kept, not one status of it.
+        let meanwhile = keepsRows || filter != nil ? nil : Task { await showKeptCopy(for: generation) }
+        defer { meanwhile?.cancel() }
 
         do {
             let offline = offline
-            let items = state.value == nil
+            let items = !keepsRows
                 ? try await FirstLoad.retrying { () async throws(APIFailure) in
                     try await offline.library(status: filter)
                 }
@@ -85,8 +93,19 @@ final class LibraryModel {
                 state = sameFilter ? before : .loading
                 return
             }
-            state = .failed(error)
+            // The copy that came up while a first load was slow stays too.
+            state = state.value == nil ? .failed(error) : Self.settled(state)
         }
+    }
+
+    /// The library as it was last seen, once a first load has taken too long.
+    private func showKeptCopy(for generation: Int) async {
+        try? await Task.sleep(for: patience)
+        guard !Task.isCancelled, let kept = await offline.keptLibrary(), !kept.isEmpty else { return }
+        // The answer, or another load, may have come meanwhile.
+        guard !Task.isCancelled, generation == loadGeneration, case .loading = state else { return }
+        shownFilter = nil
+        state = .refreshing(kept)
     }
 
     /// Makes a reload still reading pages keep its answer to itself (#400).

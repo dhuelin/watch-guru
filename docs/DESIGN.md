@@ -427,6 +427,9 @@ spinner over a blank screen is not a loading state; it is the absence of one.
   recommendations, likes, quizzes and people lists (Android since #343). The indicator
   shows only for a pull; quiet refreshes (return to the tab, after a sync)
   never show one.
+- **Slow** — Up Next and Library show the list as last seen when a first
+  load has taken five seconds, and swap in the answer when it comes (#439).
+  A request that hears nothing for 30 seconds counts as offline.
 - **Error** — says what failed and what still works. Distinguish "we couldn't
   reach the catalogue" from "you're offline".
 - **Populated.**

@@ -33,9 +33,14 @@ final class HomeModel {
     /// Where a mark offers its undo (#224). Nil in previews.
     var undo: UndoCenter?
 
-    init(client: WatchGuruClient, offline: OfflineClient) {
+    private let patience: Duration
+
+    /// - Parameter patience: how long a first load may take before Up Next
+    ///   shows as it was last seen.
+    init(client: WatchGuruClient, offline: OfflineClient, patience: Duration = FirstLoad.keptCopyAfter) {
         self.client = client
         self.offline = offline
+        self.patience = patience
     }
 
     /// Counts loads, so only the newest one may change what is shown. Up
@@ -80,6 +85,8 @@ final class HomeModel {
         } else {
             state = .loading
         }
+        let meanwhile = previous == nil ? Task { await showKeptCopy(for: generation) } : nil
+        defer { meanwhile?.cancel() }
 
         do {
             let offline = offline
@@ -112,12 +119,23 @@ final class HomeModel {
             // quietly every few minutes, and a blip on the network must not
             // swap Up Next for an error page. Without those marked since: a
             // card that was live again on one of them would be tapped again.
-            if let previous {
-                state = Self.shown(previous, without: known)
+            // Nor may it take away the copy that came up while a first load
+            // was slow, as it is by now.
+            if let shown = previous ?? state.value {
+                state = Self.shown(shown, without: known)
             } else {
                 state = .failed(error)
             }
         }
+    }
+
+    /// Up Next as it was last seen, once a first load has taken too long.
+    private func showKeptCopy(for generation: Int) async {
+        try? await Task.sleep(for: patience)
+        guard !Task.isCancelled, let kept = await offline.keptUpNext(), !kept.isEmpty else { return }
+        // The answer, or another load, may have come meanwhile.
+        guard !Task.isCancelled, generation == loadGeneration, case .loading = state else { return }
+        state = .refreshing(kept)
     }
 
     private static func shown(_ entries: [UpNextResponse], without marked: Set<Int64>) -> ViewState<[UpNextResponse]> {
