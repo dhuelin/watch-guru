@@ -7,8 +7,15 @@
 
 import Foundation
 
-public enum Visibility: String, Sendable, Codable, CaseIterable {
+public enum Visibility: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
     case onlyMe = "ONLY_ME"
     case approved = "APPROVED"
     case everyone = "EVERYONE"
+    case unknownDefaultOpenApi = "unknown_default_open_api"
+}
+
+extension Visibility: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        self == .unknownDefaultOpenApi
+    }
 }

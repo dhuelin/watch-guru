@@ -220,4 +220,5 @@ private fun UpdateWatchlistItem.Status.label() = when (this) {
     UpdateWatchlistItem.Status.COMPLETED -> R.string.status_completed
     UpdateWatchlistItem.Status.ON_HOLD -> R.string.status_on_hold
     UpdateWatchlistItem.Status.DROPPED -> R.string.status_dropped
+    UpdateWatchlistItem.Status.unknown_default_open_api -> R.string.status_other
 }

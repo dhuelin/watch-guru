@@ -142,7 +142,7 @@ struct EditSocialProfileView: View {
             }
 
             Section {
-                ForEach(WatchGuruAPI.Visibility.allCases, id: \.self) { option in
+                ForEach(WatchGuruAPI.Visibility.allCases.filter { $0 != .unknownDefaultOpenApi }, id: \.self) { option in
                     Button {
                         visibility = option
                     } label: {
@@ -235,7 +235,7 @@ struct EditSocialProfileView: View {
         case .taken: String(localized: "@\(handle) is taken")
         case .notAllowed: String(localized: "That handle isn't allowed")
         case .invalid: String(localized: "Use at least one letter")
-        case .yours, nil: nil
+        case .yours, .unknownDefaultOpenApi, nil: nil
         }
     }
 
@@ -256,7 +256,7 @@ struct EditSocialProfileView: View {
         case .invalid:
             Label("Use at least one letter", systemImage: "exclamationmark.circle.fill")
                 .foregroundStyle(Color.caution)
-        case .yours, nil:
+        case .yours, .unknownDefaultOpenApi, nil:
             EmptyView()
         }
     }

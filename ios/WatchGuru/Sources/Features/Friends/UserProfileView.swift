@@ -228,6 +228,7 @@ struct UserProfileView: View {
                             case ._none: Task { await follow() }
                             case .requested: confirm = .cancelRequest
                             case .following: confirm = .unfollow
+                            case .unknownDefaultOpenApi: break
                             }
                         }
                         .disabled(isBusy)
@@ -382,7 +383,7 @@ struct ReportView: View {
     var body: some View {
         Form {
             Section {
-                ForEach(ReportReason.allCases, id: \.self) { option in
+                ForEach(ReportReason.allCases.filter { $0 != .unknownDefaultOpenApi }, id: \.self) { option in
                     Button {
                         reason = option
                     } label: {

@@ -177,7 +177,7 @@ private struct PreviewList: View {
             switch row.status {
             case .matched: matched.append(row)
             case .ambiguous: ambiguous.append(row)
-            case .unmatched: unmatched.append(row)
+            case .unmatched, .unknownDefaultOpenApi: unmatched.append(row)
             }
         }
         self.matched = matched
@@ -323,7 +323,7 @@ private struct PreviewList: View {
         case .netflix: return "Read as a Netflix export"
         case .tvTime: return "Read as a TV Time export"
         case .todoMovies: return "Read as a TodoMovies backup"
-        case .unknown: return "Read as an unrecognised file"
+        case .unknown, .unknownDefaultOpenApi: return "Read as an unrecognised file"
         }
     }
 }

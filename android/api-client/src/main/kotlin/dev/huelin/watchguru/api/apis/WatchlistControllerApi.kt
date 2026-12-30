@@ -45,11 +45,11 @@ interface WatchlistControllerApi {
     */
     @Serializable
     enum class StatusListWatchlist(val value: kotlin.String) {
-        @SerialName(value = "WATCHLIST") WATCHLIST("WATCHLIST"),
-        @SerialName(value = "WATCHING") WATCHING("WATCHING"),
-        @SerialName(value = "COMPLETED") COMPLETED("COMPLETED"),
-        @SerialName(value = "ON_HOLD") ON_HOLD("ON_HOLD"),
-        @SerialName(value = "DROPPED") DROPPED("DROPPED")
+            @SerialName(value = "WATCHLIST") WATCHLIST("WATCHLIST"),
+            @SerialName(value = "WATCHING") WATCHING("WATCHING"),
+            @SerialName(value = "COMPLETED") COMPLETED("COMPLETED"),
+            @SerialName(value = "ON_HOLD") ON_HOLD("ON_HOLD"),
+            @SerialName(value = "DROPPED") DROPPED("DROPPED"),
     }
 
     /**

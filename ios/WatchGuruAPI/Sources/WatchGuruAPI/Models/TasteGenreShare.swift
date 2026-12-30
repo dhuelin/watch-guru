@@ -9,7 +9,7 @@ import Foundation
 
 public struct TasteGenreShare: Sendable, Codable, Hashable {
 
-    public enum Genre: String, Sendable, Codable, CaseIterable {
+    public enum Genre: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case action = "ACTION"
         case animation = "ANIMATION"
         case comedy = "COMEDY"
@@ -25,6 +25,7 @@ public struct TasteGenreShare: Sendable, Codable, Hashable {
         case romance = "ROMANCE"
         case scifi = "SCIFI"
         case thriller = "THRILLER"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var genre: Genre
     public var share: Double
@@ -48,3 +49,10 @@ public struct TasteGenreShare: Sendable, Codable, Hashable {
     }
 }
 
+
+extension TasteGenreShare: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if genre == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

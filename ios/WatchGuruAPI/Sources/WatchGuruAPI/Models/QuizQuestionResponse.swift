@@ -9,7 +9,7 @@ import Foundation
 
 public struct QuizQuestionResponse: Sendable, Codable, Hashable {
 
-    public enum FlagReason: String, Sendable, Codable, CaseIterable {
+    public enum FlagReason: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case wrongAnswer = "WRONG_ANSWER"
         case unclear = "UNCLEAR"
         case spoiler = "SPOILER"
@@ -18,6 +18,7 @@ public struct QuizQuestionResponse: Sendable, Codable, Hashable {
         case wrongTitle = "WRONG_TITLE"
         case duplicate = "DUPLICATE"
         case other = "OTHER"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     /** Author only: index of the right option. */
     public var correct: Int?
@@ -67,3 +68,10 @@ public struct QuizQuestionResponse: Sendable, Codable, Hashable {
 
 
 extension QuizQuestionResponse: Identifiable {}
+
+extension QuizQuestionResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if flagReason == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

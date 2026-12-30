@@ -74,3 +74,10 @@ public struct SocialProfileResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension SocialProfileResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if followState == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

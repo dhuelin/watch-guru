@@ -9,15 +9,17 @@ import Foundation
 
 public struct TasteSwipe: Sendable, Codable, Hashable {
 
-    public enum TitleType: String, Sendable, Codable, CaseIterable {
+    public enum TitleType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
-    public enum Verdict: String, Sendable, Codable, CaseIterable {
+    public enum Verdict: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case seen = "SEEN"
         case want = "WANT"
         case notInterested = "NOT_INTERESTED"
         case skip = "SKIP"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public static let genreIdsRule = ArrayRule(minItems: 0, maxItems: 10, uniqueItems: false)
     public static let providerIdRule = NumericRule<Int64>(minimum: 0, exclusiveMinimum: true, maximum: nil, exclusiveMaximum: false, multipleOf: nil)
@@ -60,3 +62,11 @@ public struct TasteSwipe: Sendable, Codable, Hashable {
     }
 }
 
+
+extension TasteSwipe: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if titleType == .unknownDefaultOpenApi { return true }
+        if verdict == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

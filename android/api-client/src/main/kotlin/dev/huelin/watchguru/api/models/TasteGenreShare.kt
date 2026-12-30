@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -49,9 +54,9 @@ data class TasteGenreShare (
     /**
      * 
      *
-     * Values: ACTION,ANIMATION,COMEDY,CRIME,DOCUMENTARY,DRAMA,FAMILY,FANTASY,HISTORY,HORROR,MYSTERY,REALITY,ROMANCE,SCIFI,THRILLER
+     * Values: ACTION,ANIMATION,COMEDY,CRIME,DOCUMENTARY,DRAMA,FAMILY,FANTASY,HISTORY,HORROR,MYSTERY,REALITY,ROMANCE,SCIFI,THRILLER,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = GenreSerializer::class)
     enum class Genre(val value: kotlin.String) {
         @SerialName(value = "ACTION") ACTION("ACTION"),
         @SerialName(value = "ANIMATION") ANIMATION("ANIMATION"),
@@ -67,7 +72,22 @@ data class TasteGenreShare (
         @SerialName(value = "REALITY") REALITY("REALITY"),
         @SerialName(value = "ROMANCE") ROMANCE("ROMANCE"),
         @SerialName(value = "SCIFI") SCIFI("SCIFI"),
-        @SerialName(value = "THRILLER") THRILLER("THRILLER");
+        @SerialName(value = "THRILLER") THRILLER("THRILLER"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object GenreSerializer : KSerializer<Genre> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Genre {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Genre.entries.firstOrNull { it.value == value }
+                ?: Genre.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Genre) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

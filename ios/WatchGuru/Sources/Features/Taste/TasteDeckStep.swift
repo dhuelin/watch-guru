@@ -457,7 +457,7 @@ struct TasteCardView: View {
             return Text("Picked for you")
         case .yourGenres: return Text("In your genres")
         case .somethingNew: return Text("Trying something new")
-        case .popular: return nil
+        case .popular, .unknownDefaultOpenApi: return nil
         }
     }
 

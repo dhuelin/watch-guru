@@ -33,6 +33,8 @@ object WatchOffers {
         AvailabilityResponse.OfferType.FLATRATE,
         AvailabilityResponse.OfferType.RENT,
         AvailabilityResponse.OfferType.BUY,
+        // Ways the server learned about after this build (#438).
+        AvailabilityResponse.OfferType.unknown_default_open_api,
     )
 
     /**

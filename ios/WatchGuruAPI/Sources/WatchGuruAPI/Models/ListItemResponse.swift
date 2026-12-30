@@ -9,9 +9,10 @@ import Foundation
 
 public struct ListItemResponse: Sendable, Codable, Hashable {
 
-    public enum TitleType: String, Sendable, Codable, CaseIterable {
+    public enum TitleType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var addedAt: Date
     public var note: String?
@@ -55,3 +56,10 @@ public struct ListItemResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension ListItemResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if titleType == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

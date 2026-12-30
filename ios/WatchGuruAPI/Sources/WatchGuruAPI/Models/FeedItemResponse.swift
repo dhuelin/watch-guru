@@ -9,9 +9,10 @@ import Foundation
 
 public struct FeedItemResponse: Sendable, Codable, Hashable {
 
-    public enum TitleType: String, Sendable, Codable, CaseIterable {
+    public enum TitleType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var episodeCode: String?
     public var episodeCount: Int
@@ -85,3 +86,10 @@ public struct FeedItemResponse: Sendable, Codable, Hashable {
 
 
 extension FeedItemResponse: Identifiable {}
+
+extension FeedItemResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if titleType == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

@@ -9,16 +9,18 @@ import Foundation
 
 public struct AddToWatchlist: Sendable, Codable, Hashable {
 
-    public enum Status: String, Sendable, Codable, CaseIterable {
+    public enum Status: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case watchlist = "WATCHLIST"
         case watching = "WATCHING"
         case completed = "COMPLETED"
         case onHold = "ON_HOLD"
         case dropped = "DROPPED"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
-    public enum TitleType: String, Sendable, Codable, CaseIterable {
+    public enum TitleType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public static let providerIdRule = NumericRule<Int64>(minimum: 0, exclusiveMinimum: true, maximum: nil, exclusiveMaximum: false, multipleOf: nil)
     public var providerId: Int64
@@ -47,3 +49,11 @@ public struct AddToWatchlist: Sendable, Codable, Hashable {
     }
 }
 
+
+extension AddToWatchlist: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if status == .unknownDefaultOpenApi { return true }
+        if titleType == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

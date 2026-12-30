@@ -21,6 +21,7 @@
     <string name="status_completed">Vu</string>
     <string name="status_on_hold">En pause</string>
     <string name="status_dropped">Abandonné</string>
+    <string name="status_other">Dans votre bibliothèque</string>
 
     <string name="action_mark_watched">Marquer comme vu</string>
     <!-- Short, beside a question that already says what is marked. -->
@@ -118,6 +119,7 @@
     <string name="offer_ads">Gratuit avec pubs</string>
     <string name="offer_rent">Louer</string>
     <string name="offer_buy">Acheter</string>
+    <string name="offer_other">Autres options</string>
     <string name="action_watch_options">Voir toutes les options</string>
     <string name="where_to_watch_region">Offres pour le pays choisi dans votre profil.</string>
     <string name="where_to_watch_none">Sur aucun service de streaming dans votre région.</string>
@@ -533,6 +535,7 @@
     <string name="social_visibility_approved_detail">Tout le monde peut vous trouver, et vous décidez qui vous suit.</string>
     <string name="social_visibility_everyone">Tout le monde</string>
     <string name="social_visibility_everyone_detail">Tout le monde peut vous trouver et vous suivre.</string>
+    <string name="needs_update">Mettez à jour Watch Guru pour voir ceci</string>
     <string name="social_accept_guidelines">J\'accepte les règles de la communauté</string>
     <string name="social_read_guidelines">Lire les règles</string>
     <string name="social_error_handle_taken">Ce pseudo est déjà pris. Essayez-en un autre.</string>

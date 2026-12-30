@@ -9,10 +9,11 @@ import Foundation
 
 public struct RateQuiz: Sendable, Codable, Hashable {
 
-    public enum Difficulty: String, Sendable, Codable, CaseIterable {
+    public enum Difficulty: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case easy = "EASY"
         case medium = "MEDIUM"
         case hard = "HARD"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var difficulty: Difficulty?
     /** 1 to 5. */
@@ -37,3 +38,10 @@ public struct RateQuiz: Sendable, Codable, Hashable {
     }
 }
 
+
+extension RateQuiz: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if difficulty == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

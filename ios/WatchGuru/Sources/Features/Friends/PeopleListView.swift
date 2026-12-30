@@ -92,6 +92,8 @@ struct PeopleListView: View {
                     Text("Requested").font(.subheadline).foregroundStyle(.secondary)
                 case .following:
                     Text("Following").font(.subheadline).foregroundStyle(.secondary)
+                case .unknownDefaultOpenApi:
+                    EmptyView()
                 }
             }
         case .requests:

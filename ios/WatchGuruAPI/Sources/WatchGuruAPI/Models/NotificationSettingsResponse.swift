@@ -9,9 +9,10 @@ import Foundation
 
 public struct NotificationSettingsResponse: Sendable, Codable, Hashable {
 
-    public enum Reachable: String, Sendable, Codable, CaseIterable {
+    public enum Reachable: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case ios = "IOS"
         case android = "ANDROID"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var enabled: Bool
     public var reachable: [Reachable]?
@@ -43,3 +44,11 @@ public struct NotificationSettingsResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension NotificationSettingsResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        
+        if reachable?.contains(.unknownDefaultOpenApi) == true { return true }
+        return false
+    }
+}

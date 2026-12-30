@@ -56,7 +56,7 @@ extension FlagQuiz.Reason {
         case .spam: String(localized: "Spam or advertising")
         case .wrongTitle: String(localized: "About a different title")
         case .duplicate: String(localized: "Copy of another quiz")
-        case .other: String(localized: "Something else")
+        case .other, .unknownDefaultOpenApi: String(localized: "Something else")
         }
     }
 

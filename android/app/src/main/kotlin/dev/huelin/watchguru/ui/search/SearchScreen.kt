@@ -411,7 +411,8 @@ private fun SearchResultRow(
                 val type = stringResource(
                     when (hit.titleType) {
                         SearchHit.TitleType.MOVIE -> R.string.title_type_film
-                        SearchHit.TitleType.TV_SERIES -> R.string.title_type_series
+                        // Hits of a kind this build does not know are left out before they get here.
+                        SearchHit.TitleType.TV_SERIES, SearchHit.TitleType.unknown_default_open_api -> R.string.title_type_series
                     },
                 )
                 Text(

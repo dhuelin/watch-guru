@@ -159,7 +159,7 @@ fun EditSocialProfileScreen(
                                     stringResource(R.string.social_handle_taken_hint, form.handle)
                                 HandleCheckResponse.Result.NOT_ALLOWED -> stringResource(R.string.social_handle_not_allowed)
                                 HandleCheckResponse.Result.INVALID -> stringResource(R.string.social_handle_needs_letter)
-                                HandleCheckResponse.Result.YOURS, null -> null
+                                HandleCheckResponse.Result.YOURS, HandleCheckResponse.Result.unknown_default_open_api, null -> null
                             }
                             if (hint != null) {
                                 Text(
@@ -208,7 +208,7 @@ fun EditSocialProfileScreen(
                         modifier = Modifier.padding(top = 24.dp, bottom = 4.dp).semantics { heading() },
                     )
                     Column(Modifier.selectableGroup()) {
-                        Visibility.entries.forEach { option ->
+                        Visibility.entries.filter { it != Visibility.unknown_default_open_api }.forEach { option ->
                             VisibilityOption(
                                 option = option,
                                 selected = option == form.visibility,
@@ -401,6 +401,7 @@ private fun VisibilityOption(option: Visibility, selected: Boolean, onSelect: ()
                         Visibility.ONLY_ME -> R.string.social_visibility_only_me_detail
                         Visibility.APPROVED -> R.string.social_visibility_approved_detail
                         Visibility.EVERYONE -> R.string.social_visibility_everyone_detail
+                        Visibility.unknown_default_open_api -> R.string.needs_update
                     },
                 ),
                 style = MaterialTheme.typography.bodyMedium,

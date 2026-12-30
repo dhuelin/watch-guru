@@ -189,7 +189,7 @@ actor WatchGuruClient {
     func search(_ query: String, page: Int = 1, anime: Bool = false) async throws(APIFailure) -> SearchResponse {
         try await run {
             try await TitleControllerAPI.searchTitles(query: query, page: page, anime: anime ? true : nil, apiConfiguration: $0)
-        }
+        }.openable
     }
 
     /// What people are watching this week.
@@ -197,12 +197,12 @@ actor WatchGuruClient {
     /// The answer to an empty search box: a tracker that shows nothing until a
     /// title is typed asks a new user to already know what they want.
     func trending(page: Int = 1) async throws(APIFailure) -> SearchResponse {
-        try await run { try await TitleControllerAPI.getTrending(page: page, apiConfiguration: $0) }
+        try await run { try await TitleControllerAPI.getTrending(page: page, apiConfiguration: $0) }.openable
     }
 
     /// Popular anime series (#263): the empty box under Search's Anime scope.
     func popularAnime(page: Int = 1) async throws(APIFailure) -> SearchResponse {
-        try await run { try await TitleControllerAPI.getPopularAnime(page: page, apiConfiguration: $0) }
+        try await run { try await TitleControllerAPI.getPopularAnime(page: page, apiConfiguration: $0) }.openable
     }
 
     func title(_ id: Int64) async throws(APIFailure) -> TitleResponse {
@@ -230,7 +230,11 @@ actor WatchGuruClient {
 
     /// What the swipe setup knows so far, and whether it was ever done.
     func tasteProfile() async throws(APIFailure) -> TasteProfileResponse {
-        let profile = try await run { try await TasteControllerAPI.getTasteProfile(apiConfiguration: $0) }
+        var profile = try await run { try await TasteControllerAPI.getTasteProfile(apiConfiguration: $0) }
+        // Without the genres this build has no name for (#438); saving the
+        // picks could not send them either.
+        profile.genres.removeAll { $0 == .unknownDefaultOpenApi }
+        profile.topGenres.removeAll { $0.genre == .unknownDefaultOpenApi }
         UsageAnalytics.set(.onboarded, profile.onboardedAt == nil ? "no" : "yes")
         return profile
     }
@@ -238,6 +242,8 @@ actor WatchGuruClient {
     /// The next cards of the taste deck, best first.
     func tasteDeck(count: Int = 10) async throws(APIFailure) -> [TasteCard] {
         try await run { try await TasteControllerAPI.getTasteDeck(count: count, apiConfiguration: $0) }.cards
+            // Of a kind this build can neither open nor swipe (#438).
+            .filter { $0.titleType != .unknownDefaultOpenApi }
     }
 
     func recordTasteSwipe(_ swipe: TasteSwipe) async throws(APIFailure) -> TasteSwipeResponse {
@@ -1428,5 +1434,15 @@ actor WatchGuruClient {
               !code.isEmpty
         else { return nil }
         return code
+    }
+}
+
+private extension SearchResponse {
+    /// Without hits of a kind this build does not know (#438): it could
+    /// neither open nor add them.
+    var openable: SearchResponse {
+        var known = self
+        known.results.removeAll { $0.titleType == .unknownDefaultOpenApi }
+        return known
     }
 }

@@ -340,7 +340,7 @@ internal fun releaseLine(context: Context, release: ComingUpGroup): String {
 /** "Season finale · Netflix", whichever of the two are known. */
 internal fun releaseDetail(context: Context, release: ComingUpGroup): String? {
     val badge = when (release.kind) {
-        ComingUpResponse.Kind.EPISODE -> null
+        ComingUpResponse.Kind.EPISODE, ComingUpResponse.Kind.unknown_default_open_api -> null
         ComingUpResponse.Kind.SERIES_PREMIERE -> context.getString(R.string.badge_series_premiere)
         ComingUpResponse.Kind.SEASON_PREMIERE -> context.getString(R.string.badge_new_season)
         ComingUpResponse.Kind.MID_SEASON_FINALE -> context.getString(R.string.badge_mid_season_finale)

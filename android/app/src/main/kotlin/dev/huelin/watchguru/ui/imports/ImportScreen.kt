@@ -267,7 +267,9 @@ private fun Preview(
     val groups = remember(preview) { preview.rows.groupBy { it.status } }
     val matched = groups[ImportRowResponse.Status.MATCHED].orEmpty()
     val ambiguous = groups[ImportRowResponse.Status.AMBIGUOUS].orEmpty()
-    val unmatched = groups[ImportRowResponse.Status.UNMATCHED].orEmpty()
+    // With the rows of a status this build does not know (#438), so that none goes missing.
+    val unmatched = groups[ImportRowResponse.Status.UNMATCHED].orEmpty() +
+        groups[ImportRowResponse.Status.unknown_default_open_api].orEmpty()
     // Every selected row, including a choice made under "Needs a choice".
     val summary = remember(preview, chosen) { importSummary(preview.rows, chosen) }
     // Nobody wants to read ten thousand rows to agree with them: what matched
@@ -677,6 +679,6 @@ private fun sourceName(source: ImportPreviewResponse.Source): String = stringRes
         ImportPreviewResponse.Source.NETFLIX -> R.string.import_source_netflix
         ImportPreviewResponse.Source.TV_TIME -> R.string.import_source_tv_time
         ImportPreviewResponse.Source.TODO_MOVIES -> R.string.import_source_todo_movies
-        ImportPreviewResponse.Source.UNKNOWN -> R.string.import_source_unknown
+        ImportPreviewResponse.Source.UNKNOWN, ImportPreviewResponse.Source.unknown_default_open_api -> R.string.import_source_unknown
     },
 )

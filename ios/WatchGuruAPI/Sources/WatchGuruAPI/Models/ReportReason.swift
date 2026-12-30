@@ -7,10 +7,17 @@
 
 import Foundation
 
-public enum ReportReason: String, Sendable, Codable, CaseIterable {
+public enum ReportReason: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
     case abuse = "ABUSE"
     case inappropriate = "INAPPROPRIATE"
     case impersonation = "IMPERSONATION"
     case spam = "SPAM"
     case other = "OTHER"
+    case unknownDefaultOpenApi = "unknown_default_open_api"
+}
+
+extension ReportReason: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        self == .unknownDefaultOpenApi
+    }
 }

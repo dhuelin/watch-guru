@@ -209,6 +209,7 @@ fun UserProfileScreen(
                         FollowState.NONE -> viewModel.follow()
                         FollowState.REQUESTED -> confirm = Confirm.CANCEL_REQUEST
                         FollowState.FOLLOWING -> confirm = Confirm.UNFOLLOW
+                        FollowState.unknown_default_open_api -> Unit
                     }
                 },
                 onEditOwn = onEditOwn,
@@ -460,7 +461,7 @@ internal fun ReportDialog(name: String, onSend: (ReportReason, String?) -> Unit,
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Column(Modifier.selectableGroup()) {
-                    ReportReason.entries.forEach { option ->
+                    ReportReason.entries.filter { it != ReportReason.unknown_default_open_api }.forEach { option ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
@@ -508,5 +509,5 @@ internal fun reasonLabel(reason: ReportReason): Int = when (reason) {
     ReportReason.INAPPROPRIATE -> R.string.social_report_inappropriate
     ReportReason.IMPERSONATION -> R.string.social_report_impersonation
     ReportReason.SPAM -> R.string.social_report_spam
-    ReportReason.OTHER -> R.string.social_report_other
+    ReportReason.OTHER, ReportReason.unknown_default_open_api -> R.string.social_report_other
 }

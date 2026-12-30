@@ -62,4 +62,10 @@ fun WatchlistItemResponse.Status.style(): WatchStatusStyle = when (this) {
         icon = Icons.Filled.Cancel,
         label = R.string.status_dropped,
     )
+    // A status the server learned about after this build (#438).
+    WatchlistItemResponse.Status.unknown_default_open_api -> WatchStatusStyle(
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        icon = Icons.Filled.Bookmark,
+        label = R.string.status_other,
+    )
 }

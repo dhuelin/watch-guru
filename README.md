@@ -227,6 +227,16 @@ intentional API change, regenerate it:
 cd backend && ./mvnw test -Dtest=OpenApiSpecTest -Dopenapi.write=true
 ```
 
+Then regenerate both clients with `tools/generate-clients.sh`.
+
+**A new enum value reaches installed versions that do not know it.** From
+#438 on they read it as `unknown_default_open_api` instead of failing the
+whole answer: a row says less, a search hit of an unknown kind is left out,
+an unknown notice is not shown. Versions from before still fail the whole
+list. So add a value only once those are below the minimum version the server
+accepts, and say in both apps what the new value means before the server
+sends it.
+
 ### Authentication
 
 Sign in with Apple and Google, validated as an OIDC resource server. Four

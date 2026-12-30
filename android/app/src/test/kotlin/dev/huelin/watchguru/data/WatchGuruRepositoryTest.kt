@@ -7,6 +7,7 @@ import dev.huelin.watchguru.api.apis.WatchlistControllerApi
 import dev.huelin.watchguru.api.models.ImportPreviewResponse
 import dev.huelin.watchguru.api.models.ImportRowResponse
 import dev.huelin.watchguru.api.models.ImportRowsResponse
+import dev.huelin.watchguru.api.models.SearchHit
 import dev.huelin.watchguru.api.models.SearchResponse
 import dev.huelin.watchguru.api.models.TitleResponse
 import dev.huelin.watchguru.api.models.UserResponse
@@ -216,6 +217,20 @@ class WatchGuruRepositoryTest {
         Response.error(code, "".toResponseBody("application/problem+json".toMediaType()))
 
     /** A long import must not start over because others run at the same time (#520). */
+    @Test
+    fun `a search hit of a kind this build does not know is left out`() = runTest {
+        // #438: it could neither be opened nor added.
+        fun hit(id: Long, type: SearchHit.TitleType) = SearchHit(providerId = id, title = "Title $id", titleType = type)
+        val page = emptyPage().copy(
+            results = listOf(hit(1, SearchHit.TitleType.unknown_default_open_api), hit(2, SearchHit.TitleType.MOVIE)),
+        )
+        val repository = repositoryWith(titles = StubTitles { Response.success(page) })
+
+        listOf(repository.search("title"), repository.trending(), repository.popularAnime()).forEach { result ->
+            assertEquals(listOf(2L), result.valueOrNull()?.results?.map { it.providerId })
+        }
+    }
+
     @Test
     fun `the next batch of an import is asked for again when the server is busy`() = runTest {
         var asked = 0

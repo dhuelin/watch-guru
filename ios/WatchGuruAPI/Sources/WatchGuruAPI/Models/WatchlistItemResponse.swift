@@ -9,12 +9,13 @@ import Foundation
 
 public struct WatchlistItemResponse: Sendable, Codable, Hashable {
 
-    public enum Status: String, Sendable, Codable, CaseIterable {
+    public enum Status: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case watchlist = "WATCHLIST"
         case watching = "WATCHING"
         case completed = "COMPLETED"
         case onHold = "ON_HOLD"
         case dropped = "DROPPED"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var addedAt: Date
     public var completedAt: Date?
@@ -76,3 +77,10 @@ public struct WatchlistItemResponse: Sendable, Codable, Hashable {
 
 
 extension WatchlistItemResponse: Identifiable {}
+
+extension WatchlistItemResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if status == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

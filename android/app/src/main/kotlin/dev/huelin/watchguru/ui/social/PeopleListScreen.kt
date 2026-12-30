@@ -148,6 +148,7 @@ fun PeopleListScreen(
                                                 style = MaterialTheme.typography.labelLarge,
                                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                             )
+                                            FollowState.unknown_default_open_api -> Unit
                                         }
                                     }
                                 }

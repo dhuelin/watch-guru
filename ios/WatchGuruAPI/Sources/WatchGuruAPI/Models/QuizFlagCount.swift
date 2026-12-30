@@ -9,7 +9,7 @@ import Foundation
 
 public struct QuizFlagCount: Sendable, Codable, Hashable {
 
-    public enum Reason: String, Sendable, Codable, CaseIterable {
+    public enum Reason: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case wrongAnswer = "WRONG_ANSWER"
         case unclear = "UNCLEAR"
         case spoiler = "SPOILER"
@@ -18,6 +18,7 @@ public struct QuizFlagCount: Sendable, Codable, Hashable {
         case wrongTitle = "WRONG_TITLE"
         case duplicate = "DUPLICATE"
         case other = "OTHER"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var count: Int
     public var reason: Reason
@@ -41,3 +42,10 @@ public struct QuizFlagCount: Sendable, Codable, Hashable {
     }
 }
 
+
+extension QuizFlagCount: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if reason == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

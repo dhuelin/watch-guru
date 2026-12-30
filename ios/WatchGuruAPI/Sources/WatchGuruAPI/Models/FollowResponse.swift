@@ -27,3 +27,10 @@ public struct FollowResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension FollowResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if followState == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

@@ -9,9 +9,10 @@ import Foundation
 
 public struct RegisterDevice: Sendable, Codable, Hashable {
 
-    public enum Platform: String, Sendable, Codable, CaseIterable {
+    public enum Platform: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case ios = "IOS"
         case android = "ANDROID"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public static let timeZoneRule = StringRule(minLength: 0, maxLength: 64, pattern: nil)
     public static let tokenRule = StringRule(minLength: 0, maxLength: 512, pattern: nil)
@@ -41,3 +42,10 @@ public struct RegisterDevice: Sendable, Codable, Hashable {
     }
 }
 
+
+extension RegisterDevice: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if platform == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

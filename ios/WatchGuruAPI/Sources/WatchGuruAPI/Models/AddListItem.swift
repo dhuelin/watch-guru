@@ -9,9 +9,10 @@ import Foundation
 
 public struct AddListItem: Sendable, Codable, Hashable {
 
-    public enum TitleType: String, Sendable, Codable, CaseIterable {
+    public enum TitleType: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case movie = "MOVIE"
         case tvSeries = "TV_SERIES"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public static let noteRule = StringRule(minLength: 0, maxLength: 500, pattern: nil)
     public static let providerIdRule = NumericRule<Int64>(minimum: 0, exclusiveMinimum: true, maximum: nil, exclusiveMaximum: false, multipleOf: nil)
@@ -46,3 +47,10 @@ public struct AddListItem: Sendable, Codable, Hashable {
     }
 }
 
+
+extension AddListItem: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if titleType == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}

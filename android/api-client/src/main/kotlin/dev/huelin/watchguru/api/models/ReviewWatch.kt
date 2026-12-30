@@ -27,6 +27,11 @@ package dev.huelin.watchguru.api.models
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Contextual
+import kotlinx.serialization.KSerializer
+import kotlinx.serialization.Serializer
+import kotlinx.serialization.builtins.serializer
+import kotlinx.serialization.encoding.Decoder
+import kotlinx.serialization.encoding.Encoder
 
 /**
  * 
@@ -53,16 +58,31 @@ data class ReviewWatch (
     /**
      * 
      *
-     * Values: HOOKED,MIND_BLOWN,LAUGHED,MOVED,TENSE,MEH
+     * Values: HOOKED,MIND_BLOWN,LAUGHED,MOVED,TENSE,MEH,unknown_default_open_api
      */
-    @Serializable
+    @Serializable(with = MoodSerializer::class)
     enum class Mood(val value: kotlin.String) {
         @SerialName(value = "HOOKED") HOOKED("HOOKED"),
         @SerialName(value = "MIND_BLOWN") MIND_BLOWN("MIND_BLOWN"),
         @SerialName(value = "LAUGHED") LAUGHED("LAUGHED"),
         @SerialName(value = "MOVED") MOVED("MOVED"),
         @SerialName(value = "TENSE") TENSE("TENSE"),
-        @SerialName(value = "MEH") MEH("MEH");
+        @SerialName(value = "MEH") MEH("MEH"),
+        @SerialName(value = "unknown_default_open_api") unknown_default_open_api("unknown_default_open_api");
+    }
+
+    internal object MoodSerializer : KSerializer<Mood> {
+        override val descriptor = kotlin.String.serializer().descriptor
+
+        override fun deserialize(decoder: Decoder): Mood {
+            val value = decoder.decodeSerializableValue(kotlin.String.serializer())
+            return Mood.entries.firstOrNull { it.value == value }
+                ?: Mood.unknown_default_open_api
+        }
+
+        override fun serialize(encoder: Encoder, value: Mood) {
+            encoder.encodeSerializableValue(kotlin.String.serializer(), value.value)
+        }
     }
 
 }

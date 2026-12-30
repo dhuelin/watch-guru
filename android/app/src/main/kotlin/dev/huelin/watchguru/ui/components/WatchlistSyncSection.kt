@@ -56,12 +56,14 @@ enum class WatchlistSyncProvider(
     ),
     ;
 
+    /** Null for a notice this build does not know (#438): there is nothing true to say about it. */
     @StringRes
-    fun notice(notice: WatchlistSyncResponse.Notice): Int = when (notice) {
+    fun notice(notice: WatchlistSyncResponse.Notice): Int? = when (notice) {
         WatchlistSyncResponse.Notice.REMOVALS_HELD_BACK -> heldBack
         WatchlistSyncResponse.Notice.PROVIDER_LIST_FULL -> full
         WatchlistSyncResponse.Notice.SOME_UNMATCHED -> unmatched
         WatchlistSyncResponse.Notice.FAILED -> failed
+        WatchlistSyncResponse.Notice.unknown_default_open_api -> null
     }
 }
 
@@ -150,7 +152,8 @@ fun WatchlistSyncSection(
         }
 
         val notice = sync.notice
-        if (sync.enabled && notice != null) {
+        val words = notice?.let(provider::notice)
+        if (sync.enabled && words != null) {
             // Only a failure is an error; the others are information.
             val failed = notice == WatchlistSyncResponse.Notice.FAILED
             Surface(
@@ -163,7 +166,7 @@ fun WatchlistSyncSection(
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
             ) {
                 Text(
-                    text = stringResource(provider.notice(notice)),
+                    text = stringResource(words),
                     style = MaterialTheme.typography.bodyMedium,
                     modifier = Modifier.padding(12.dp),
                 )

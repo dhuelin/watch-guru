@@ -18,7 +18,11 @@ enum WatchOffers {
     ///
     /// Free was previously listed after subscriptions, which contradicted this
     /// comment; the comment was the one making the promise.
-    static let order: [AvailabilityResponse.OfferType] = [.free, .ads, .flatrate, .rent, .buy]
+    static let order: [AvailabilityResponse.OfferType] = [
+        .free, .ads, .flatrate, .rent, .buy,
+        // Ways the server learned about after this build (#438).
+        .unknownDefaultOpenApi,
+    ]
 
     struct Group: Identifiable, Sendable {
         let offerType: AvailabilityResponse.OfferType
@@ -98,6 +102,7 @@ enum WatchOffers {
         case .ads: String(localized: "Free with ads")
         case .rent: String(localized: "Rent")
         case .buy: String(localized: "Buy")
+        case .unknownDefaultOpenApi: String(localized: "Other ways to watch")
         }
     }
 }

@@ -29,7 +29,9 @@ enum WatchlistSyncProvider {
         }
     }
 
-    func message(for notice: WatchlistSyncResponse.Notice) -> String {
+    /// Nil for a notice this build does not know (#438): there is nothing
+    /// true to say about it.
+    func message(for notice: WatchlistSyncResponse.Notice) -> String? {
         switch (self, notice) {
         case (.trakt, .removalsHeldBack):
             String(localized: "Most of your Trakt watchlist was gone at once, so nothing was taken off your Watchlist yet. If it is still gone at a later sync, it will be.")
@@ -47,6 +49,8 @@ enum WatchlistSyncProvider {
             String(localized: "Some titles could not be matched between Plex and Watch Guru and were left out.")
         case (.plex, .failed):
             String(localized: "The last Watchlist sync with Plex did not work. The next sync tries again.")
+        case (_, .unknownDefaultOpenApi):
+            nil
         }
     }
 }
@@ -113,9 +117,9 @@ struct WatchlistSyncSection: View {
                 .accessibilityElement(children: .combine)
             }
 
-            if sync.enabled, let notice = sync.notice {
+            if sync.enabled, let notice = sync.notice, let words = provider.message(for: notice) {
                 Label {
-                    Text(provider.message(for: notice))
+                    Text(words)
                 } icon: {
                     if notice == .failed {
                         Image(systemName: "exclamationmark.triangle").foregroundStyle(Color.caution)

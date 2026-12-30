@@ -73,8 +73,8 @@ interface TitleControllerApi {
     */
     @Serializable
     enum class TitleTypeImportTitle(val value: kotlin.String) {
-        @SerialName(value = "MOVIE") MOVIE("MOVIE"),
-        @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES")
+            @SerialName(value = "MOVIE") MOVIE("MOVIE"),
+            @SerialName(value = "TV_SERIES") TV_SERIES("TV_SERIES"),
     }
 
     /**

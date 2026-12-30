@@ -650,7 +650,8 @@ final class TitleDetailModel {
         // Without an entry there is no status left to put back.
         var back: (itemId: Int64, status: UpdateWatchlistItem.Status)?
         if let status, asked == statusesAsked, let entry = state.value?.library,
-           let old = UpdateWatchlistItem.Status(rawValue: status.rawValue) {
+           // One this build does not know cannot be sent (#438).
+           let old = UpdateWatchlistItem.Status(rawValue: status.rawValue), old != .unknownDefaultOpenApi {
             back = (entry.itemId, old)
         }
         var changes = ids.reversed().map { TitleChange.episode(id: $0, watched: false) }

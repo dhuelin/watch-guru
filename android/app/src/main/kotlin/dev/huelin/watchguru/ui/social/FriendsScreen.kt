@@ -725,4 +725,5 @@ internal fun visibilityLabel(visibility: Visibility): Int = when (visibility) {
     Visibility.ONLY_ME -> R.string.social_visibility_only_me
     Visibility.APPROVED -> R.string.social_visibility_approved
     Visibility.EVERYONE -> R.string.social_visibility_everyone
+    Visibility.unknown_default_open_api -> R.string.needs_update
 }

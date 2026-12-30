@@ -49,6 +49,9 @@ extension WatchlistItemResponse.Status {
                 color: .caution, symbol: "pause.circle", label: "On hold", textColor: .secondary)
         case .dropped:
             WatchStatusStyle(color: .secondary, symbol: "xmark.circle", label: "Dropped")
+        // A status the server learned about after this build (#438).
+        case .unknownDefaultOpenApi:
+            WatchStatusStyle(color: .secondary, symbol: "bookmark", label: "In your library")
         }
     }
 }

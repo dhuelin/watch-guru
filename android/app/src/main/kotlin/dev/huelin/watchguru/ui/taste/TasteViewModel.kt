@@ -158,7 +158,8 @@ class TasteViewModel @Inject constructor(
             val result = repository.profile()
             if (result is ApiResult.Success) {
                 _profile.value = result.value
-                _kinds.value = TastePreferences.Kinds.entries.firstOrNull { it.value == result.value.kinds.value }
+                _kinds.value = TastePreferences.Kinds.entries
+                    .firstOrNull { it.value == result.value.kinds.value && it != TastePreferences.Kinds.unknown_default_open_api }
                     ?: TastePreferences.Kinds.BOTH
                 _genres.value = result.value.genres
                     .mapNotNull { g -> TastePreferences.Genres.entries.firstOrNull { it.value == g.value } }

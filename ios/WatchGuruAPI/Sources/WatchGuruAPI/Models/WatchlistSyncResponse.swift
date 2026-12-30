@@ -9,11 +9,12 @@ import Foundation
 
 public struct WatchlistSyncResponse: Sendable, Codable, Hashable {
 
-    public enum Notice: String, Sendable, Codable, CaseIterable {
+    public enum Notice: String, Sendable, Codable, CaseIterable, CaseIterableDefaultsLast {
         case removalsHeldBack = "REMOVALS_HELD_BACK"
         case providerListFull = "PROVIDER_LIST_FULL"
         case someUnmatched = "SOME_UNMATCHED"
         case failed = "FAILED"
+        case unknownDefaultOpenApi = "unknown_default_open_api"
     }
     public var addedHere: Int
     public var addedThere: Int
@@ -61,3 +62,10 @@ public struct WatchlistSyncResponse: Sendable, Codable, Hashable {
     }
 }
 
+
+extension WatchlistSyncResponse: UnknownCaseCheckable {
+    public var containsUnknownDefaultOpenApiCase: Bool {
+        if notice == .unknownDefaultOpenApi { return true }
+        return false
+    }
+}
