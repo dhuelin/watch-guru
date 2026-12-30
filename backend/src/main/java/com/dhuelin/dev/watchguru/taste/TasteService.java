@@ -257,6 +257,13 @@ public class TasteService {
     @Transactional
     public Long swipe(long userId, TitleType type, long tmdbId, TasteVerdict verdict, List<Long> genreIds,
                       String title, boolean stillWatching) {
+        // The entry before the swipe that made it: the same swipe sent twice
+        // saves both together, so whoever sees the entry sees the claim on it.
+        // The other way round, the second one could find the entry without the
+        // claim, and save its own swipe without it.
+        WatchlistItem existing = items.findByUserIdAndTmdbIds(userId, List.of(tmdbId)).stream()
+                .filter(i -> i.getTitle().getTitleType() == type)
+                .findFirst().orElse(null);
         TasteStore.Swipe previous = store.swipe(userId, type, tmdbId).orElse(null);
         Long createdItemId = previous == null ? null : previous.createdItemId();
 
@@ -264,9 +271,6 @@ public class TasteService {
             WatchStatus status = verdict == TasteVerdict.WANT ? WatchStatus.WATCHLIST
                     : type == TitleType.TV_SERIES && stillWatching ? WatchStatus.WATCHING
                     : WatchStatus.COMPLETED;
-            WatchlistItem existing = items.findByUserIdAndTmdbIds(userId, List.of(tmdbId)).stream()
-                    .filter(i -> i.getTitle().getTitleType() == type)
-                    .findFirst().orElse(null);
             if (existing == null) {
                 WatchlistService.Added added = watchlist.addOrFind(userId, type, tmdbId, status);
                 // Made by somebody else a moment ago: this deck's to take out
