@@ -378,10 +378,9 @@ public final class Requests {
     ) {
         /** Only a list row's reference is longer than what a viewing is kept under. No preview gives another. */
         @JsonIgnore
-        @AssertTrue(message = "sourceRef is too long for a row that is not of a list")
+        @AssertTrue(message = "is too long for a row that is not of a list")
         public boolean isSourceRefOfItsLength() {
-            return sourceRef == null || sourceRef.length() <= ImportRow.REF_MAX
-                    || sourceRef.startsWith(ImportRow.LIST_REF_PREFIX);
+            return sourceRef == null || ImportRow.isRefThatIsKept(sourceRef);
         }
     }
 

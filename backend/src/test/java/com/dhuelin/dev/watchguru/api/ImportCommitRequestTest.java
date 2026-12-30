@@ -324,7 +324,7 @@ class ImportCommitRequestTest {
 
         mvc.perform(post("/api/v1/me/imports").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(rows.formatted("list:" + "r".repeat(1_456), "t".repeat(512))))
+                        .content(rows.formatted("list:Mine:" + "r".repeat(1_451), "t".repeat(512))))
                 .andExpect(status().isOk());
         assertThat(committedRows()).singleElement().satisfies(row -> {
             assertThat(row.row().sourceRef()).hasSize(1_461);
@@ -333,7 +333,7 @@ class ImportCommitRequestTest {
 
         mvc.perform(post("/api/v1/me/imports").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(rows.formatted("list:" + "r".repeat(1_457), "t")))
+                        .content(rows.formatted("list:Mine:" + "r".repeat(1_452), "t")))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/api/v1/me/imports").with(jwt())
                         .contentType(MediaType.APPLICATION_JSON)
@@ -342,12 +342,12 @@ class ImportCommitRequestTest {
     }
 
     @Test
-    @DisplayName("the id of any other row has room for 255 characters, a Watchlist row's too")
+    @DisplayName("the id of any other row has room for 255 characters, a Watchlist row's too, and one that only starts like a list's")
     void longestRowThatIsNotOfAList() throws Exception {
         signedIn();
         String rows = "{\"rows\":[{\"sourceRef\":\"%s\",\"titleId\":7,\"titleText\":\"t\"}]}";
 
-        for (String start : List.of("csv:", "watchlist:")) {
+        for (String start : List.of("csv:", "watchlist:", "list:")) {
             mvc.perform(post("/api/v1/me/imports").with(jwt())
                             .contentType(MediaType.APPLICATION_JSON)
                             .content(rows.formatted(start + "r".repeat(255 - start.length()))))

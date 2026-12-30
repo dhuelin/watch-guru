@@ -120,7 +120,11 @@ public record ImportRow(
 
     /** Whether the reference is one a commit can take back and keep. */
     public boolean hasRefThatIsKept() {
-        return sourceRef != null && sourceRef.length() <= (isListEntry() ? LIST_REF_MAX : REF_MAX);
+        return isRefThatIsKept(sourceRef);
+    }
+
+    public static boolean isRefThatIsKept(String sourceRef) {
+        return sourceRef != null && sourceRef.length() <= (listName(sourceRef) != null ? LIST_REF_MAX : REF_MAX);
     }
 
     /** A row from a source that knows the provider's id but not TVDB's. */
@@ -207,6 +211,10 @@ public record ImportRow(
 
     /** The list this row goes on, or null for any other row. */
     public String listName() {
+        return listName(sourceRef);
+    }
+
+    private static String listName(String sourceRef) {
         if (sourceRef == null || !sourceRef.startsWith(LIST_REF_PREFIX)) {
             return null;
         }
