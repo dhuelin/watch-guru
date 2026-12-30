@@ -47,6 +47,10 @@ final class EmailSignInModel {
     @ObservationIgnored private let proof: DeviceProof
     @ObservationIgnored private let resendPause: Int
     @ObservationIgnored private var countdown: Task<Void, Never>?
+    /// When the last code was asked for; nil once its tries are spent.
+    @ObservationIgnored private var codeSentAt: ContinuousClock.Instant?
+    /// How long the server takes a code (docs/AUTHENTICATION.md).
+    private static let codeLifetime = Duration.seconds(15 * 60)
     @ObservationIgnored private let finish: @MainActor (Tokens, Bool) async -> Void
 
     /// - Parameter resendPause: seconds before another code can be asked for;
@@ -138,11 +142,13 @@ final class EmailSignInModel {
 
     /// Shows a refusal in the app's words.
     func refused(_ failure: APIFailure) {
-        error = Self.message(for: failure, step: step, codesAsked: codesAsked)
+        let codeWorks = codeSentAt.map { ContinuousClock.now - $0 < Self.codeLifetime } ?? false
+        error = Self.message(for: failure, step: step, codesAsked: codesAsked, codeWorks: codeWorks)
         if awaitsCode, case .unexpected(_, "too_many_attempts") = failure {
             // Told to ask for a new code: then it must be possible.
             countdown?.cancel()
             resendIn = 0
+            codeSentAt = nil
         }
     }
 
@@ -151,10 +157,17 @@ final class EmailSignInModel {
         codesAsked += 1
         resendIn = resendPause
         countdown?.cancel()
+        // Counted from the clock: ticks stop while the person reads the mail.
+        let sent = ContinuousClock.now
+        codeSentAt = sent
+        let pause = resendPause
         countdown = Task { [weak self] in
-            while let left = self?.resendIn, left > 0 {
-                do { try await Task.sleep(for: .seconds(1)) } catch { return }
-                self?.resendIn = left - 1
+            var left = pause
+            while left > 0 {
+                try? await Task.sleep(for: .seconds(1))
+                guard !Task.isCancelled else { return }
+                left = max(0, pause - Int((ContinuousClock.now - sent).components.seconds))
+                self?.resendIn = left
             }
         }
     }
@@ -173,6 +186,8 @@ final class EmailSignInModel {
             } else {
                 try await sessions.requestPasswordReset(email: trimmedEmail, proof: proof)
             }
+            // The old code's digits are in the way of the new one.
+            code = ""
             notice = String(localized: "We sent a new code.")
             codeSent()
         } catch {
@@ -183,11 +198,13 @@ final class EmailSignInModel {
     /// The server's reason in the app's words; the codes are in
     /// docs/AUTHENTICATION.md.
     nonisolated static func message(
-        for failure: APIFailure, step: Step = .verify, codesAsked: Int = 1
+        for failure: APIFailure, step: Step = .verify, codesAsked: Int = 1, codeWorks: Bool? = nil
     ) -> String {
+        // Whether a code sent earlier can still be good.
+        let codeWorks = codeWorks ?? (step == .verify || step == .reset)
         switch failure {
         case .paused("too_many_codes", let seconds):
-            return tooManyCodes(wait(seconds), step: step)
+            return tooManyCodes(wait(seconds), codeWorks: codeWorks)
         case .paused("too_many_attempts", let seconds) where step == .signIn:
             return switch wait(seconds) {
             case .minutes(let minutes):
@@ -196,7 +213,7 @@ final class EmailSignInModel {
                 String(localized: "Too many tries. Try again in about \(hours) hours, or reset your password.")
             }
         case .paused(let code, _):
-            return message(for: .unexpected(status: 429, message: code), step: step, codesAsked: codesAsked)
+            return message(for: .unexpected(status: 429, message: code), step: step, codesAsked: codesAsked, codeWorks: codeWorks)
         case .offline:
             return failure.message
         case .unexpected(_, let code?):
@@ -216,7 +233,7 @@ final class EmailSignInModel {
                     ? String(localized: "Too many tries. Try again later, or reset your password.")
                     : String(localized: "Too many wrong codes. Ask for a new one.")
             case "too_many_codes":
-                return tooManyCodes(nil, step: step)
+                return tooManyCodes(nil, codeWorks: codeWorks)
             case "account_conflict":
                 return String(localized: "This email already has an account. Sign in with Apple or Google, the way you first did.")
             default:
@@ -229,8 +246,8 @@ final class EmailSignInModel {
     }
 
     /// The address has been sent its share of codes for now. A code already
-    /// here still works.
-    private nonisolated static func tooManyCodes(_ wait: Wait?, step: Step) -> String {
+    /// here may still work.
+    private nonisolated static func tooManyCodes(_ wait: Wait?, codeWorks: Bool) -> String {
         let refusal = switch wait {
         case .minutes(let minutes):
             String(localized: "Too many codes were sent to this address. Try again in about \(minutes) minutes.")
@@ -239,7 +256,7 @@ final class EmailSignInModel {
         case nil:
             String(localized: "Too many codes were sent to this address. Try again later.")
         }
-        guard step == .verify || step == .reset else { return refusal }
+        guard codeWorks else { return refusal }
         return refusal + " " + String(localized: "A code you already received still works.")
     }
 

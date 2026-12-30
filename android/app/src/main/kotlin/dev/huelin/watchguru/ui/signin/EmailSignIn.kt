@@ -34,6 +34,8 @@ class EmailSignIn(
     private val proof: DeviceProof = DeviceProof.make(),
     /** Seconds before another code can be asked for: an address is sent only a few. */
     private val resendPause: Int = 30,
+    /** Milliseconds that go on while the app is away; the app hands in the phone's own clock. */
+    private val now: () -> Long = { System.nanoTime() / 1_000_000 },
     private val finish: suspend (SessionRepository.SignedIn) -> Unit,
 ) {
 
@@ -70,6 +72,10 @@ class EmailSignIn(
         @StringRes val notice: Int? = null,
         /** How many codes were asked for in this flow. */
         val codesAsked: Int = 0,
+        /** When the last code was asked for; null once its tries are spent. */
+        val codeSentAt: Long? = null,
+        /** Whether "Discard this code?" shows. Here, so that it goes with the flow. */
+        val asksToDiscard: Boolean = false,
         /** Seconds until another code can be asked for. */
         val resendIn: Int = 0,
         /** Set once a session arrived, just before the dialog closes. */
@@ -114,6 +120,8 @@ class EmailSignIn(
         if (now.step == Step.VERIFY && before < 6 && now.code.length == 6) submit()
     }
 
+    fun askToDiscard(asks: Boolean) = _state.update { it.copy(asksToDiscard = asks) }
+
     fun show(step: Step) = _state.update {
         it.copy(
             step = step,
@@ -152,7 +160,8 @@ class EmailSignIn(
             }
             when (result) {
                 is ApiResult.Success -> {
-                    _state.update { it.copy(busy = false, notice = R.string.email_signin_code_resent) }
+                    // The old code's digits are in the way of the new one.
+                    _state.update { it.copy(busy = false, code = "", notice = R.string.email_signin_code_resent) }
                     codeSent()
                 }
                 is ApiResult.Failure -> refused(result)
@@ -163,11 +172,14 @@ class EmailSignIn(
     /** One more code is on its way. */
     private fun codeSent() {
         countdown?.cancel()
-        _state.update { it.copy(codesAsked = it.codesAsked + 1, resendIn = resendPause) }
+        val sent = now()
+        _state.update { it.copy(codesAsked = it.codesAsked + 1, codeSentAt = sent, resendIn = resendPause) }
+        // Counted from the clock: ticks stop while the person reads the mail.
         countdown = scope.launch {
             while (_state.value.resendIn > 0) {
                 delay(1_000)
-                _state.update { it.copy(resendIn = maxOf(0, it.resendIn - 1)) }
+                val left = resendPause - (now() - sent) / 1_000
+                _state.update { it.copy(resendIn = left.coerceAtLeast(0).toInt()) }
             }
         }
     }
@@ -176,10 +188,13 @@ class EmailSignIn(
         val spent = _state.value.awaitsCode && (failure as? ApiResult.Failure.Unexpected)?.message == "too_many_attempts"
         // Told to ask for a new code: then it must be possible.
         if (spent) countdown?.cancel()
+        val time = now()
         _state.update {
+            val codeWorks = it.codeSentAt?.let { sent -> time - sent < CODE_LIFETIME_MS } == true
             it.copy(
                 busy = false,
-                error = message(failure, it.step, it.codesAsked),
+                error = message(failure, it.step, it.codesAsked, codeWorks),
+                codeSentAt = if (spent) null else it.codeSentAt,
                 resendIn = if (spent) 0 else it.resendIn,
             )
         }
@@ -219,8 +234,20 @@ class EmailSignIn(
         /** The shortest password the server takes; it checks again. */
         const val MIN_LENGTH = 8
 
-        /** The server's reason in the app's words. */
-        fun message(failure: ApiResult.Failure, step: Step = Step.VERIFY, codesAsked: Int = 1): Message {
+        /** How long the server takes a code (docs/AUTHENTICATION.md). */
+        private const val CODE_LIFETIME_MS = 15 * 60 * 1_000L
+
+        /**
+         * The server's reason in the app's words.
+         *
+         * @param codeWorks whether a code sent earlier can still be good
+         */
+        fun message(
+            failure: ApiResult.Failure,
+            step: Step = Step.VERIFY,
+            codesAsked: Int = 1,
+            codeWorks: Boolean = step == Step.VERIFY || step == Step.RESET,
+        ): Message {
             if (failure is ApiResult.Failure.Offline) return Message(R.string.error_offline)
             val refusal = failure as? ApiResult.Failure.Unexpected
             return when (refusal?.message) {
@@ -242,13 +269,13 @@ class EmailSignIn(
                 } else {
                     Message(R.string.email_signin_error_too_many_attempts)
                 }
-                // The address has been sent its share of codes for now. A code already here still works.
+                // The address has been sent its share of codes for now. A code already here may still work.
                 "too_many_codes" -> later(
                     refusal.retryAfter,
                     R.string.email_signin_error_too_many_codes,
                     R.plurals.email_signin_error_too_many_codes_minutes,
                     R.plurals.email_signin_error_too_many_codes_hours,
-                ).copy(more = if (step == Step.VERIFY || step == Step.RESET) R.string.email_signin_code_still_works else null)
+                ).copy(more = if (codeWorks) R.string.email_signin_code_still_works else null)
                 "account_conflict" -> Message(R.string.email_signin_error_account_conflict)
                 else -> Message(R.string.email_signin_error_generic)
             }

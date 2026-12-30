@@ -74,6 +74,7 @@ class EmailSignInTest {
         TestScope(UnconfinedTestDispatcher(scope.testScheduler)),
         proof,
         resendPause,
+        now = { scope.testScheduler.currentTime },
     ) { onFinish(it) }
 
     @Test
@@ -365,6 +366,25 @@ class EmailSignInTest {
         assertEquals(20, flow.state.value.resendIn)
         flow.enterCode("123456")
         assertTrue(flow.state.value.canResend)
+
+        // Every code of this flow is spent, so none "still works".
+        auth.signUpAnswer = Response.error(429, problem("too_many_codes"))
+        flow.resendCode()
+        assertEquals(EmailSignIn.Message(R.string.email_signin_error_too_many_codes), flow.state.value.error)
+
+        // A new one clears the old digits and starts the pause again.
+        auth.signUpAnswer = Response.success(202, Unit)
+        flow.resendCode()
+        assertEquals("", flow.state.value.code)
+        assertEquals(30, flow.state.value.resendIn)
+        testScheduler.advanceTimeBy(30_500)
+        assertTrue(flow.state.value.canResend)
+
+        // After a quarter of an hour the server takes it no more.
+        testScheduler.advanceTimeBy(15 * 60_000)
+        auth.signUpAnswer = Response.error(429, problem("too_many_codes"))
+        flow.resendCode()
+        assertEquals(EmailSignIn.Message(R.string.email_signin_error_too_many_codes), flow.state.value.error)
     }
 
     @Test

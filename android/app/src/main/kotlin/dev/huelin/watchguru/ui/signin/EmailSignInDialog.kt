@@ -34,10 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.autofill.ContentType
@@ -83,8 +80,7 @@ fun EmailSignInDialog(flow: EmailSignIn, onClose: () -> Unit) {
         }
     }
     // A code is good only here: closing the step by accident would waste it.
-    var asksToDiscard by rememberSaveable { mutableStateOf(false) }
-    val leave = { if (state.awaitsCode) asksToDiscard = true else onClose() }
+    val leave = { if (state.awaitsCode) flow.askToDiscard(true) else onClose() }
     Dialog(
         onDismissRequest = { if (!state.busy) leave() },
         properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false),
@@ -117,8 +113,8 @@ fun EmailSignInDialog(flow: EmailSignIn, onClose: () -> Unit) {
                 }
             }
         }
-        if (asksToDiscard) {
-            DiscardCode(onDiscard = onClose, onKeep = { asksToDiscard = false })
+        if (state.asksToDiscard) {
+            DiscardCode(onDiscard = onClose, onKeep = { flow.askToDiscard(false) })
         }
     }
 }

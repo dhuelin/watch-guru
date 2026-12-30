@@ -96,6 +96,8 @@ struct EmailSignInView: View {
                         // waste it.
                         if model.awaitsCode { asksToDiscard = true } else { dismiss() }
                     }
+                    // The answer may be a session already.
+                    .disabled(model.busy && model.awaitsCode)
                 }
             }
             .onSubmit {

@@ -111,6 +111,8 @@ struct EmailSignInTests {
             return SessionClient.refusal(for: .error(429, body, response, CocoaError(.coderReadCorrupt)))
         }
         #expect(refusal(["Retry-After": "7200"]) == .paused(code: "too_many_codes", seconds: 7200))
+        #expect(refusal(["Retry-After": "Wed, 30 Dec 2026 10:00:00 GMT"])
+            == .unexpected(status: 429, message: "too_many_codes"))
         #expect(refusal([:]) == .unexpected(status: 429, message: "too_many_codes"))
     }
 
@@ -142,8 +144,29 @@ struct EmailSignInTests {
         #expect(flow.awaitsCode)
         #expect(flow.resendIn == 30)
         #expect(!flow.canResend)
-        flow.refused(.unexpected(status: 429, message: "too_many_attempts"))
+        let spent = APIFailure.unexpected(status: 429, message: "too_many_attempts")
+        flow.refused(spent)
         #expect(flow.canResend)
+
+        // Every code of this flow is spent, so none "still works".
+        let share = APIFailure.unexpected(status: 429, message: "too_many_codes")
+        flow.refused(share)
+        #expect(flow.error == EmailSignInModel.message(for: share, step: .signUp))
+
+        // A new one clears the old digits and starts the pause again.
+        flow.code = "123456"
+        await flow.resendCode()
+        #expect(flow.code.isEmpty)
+        #expect(!flow.canResend)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func thePauseEndsByItself() async throws {
+        let flow = model(RecordingSessions(), resendPause: 1)
+        flow.show(.forgot)
+        flow.email = "someone@example.com"
+        await flow.submit()
+        #expect(!flow.canResend)
+        while !flow.canResend { try await Task.sleep(for: .milliseconds(20)) }
     }
 
     @Test func aWrongCodeAfterTwoMailsPointsAtTheNewest() {
@@ -230,7 +253,7 @@ struct EmailSignInTests {
         await flow.submit()
 
         #expect(flow.step == .signUp)
-        #expect(flow.error == EmailSignInModel.message(for: refusal))
+        #expect(flow.error == EmailSignInModel.message(for: refusal, step: .signUp))
         #expect(!flow.busy)
     }
 
