@@ -1106,9 +1106,9 @@
     <string name="share_card_log_message">Je viens de regarder %1$s, suivi avec Watch Guru.</string>
     <string name="share_card_log_share">Partager ce visionnage</string>
     <plurals name="share_card_longest_streak">
-        <item quantity="one">Record : %d jour d\'affilée</item>
-        <item quantity="many">Record : %d de jours d\'affilée</item>
-        <item quantity="other">Record : %d jours d\'affilée</item>
+        <item quantity="one">Record : %d jour d\'affilée</item>
+        <item quantity="many">Record : %d de jours d\'affilée</item>
+        <item quantity="other">Record : %d jours d\'affilée</item>
     </plurals>
     <!-- Sharing a list (#295) -->
     <string name="lists_share">Partager la liste</string>

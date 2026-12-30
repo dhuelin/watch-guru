@@ -9134,13 +9134,13 @@
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Choisissez Ajouter à une liste sur la page d'un titre, ou maintenez le doigt sur un titre de votre bibliothèque."
+            "value" : "Choisissez « Ajouter à une liste » sur la page d'un titre, ou maintenez le doigt sur un titre de votre bibliothèque."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Escolha Adicionar a uma lista na página de um título, ou toque e segure um título na sua biblioteca."
+            "value" : "Escolha “Adicionar a uma lista” na página de um título, ou toque e segure um título na sua biblioteca."
           }
         }
       }
@@ -12116,7 +12116,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "¿Quieres denunciarlo también? Las denuncias van a nuestros moderadores, que las revisan en 24 horas."
+            "value" : "¿Quieres denunciarlo también? Las denuncias van a nuestros moderadores, que las revisan en un plazo de 24 horas."
           }
         },
         "fr" : {
@@ -20854,7 +20854,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Ninguno de tus seguidores coincide con “%@”."
+            "value" : "Ninguno de tus seguidores coincide con «%@»."
           }
         },
         "fr" : {
@@ -39877,7 +39877,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "“%@”"
+            "value" : "«%@»"
           }
         },
         "fr" : {
@@ -40060,7 +40060,7 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Empieza algo de tus pendientes"
+            "value" : "Empieza algo de tus Pendientes"
           }
         },
         "fr" : {

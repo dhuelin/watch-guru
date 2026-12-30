@@ -43,7 +43,7 @@
 
     <string name="empty_up_next">Nada en curso. Empieza una serie y aparecerá aquí.</string>
     <string name="action_find_something">Buscar algo para ver</string>
-    <string name="start_from_watchlist">Empieza algo de tus pendientes</string>
+    <string name="start_from_watchlist">Empieza algo de tus Pendientes</string>
     <string name="title_history">Historial</string>
     <string name="empty_history">Todavía no has visto nada. Al marcar un episodio, aparecerá aquí.</string>
     <string name="empty_history_filtered">Ningún visionado coincide con esa búsqueda.</string>
@@ -568,9 +568,9 @@
     <string name="social_recommend_note">Añadir una nota (opcional)</string>
     <string name="social_recommend_no_followers">Todavía no te sigue nadie. Cuando te sigan, podrás recomendarles títulos.</string>
     <string name="social_recommend_search">Buscar entre tus seguidores</string>
-    <string name="social_recommend_no_match">Ninguno de tus seguidores coincide con “%1$s”.</string>
+    <string name="social_recommend_no_match">Ninguno de tus seguidores coincide con «%1$s».</string>
     <string name="social_blocked_report_title">%1$s está bloqueado</string>
-    <string name="social_blocked_report_text">¿Quieres denunciarlo también? Las denuncias van a nuestros moderadores, que las revisan en 24 horas.</string>
+    <string name="social_blocked_report_text">¿Quieres denunciarlo también? Las denuncias van a nuestros moderadores, que las revisan en un plazo de 24 horas.</string>
     <string name="social_not_now">Ahora no</string>
     <string name="social_recommend_send">Enviar</string>
     <string name="social_recommend_max">Puedes elegir hasta %1$d personas.</string>
@@ -578,7 +578,7 @@
     <string name="social_recommendations">Te recomiendan</string>
     <string name="social_recommendations_empty">Todavía nada. Cuando las personas que sigues te recomienden algo, aparecerá aquí.</string>
     <string name="social_recommended_by">%1$s recomienda %2$s</string>
-    <string name="social_recommendation_note">“%1$s”</string>
+    <string name="social_recommendation_note">«%1$s»</string>
     <string name="social_recommendation_dismiss">Descartar</string>
     <string name="social_error_too_many_recommendations">Hoy has enviado muchas recomendaciones. Vuelve a intentarlo mañana.</string>
     <string name="social_error_note_invalid">Una nota puede tener hasta 200 caracteres.</string>
@@ -842,7 +842,7 @@
     <string name="library_next_episode_spoken">A continuación: temporada %1$d, episodio %2$d</string>
     <string name="region_suggested">Sugeridos</string>
     <string name="region_all">Todos los países</string>
-    <string name="region_no_match">Ningún país coincide con “%1$s”</string>
+    <string name="region_no_match">Ningún país coincide con «%1$s»</string>
     <string name="profile_add_name">Añade tu nombre</string>
     <string name="profile_edit_name">cambiar tu nombre</string>
     <string name="edit_name_title">Tu nombre</string>
@@ -967,7 +967,7 @@
     <string name="social_feed_want_added">Añadido a Pendientes</string>
     <string name="social_feed_want_already">Ya está en tu biblioteca</string>
     <string name="social_feed_recommends">%1$s te recomienda</string>
-    <string name="social_feed_quote">“%1$s”</string>
+    <string name="social_feed_quote">«%1$s»</string>
     <string name="social_feed_see_all_recommendations">Ver todas las recomendaciones</string>
     <string name="profile_favourites">Tus cuatro favoritos</string>
     <string name="profile_favourites_edit">Editar</string>

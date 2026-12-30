@@ -4,6 +4,8 @@
 Two things that crept in with a batch of new strings, one screen at a time
 (#464): "tu" on the Trakt and Plex screens of an app that says "vous", and
 plain spaces where a line must not break. docs/LOCALISATION.md has the rules.
+A "tu" imperative ("Réessaie") passes: "Garde votre liste" is spelt the same
+and is right.
 
     python3 tools/check-french.py
 """
@@ -37,7 +39,7 @@ def french():
     for entry in ET.parse(ANDROID).getroot():
         for element in [entry, *entry]:
             if element.text and element.text.strip():
-                yield ANDROID, entry.get("name"), "".join(element.itertext())
+                yield ANDROID, entry.get("name"), "".join(element.itertext()).replace("\\'", "'")
     for catalogue in sorted((ROOT / "ios").glob("*/Resources/*.xcstrings")):
         for key, entry in json.loads(catalogue.read_text(encoding="utf-8"))["strings"].items():
             for value in values(entry.get("localizations", {}).get("fr", {})):

@@ -34,6 +34,8 @@ So scripts stand in for the compiler neither platform provides:
   sources has a catalogue entry, for both iOS bundles. Catches copy added to a
   screen and never added to the catalogue, which is how a string stops being
   translatable with nothing to say so.
+- **`tools/check-french.py`** — French says *vous* and uses its no-break
+  spaces, on both platforms.
 - **The shared Translations check** (`.github/workflows/translations.yml`,
   dhuelin/app-ci's `check-translations.py`, driven by `l10n.json`) — every base
   key has a non-empty translation, no translation exists for a key that does
@@ -256,7 +258,9 @@ new string uses them, never a synonym.
   the mark. `tools/check-french.py` fails on a plain space there, and on *tu*.
 - **Names inside a sentence.** A tab, list or button named in running text is
   quoted the way the language does it: « À suivre », «A continuación»,
-  “A seguir”. Spanish writes the list as a name: *Pendientes*.
+  “A seguir”. Spanish writes the list as a name: *Pendientes*. The names of
+  the Watchlist and the Library in Spanish and Portuguese go without quotes
+  (*Adicionar a Quero ver*).
 - **Spanish is Spain's** (*Ajustes*, *vosotros* never comes up); Latin American
   phones get the same copy.
 - **Settings in Portuguese** is *Ajustes* on both platforms, although Android

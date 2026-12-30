@@ -63,7 +63,7 @@
     <string name="empty_library_watched">Nichts gesehen</string>
     <string name="empty_library_on_hold">Nichts pausiert</string>
     <string name="empty_library_dropped">Nichts abgebrochen</string>
-    <string name="empty_search">Keine Ergebnisse für \"%1$s\".</string>
+    <string name="empty_search">Keine Ergebnisse für „%1$s“.</string>
     <string name="search_hint">Filme und Serien suchen</string>
     <string name="search_prompt">Suche etwas zum Schauen.</string>
     <string name="trending_this_week">Diese Woche im Trend</string>
@@ -1016,7 +1016,7 @@
     <string name="share_card_top_genres">Top-Genres</string>
     <string name="share_card_favourites_heading">Meine Top 4</string>
     <string name="share_card_favourites_message">Meine Top 4, auf Watch Guru.</string>
-    <string name="share_card_favourites_share">Meine Top 4 teilen</string>
+    <string name="share_card_favourites_share">Deine Top 4 teilen</string>
     <string name="share_card_log_message">Gerade %1$s gesehen, festgehalten mit Watch Guru.</string>
     <string name="share_card_log_share">Diese Sichtung teilen</string>
     <plurals name="share_card_longest_streak">
@@ -1083,7 +1083,7 @@
     <string name="plex_watchlist_notice_failed">Die letzte Synchronisierung der Merkliste mit Plex hat nicht geklappt. Die nächste versucht es erneut.</string>
     <string name="filter_anime">Anime</string>
     <string name="search_popular_anime">Beliebte Anime</string>
-    <string name="empty_search_anime">Keine Anime für \"%1$s\".</string>
+    <string name="empty_search_anime">Keine Anime für „%1$s“.</string>
     <string name="empty_library_anime">Hier noch keine Anime.</string>
     <string name="stats_anime">Anime</string>
     <plurals name="stats_anime_viewings">

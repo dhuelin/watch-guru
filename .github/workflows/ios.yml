@@ -46,8 +46,9 @@ jobs:
       project: WatchGuru.xcodeproj
       scheme: WatchGuru
       # Seconds, before the ten-minute build: version agreement, untranslated
-      # or uncatalogued strings, contrast and RTL, and call order of the
-      # generated models (a compile error nobody sees without Swift).
+      # or uncatalogued strings, French voice and spacing, contrast and RTL,
+      # and call order of the generated models (a compile error nobody sees
+      # without Swift).
       checks: |
         python3 tools/check-version.py
         python3 tools/check-ios-strings.py
