@@ -60,8 +60,9 @@ final class UndoCenter {
     /// manager's stack never holds a step that does nothing.
     @ObservationIgnored private var registered: [UUID] = []
     @ObservationIgnored private var hideTask: Task<Void, Never>?
-    /// Refusals to tell once the banner that holds something back has gone.
-    @ObservationIgnored private var afterHeld: [@MainActor () -> Void] = []
+    /// What to tell once the banner on screen has gone: it holds something
+    /// back, or tells of a refusal that has not been answered.
+    @ObservationIgnored private var waiting: [@MainActor () -> Void] = []
 
     /// Whether a banner waits to be dismissed or replaced instead of going on
     /// its own: a timed control is one that a person who uses VoiceOver,
@@ -162,7 +163,15 @@ final class UndoCenter {
     /// alert to dismiss.
     func notify(_ message: String) {
         AccessibilityNotification.Announcement(message).post()
-        show(Offer(message: message, undoable: false))
+        note(Offer(message: message, undoable: false))
+    }
+
+    /// Shows a banner with nothing to answer, in its turn: over a refusal it
+    /// would take the word about that change away, and its Retry (#562), and
+    /// over a deletion the chance to undo it.
+    private func note(_ offer: Offer) {
+        guard let current, current.held || current.retry != nil else { return show(offer) }
+        waiting.append { [weak self] in self?.note(offer) }
     }
 
     /// Says that the server would not take a change (#414), and offers to
@@ -175,19 +184,24 @@ final class UndoCenter {
     ///
     /// - Parameters:
     ///   - code: the one episode it was about, or nil.
-    ///   - title: its series, on a screen that shows several.
+    ///   - title: its series, or the title it was about, where the screen in
+    ///     front does not say so.
     ///   - retry: makes the change again, if it is still to be made.
     func refused(_ code: String?, of title: String = "", retry: @escaping @MainActor () async -> Void) {
         // Taking its place would do what the banner on screen holds back, and
         // end the chance to undo it.
         if let current, current.held {
-            afterHeld.append { [weak self] in self?.refused(code, of: title, retry: retry) }
+            waiting.append { [weak self] in self?.refused(code, of: title, retry: retry) }
             return
         }
         var code = code
+        var title = title
         var again = retry
         if let earlier = current, let first = earlier.retry {
-            if earlier.about != UndoMessages.refused(code, of: title) { code = nil }
+            if earlier.about != UndoMessages.refused(code, of: title) {
+                code = nil
+                title = ""
+            }
             again = {
                 // Both now, in the order they were made; neither waits for
                 // the server to answer the other.
@@ -242,7 +256,7 @@ final class UndoCenter {
             } else {
                 let note = String(localized: "Couldn't undo that. Try again from the title.")
                 AccessibilityNotification.Announcement(note).post()
-                show(Offer(message: note, undoable: false, isError: true))
+                self.note(Offer(message: note, undoable: false, isError: true))
             }
         }
     }
@@ -258,9 +272,9 @@ final class UndoCenter {
             // An undo takes its action before it hides the banner.
             gone.kept?()
         }
-        let waiting = afterHeld
-        afterHeld = []
-        for tell in waiting { tell() }
+        let next = waiting
+        waiting = []
+        for tell in next { tell() }
     }
 
     /// Forgets every offer: on sign-out, so the next person on a shared
@@ -269,7 +283,7 @@ final class UndoCenter {
         undoManager?.removeAllActions(withTarget: self)
         actions = [:]
         registered = []
-        afterHeld = []
+        waiting = []
         hideTask?.cancel()
         current = nil
     }
@@ -483,14 +497,14 @@ enum UndoMessages {
         status == .dropped ? String(localized: "Drop") : String(localized: "Put on hold")
     }
 
-    /// "Your change to S2 E3 could not be applied.", with the series on a
-    /// screen that shows several, or without an episode "Your change could
-    /// not be applied." Applied, not saved: a change that waits for a
+    /// "Your change to S2 E3 could not be applied.", with the series or film
+    /// where the screen in front does not say which, or with neither "Your
+    /// change could not be applied." Applied, not saved: a change that waits for a
     /// connection is called saved (docs/DESIGN.md, "Changes made offline").
     static func refused(_ code: String?, of title: String = "", spoken: Bool = false) -> String {
-        guard let code else { return String(localized: "Your change could not be applied.") }
-        let place = spoken ? EpisodePlace.spoken(code) : EpisodePlace.short(code)
-        let what = title.isEmpty ? place : "\(title) · \(place)"
+        let place = code.map { spoken ? EpisodePlace.spoken($0) : EpisodePlace.short($0) } ?? ""
+        let what = [title, place].filter { !$0.isEmpty }.joined(separator: " · ")
+        guard !what.isEmpty else { return String(localized: "Your change could not be applied.") }
         return String(localized: "Your change to \(what) could not be applied.")
     }
 }

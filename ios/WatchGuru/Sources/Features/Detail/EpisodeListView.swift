@@ -397,6 +397,8 @@ private struct EpisodeRow: View {
                 ? Text("Mark \(episode.place.spoken) unwatched")
                 : Text("Mark \(episode.place.spoken) watched")
         )
+        // SwiftUI reads the checkmark symbol as "selected", ticked or not (#562).
+        .accessibilityRemoveTraits(.isSelected)
     }
 
     /// "S2 E3 · 47 min", with the place read short or heard in full (#381).

@@ -248,6 +248,54 @@ struct MarksAtOnceTests {
         #expect(model.seasons.ticked == [101, 102, 103])
     }
 
+    @Test("a refusal that arrives after the screen was left names the title")
+    func refusedAfterLeaving() async throws {
+        let series = SeriesOnServer()
+        let model = await screen(series)
+        let name = try #require(model.state.value?.primaryTitle)
+        server.answers { $0.method != "GET" ? .status(422) : series.answer($0) }
+        model.inFront = false
+
+        await model.toggleEpisode(try row(102, on: model))
+        await model.settled()
+        let first = try #require(undo.current)
+        #expect(first.message == UndoMessages.refused("S01E02", of: name))
+        #expect(first.message.contains(name))
+
+        undo.hide(first.id)
+        await model.removeFromLibrary(itemId: SeriesOnServer.itemId)
+        #expect(undo.current?.message == UndoMessages.refused(nil, of: name))
+    }
+
+    @Test("a note waits for its turn behind a refusal")
+    func noteAfterRefusal() async throws {
+        undo.refused("S01E02") {}
+        let refusal = try #require(undo.current)
+        undo.notify("Recommended to 3 people")
+        #expect(undo.current == refusal)
+        undo.hide(refusal.id)
+        #expect(undo.current?.message == "Recommended to 3 people")
+    }
+
+    @Test("an undo that failed leaves the refusal and its Retry on screen")
+    func failedUndoAfterRefusal() async throws {
+        undo.offer("Marked S1 E1 watched") { false }
+        let mark = try #require(undo.current)
+        undo.refused("S01E02") {}
+        let refusal = try #require(undo.current)
+        let told = Gate()
+        undo.onUndone = { told.open() }
+
+        undo.perform(mark.id)
+        await told.pass()
+        await Task.yield()
+        #expect(undo.current == refusal)
+        undo.hide(refusal.id)
+        let note = try #require(undo.current)
+        #expect(note.isError)
+        #expect(note.retry == nil)
+    }
+
     @Test("Retry of the big button marks nothing when the server took it after all")
     func retryOfWhatArrived() async throws {
         let series = SeriesOnServer()

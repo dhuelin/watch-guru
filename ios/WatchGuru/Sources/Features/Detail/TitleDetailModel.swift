@@ -7,6 +7,11 @@ import WatchGuruAPI
 final class TitleDetailModel {
 
     private(set) var state: ViewState<TitleResponse> = .loading
+    /// Whether the title screen is in front. A refusal can arrive once it has
+    /// been left, and then has to say which title it was about (#562).
+    var inFront = true
+    /// The title's name for a refusal, or nothing while the screen shows it.
+    private var awayTitle: String { inFront ? "" : state.value?.primaryTitle ?? "" }
     /// Nil for films, and for series with no aired episodes.
     private(set) var progress: TitleProgress?
     /// Whether the next episode or a film is being logged: the two where a
@@ -364,7 +369,7 @@ final class TitleDetailModel {
         case .failed:
             let choice = change.choice
             let made = choice.flatMap { choices[$0] }
-            undo?.refused(episode) { [self] in
+            undo?.refused(episode, of: awayTitle) { [self] in
                 // Not over what the user has chosen instead meanwhile.
                 guard choice.flatMap({ choices[$0] }) == made else { return }
                 await retry()
@@ -461,7 +466,7 @@ final class TitleDetailModel {
             // itself looks broken.
             notifyNewEpisodes = previous
             guard error != .unauthorised else { return }
-            undo?.refused(nil) { [self] in await setNotifyNewEpisodes(on) }
+            undo?.refused(nil, of: awayTitle) { [self] in await setNotifyNewEpisodes(on) }
         }
     }
 
@@ -635,7 +640,7 @@ final class TitleDetailModel {
 
     private func unmarkForGood(_ ids: [Int64]) async {
         _ = await takeBack(ids, owes: .everything, counted: true) { [self] left in
-            undo?.refused(nil) { [self] in await unmarkForGood(left) }
+            undo?.refused(nil, of: awayTitle) { [self] in await unmarkForGood(left) }
         }
     }
 
@@ -1063,7 +1068,7 @@ final class TitleDetailModel {
                 case .failed(.notFound): break
                 // Its user signed out: nothing of theirs is for the next one.
                 case .failed(.unauthorised): closedReviews.removeAll()
-                case .failed: undo?.refused(target.code) { [self] in saveReview(target) }
+                case .failed: undo?.refused(target.code, of: awayTitle) { [self] in saveReview(target) }
                 }
                 continue
             }
