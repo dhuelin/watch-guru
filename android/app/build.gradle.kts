@@ -135,6 +135,15 @@ android {
         }
     }
 
+    // Android's own checks (#442), run by CI on the debug variant: errors fail
+    // the build, warnings are listed in the report.
+    lint {
+        warningsAsErrors = true
+        textReport = true
+        // The library catalogue is Dependabot's work, not every pull request's.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion")
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
