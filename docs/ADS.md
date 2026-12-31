@@ -16,14 +16,40 @@ don't count; Firebase's "Active users" misses people who declined consent).
 - **Turning it on**, by hand, once the count is reached:
   `fly secrets set WATCH_GURU_ADS_ENABLED=true -a watch-guru-api`. The apps
   read it from `GET /api/v1/app-config` at launch and on each return to the
-  app (at most hourly), so the banner appears without a release; iOS asks
-  the tracking question then. `false` (or unsetting it) turns ads off again
-  the same way.
+  app (at most hourly), so on Android the banner appears without a release.
+  `false` (or unsetting it) turns ads off again the same way.
+- **iPhone and iPad need a release first** (#402): the build carries no text
+  for Apple's tracking prompt, and an app without it shows no ads whatever the
+  switch says. See [below](#before-ads-go-on-for-iphone).
 - **Offline:** each app keeps the last answer, so a launch without network
   keeps the previous state; before the first answer ads are off.
-- **Store forms** keep declaring ads (Play "Contains ads", Data safety, App
-  Privacy tracking): the SDK ships in the app either way, and nothing has to
-  change on the day the switch goes on.
+- **Store forms:** Play keeps declaring ads ("Contains ads", Data safety): the
+  SDK ships in the app either way. **App Privacy declares no tracking and no
+  ad data** as long as the iOS build cannot show ads.
+
+### Before ads go on for iPhone
+
+App Store Connect ties two things together: a build with
+`NSUserTrackingUsageDescription` can only be submitted when App Privacy
+declares tracking ([the message](https://developer.apple.com/forums/thread/715644)),
+and an app that declares tracking but never asks is
+[sent back](https://developer.apple.com/forums/thread/758583). With ads off the
+reviewer would see no prompt, so the text left the build for the first store
+version. To turn ads on for iOS, in this order:
+
+1. Put the text back in `ios/project.yml` (`info.properties` of the app) and,
+   in five languages, in `InfoPlist.xcstrings`. Both are in the pull request
+   that removed them (#402), and `tools/check-ios-strings.py` fails when only
+   one of the two has it.
+2. Attach that build to the new version, then change App Privacy to the
+   answers [with ads](APP-STORE-LISTING.md#with-ads-on), and answer
+   Advertising in the age rating with Yes.
+3. Rewrite the review notes: they say that there are no ads. Say it in the
+   store description again (the last point, five languages, as on Google Play),
+   and take "no ads at the moment" out of [PRIVACY.md](PRIVACY.md) in two places.
+4. Set the switch, so that the reviewer sees the prompt, and submit.
+5. Only then publish the IDFA explainer (step 6 of
+   [Setting up AdMob](#setting-up-admob-by-hand-once)).
 
 ## What the user sees (once on)
 
@@ -41,7 +67,7 @@ don't count; Firebase's "Active users" misses people who declined consent).
   (#232, #418), Google's consent form (UMP) where the law
   requires it (EEA, UK, Switzerland), then on iOS Apple's tracking prompt if it
   has never been answered. Ads are requested only once that has settled.
-- **Changing it later:** **Profile → Ad privacy settings**, shown only where
+- **Changing it later:** **Settings → Ad privacy settings**, shown only where
   UMP says the user must be able to (the same regions, plus the US states
   covered by a published US state regulations message). The privacy policy
   points there.
@@ -56,7 +82,7 @@ don't count; Firebase's "Active users" misses people who declined consent).
 |---|---|---|
 | Consent and SDK start | `ads/AdsConsent.kt` | `Ads/AdsConsent.swift` |
 | Banner | `ads/AdBanner.kt`, placed in `ui/WatchGuruApp.kt` | `Ads/AdBanner.swift`, `.adBanner()` on each tab in `RootView.swift` |
-| Privacy options row | `ui/profile/ProfileScreen.kt` | `Features/Profile/ProfileView.swift` |
+| Privacy options row | `ui/profile/` | `Features/Profile/SettingsView.swift` |
 | Ids | `android/app/build.gradle.kts` | `ios/project.yml` (`ADMOB_APP_ID`, `ADMOB_BANNER_ID` per configuration) |
 
 Android uses Google's **Next-Gen** Mobile Ads SDK
@@ -66,7 +92,8 @@ maintenance (deprecated June 2027, sunset June 2028). iOS uses the Swift
 packages `GoogleMobileAds` and `UserMessagingPlatform`.
 
 Order on both: consent update → consent form if required → (iOS) tracking
-prompt if not determined → `MobileAds` start → banner. A returning user whose
+prompt if not determined → `MobileAds` start → banner. On iOS a build without
+the prompt's text stops after the form. A returning user whose
 stored consent already allows ads gets the SDK started straight away, while
 this launch's consent update runs. Any failure ends in "no ads this launch".
 
@@ -118,7 +145,9 @@ the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
    California's and similar laws, ad data used for cross-app advertising
    counts as "sharing", and this message gives those users an opt-out; the
    Profile row then appears for them too.
-6. **Privacy & messaging → IDFA explainer** (iOS app): create and publish one.
+6. **Privacy & messaging → IDFA explainer** (iOS app): **not while ads are off
+   on iOS**. Google's form would then lead to Apple's prompt in a build that has
+   no text for it. Once ads go on, create and publish one.
    Optional, but it shows Google's explanation before Apple's prompt, which
    raises the opt-in rate; without it the app asks with Apple's prompt alone.
 7. Put the four ids into the files above (done, 3 December 2026).
@@ -133,12 +162,12 @@ the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
   [STORE-LISTING.md](STORE-LISTING.md#data-safety--answers-for-the-form).
 - **App Store Connect**: App Privacy per
   [APP-STORE-LISTING.md](APP-STORE-LISTING.md#app-privacy--answers-for-the-form)
-  (tracking: yes), and age rating **Advertising: Yes**.
+  (while ads are off on iOS: tracking no, and age rating **Advertising: No**).
 
 ## Testing
 
 | What | How |
 |---|---|
-| Banner and consent form | Any debug build on an emulator or simulator: the EEA form appears after sign-in. The tracking prompt (iOS) and a "Test Ad" banner follow only when the backend the build talks to has `WATCH_GURU_ADS_ENABLED=true` (#214); Settings → Diagnostics shows "Ads switched on" |
+| Banner and consent form | Any debug build on an emulator or simulator: the EEA form appears after sign-in. The tracking prompt (iOS) and a "Test Ad" banner follow only when the backend the build talks to has `WATCH_GURU_ADS_ENABLED=true` (#214), on iOS also the tracking text in the build ([above](#before-ads-go-on-for-iphone)); Settings → Diagnostics shows "Ads switched on" |
 | Again from scratch | Uninstall, or reset the consent: Android clears it with the app's data; iOS by deleting the app |
 | No form, no ads, on one network | A DNS ad blocker (Pi-hole, AdGuard) also blocks Google's consent server. Try another network |

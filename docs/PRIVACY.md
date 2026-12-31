@@ -4,7 +4,7 @@ title: Watch Guru — Privacy Policy
 
 # Watch Guru — Privacy Policy
 
-**Last updated: 30 December 2026**
+**Last updated: 31 December 2026**
 
 <!--
 Published at https://watchguru.moonwiselabs.com/privacy (website/, #99;
@@ -28,14 +28,13 @@ Contact: **support@moonwiselabs.com**.
 - If you join Friends, other users see the name and @handle you choose there,
   and who you follow. They see what you watch only if you turn on sharing,
   and then only the people who follow you.
-- The app is free and shows one small banner ad from Google AdMob. Google, not
-  Watch Guru, runs the ads, and it never receives your account, your email or
-  what you watch.
+- The app is free and paid for by one small banner ad from Google AdMob.
+  **The iPhone and iPad app shows no ads at the moment and does not track you.**
+  Where ads are shown, Google, not Watch Guru, runs them, and it never receives
+  your account, your email or what you watch.
 - Where the law requires it (the EEA, the UK, Switzerland) you are asked before
   ads are personalised, and you can change your answer at any time in
-  **Profile → Ad privacy settings**. On iPhone and iPad the ads are personalised
-  with your device's advertising identifier only if you allow tracking when iOS
-  asks.
+  **Settings → Ad privacy settings**.
 - Usage statistics (which screens are opened, how often an episode
   is marked) through Google Analytics for Firebase, so we can see what to
   improve. Where the law requires it, only if you agree on the same consent
@@ -147,7 +146,12 @@ website, keeps these counts for three months.
 ## Advertising
 
 Watch Guru is free, and a small banner from **Google AdMob** along the bottom
-of the screen pays for it. The banner is loaded by Google's software inside the
+of the screen pays for it. **At the moment the iPhone and iPad app shows no
+ads:** Google's ads software in it is not started, the app does not ask to
+track you, and your advertising identifier is not used. What this section says
+about iPhone and iPad applies only once a later version shows ads.
+
+The banner is loaded by Google's software inside the
 app, which talks to Google directly. Watch Guru's own server is not involved
 and sends Google nothing: not your account, your email, your name, or anything
 you watch, search or rate.
@@ -165,7 +169,7 @@ controller under its own policy:
 
 **Your choice.** In the EEA, the UK and Switzerland the app asks, with Google's
 consent form, before any ad is requested, and you can change your answer at any
-time in **Profile → Ad privacy settings**. If you decline, Google may still
+time in **Settings → Ad privacy settings**. If you decline, Google may still
 show non-personalised or limited ads, which do not use your past activity to
 choose the ad. On iPhone and iPad, iOS also asks whether the app may use your
 advertising identifier for tracking; if you say no, it is not used, and you see
@@ -193,7 +197,7 @@ switched off for it.
 **Your choice.** In the EEA, the UK and Switzerland, statistics are collected
 only if you agree, on Google's consent form that also covers the ads, to
 "Store and/or access information on a device"; you can change your answer at
-any time in **Profile → Ad privacy settings**, and collection stops at once if
+any time in **Settings → Ad privacy settings**, and collection stops at once if
 you withdraw it. Elsewhere they are collected without asking. Google processes
 this data on our behalf, as described in
 [Safeguarding your data](https://support.google.com/analytics/answer/6004245),
@@ -348,7 +352,7 @@ those sections.
 
 ## Deleting your account and your data
 
-In the app: **Profile → Delete account**. This removes your account record,
+In the app: **Settings → Delete account** (Settings is the gear in Profile). This removes your account record,
 your watchlist, your entire viewing history, your ratings, your lists, your taste answers and preferences, your notification
 tokens, and any connection you had set up. Trakt and Plex tokens are revoked
 with the provider before they are deleted here, so disconnecting at Trakt or Plex
@@ -420,7 +424,7 @@ an account is deleted and a released handle's 14-day hold in Friends, it is
 legitimate interest in keeping the service working, safe and unabused, which
 you may object to by writing to support. For
 personalised ads, and for usage statistics in the EEA, the UK and Switzerland,
-it is your consent, which you can withdraw in **Profile → Ad privacy
+it is your consent, which you can withdraw in **Settings → Ad privacy
 settings**. (Outside the EEA, the UK and Switzerland, usage statistics rest
 on legitimate interest in improving the app.) For crash reports, it is
 legitimate interest in keeping the app working, which you can object to by

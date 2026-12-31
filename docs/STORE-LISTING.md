@@ -455,7 +455,7 @@ that file: `PSL_HAS_OUTSIDE_APP_ACCOUNTS` must stay blank or the import fails.
 - Data is encrypted in transit: **yes** (HTTPS; cleartext is permitted only for
   `10.0.2.2`, the emulator's host loopback, in debug builds — see
   `network_security_config.xml`).
-- Users can request that data be deleted: **yes** — in-app, Profile → Delete
+- Users can request that data be deleted: **yes** — in-app, Settings → Delete
   account, which is immediate and irreversible.
 - Committed to the Play Families Policy: not applicable; the app is not
   directed at children.

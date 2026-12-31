@@ -12,7 +12,8 @@ import SwiftUI
 ///
 /// Nothing of the ads part runs until the backend switches ads on (#214):
 /// no SDK, no tracking prompt, no request. The consent form still does,
-/// because analytics reads its answer.
+/// because analytics reads its answer. The same goes for a build without the
+/// text of Apple's prompt (#402): it stays without ads whatever the switch says.
 ///
 /// Every failure ends in "no ads this launch" rather than a retry: an ad
 /// blocker, no network and a misconfigured AdMob message all look the same
@@ -29,7 +30,8 @@ final class AdsConsent {
     /// call, true in consent regions. Profile shows its row only then.
     private(set) var privacyOptionsRequired = false
 
-    /// The backend's switch (#214), from ``AppUpdate/adsEnabled``.
+    /// The backend's switch (#214), from ``AppUpdate/adsEnabled``, in a build
+    /// that may ask the tracking question.
     @ObservationIgnored private var enabled = false
     /// True once this launch's consent form has been dealt with. Only then
     /// may a switch-on go to the tracking prompt: before, the prompt would
@@ -97,7 +99,8 @@ final class AdsConsent {
     /// Follows the backend's switch (#214). Off hides the banner at once;
     /// on, once consent has been asked this launch, goes on to the
     /// tracking prompt and the SDK, so it needs no new launch either.
-    func setEnabled(_ on: Bool) async {
+    func setEnabled(_ switchedOn: Bool) async {
+        let on = Self.mayShowAds(switchedOn: switchedOn, trackingText: Self.trackingText)
         guard on != enabled else { return }
         enabled = on
         if !on {
@@ -128,6 +131,17 @@ final class AdsConsent {
         settling = task
         await task.value
         settling = nil
+    }
+
+    /// The text of Apple's tracking prompt in this build's Info.plist.
+    nonisolated static var trackingText: String? {
+        Bundle.main.object(forInfoDictionaryKey: "NSUserTrackingUsageDescription") as? String // not copy
+    }
+
+    /// A build without the text was submitted with "no tracking" in App
+    /// Privacy, and iOS ends an app that asks without it (docs/ADS.md).
+    nonisolated static func mayShowAds(switchedOn: Bool, trackingText: String?) -> Bool {
+        switchedOn && trackingText?.isEmpty == false
     }
 
     /// The decision, apart from the SDKs, so it can be tested.
