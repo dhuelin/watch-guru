@@ -376,13 +376,52 @@ class SameViewingTest {
     }
 
     @Test
-    @DisplayName("what a person logs by hand is always recorded")
-    void byHandAlwaysCounts() {
+    @DisplayName("an episode ticked after a service recorded it is that viewing, not a rewatch")
+    void tickAfterTheReport() {
         reported(plex, evening);
+
+        WatchEvent answered = watchlist.logEpisodeWatched(
+                user.getId(), episode.getId(), evening.plus(1, ChronoUnit.HOURS), null, "late-tick");
+
+        assertThat(viewings()).singleElement().satisfies(viewing -> {
+            assertThat(viewing.getId()).isEqualTo(answered.getId());
+            assertThat(viewing.getWatchedAt()).isEqualTo(evening);
+            assertThat(viewing.isRewatch()).isFalse();
+        });
+        assertThat(episodeWatches.findByUserIdAndEpisodeId(user.getId(), episode.getId()).orElseThrow()
+                .getWatchCount()).isEqualTo(1);
+    }
+
+    @Test
+    @DisplayName("such a tick still takes the series up again, as any mark by hand does")
+    void tickAfterTheReportTakesItUp() {
+        reported(plex, evening);
+        WatchlistItem item = items.findByUserIdAndTitleId(user.getId(), series.getId()).orElseThrow();
+        item.transitionTo(WatchStatus.ON_HOLD);
+        items.save(item);
 
         tickedByHand(evening.plus(1, ChronoUnit.HOURS));
 
+        assertThat(viewings()).hasSize(1);
+        assertThat(items.findByUserIdAndTitleId(user.getId(), series.getId()).orElseThrow().getStatus())
+                .isNotEqualTo(WatchStatus.ON_HOLD);
+    }
+
+    @Test
+    @DisplayName("what a person logs by hand is recorded otherwise: later, another episode, over their own, a film")
+    void byHandCounts() {
+        reported(plex, evening);
+        tickedByHand(evening.plus(13, ChronoUnit.HOURS));
         assertThat(viewings()).extracting(WatchEvent::isRewatch).containsExactly(false, true);
+
+        watchlist.logEpisodeWatched(user.getId(), secondEpisode.getId(), evening, null, "second");
+        assertThat(watchEvents.findByUserIdAndEpisodeId(user.getId(), secondEpisode.getId())).hasSize(1);
+        watchlist.logEpisodeWatched(user.getId(), secondEpisode.getId(), evening, null, "second-again");
+        assertThat(watchEvents.findByUserIdAndEpisodeId(user.getId(), secondEpisode.getId())).hasSize(2);
+
+        filmReported(plex, evening);
+        filmLoggedByHand(evening.plus(1, ChronoUnit.HOURS));
+        assertThat(filmViewings()).hasSize(2);
     }
 
     // --- files: history that fills gaps ------------------------------------
