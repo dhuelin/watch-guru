@@ -85,6 +85,20 @@ class MediaServerDeliveryOnTheWireTest {
         verify(webhooks).receive("emby", "1.secret", JSON);
     }
 
+    @Test
+    @DisplayName("the proxy's word for HTTPS counts: browsers are told to stay on it")
+    void behindTheProxy() throws Exception {
+        URI health = URI.create("http://localhost:" + port + "/actuator/health");
+        try (HttpClient client = HttpClient.newHttpClient()) {
+            HttpResponse<Void> forwarded = client.send(HttpRequest.newBuilder(health)
+                    .header("X-Forwarded-Proto", "https").build(), HttpResponse.BodyHandlers.discarding());
+            HttpResponse<Void> direct = client.send(HttpRequest.newBuilder(health).build(),
+                    HttpResponse.BodyHandlers.discarding());
+            assertThat(forwarded.headers().firstValue("Strict-Transport-Security")).isPresent();
+            assertThat(direct.headers().firstValue("Strict-Transport-Security")).isEmpty();
+        }
+    }
+
     /**
      * Boot's own error page goes through Spring Security without a user, and
      * so used to turn these into an empty 401, which the apps take for a

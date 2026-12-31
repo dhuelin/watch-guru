@@ -78,7 +78,7 @@ server:
   # Fly terminates TLS and forwards. Without this the app believes every
   # request is plain HTTP on whatever Host the client sent: no HSTS, and any
   # URL built from the request points wherever the caller chose.
-  forward-headers-strategy: native
+  request.header.forwarded.strategy: web-server
   tomcat:
     # Bound what Tomcat will read and discard after rejecting a body.
     max-swallow-size: 1MB
