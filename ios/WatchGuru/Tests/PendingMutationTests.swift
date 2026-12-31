@@ -182,6 +182,29 @@ struct PendingMutationTests {
         return (status, rating, clear)
     }
 
+    @Test("a season marked again keeps the first mark and its time (#696)")
+    func aSeasonMarkedAgain() {
+        let queue = MutationQueue(store: InMemoryOfflineStore())
+        let evenings = [100, 200, 300].map { Date(timeIntervalSince1970: $0) }
+        queue.enqueue { .markSeasonWatched(id: $0, titleId: 9, seasonNumber: 1, watchedAt: evenings[0]) }
+        // A second tap: the same mark.
+        queue.enqueue { .markSeasonWatched(id: $0, titleId: 9, seasonNumber: 1, watchedAt: evenings[1]) }
+        #expect(queue.pending() == [
+            .markSeasonWatched(id: 1, titleId: 9, seasonNumber: 1, watchedAt: evenings[0])
+        ])
+
+        // One episode taken back, and the season marked once more: only that
+        // episode is of the later evening.
+        queue.enqueue { .unmarkEpisode(id: $0, episodeId: 3) }
+        queue.enqueue { .markSeasonWatched(id: $0, titleId: 9, seasonNumber: 1, watchedAt: evenings[2]) }
+
+        #expect(queue.pending() == [
+            .markSeasonWatched(id: 1, titleId: 9, seasonNumber: 1, watchedAt: evenings[0]),
+            .unmarkEpisode(id: 2, episodeId: 3),
+            .markSeasonWatched(id: 3, titleId: 9, seasonNumber: 1, watchedAt: evenings[2])
+        ])
+    }
+
     @Test("a rating that waits is carried into the status change that replaces it")
     func aRatingSurvivesAStatusChange() {
         // A change to a library entry says only what it changes. Rated in the

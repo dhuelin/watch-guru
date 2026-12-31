@@ -665,22 +665,24 @@ class OfflineRepository(
     /** @param titleId the series, so Up Next can leave it out while this waits. */
     suspend fun markWatchedUpTo(episodeId: Long, titleId: Long): Written {
         marks.merge(titleId, 1, Int::plus)
+        val markedAt = clock()
         return write(
             UsageEvent.EPISODES_CAUGHT_UP,
-            build = { id -> PendingMutation.MarkWatchedUpTo(id, episodeId, titleId) },
+            build = { id -> PendingMutation.MarkWatchedUpTo(id, episodeId, titleId, markedAt.epochSecond) },
         ) {
-            network.markWatchedUpTo(episodeId)
+            network.markWatchedUpTo(episodeId, markedAt)
                 .also { if (it.arrived) accepted(PendingMutation.MarkWatchedUpTo(0, episodeId, titleId)) }
         }
     }
 
     suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): Written {
         marks.merge(titleId, 1, Int::plus)
+        val markedAt = clock()
         return write(
             UsageEvent.SEASON_WATCHED,
-            build = { id -> PendingMutation.MarkSeasonWatched(id, titleId, seasonNumber) },
+            build = { id -> PendingMutation.MarkSeasonWatched(id, titleId, seasonNumber, markedAt.epochSecond) },
         ) {
-            network.markSeasonWatched(titleId, seasonNumber)
+            network.markSeasonWatched(titleId, seasonNumber, markedAt)
                 .also { if (it.arrived) accepted(PendingMutation.MarkSeasonWatched(0, titleId, seasonNumber)) }
         }
     }
@@ -993,8 +995,15 @@ class OfflineRepository(
                 note = mutation.note,
             ),
         )
-        is PendingMutation.MarkWatchedUpTo -> network.markWatchedUpTo(mutation.episodeId)
-        is PendingMutation.MarkSeasonWatched -> network.markSeasonWatched(mutation.titleId, mutation.seasonNumber)
+        is PendingMutation.MarkWatchedUpTo -> network.markWatchedUpTo(
+            mutation.episodeId,
+            mutation.watchedAtEpochSecond?.let(Instant::ofEpochSecond),
+        )
+        is PendingMutation.MarkSeasonWatched -> network.markSeasonWatched(
+            mutation.titleId,
+            mutation.seasonNumber,
+            mutation.watchedAtEpochSecond?.let(Instant::ofEpochSecond),
+        )
         is PendingMutation.AddToLibrary ->
             when (val type = runCatching { AddToWatchlist.TitleType.valueOf(mutation.titleType) }.getOrNull()) {
                 // Written by a version that knew a type this one does not. It
