@@ -88,6 +88,26 @@ class OfflineSyncTest {
     }
 
     @Test
+    fun `a season marked again keeps the first mark and its time`() {
+        val queue = queue()
+        queue.enqueue { PendingMutation.MarkSeasonWatched(it, titleId = 9, seasonNumber = 1, watchedAtEpochSecond = 100) }
+        // A second tap: the same mark.
+        queue.enqueue { PendingMutation.MarkSeasonWatched(it, titleId = 9, seasonNumber = 1, watchedAtEpochSecond = 200) }
+        assertEquals(listOf<Long?>(100L), seasonTimes(queue))
+
+        // One episode taken back, and the season marked once more: only that
+        // episode is of the later evening.
+        queue.enqueue { PendingMutation.UnmarkEpisode(it, episodeId = 3) }
+        queue.enqueue { PendingMutation.MarkSeasonWatched(it, titleId = 9, seasonNumber = 1, watchedAtEpochSecond = 300) }
+
+        assertEquals(listOf<Long?>(100L, null, 300L), seasonTimes(queue))
+    }
+
+    /** The time of each season mark that waits, in order; null for any other change. */
+    private fun seasonTimes(queue: MutationQueue): List<Long?> =
+        queue.pending().map { (it as? PendingMutation.MarkSeasonWatched)?.watchedAtEpochSecond }
+
+    @Test
     fun `the queue survives a restart`() {
         // The case this whole layer exists for: three episodes marked on a
         // train, then the app is closed.

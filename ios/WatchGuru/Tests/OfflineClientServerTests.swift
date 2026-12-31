@@ -418,9 +418,12 @@ struct OfflineClientServerTests {
         queue.enqueue { .markSeasonWatched(id: $0, titleId: 3, seasonNumber: 1) }
         await offline.sync()
 
-        // Not sent at once either: kept with the time of the tap.
-        server.answers { _ in .unreachable }
+        // One that goes straight to the server says when, too.
         let before = Date.now
+        #expect(await offline.markSeasonWatched(titleId: 5, seasonNumber: 1) == .sent)
+
+        // One that finds no connection is kept with the time of the tap.
+        server.answers { _ in .unreachable }
         #expect(await offline.markWatchedUpTo(episodeId: 25, titleId: 4) == .queued)
         guard case .markWatchedUpTo(_, _, _, let kept?) = queue.pending().first else {
             Issue.record("no time was kept")
@@ -428,11 +431,13 @@ struct OfflineClientServerTests {
         }
         #expect(kept >= before.addingTimeInterval(-1) && kept <= .now)
 
-        let sent = server.requests.filter { [Path.upTo, Path.season].contains($0.line) }.prefix(3)
+        let sent = server.requests.filter { [Path.upTo, Path.season].contains($0.line) }.prefix(4)
         let decoder = WatchGuruAPIAPIConfiguration.shared.codableHelper.jsonDecoder
         struct Body: Decodable { let watchedAt: Date? }
         let times = try sent.map { try decoder.decode(Body.self, from: $0.body).watchedAt }
-        #expect(times == [friday, friday, nil])
+        #expect(times.prefix(3) == [friday, friday, nil])
+        let direct = try #require(times.last ?? nil)
+        #expect(direct >= before.addingTimeInterval(-1) && direct <= .now)
     }
 
     @Test("a mark the server accepted corrects the list kept for a tunnel")

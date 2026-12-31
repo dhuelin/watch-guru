@@ -94,6 +94,16 @@ enum PendingMutation: Codable, Equatable, Sendable {
         }
     }
 
+    /// Whether this marks several episodes at once. Such a mark only takes
+    /// what is still unwatched, so a second one adds to the first instead of
+    /// replacing it (#696).
+    var marksRange: Bool {
+        switch self {
+        case .markWatchedUpTo, .markSeasonWatched: true
+        default: false
+        }
+    }
+
     /// What a mark has dealt with on Up Next (#412).
     struct Watched: Equatable, Sendable {
         /// The series. Nil only for a catch-up queued by a build that did not

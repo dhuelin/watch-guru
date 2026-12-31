@@ -36,6 +36,13 @@ sealed interface PendingMutation {
     val target: String
 
     /**
+     * Whether this marks several episodes at once. Such a mark only takes
+     * what is still unwatched, so a second one adds to the first instead of
+     * replacing it (#696).
+     */
+    val marksRange: Boolean get() = this is MarkWatchedUpTo || this is MarkSeasonWatched
+
+    /**
      * This change, with whatever an earlier one on the same target said that
      * this one leaves alone.
      *
