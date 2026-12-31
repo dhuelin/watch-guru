@@ -24,11 +24,16 @@ In this order. The first three are needed once.
 2. **Demo account** on the live server, made with *Continue with email*. Put
    about five series and five films in its library, with two series half
    watched so that Up Next is not empty, and create a Friends profile.
-3. **Second account** for the recording, with a Friends profile that anyone can
-   follow. It is the one that gets reported and blocked.
-4. **The build** from the version tag on `main`. Builds from `dev` are for
-   internal testing only and cannot be submitted.
-5. In App Store Connect, open the version, and **choose the new build first**.
+3. **Second account** with a Friends profile that anyone can follow and that
+   shares what it watches. Mark something watched there, write one quiz, let
+   the demo account follow it, and recommend one title to the demo account (for
+   that it has to be followed first). It is what the reviewer reports and
+   blocks, and what the recording shows.
+4. **The release**: `dev` into `main`, which also publishes the privacy policy
+   the notes rely on, then the version tag. The build comes from the tag;
+   builds from `dev` are for internal testing only and cannot be submitted.
+5. In App Store Connect, open the rejected version and change its number to the
+   one of the build (1.0.0 to 1.0.2). **Choose the new build first**.
    Then change **App Privacy** ([answers](APP-STORE-LISTING.md#app-privacy--answers-for-the-form)):
    the "no tracking" answers are refused while a build that has the tracking
    text is attached.
@@ -62,18 +67,18 @@ the app. About four minutes, one take, no sound needed.
 | # | Show | Tap |
 |---|---|---|
 | 1 | The launch | Start the recording on the Home Screen, then open Watch Guru |
-| 2 | Making an account | *Continue with email* → *New here? Create an account* → address and password → the code from the mail |
+| 2 | Making an account | *Continue with email* → *New here? Create an account* → address and a password you type yourself (a password iOS suggests stands there readable) → the code from the mail |
 | 3 | Taste setup | *Get started*, choose *Both*, *Start swiping*, about five cards with the buttons, *Done*, *Go to Up Next* |
 | 4 | Google's consent form | Appears by itself in Switzerland, the EEA and the UK. Answer it either way. No tracking prompt follows |
-| 5 | Search and add | *Search* → a series you know → open it → *Add to Watchlist* |
-| 6 | Progress | On the same page mark the first two episodes watched. If the app offers notifications, answer *Not now* |
-| 7 | Where to watch | Scroll to the streaming services on the same page |
-| 8 | Up Next | *Home* → the series is there with its next episode → tick it |
+| 5 | Search and add | *Search* → a series that was not among the cards → open it → *Add to Watchlist* |
+| 6 | Where to watch | Scroll a little: the streaming services on the same page |
+| 7 | Progress | Further down, in the list of episodes, tap the circles of the first two |
+| 8 | Up Next | *Home* → the series is there with its next episode → tick it. If the app offers notifications, answer *Not now* |
 | 9 | Joining Friends | *Friends* → *Create your profile* → handle and name → *Read the guidelines*, back → switch on *I agree to the community guidelines* → *Create your profile* |
 | 10 | Another person | In Friends search for the second account's @handle → open the profile → *Follow* |
 | 11 | Reporting | On that profile **•••** → *Report* → choose a reason → *Send report* |
 | 12 | Blocking | The app offers *Block* right after the report: tap it. (Also under **•••** → *Block*) |
-| 13 | Quiz and its flag | *Friends* → *Take a quiz* → open one → **•••** → *Flag quiz* → *Cancel* |
+| 13 | Quiz and its flag | Cancel the search → *Quizzes* → open one → **•••** → *Flag quiz* → *Cancel*. The ••• is there even while a spoiler warning shows |
 | 14 | Deleting the account | *Profile* → the gear → scroll down → *Delete account* → confirm. The sign-in screen comes back |
 | 15 | Signing in | *Continue with email* → the demo account → its library appears. Stop the recording |
 
@@ -88,7 +93,8 @@ the app. About four minutes, one take, no sound needed.
 ## Notes for the reviewer
 
 Under **App Review Information → Notes** (4000 characters at most). The demo
-account goes into the two fields above the notes.
+account goes into the two fields above the notes; `<HANDLE>` is the second
+account's.
 
 ```
 Watch Guru tracks the films and TV episodes you watch and shows which episode is next.
@@ -97,7 +103,7 @@ SIGN IN
 Please use the demo account entered above: "Continue with email" on the first screen. Its library is filled. Sign in with Apple, Sign in with Google and "New here? Create an account" work too and create an account on first use.
 
 WHAT TO TRY
-- Home > Up Next: the next episode of every series in the library. Tick it to mark it watched.
+- Home > Up Next: the next episode of every series you are watching. Tick it to mark it watched.
 - Search: find any film or series, open it, "Add to Watchlist", mark episodes watched, see where it streams in your country.
 - Profile > Statistics, and the whole history.
 A screen recording on an iPhone is attached.
@@ -106,15 +112,16 @@ ADS AND TRACKING
 This version shows no ads and does not track. It contains the Google Mobile Ads SDK for a later version, but the SDK is never started, and the App Tracking Transparency request is not reachable in this build, so you will not see the prompt. In the EEA, the UK and Switzerland, Google's consent form appears after the first sign-in: the app uses the answer for its usage statistics (Google Analytics for Firebase). It can be changed in Profile > Settings (gear) > Ad privacy settings.
 
 ACCOUNT DELETION
-Profile > Settings (gear) > Delete account, at the bottom. It deletes the account and its data at once. Please create a new account to try this, so that the demo account stays available.
+Profile > Settings (gear) > Delete account, at the bottom. It deletes the account with its library and history at once. Please create a new account to try this, so that the demo account stays available.
 
 FRIENDS (user-generated content)
 Friends is optional. It starts in the Friends tab with "Create your profile" and needs agreement to the community guidelines:
 https://watchguru.moonwiselabs.com/community-guidelines
-People can follow each other, recommend a title to their followers with a short note, like what somebody watched, and write multiple-choice quizzes. There is no chat.
-- Filter: names, handles, notes and quizzes are checked when saved and cannot contain links.
+To try it, search in Friends for @<HANDLE>, our second test account. The demo account follows it and has a recommendation from it.
+People can follow each other, recommend a title to their followers with a short note, like what somebody watched, write multiple-choice quizzes, and share a list of titles or a profile page by link. There is no chat.
+- Filter: names, handles, notes and quizzes are checked for offensive words when saved. Notes and quizzes cannot contain links.
 - Report: the ... menu of a profile, of a recommendation, and of a quiz ("Flag quiz").
-- Block: the ... menu of a profile or a quiz.
+- Block: the ... menu of a profile, or of a quiz another user wrote.
 - Reports are reviewed within 24 hours. Profiles that break the rules are hidden or removed from Friends.
 
 OPTIONAL CONNECTIONS
@@ -146,6 +153,7 @@ The demo account is in App Review Information. Choose "Continue with email" on t
 - Our own server, hosted on Fly.io: accounts, libraries, Friends.
 - TMDB (The Movie Database): titles, descriptions, pictures, and the streaming availability, which TMDB gets from JustWatch.
 - Sign in with Apple and Sign in with Google, or email and password. Resend delivers the emails with the sign-up codes.
+- Cloudflare: our website, with the privacy policy, the community guidelines and shared pages.
 - Google Analytics for Firebase (usage statistics) and Firebase Crashlytics (crash reports).
 - Google User Messaging Platform: the consent form. The Google Mobile Ads SDK is included but never started in this version: no ads and no tracking.
 - Apple Push Notification service, if the user turns notifications on.

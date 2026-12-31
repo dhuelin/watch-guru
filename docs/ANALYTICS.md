@@ -134,7 +134,7 @@ which the last answer stands. The rule:
 - **Required** (not answered yet) or **unknown**: off.
 
 The rule is `AnalyticsConsent` on both platforms, with the same unit tests.
-It runs after every consent update, including a change from **Profile → Ad
+It runs after every consent update, including a change from **Settings → Ad
 privacy settings**, so withdrawing stops collection immediately. Whenever it
 says no, `resetAnalyticsData` also deletes the identifier Firebase kept.
 

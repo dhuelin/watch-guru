@@ -44,7 +44,9 @@ version. To turn ads on for iOS, in this order:
 2. Attach that build to the new version, then change App Privacy to the
    answers [with ads](APP-STORE-LISTING.md#with-ads-on), and answer
    Advertising in the age rating with Yes.
-3. Rewrite the review notes: they say that there are no ads.
+3. Rewrite the review notes: they say that there are no ads. Say it in the
+   store description again (the last point, five languages, as on Google Play),
+   and take "no ads at the moment" out of [PRIVACY.md](PRIVACY.md) in two places.
 4. Set the switch, so that the reviewer sees the prompt, and submit.
 5. Only then publish the IDFA explainer (step 6 of
    [Setting up AdMob](#setting-up-admob-by-hand-once)).
@@ -80,7 +82,7 @@ version. To turn ads on for iOS, in this order:
 |---|---|---|
 | Consent and SDK start | `ads/AdsConsent.kt` | `Ads/AdsConsent.swift` |
 | Banner | `ads/AdBanner.kt`, placed in `ui/WatchGuruApp.kt` | `Ads/AdBanner.swift`, `.adBanner()` on each tab in `RootView.swift` |
-| Privacy options row | `ui/profile/ProfileScreen.kt` | `Features/Profile/ProfileView.swift` |
+| Privacy options row | `ui/profile/` | `Features/Profile/SettingsView.swift` |
 | Ids | `android/app/build.gradle.kts` | `ios/project.yml` (`ADMOB_APP_ID`, `ADMOB_BANNER_ID` per configuration) |
 
 Android uses Google's **Next-Gen** Mobile Ads SDK
