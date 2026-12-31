@@ -220,6 +220,7 @@ class OpenApiSpecTest {
     @MockitoBean private com.dhuelin.dev.watchguru.taste.TasteService tasteService;
     @MockitoBean private com.dhuelin.dev.watchguru.tracking.favourites.FavouriteStore favouriteStore;
     @MockitoBean private com.dhuelin.dev.watchguru.tracking.lists.ListStore listStore;
+    @MockitoBean private com.dhuelin.dev.watchguru.social.ContentFilter contentFilter;
     @MockitoBean private com.dhuelin.dev.watchguru.api.dto.ImageUrls imageUrls;
 
     /**

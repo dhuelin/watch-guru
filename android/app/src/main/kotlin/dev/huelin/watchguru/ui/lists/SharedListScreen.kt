@@ -1,5 +1,9 @@
 package dev.huelin.watchguru.ui.lists
 
+import android.content.ClipData
+import android.content.Context
+import android.os.Build
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,17 +15,30 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.outlined.LinkOff
+import androidx.compose.material.icons.outlined.MoreVert
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.ClipEntry
+import androidx.compose.ui.platform.LocalClipboard
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontStyle
@@ -43,6 +60,9 @@ import dev.huelin.watchguru.ui.components.RowCard
 import dev.huelin.watchguru.ui.components.RowCardList
 import dev.huelin.watchguru.ui.components.SkeletonList
 import dev.huelin.watchguru.ui.components.UiState
+import dev.huelin.watchguru.ui.diagnostics.Diagnostics
+import dev.huelin.watchguru.ui.diagnostics.sendMail
+import kotlinx.coroutines.launch
 
 /**
  * A list somebody shared by link (#295), read-only: their order, their notes
@@ -77,6 +97,7 @@ fun SharedListScreen(
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = stringResource(R.string.action_back))
                     }
                 },
+                actions = { if (list != null && !list.own) ReportMenu(viewModel.token) },
             )
         },
     ) { padding ->
@@ -104,6 +125,57 @@ fun SharedListScreen(
             }
         }
     }
+}
+
+/**
+ * Report, as a mail to support that names the list. By mail rather than
+ * through Friends' reports, because a list opens for people without a Friends
+ * profile, and its owner may have none either.
+ */
+@Composable
+private fun ReportMenu(token: String) {
+    val context = LocalContext.current
+    val clipboard = LocalClipboard.current
+    val scope = rememberCoroutineScope()
+    var open by remember { mutableStateOf(false) }
+    var noMailApp by rememberSaveable { mutableStateOf(false) }
+    val subject = stringResource(R.string.help_subject_problem)
+
+    Box {
+        IconButton(onClick = { open = true }) {
+            Icon(Icons.Outlined.MoreVert, contentDescription = stringResource(R.string.social_more))
+        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.social_report)) },
+                onClick = {
+                    open = false
+                    if (!mailReport(context, subject, token)) {
+                        scope.launch {
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(subject, Diagnostics.SUPPORT_ADDRESS)))
+                        }
+                        noMailApp = true
+                    }
+                },
+            )
+        }
+    }
+    if (noMailApp) {
+        AlertDialog(
+            onDismissRequest = { noMailApp = false },
+            title = { Text(stringResource(R.string.help_no_mail_title)) },
+            text = { Text(stringResource(R.string.help_no_mail_body)) },
+            confirmButton = { TextButton(onClick = { noMailApp = false }) { Text(stringResource(R.string.action_ok)) } },
+        )
+    }
+}
+
+private fun mailReport(context: Context, subject: String, token: String): Boolean {
+    val footer = Diagnostics.mailFooter(
+        system = "Android ${Build.VERSION.RELEASE}",
+        device = "${Build.MANUFACTURER} ${Build.MODEL}",
+    )
+    return sendMail(context, subject, "\n\n${sharedListUrl(token)}\n$footer")
 }
 
 @Composable

@@ -257,6 +257,36 @@ class ListsOverHttpTest {
     }
 
     @Test
+    @DisplayName("others see only the texts of a shared list that pass the word filter; the owner sees all")
+    void filtersWhatOthersSee() throws Exception {
+        long id = createList("Shared");
+        add(id, a);
+        add(id, b);
+        mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id + "/items/" + a.getId()))
+                .content("{\"note\":\"what a fuck\"}")).andExpect(status().isOk());
+        mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id + "/items/" + b.getId()))
+                .content("{\"note\":\"lovely\"}")).andExpect(status().isOk());
+        String body = mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id))
+                        .content("{\"shared\":true,\"description\":\"fuck this\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String url = "/api/v1/lists/shared/" + json.readTree(body).get("shareToken").asString();
+
+        mvc.perform(as(otherBearer, get(url))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").doesNotExist())
+                .andExpect(jsonPath("$.items[0].titleId").value(a.getId()))
+                .andExpect(jsonPath("$.items[0].note").doesNotExist())
+                .andExpect(jsonPath("$.items[1].note").value("lovely"));
+        mvc.perform(as(bearer, get(url)))
+                .andExpect(jsonPath("$.description").value("fuck this"))
+                .andExpect(jsonPath("$.items[0].note").value("what a fuck"));
+
+        mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"name\":\"fuck you\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(as(otherBearer, get(url))).andExpect(status().isNotFound());
+        mvc.perform(as(bearer, get(url))).andExpect(jsonPath("$.name").value("fuck you"));
+    }
+
+    @Test
     @DisplayName("validates the title and deleting the list takes its items along")
     void validatesAndDeletes() throws Exception {
         long id = createList("Short-lived");

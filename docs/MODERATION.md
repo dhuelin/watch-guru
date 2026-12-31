@@ -9,8 +9,8 @@ user-generated content policy asks for the same.
 | Requirement | Where it is |
 |---|---|
 | Terms users agree to | [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md), agreed to when a profile is made (`social_profile.guidelines_version`) |
-| Filter for objectionable content | `ContentFilter` and `backend/src/main/resources/social/blocked-words.txt`, on every handle, name, recommendation note and quiz question and answer (and no links in notes or quizzes); reserved handles in `watch-guru.social.reserved-handles` |
-| Report | Profile menu → Report, a recommendation's menu → Report, or a quiz's menu → Report. Rows in `user_report` (`subject` PROFILE, RECOMMENDATION or QUIZ); one open report per person, per profile, per kind |
+| Filter for objectionable content | `ContentFilter` and `backend/src/main/resources/social/blocked-words.txt`, on every handle, name, recommendation note and quiz question and answer (and no links in notes or quizzes), and on what others see of a shared list; reserved handles in `watch-guru.social.reserved-handles` |
+| Report | Profile menu → Report, a recommendation's menu → Report, or a quiz's menu → Report. A shared list's menu → Report writes a mail to support. Rows in `user_report` (`subject` PROFILE, RECOMMENDATION or QUIZ); one open report per person, per profile, per kind |
 | Block | Profile menu → Block, also on a follower or requester who set only me. Rows in `user_block`; hides both people from each other and ends every follow. Block counts are part of the daily check below |
 | Act on reports within 24 hours | A `WARN` log line per report (below), and this runbook. **Somebody has to actually do it** |
 | Contact | support@moonwiselabs.com, in the guidelines |
@@ -113,6 +113,17 @@ author as well when the quiz is bad enough on its own.
 
 ```sql
 UPDATE quiz SET removed_at = now() WHERE id = :quiz_id;
+```
+
+**A shared list that breaks them: take the share back.** Lists are reported by
+mail (••• → Report on the list): the mail to support carries its link,
+`https://watchguru.moonwiselabs.com/l/<token>`. The list then opens for nobody but its
+owner, who can still edit it. They could share it again, under a new link; for
+that, hide or ban them as well, which `user_id` allows.
+
+```sql
+SELECT id, user_id, name, description FROM user_list WHERE share_token = :token;
+UPDATE user_list SET share_token = NULL WHERE share_token = :token;
 ```
 
 **Players' flags on quizzes (#151).** A player who took a quiz can flag it, or

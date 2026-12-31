@@ -10,6 +10,7 @@ import com.dhuelin.dev.watchguru.catalog.translation.ContentLanguage;
 import com.dhuelin.dev.watchguru.catalog.translation.TranslationService;
 import com.dhuelin.dev.watchguru.common.NotFoundException;
 import com.dhuelin.dev.watchguru.security.CurrentUserService;
+import com.dhuelin.dev.watchguru.social.ContentFilter;
 import com.dhuelin.dev.watchguru.tracking.lists.ListStore;
 import io.swagger.v3.oas.annotations.Operation;
 import jakarta.validation.Valid;
@@ -46,10 +47,11 @@ public class ListsController {
     private final ContentLanguage contentLanguage;
     private final CatalogText text;
     private final ImageUrls images;
+    private final ContentFilter filter;
 
     public ListsController(CurrentUserService currentUser, ListStore store, CatalogService catalog,
                            TranslationService translations, ContentLanguage contentLanguage, CatalogText text,
-                           ImageUrls images) {
+                           ImageUrls images, ContentFilter filter) {
         this.currentUser = currentUser;
         this.store = store;
         this.catalog = catalog;
@@ -57,6 +59,7 @@ public class ListsController {
         this.contentLanguage = contentLanguage;
         this.text = text;
         this.images = images;
+        this.filter = filter;
     }
 
     /**
@@ -194,16 +197,36 @@ public class ListsController {
         return detail(own(userId, listId));
     }
 
-    /** Somebody's list, opened with the link they shared. */
+    /**
+     * Somebody's list, opened with the link they shared. Others see only
+     * texts that pass the word filter, as everywhere in Friends: a
+     * description or note that does not is left out, and a list whose name
+     * does not is not shown. The owner sees all of it.
+     */
     @GetMapping("/api/v1/lists/shared/{token}")
     @Operation(operationId = "getSharedList")
     public Responses.SharedListResponse shared(@PathVariable String token) {
         long viewerId = currentUser.require().getId();
         ListStore.ListHead head = store.byShareToken(token, viewerId)
                 .orElseThrow(() -> new NotFoundException("This list is no longer shared"));
+        boolean own = head.userId() == viewerId;
         List<Responses.ListItemResponse> items = items(head.id());
-        return new Responses.SharedListResponse(head.name(), head.description(), head.ownerName(),
-                head.ownerHandle(), head.userId() == viewerId, items, head.updatedAt());
+        String description = head.description();
+        if (!own) {
+            if (!filter.allows(head.name())) {
+                throw new NotFoundException("This list is no longer shared");
+            }
+            description = shown(description);
+            items = items.stream().map(i -> new Responses.ListItemResponse(i.titleId(), i.title(), i.titleType(),
+                    i.posterUrl(), i.year(), shown(i.note()), i.addedAt())).toList();
+        }
+        return new Responses.SharedListResponse(head.name(), description, head.ownerName(),
+                head.ownerHandle(), own, items, head.updatedAt());
+    }
+
+    /** {@code text} if others may read it, otherwise nothing. */
+    private String shown(String text) {
+        return filter.allows(text) ? text : null;
     }
 
     private ListStore.ListHead own(long userId, long listId) {
