@@ -32,7 +32,8 @@ handle and the reason only; the note stays in the database.
 
 ## The daily check
 
-There is no admin screen yet. Reports are read with SQL against the
+Look in the support mailbox for `Reported list:` first: shared lists are reported
+by mail. There is no admin screen yet. Reports are read with SQL against the
 production database (`fly postgres connect -a <db-app>`, see
 [`DEPLOYMENT.md`](DEPLOYMENT.md)).
 
@@ -116,14 +117,26 @@ UPDATE quiz SET removed_at = now() WHERE id = :quiz_id;
 ```
 
 **A shared list that breaks them: take the share back.** Lists are reported by
-mail (••• → Report on the list): the mail to support carries its link,
-`https://watchguru.moonwiselabs.com/l/<token>`. The list then opens for nobody but its
-owner, who can still edit it. They could share it again, under a new link; for
-that, hide or ban them as well, which `user_id` allows.
+mail (••• → Report on the list). The mail has a line `Reported list:` with the
+link, `https://watchguru.moonwiselabs.com/l/<token>`; its subject is the usual
+"Problem with Watch Guru" in the sender's language. Keep a copy of the texts
+first, because the owner can change them:
 
 ```sql
-SELECT id, user_id, name, description FROM user_list WHERE share_token = :token;
-UPDATE user_list SET share_token = NULL WHERE share_token = :token;
+SELECT id, user_id, name, description FROM user_list WHERE share_token = '<token>';
+SELECT title_id, note FROM user_list_item WHERE list_id = :list_id AND note IS NOT NULL;
+UPDATE user_list SET share_token = NULL WHERE id = :list_id;
+```
+
+The list then opens for nobody but its owner, who could share it again under a
+new link. Hiding or banning the owner closes all their shared lists. To hide
+without a row in `user_report`:
+
+```sql
+INSERT INTO social_sanction (user_id, hidden_at, note, created_at)
+VALUES (:user_id, now(), 'shared list <id>', now())
+ON CONFLICT (user_id) DO UPDATE SET hidden_at = now(), note = EXCLUDED.note;
+DELETE FROM follow WHERE follower_id = :user_id;
 ```
 
 **Players' flags on quizzes (#151).** A player who took a quiz can flag it, or

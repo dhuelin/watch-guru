@@ -230,13 +230,11 @@ class ListsOverHttpTest {
                 .andExpect(jsonPath("$.ownerName").value("Lists by Lou"))
                 .andExpect(jsonPath("$.ownerHandle").value(handle));
 
-        // A profile a moderator hid is seen by nobody but its owner.
+        // Somebody a moderator hid shares with nobody, but keeps their own lists.
         jdbc.update("insert into social_sanction (user_id, hidden_at, created_at) values (?, now(), now())",
                 user.getId());
-        mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ownerName").doesNotExist())
-                .andExpect(jsonPath("$.ownerHandle").doesNotExist());
+        mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token))).andExpect(status().isNotFound());
+        mvc.perform(as(bearer, get("/api/v1/lists/shared/" + token))).andExpect(status().isOk());
         jdbc.update("delete from social_sanction where user_id = ?", user.getId());
 
         // A block either way closes the link for the two of them.
@@ -282,7 +280,11 @@ class ListsOverHttpTest {
 
         mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"name\":\"fuck you\"}"))
                 .andExpect(status().isOk());
-        mvc.perform(as(otherBearer, get(url))).andExpect(status().isNotFound());
+        mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"description\":\"for the holidays\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(as(otherBearer, get(url))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("***"))
+                .andExpect(jsonPath("$.description").value("for the holidays"));
         mvc.perform(as(bearer, get(url))).andExpect(jsonPath("$.name").value("fuck you"));
     }
 

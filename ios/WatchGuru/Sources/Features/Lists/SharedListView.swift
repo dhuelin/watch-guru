@@ -63,11 +63,11 @@ struct SharedListView: View {
         let link = DeepLinks.sharedListURL(token: token)?.absoluteString ?? token
         guard let url = Diagnostics.mail(
             subject: String(localized: "Problem with Watch Guru"),
-            body: "\n\n" + link + "\n" + Diagnostics.mailFooter
+            body: "\n\n\(Diagnostics.English.reportedList) " + link + "\n" + Diagnostics.mailFooter
         ) else { return }
         openURL(url) { accepted in
             if !accepted {
-                UIPasteboard.general.string = Diagnostics.supportAddress
+                UIPasteboard.general.string = Diagnostics.supportAddress + "\n\(Diagnostics.English.reportedList) " + link
                 noMailApp = true
             }
         }

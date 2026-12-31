@@ -54,7 +54,8 @@ allows it.
 - **Block** anyone. You won't see each other, can't follow each other, and any
   follows between you end. They are not told.
 - **Report** a profile from its menu, or a recommendation from its own menu, if
-  it breaks these guidelines. Reporting a recommendation also removes it.
+  it breaks these guidelines. Reporting a recommendation also removes it. A list
+  somebody shared with you by link is reported from its menu too, by mail.
 - **Flag** a quiz from its menu, or one question from the result screen, if an
   answer is wrong, it spoils more than it says, or it breaks these guidelines.
   When several players flag the same question it is hidden, and when several
@@ -80,7 +81,8 @@ one does not undo either. Reports are confidential:
 the person reported is not told who reported them.
 
 Names, handles, recommendation notes and quizzes are also checked automatically when
-they are saved, and some words are refused outright.
+they are saved, and some words are refused outright. In a list shared by link, such texts are not
+shown to others.
 
 ## Contact
 

@@ -152,7 +152,7 @@ private fun ReportMenu(token: String) {
                     open = false
                     if (!mailReport(context, subject, token)) {
                         scope.launch {
-                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(subject, Diagnostics.SUPPORT_ADDRESS)))
+                            clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(subject, "${Diagnostics.SUPPORT_ADDRESS}\n${reportedList(token)}")))
                         }
                         noMailApp = true
                     }
@@ -170,12 +170,15 @@ private fun ReportMenu(token: String) {
     }
 }
 
+/** Marks a mail that reports content; English for support (docs/MODERATION.md). */
+private fun reportedList(token: String) = "Reported list: ${sharedListUrl(token)}"
+
 private fun mailReport(context: Context, subject: String, token: String): Boolean {
     val footer = Diagnostics.mailFooter(
         system = "Android ${Build.VERSION.RELEASE}",
         device = "${Build.MANUFACTURER} ${Build.MODEL}",
     )
-    return sendMail(context, subject, "\n\n${sharedListUrl(token)}\n$footer")
+    return sendMail(context, subject, "\n\n${reportedList(token)}\n$footer")
 }
 
 @Composable

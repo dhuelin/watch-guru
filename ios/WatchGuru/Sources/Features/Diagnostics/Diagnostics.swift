@@ -23,6 +23,8 @@ enum Diagnostics {
         static let milliseconds = "ms" // not copy
         static let simulator = " (Simulator)" // not copy
         static let newline = "\n"
+        /// Marks a mail that reports content (docs/MODERATION.md).
+        static let reportedList = "Reported list:" // not copy
         static let debug = "Debug" // not copy
         static let testFlight = "TestFlight" // not copy
         static let appStore = "App Store" // not copy

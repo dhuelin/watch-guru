@@ -40,6 +40,9 @@ import java.util.List;
 @RestController
 public class ListsController {
 
+    /** Stands for a shared list's name that the word filter keeps from others. */
+    private static final String MASKED = "***";
+
     private final CurrentUserService currentUser;
     private final ListStore store;
     private final CatalogService catalog;
@@ -200,8 +203,9 @@ public class ListsController {
     /**
      * Somebody's list, opened with the link they shared. Others see only
      * texts that pass the word filter, as everywhere in Friends: a
-     * description or note that does not is left out, and a list whose name
-     * does not is not shown. The owner sees all of it.
+     * description or note that does not is left out, and a name that does not
+     * is masked, so that a word the filter gets wrong does not close the
+     * list. The owner sees all of it.
      */
     @GetMapping("/api/v1/lists/shared/{token}")
     @Operation(operationId = "getSharedList")
@@ -211,16 +215,15 @@ public class ListsController {
                 .orElseThrow(() -> new NotFoundException("This list is no longer shared"));
         boolean own = head.userId() == viewerId;
         List<Responses.ListItemResponse> items = items(head.id());
+        String name = head.name();
         String description = head.description();
         if (!own) {
-            if (!filter.allows(head.name())) {
-                throw new NotFoundException("This list is no longer shared");
-            }
+            name = filter.allows(name) ? name : MASKED;
             description = shown(description);
             items = items.stream().map(i -> new Responses.ListItemResponse(i.titleId(), i.title(), i.titleType(),
                     i.posterUrl(), i.year(), shown(i.note()), i.addedAt())).toList();
         }
-        return new Responses.SharedListResponse(head.name(), description, head.ownerName(),
+        return new Responses.SharedListResponse(name, description, head.ownerName(),
                 head.ownerHandle(), own, items, head.updatedAt());
     }
 
