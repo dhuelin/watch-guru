@@ -3,6 +3,8 @@ package com.dhuelin.dev.watchguru.security;
 import com.dhuelin.dev.watchguru.config.AuthProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.http.client.ClientHttpRequestFactoryBuilder;
+import org.springframework.boot.http.client.HttpClientSettings;
 import org.springframework.security.oauth2.core.DelegatingOAuth2TokenValidator;
 import org.springframework.security.oauth2.core.OAuth2TokenValidator;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -11,7 +13,9 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.RestTemplate;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -30,6 +34,13 @@ import java.util.Map;
 public class TrustedIssuers {
 
     private static final Logger log = LoggerFactory.getLogger(TrustedIssuers.class);
+
+    /**
+     * How long a provider may take to hand out its keys. Somebody waits for
+     * it at sign-in, and Spring Security's own limit is thirty seconds.
+     */
+    private static final Duration CONNECT_TIMEOUT = Duration.ofSeconds(2);
+    private static final Duration READ_TIMEOUT = Duration.ofSeconds(4);
 
     private final Map<String, JwtDecoder> decoders;
 
@@ -131,7 +142,10 @@ public class TrustedIssuers {
      */
     private static JwtDecoder decoderFor(AuthProperties.Issuer issuer, List<String> audiences) {
         return new LazyJwtDecoder(() -> {
-            NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuer.uri()).build();
+            NimbusJwtDecoder decoder = NimbusJwtDecoder.withIssuerLocation(issuer.uri())
+                    .restOperations(new RestTemplate(ClientHttpRequestFactoryBuilder.detect()
+                            .build(HttpClientSettings.defaults().withTimeouts(CONNECT_TIMEOUT, READ_TIMEOUT))))
+                    .build();
 
             OAuth2TokenValidator<Jwt> validator = new DelegatingOAuth2TokenValidator<>(
                     JwtValidators.createDefaultWithIssuer(issuer.uri()),
