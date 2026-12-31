@@ -22,6 +22,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Import;
 import org.springframework.context.annotation.Primary;
 import org.springframework.http.HttpHeaders;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.test.web.servlet.MockMvc;
@@ -30,8 +31,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.security.interfaces.RSAPublicKey;
 import java.time.Instant;
 import java.util.Date;
-import java.util.Map;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -44,7 +45,7 @@ class ApiTokensTest {
 
     private static final com.nimbusds.jose.jwk.RSAKey KEY = key();
 
-    /** The provider's tokens verify here, so that only the rule itself can refuse one. */
+    /** The provider's tokens verify for the exchange, with a key this test holds. */
     @TestConfiguration(proxyBeanMethods = false)
     static class ProviderWithAKnownKey {
         @Bean
@@ -55,8 +56,8 @@ class ApiTokensTest {
                 private final JwtDecoder decoder = NimbusJwtDecoder.withPublicKey(publicKey).build();
 
                 @Override
-                public Map<String, JwtDecoder> decoders() {
-                    return Map.of(TestAuth.ISSUER, decoder);
+                public Jwt verify(String token) {
+                    return decoder.decode(token);
                 }
             };
         }
@@ -65,6 +66,7 @@ class ApiTokensTest {
     @Autowired private MockMvc mvc;
     @Autowired private AccessTokenIssuer accessTokens;
     @Autowired private AppUserRepository users;
+    @Autowired private TrustedIssuers trustedIssuers;
 
     @Test
     @DisplayName("a session token opens the API")
@@ -87,6 +89,7 @@ class ApiTokensTest {
                         .issueTime(new Date()).expirationTime(Date.from(Instant.now().plusSeconds(600)))
                         .build());
         token.sign(new RSASSASigner(KEY));
+        assertThat(trustedIssuers.verify(token.serialize()).getIssuer()).hasToString(TestAuth.ISSUER);
 
         mvc.perform(get("/api/v1/me").header(HttpHeaders.AUTHORIZATION, "Bearer " + token.serialize()))
                 .andExpect(status().isUnauthorized());

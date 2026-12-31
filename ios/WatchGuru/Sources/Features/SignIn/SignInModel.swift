@@ -19,9 +19,9 @@ enum AuthState: Equatable {
 
 /// Sign in with Apple or Google, and sign out.
 ///
-/// The backend accepts the provider's identity token directly as a bearer token
-/// — there is no exchange step and no registration call. An account comes into
-/// existence the first time a valid token arrives.
+/// What the provider hands over is exchanged for a session of our own
+/// (``SessionClient``). There is no registration call: an account comes into
+/// existence the first time a valid token is exchanged.
 ///
 /// The model does not run the authorisation itself: `SignInWithAppleButton`
 /// already presents its own `ASAuthorizationController`, so driving a second

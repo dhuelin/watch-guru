@@ -51,6 +51,7 @@ Every one of these must pass, and each exists for a reason worth stating:
 | Signature, against the issuer's JWKS | The obvious one |
 | `iss` is a configured trusted issuer | Otherwise a token could name a JWK set the attacker controls |
 | `exp` | |
+| `nonce`, at the exchange | See [Nonces](#nonces): a token somebody else got hold of is of no use |
 | **`aud` is one of ours** | Apple and Google issue tokens to *any* registered client. "Signed by Google" says nothing about who the token was for; without this, a token obtained by an unrelated app whose users also sign in with Google validates here perfectly |
 
 The subject is stored as `<issuer>|<sub>`, not the bare `sub`. Provider subjects
@@ -67,7 +68,7 @@ one user reading another's history.
 
 There is deliberately no bypass profile. Each of those fails startup rather
 than degrading quietly. For local development,
-point `watch-guru.auth.issuers[0].uri` at a mock OIDC issuer.
+`tools/dev-backend.sh` starts the backend with a mock OIDC issuer.
 
 ## Account linking, and why it is restrictive
 
@@ -330,15 +331,9 @@ The backend half is done and tested: 401 without a token on every route, and
 expired, wrong-key and wrong-audience tokens all rejected, verified against a
 mock issuer with a controlled signing key.
 
-The client half is **written but never compiled or run**. iOS signs in with
-Apple (`SignInWithAppleButton` plus the entitlement in `project.yml`); Android
-signs in with Google through Credential Manager. Both gate the whole app on
-having a token, and both offer sign-out and account deletion.
-
-It is unverified for a concrete reason rather than a vague one: Sign in with
-Apple needs an Apple Developer account and a Mac, and Credential Manager needs
-AndroidX, which lives on Google's Maven — none of which was reachable where
-this was written.
+Both apps sign in with Apple, with Google and by email, gate the app on having a
+session, and offer sign-out and account deletion. On Android, Sign in with Apple
+is still switched off in release builds (#208).
 
 ### What you must set up before it can work
 

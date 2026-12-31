@@ -79,15 +79,6 @@ public class TrustedIssuers {
         this.decoders = Map.copyOf(byIssuer);
     }
 
-    /** The decoder for one issuer, or null when that issuer is not trusted. */
-    public JwtDecoder decoderFor(String issuerUri) {
-        return decoders.get(issuerUri);
-    }
-
-    public Map<String, JwtDecoder> decoders() {
-        return decoders;
-    }
-
     /**
      * Verifies a provider token supplied in a request body rather than the
      * Authorization header.
