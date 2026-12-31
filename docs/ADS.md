@@ -144,7 +144,7 @@ the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
 5. **Privacy & messaging → US state regulations**: recommended. Under
    California's and similar laws, ad data used for cross-app advertising
    counts as "sharing", and this message gives those users an opt-out; the
-   Profile row then appears for them too.
+   Settings row then appears for them too.
 6. **Privacy & messaging → IDFA explainer** (iOS app): **not while ads are off
    on iOS**. Google's form would then lead to Apple's prompt in a build that has
    no text for it. Once ads go on, create and publish one.
