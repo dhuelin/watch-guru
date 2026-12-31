@@ -8,7 +8,9 @@ struct SharedListView: View {
     let token: String
 
     @Environment(Session.self) private var session
+    @Environment(\.openURL) private var openURL
     @State private var state: ViewState<SharedListResponse> = .loading
+    @State private var noMailApp = false
 
     var body: some View {
         Group {
@@ -35,7 +37,40 @@ struct SharedListView: View {
         .navigationDestination(for: ListTitleRoute.self) { route in
             TitleDetailView(titleId: route.titleId)
         }
+        .toolbar {
+            if let list = state.value, !list.own {
+                ToolbarItem(placement: .primaryAction) {
+                    Menu {
+                        Button("Report", systemImage: "exclamationmark.bubble", role: .destructive, action: report)
+                    } label: {
+                        Label("More options", systemImage: "ellipsis.circle")
+                    }
+                }
+            }
+        }
+        .alert("No mail app", isPresented: $noMailApp) {
+            Button("OK", role: .cancel) {}
+        } message: {
+            Text("The address has been copied. Write to support@moonwiselabs.com from any mail app.")
+        }
         .task { await load() }
+    }
+
+    /// A mail to support that names the list. By mail rather than through
+    /// Friends' reports, because a list opens for people without a Friends
+    /// profile, and its owner may have none either.
+    private func report() {
+        let link = DeepLinks.sharedListURL(token: token)?.absoluteString ?? token
+        guard let url = Diagnostics.mail(
+            subject: String(localized: "Problem with Watch Guru"),
+            body: "\n\n\(Diagnostics.English.reportedList) " + link + "\n" + Diagnostics.mailFooter
+        ) else { return }
+        openURL(url) { accepted in
+            if !accepted {
+                UIPasteboard.general.string = Diagnostics.supportAddress + "\n\(Diagnostics.English.reportedList) " + link
+                noMailApp = true
+            }
+        }
     }
 
     @ViewBuilder

@@ -165,22 +165,22 @@ public class ListStore {
     /**
      * A shared list, for this reader. Somebody the owner blocked, or who
      * blocked the owner, finds nothing, as with every other social read. An
-     * owner whose profile a moderator hid stays nameless.
+     * owner whom a moderator hid or banned shares with nobody.
      */
     public Optional<ListHead> byShareToken(String token, long viewerId) {
         return jdbc.query("""
                         select l.id, l.user_id,
-                               case when s.hidden_at is null then p.name end as owner_name,
-                               case when s.hidden_at is null then p.handle end as owner_handle,
+                               p.name as owner_name, p.handle as owner_handle,
                                l.name, l.description, l.share_token, l.updated_at
                         from user_list l
                         left join social_profile p on p.user_id = l.user_id
                         left join social_sanction s on s.user_id = l.user_id
                         where l.share_token = ?
+                          and (s.hidden_at is null or l.user_id = ?)
                           and not exists (select 1 from user_block b
                                           where (b.blocker_id = l.user_id and b.blocked_id = ?)
                                              or (b.blocker_id = ? and b.blocked_id = l.user_id))""",
-                HEAD, token, viewerId, viewerId).stream().findFirst();
+                HEAD, token, viewerId, viewerId, viewerId).stream().findFirst();
     }
 
     /** In the order the owner chose. */

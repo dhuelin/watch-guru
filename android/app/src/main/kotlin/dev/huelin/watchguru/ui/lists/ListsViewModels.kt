@@ -262,7 +262,7 @@ class SharedListViewModel @Inject constructor(
     savedStateHandle: SavedStateHandle,
 ) : ViewModel() {
 
-    private val token: String = checkNotNull(savedStateHandle[Routes.ARG_SHARE_TOKEN])
+    val token: String = checkNotNull(savedStateHandle[Routes.ARG_SHARE_TOKEN])
 
     private val _list = MutableStateFlow<UiState<SharedListResponse>>(UiState.Loading)
     val list: StateFlow<UiState<SharedListResponse>> = _list.asStateFlow()

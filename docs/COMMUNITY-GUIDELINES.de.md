@@ -55,7 +55,8 @@ Recht deines Landes es erlaubt.
   und bestehende Follows zwischen euch enden. Die Person wird nicht informiert.
 - **Du kannst melden:** ein Profil über sein Menü, oder eine Empfehlung oder ein Quiz über
   deren eigenes Menü, wenn es gegen diese Richtlinien verstößt. Wenn du eine
-  Empfehlung meldest, wird sie auch entfernt.
+  Empfehlung meldest, wird sie auch entfernt. Eine Liste, die jemand per Link
+  geteilt hat, meldest du ebenfalls über ihr Menü, per E-Mail.
 - **Du kannst jede Empfehlung entfernen.** Nur Leute, denen du folgst, können dir etwas
   empfehlen; wenn du ihnen nicht mehr folgst, hört das auf.
 - **Du kannst dein Freunde-Profil jederzeit löschen**; dabei werden das Profil
@@ -77,7 +78,8 @@ nicht auf. Meldungen sind vertraulich: Die gemeldete Person erfährt nicht, wer
 sie gemeldet hat.
 
 Namen, Benutzernamen, Notizen zu Empfehlungen und Quiz werden beim Speichern
-außerdem automatisch geprüft, und manche Wörter werden direkt abgelehnt.
+außerdem automatisch geprüft, und manche Wörter werden direkt abgelehnt. In
+einer per Link geteilten Liste werden solche Texte anderen nicht gezeigt.
 
 ## Kontakt
 

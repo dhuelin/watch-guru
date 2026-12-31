@@ -9,8 +9,8 @@ user-generated content policy asks for the same.
 | Requirement | Where it is |
 |---|---|
 | Terms users agree to | [`COMMUNITY-GUIDELINES.md`](COMMUNITY-GUIDELINES.md), agreed to when a profile is made (`social_profile.guidelines_version`) |
-| Filter for objectionable content | `ContentFilter` and `backend/src/main/resources/social/blocked-words.txt`, on every handle, name, recommendation note and quiz question and answer (and no links in notes or quizzes); reserved handles in `watch-guru.social.reserved-handles` |
-| Report | Profile menu → Report, a recommendation's menu → Report, or a quiz's menu → Report. Rows in `user_report` (`subject` PROFILE, RECOMMENDATION or QUIZ); one open report per person, per profile, per kind |
+| Filter for objectionable content | `ContentFilter` and `backend/src/main/resources/social/blocked-words.txt`, on every handle, name, recommendation note and quiz question and answer (and no links in notes or quizzes), and on what others see of a shared list; reserved handles in `watch-guru.social.reserved-handles` |
+| Report | Profile menu → Report, a recommendation's menu → Report, or a quiz's menu → Report. A shared list's menu → Report writes a mail to support. Rows in `user_report` (`subject` PROFILE, RECOMMENDATION or QUIZ); one open report per person, per profile, per kind |
 | Block | Profile menu → Block, also on a follower or requester who set only me. Rows in `user_block`; hides both people from each other and ends every follow. Block counts are part of the daily check below |
 | Act on reports within 24 hours | A `WARN` log line per report (below), and this runbook. **Somebody has to actually do it** |
 | Contact | support@moonwiselabs.com, in the guidelines |
@@ -32,7 +32,8 @@ handle and the reason only; the note stays in the database.
 
 ## The daily check
 
-There is no admin screen yet. Reports are read with SQL against the
+Look in the support mailbox for `Reported list:` first: shared lists are reported
+by mail. There is no admin screen yet. Reports are read with SQL against the
 production database (`fly postgres connect -a <db-app>`, see
 [`DEPLOYMENT.md`](DEPLOYMENT.md)).
 
@@ -113,6 +114,29 @@ author as well when the quiz is bad enough on its own.
 
 ```sql
 UPDATE quiz SET removed_at = now() WHERE id = :quiz_id;
+```
+
+**A shared list that breaks them: take the share back.** Lists are reported by
+mail (••• → Report on the list). The mail has a line `Reported list:` with the
+link, `https://watchguru.moonwiselabs.com/l/<token>`; its subject is the usual
+"Problem with Watch Guru" in the sender's language. Keep a copy of the texts
+first, because the owner can change them:
+
+```sql
+SELECT id, user_id, name, description FROM user_list WHERE share_token = '<token>';
+SELECT title_id, note FROM user_list_item WHERE list_id = :list_id AND note IS NOT NULL;
+UPDATE user_list SET share_token = NULL WHERE id = :list_id;
+```
+
+The list then opens for nobody but its owner, who could share it again under a
+new link. Hiding or banning the owner closes all their shared lists. To hide
+without a row in `user_report`:
+
+```sql
+INSERT INTO social_sanction (user_id, hidden_at, note, created_at)
+VALUES (:user_id, now(), 'shared list <id>', now())
+ON CONFLICT (user_id) DO UPDATE SET hidden_at = now(), note = EXCLUDED.note;
+DELETE FROM follow WHERE follower_id = :user_id;
 ```
 
 **Players' flags on quizzes (#151).** A player who took a quiz can flag it, or

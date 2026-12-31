@@ -230,13 +230,11 @@ class ListsOverHttpTest {
                 .andExpect(jsonPath("$.ownerName").value("Lists by Lou"))
                 .andExpect(jsonPath("$.ownerHandle").value(handle));
 
-        // A profile a moderator hid is seen by nobody but its owner.
+        // Somebody a moderator hid shares with nobody, but keeps their own lists.
         jdbc.update("insert into social_sanction (user_id, hidden_at, created_at) values (?, now(), now())",
                 user.getId());
-        mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token)))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.ownerName").doesNotExist())
-                .andExpect(jsonPath("$.ownerHandle").doesNotExist());
+        mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token))).andExpect(status().isNotFound());
+        mvc.perform(as(bearer, get("/api/v1/lists/shared/" + token))).andExpect(status().isOk());
         jdbc.update("delete from social_sanction where user_id = ?", user.getId());
 
         // A block either way closes the link for the two of them.
@@ -254,6 +252,40 @@ class ListsOverHttpTest {
                 .andExpect(jsonPath("$.shareToken").doesNotExist());
         mvc.perform(as(otherBearer, get("/api/v1/lists/shared/" + token))).andExpect(status().isNotFound());
         mvc.perform(get("/api/v1/lists/shared/" + token)).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    @DisplayName("others see only the texts of a shared list that pass the word filter; the owner sees all")
+    void filtersWhatOthersSee() throws Exception {
+        long id = createList("Shared");
+        add(id, a);
+        add(id, b);
+        mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id + "/items/" + a.getId()))
+                .content("{\"note\":\"what a fuck\"}")).andExpect(status().isOk());
+        mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id + "/items/" + b.getId()))
+                .content("{\"note\":\"lovely\"}")).andExpect(status().isOk());
+        String body = mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id))
+                        .content("{\"shared\":true,\"description\":\"fuck this\"}"))
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString();
+        String url = "/api/v1/lists/shared/" + json.readTree(body).get("shareToken").asString();
+
+        mvc.perform(as(otherBearer, get(url))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.description").doesNotExist())
+                .andExpect(jsonPath("$.items[0].titleId").value(a.getId()))
+                .andExpect(jsonPath("$.items[0].note").doesNotExist())
+                .andExpect(jsonPath("$.items[1].note").value("lovely"));
+        mvc.perform(as(bearer, get(url)))
+                .andExpect(jsonPath("$.description").value("fuck this"))
+                .andExpect(jsonPath("$.items[0].note").value("what a fuck"));
+
+        mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"name\":\"fuck you\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(as(bearer, patch("/api/v1/me/lists/" + id)).content("{\"description\":\"for the holidays\"}"))
+                .andExpect(status().isOk());
+        mvc.perform(as(otherBearer, get(url))).andExpect(status().isOk())
+                .andExpect(jsonPath("$.name").value("***"))
+                .andExpect(jsonPath("$.description").value("for the holidays"));
+        mvc.perform(as(bearer, get(url))).andExpect(jsonPath("$.name").value("fuck you"));
     }
 
     @Test
