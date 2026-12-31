@@ -92,12 +92,14 @@ class NextEpisodeTest {
     @DisplayName("a season marked at one moment counts the later episode as where they are")
     void markedAtOnce() {
         assertThat(next(TWO_SEASONS, watched("1x01", 1, "1x02", 1, "1x03", 1))).isEqualTo("2x01");
+        assertThat(next(TWO_SEASONS, watched("1x01", 1, "1x03", 1))).isEqualTo("2x01");
     }
 
     @Test
     @DisplayName("undated ticks count as long ago")
     void undated() {
         assertThat(next(TWO_SEASONS, watched("1x01", null, "1x02", null))).isEqualTo("1x03");
+        assertThat(next(TWO_SEASONS, watched("1x01", null, "1x03", null))).isEqualTo("2x01");
         assertThat(next(TWO_SEASONS, watched("1x01", 1, "2x01", null))).isEqualTo("1x02");
     }
 
@@ -118,6 +120,14 @@ class NextEpisodeTest {
         assertThat(following(TWO_SEASONS, watched("1x03", 1), "2x01", 5)).containsExactly("2x02");
         assertThat(following(TWO_SEASONS, watched("2x01", 1), "2x02", 5)).isEmpty();
         assertThat(following(TWO_SEASONS, watched("1x01", 1), "1x02", 0)).isEmpty();
+    }
+
+    @Test
+    @DisplayName("what follows goes on from the next one, even before the latest watch, and changes no history")
+    void followingAGap() {
+        Map<Long, Instant> history = watched("2x01", 1);
+        assertThat(following(TWO_SEASONS, history, "1x02", 1)).containsExactly("1x03");
+        assertThat(history).isEqualTo(watched("2x01", 1));
     }
 
     /**
