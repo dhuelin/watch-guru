@@ -10,6 +10,7 @@ import java.time.Duration;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -68,8 +69,8 @@ class FailClosedConfigTest {
     @DisplayName("a complete configuration builds the decoders")
     void validConfigurationSucceeds() {
         // Decoders are lazy, so this builds without reaching Google.
-        assertThat(new TrustedIssuers(properties(List.of(google()), List.of("watch-guru-ios"))).decoders())
-                .containsKey("https://accounts.google.com");
+        assertThatCode(() -> new TrustedIssuers(properties(List.of(google()), List.of("watch-guru-ios"))))
+                .doesNotThrowAnyException();
     }
 
     @Test

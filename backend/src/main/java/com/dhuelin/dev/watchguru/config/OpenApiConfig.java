@@ -47,11 +47,10 @@ public class OpenApiConfig {
                                 Tracking what you have watched and where you left off, for films \
                                 and TV series.
 
-                                Every endpoint under /api/v1 requires an OIDC bearer token from a \
-                                trusted issuer (Sign in with Apple or Google). The account is \
-                                created on the first valid token, so there is no registration \
-                                call. Endpoints act on the user the token identifies -- there is \
-                                no way to name a different one.
+                                Every endpoint under /api/v1 requires the access token of a \
+                                session as a bearer token, except those that start or renew one \
+                                (/api/v1/auth). Endpoints act on the user the token identifies -- \
+                                there is no way to name a different one.
 
                                 Catalog metadata comes from TMDB. This product uses the TMDB API \
                                 but is not endorsed or certified by TMDB."""))
@@ -59,7 +58,7 @@ public class OpenApiConfig {
                         .type(SecurityScheme.Type.HTTP)
                         .scheme("bearer")
                         .bearerFormat("JWT")
-                        .description("OIDC ID token from Sign in with Apple or Google.")))
+                        .description("Access token of a session, from /api/v1/auth.")))
                 // Applied globally: the handful of unauthenticated paths
                 // (health, the spec itself) are not part of this document.
                 .addSecurityItem(new SecurityRequirement().addList(BEARER_SCHEME));

@@ -99,8 +99,7 @@ public class AccessTokenIssuer {
     }
 
     /**
-     * Decoder for tokens minted here, registered in the resource-server's
-     * issuer map alongside Apple's and Google's.
+     * Decoder for tokens minted here, the only ones that open the API.
      *
      * <p>Audience is checked with the same validator used for provider tokens,
      * against this service's own audience rather than the apps' OAuth client

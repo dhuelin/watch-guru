@@ -151,16 +151,8 @@ Two Apple-specific details the code depends on:
 - `email_verified` arrives as the **string** `"true"`, not a boolean.
   `CurrentUserService` on the backend accepts both.
 
-Sign in with Google is not implemented on iOS; Android has it. Adding it means
-`ASWebAuthenticationSession` or Google's SDK, and it is deliberately left until
-Apple's flow has actually been run once.
-
-### Known limitation
-
-The identity token is used directly as the bearer token and expires in about an
-hour. There is no refresh, so a long-lived session eventually returns 401s;
-recovering means signing out and back in. The same limitation applies on
-Android, and the fix belongs on the backend rather than in each app: #26.
+The identity token is exchanged for a session of our own, which `WatchGuruClient`
+renews. See [docs/AUTHENTICATION.md](../docs/AUTHENTICATION.md).
 
 ## Working without a signal (#14)
 
