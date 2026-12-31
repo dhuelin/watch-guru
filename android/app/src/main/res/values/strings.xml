@@ -115,7 +115,6 @@
     <string name="region_label">Region</string>
     <string name="region_picker_title">Choose your region</string>
     <string name="region_search_hint">Search countries</string>
-    <string name="region_explainer">Streaming offers are shown for this country.</string>
     <string name="error_account_delete">Couldn\'t delete your account. Please try again.</string>
     <string name="error_region_update">Couldn\'t change your region. Please try again.</string>
 
@@ -387,7 +386,10 @@
     <string name="import_committing">Importing…</string>
     <string name="import_done_title">Imported</string>
     <string name="import_done_body">%1$d added, %2$d already there.</string>
-    <string name="import_done_failed">%1$d could not be written.</string>
+    <plurals name="import_done_failed">
+        <item quantity="one">%1$d could not be written.</item>
+        <item quantity="other">%1$d could not be written.</item>
+    </plurals>
     <string name="action_see_library">See your library</string>
     <string name="action_import_another">Import another file</string>
     <string name="error_import_unreadable">That file could not be read.</string>
@@ -718,7 +720,6 @@
     <string name="social_quiz_delete">Delete quiz</string>
     <string name="social_quiz_delete_title">Delete this quiz?</string>
     <string name="social_quiz_delete_message">It goes for everybody, with everybody\'s scores on it.</string>
-    <string name="social_quiz_report_name">the quiz by %1$s</string>
     <string name="social_quiz_write">Write a quiz</string>
     <string name="social_quiz_write_about">Quiz: %1$s</string>
     <string name="social_quiz_write_hint">3 to 15 questions, each with 2 to 4 answers. Mark the right one. Everybody in Friends can take it, so keep to the community guidelines.</string>

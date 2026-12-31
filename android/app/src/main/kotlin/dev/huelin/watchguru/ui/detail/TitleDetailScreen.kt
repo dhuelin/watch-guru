@@ -435,8 +435,8 @@ private fun TitleDetailContent(
     backdropHeight: Dp,
     /** Where the name on the page ends, in pixels from the top of the page. */
     onNamePlaced: (Int) -> Unit,
-    cast: List<CastMemberResponse> = emptyList(),
     modifier: Modifier = Modifier,
+    cast: List<CastMemberResponse> = emptyList(),
 ) {
     Column(
         modifier = modifier

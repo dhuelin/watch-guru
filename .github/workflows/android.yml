@@ -48,6 +48,10 @@ jobs:
   build:
     uses: dhuelin/app-ci/.github/workflows/android-ci.yml@v1
     with:
+      # Android lint beside the build and the tests (#442).
+      gradle-tasks: ':app:assembleDebug :app:testDebugUnitTest :app:lintDebug'
+      # Both reports, when the build fails.
+      report-path: android/app/build/reports/
       # Seconds, before the eight-minute build: duplicate resources or "--"
       # in comments, Kotlin function imports, version agreement, each
       # language folder's content_language, French voice and spacing,
