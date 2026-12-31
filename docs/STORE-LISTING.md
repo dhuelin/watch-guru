@@ -551,8 +551,8 @@ verifications, in Google's order, each gating the next:
 
 ### 4. Publish the privacy policy
 
-[`PRIVACY.md`](PRIVACY.md) names the operator as `Huelin.dev`, which must
-match the developer name Google verified, and is published by `website/` at
+[`PRIVACY.md`](PRIVACY.md) names the operator as Moonwise Labs, also known as
+`Huelin.dev`, which must match the developer name Google verified, and is published by `website/` at
 <https://watchguru.moonwiselabs.com/privacy> (#99). Both the Play listing and the
 OAuth consent screen want it, so it has to exist before either.
 

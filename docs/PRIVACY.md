@@ -19,7 +19,8 @@ Watch Guru keeps a record of what you have watched. This policy describes what
 that means for your data: what is collected, why, who else sees it, and how to
 get rid of it.
 
-The service is operated by **Huelin.dev** (Denis Huelin), in Switzerland.
+The service is operated by **Moonwise Labs**, also known as **Huelin.dev**
+(Denis Huelin, Chamerstrasse 4, 6343 Rotkreuz, Switzerland).
 Contact: **support@moonwiselabs.com**.
 
 ## The short version
