@@ -119,8 +119,8 @@ Friends is optional. It starts in the Friends tab with "Create your profile" and
 https://watchguru.moonwiselabs.com/community-guidelines
 To try it, search in Friends for @<HANDLE>, our second test account. The demo account follows it and has a recommendation from it.
 People can follow each other, recommend a title to their followers with a short note, like what somebody watched, write multiple-choice quizzes, and share a list of titles or a profile page by link. There is no chat.
-- Filter: names, handles, notes and quizzes are checked for offensive words when saved. Notes and quizzes cannot contain links.
-- Report: the ... menu of a profile, of a recommendation, and of a quiz ("Flag quiz").
+- Filter: names, handles, notes and quizzes are checked for offensive words when saved, and the texts of a shared list before others see them. Notes and quizzes cannot contain links.
+- Report: the ... menu of a profile, of a recommendation, of a shared list, and of a quiz ("Flag quiz").
 - Block: the ... menu of a profile, or of a quiz another user wrote.
 - Reports are reviewed within 24 hours. Profiles that break the rules are hidden or removed from Friends.
 
