@@ -116,9 +116,9 @@ struct TitlePage: Equatable, Sendable {
         case .unmarkEpisode(_, let episodeId, _):
             // Names no title: about this one if the episode is in its list.
             return holds(episodeId) ? [.episode(id: episodeId, watched: false)] : []
-        case .markWatchedUpTo(_, let episodeId, let titleId):
+        case .markWatchedUpTo(_, let episodeId, let titleId, _):
             return titleId.map { $0 == title.id } ?? holds(episodeId) ? [.upTo(episodeId: episodeId)] : []
-        case .markSeasonWatched(_, let titleId, let seasonNumber):
+        case .markSeasonWatched(_, let titleId, let seasonNumber, _):
             return titleId == title.id ? [.season(seasonNumber)] : []
         case .addToLibrary(_, let providerId, let titleType, _, _):
             return providerId == title.providerId && titleType == title.titleType.rawValue ? [.added] : []

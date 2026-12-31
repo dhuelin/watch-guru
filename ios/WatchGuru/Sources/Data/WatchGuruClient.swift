@@ -528,10 +528,12 @@ actor WatchGuruClient {
     ///
     /// One request rather than one per episode, and idempotent on the server,
     /// so a mis-tap cannot turn a season into rewatches.
-    func markWatchedUpTo(episodeId: Int64) async throws(APIFailure) -> BulkMarkResponse {
+    ///
+    /// - Parameter watchedAt: when it was marked; when it arrives, if nil.
+    func markWatchedUpTo(episodeId: Int64, watchedAt: Date? = nil) async throws(APIFailure) -> BulkMarkResponse {
         try await run {
             try await WatchHistoryControllerAPI.markWatchedUpTo(
-                markWatchedUpTo: MarkWatchedUpTo(episodeId: episodeId),
+                markWatchedUpTo: MarkWatchedUpTo(episodeId: episodeId, watchedAt: watchedAt),
                 apiConfiguration: $0
             )
         }
@@ -541,10 +543,15 @@ actor WatchGuruClient {
     ///
     /// Idempotent on the server like `markWatchedUpTo`, so finishing a
     /// half-watched season adds no rewatches.
-    func markSeasonWatched(titleId: Int64, seasonNumber: Int) async throws(APIFailure) -> BulkMarkResponse {
+    ///
+    /// - Parameter watchedAt: as for `markWatchedUpTo`.
+    func markSeasonWatched(
+        titleId: Int64, seasonNumber: Int, watchedAt: Date? = nil
+    ) async throws(APIFailure) -> BulkMarkResponse {
         try await run {
             try await WatchHistoryControllerAPI.markSeasonWatched(
-                markSeasonWatched: MarkSeasonWatched(seasonNumber: seasonNumber, titleId: titleId),
+                markSeasonWatched: MarkSeasonWatched(
+                    seasonNumber: seasonNumber, titleId: titleId, watchedAt: watchedAt),
                 apiConfiguration: $0
             )
         }

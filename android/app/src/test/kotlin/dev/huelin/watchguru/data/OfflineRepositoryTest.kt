@@ -91,6 +91,9 @@ class OfflineRepositoryTest {
         val calls = mutableListOf<String>()
         val undone = mutableListOf<Long>()
         val marks = mutableListOf<LogEpisodeWatched>()
+
+        /** The time each catch-up and each season came with. */
+        val rangeTimes = mutableListOf<OffsetDateTime?>()
         var upNext = emptyList<UpNextResponse>()
 
         /** How many series each reading of Up Next asked for. */
@@ -149,10 +152,14 @@ class OfflineRepositoryTest {
             server.respond("delete $eventId") { if (undo == true) server.undone += eventId }
 
         override suspend fun markWatchedUpTo(markWatchedUpTo: MarkWatchedUpTo): Response<BulkMarkResponse> =
-            server.respond("up to ${markWatchedUpTo.episodeId}") { bulk() }
+            server.respond("up to ${markWatchedUpTo.episodeId}") {
+                server.rangeTimes += markWatchedUpTo.watchedAt
+                bulk()
+            }
 
         override suspend fun markSeasonWatched(markSeasonWatched: MarkSeasonWatched): Response<BulkMarkResponse> =
             server.respond("season ${markSeasonWatched.titleId}/${markSeasonWatched.seasonNumber}") {
+                server.rangeTimes += markSeasonWatched.watchedAt
                 bulk()
             }
 
@@ -648,6 +655,22 @@ class OfflineRepositoryTest {
         repository.markSeasonWatched(titleId = 1, seasonNumber = 1)
 
         assertEquals(listOf(21L), upNextIds())
+    }
+
+    @Test
+    fun `a catch-up and a season keep the time they were marked, however late they are sent`() = test {
+        val friday = now.atOffset(ZoneOffset.UTC)
+        server.online = false
+        repository.markWatchedUpTo(episodeId = 15, titleId = 1)
+        repository.markSeasonWatched(titleId = 2, seasonNumber = 1)
+
+        now = now.plus(Duration.ofDays(3))
+        server.online = true
+        repository.sync()
+        repository.markSeasonWatched(titleId = 3, seasonNumber = 1)
+
+        assertEquals(listOf("up to 15", "season 2/1", "season 3/1"), server.calls)
+        assertEquals(listOf(friday, friday, friday.plusDays(3)), server.rangeTimes)
     }
 
     @Test

@@ -287,6 +287,8 @@ class OfflineSyncTest {
 
         val waiting = queue(files).pending().single() as PendingMutation.MarkWatchedUpTo
         assertNull(waiting.titleId)
+        // Nor the time it was marked: it goes out as it used to (#696).
+        assertNull(waiting.watchedAtEpochSecond)
         assertTrue(waiting.watched.covers(cardTitleId = 9, cardEpisodeId = 5))
         assertFalse(waiting.watched.covers(cardTitleId = 9, cardEpisodeId = 4))
     }

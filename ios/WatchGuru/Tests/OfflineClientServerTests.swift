@@ -409,6 +409,32 @@ struct OfflineClientServerTests {
         #expect(kept?.value.map(\.nextEpisodeId) == [21])
     }
 
+    @Test("a catch-up and a season keep the time they were marked, however late they are sent (#696)")
+    func rangesKeepTheirTime() async throws {
+        let friday = Date(timeIntervalSince1970: 1_800_000_000)
+        queue.enqueue { .markWatchedUpTo(id: $0, episodeId: 15, titleId: 1, watchedAt: friday) }
+        queue.enqueue { .markSeasonWatched(id: $0, titleId: 2, seasonNumber: 1, watchedAt: friday) }
+        // From an older version of the app, which did not keep the time.
+        queue.enqueue { .markSeasonWatched(id: $0, titleId: 3, seasonNumber: 1) }
+        await offline.sync()
+
+        // Not sent at once either: kept with the time of the tap.
+        server.answers { _ in .unreachable }
+        let before = Date.now
+        #expect(await offline.markWatchedUpTo(episodeId: 25, titleId: 4) == .queued)
+        guard case .markWatchedUpTo(_, _, _, let kept?) = queue.pending().first else {
+            Issue.record("no time was kept")
+            return
+        }
+        #expect(kept >= before.addingTimeInterval(-1) && kept <= .now)
+
+        let sent = server.requests.filter { [Path.upTo, Path.season].contains($0.line) }.prefix(3)
+        let decoder = WatchGuruAPIAPIConfiguration.shared.codableHelper.jsonDecoder
+        struct Body: Decodable { let watchedAt: Date? }
+        let times = try sent.map { try decoder.decode(Body.self, from: $0.body).watchedAt }
+        #expect(times == [friday, friday, nil])
+    }
+
     @Test("a mark the server accepted corrects the list kept for a tunnel")
     func theKeptListIsCorrected() async {
         cache.put(SnapshotCache.Key.upNext, [
