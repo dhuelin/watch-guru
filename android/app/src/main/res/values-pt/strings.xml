@@ -115,7 +115,6 @@
     <string name="region_label">Região</string>
     <string name="region_picker_title">Escolha sua região</string>
     <string name="region_search_hint">Buscar países</string>
-    <string name="region_explainer">As ofertas de streaming são mostradas para este país.</string>
     <string name="error_account_delete">Não foi possível apagar sua conta. Tente novamente.</string>
     <string name="error_region_update">Não foi possível mudar sua região. Tente novamente.</string>
 
@@ -729,7 +728,6 @@
     <string name="social_quiz_delete">Apagar quiz</string>
     <string name="social_quiz_delete_title">Apagar este quiz?</string>
     <string name="social_quiz_delete_message">Ele some para todos, com a pontuação de todos.</string>
-    <string name="social_quiz_report_name">o quiz de %1$s</string>
     <string name="social_quiz_write">Escrever um quiz</string>
     <string name="social_quiz_write_about">Quiz: %1$s</string>
     <string name="social_quiz_write_hint">De 3 a 15 perguntas, cada uma com 2 a 4 respostas. Marque a certa. Todos em Amigos podem jogar, então siga as diretrizes da comunidade.</string>

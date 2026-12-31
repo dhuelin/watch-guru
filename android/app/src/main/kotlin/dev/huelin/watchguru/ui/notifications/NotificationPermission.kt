@@ -1,6 +1,7 @@
 package dev.huelin.watchguru.ui.notifications
 
 import android.Manifest
+import android.annotation.SuppressLint
 import android.content.Context
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -80,6 +81,7 @@ class NotificationPermission internal constructor(private val context: Context) 
  * @param snackbar where a "no" is explained, with the way to Android's
  *   settings; null for a screen that says so itself
  */
+@SuppressLint("InlinedApi") // Only asked for where Android has it, see NotificationPermission.
 @Composable
 fun rememberNotificationPermission(
     snackbar: SnackbarHostState? = null,
