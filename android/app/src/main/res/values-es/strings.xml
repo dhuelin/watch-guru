@@ -115,7 +115,6 @@
     <string name="region_label">Región</string>
     <string name="region_picker_title">Elige tu región</string>
     <string name="region_search_hint">Buscar países</string>
-    <string name="region_explainer">Las ofertas de streaming se muestran para este país.</string>
     <string name="error_account_delete">No se pudo eliminar tu cuenta. Inténtalo de nuevo.</string>
     <string name="error_region_update">No se pudo cambiar tu región. Inténtalo de nuevo.</string>
 
@@ -394,7 +393,11 @@
     <string name="import_committing">Importando…</string>
     <string name="import_done_title">Importado</string>
     <string name="import_done_body">%1$d añadidos, %2$d ya estaban.</string>
-    <string name="import_done_failed">%1$d no se pudieron guardar.</string>
+    <plurals name="import_done_failed">
+        <item quantity="one">%1$d no se pudo guardar.</item>
+        <item quantity="many">%1$d no se pudieron guardar.</item>
+        <item quantity="other">%1$d no se pudieron guardar.</item>
+    </plurals>
     <string name="action_see_library">Ver tu biblioteca</string>
     <string name="action_import_another">Importar otro archivo</string>
     <string name="error_import_unreadable">No se pudo leer ese archivo.</string>
@@ -729,7 +732,6 @@
     <string name="social_quiz_delete">Eliminar quiz</string>
     <string name="social_quiz_delete_title">¿Eliminar este quiz?</string>
     <string name="social_quiz_delete_message">Se elimina para todos, con las puntuaciones de todos.</string>
-    <string name="social_quiz_report_name">el quiz de %1$s</string>
     <string name="social_quiz_write">Escribir un quiz</string>
     <string name="social_quiz_write_about">Quiz: %1$s</string>
     <string name="social_quiz_write_hint">De 3 a 15 preguntas, cada una con 2 a 4 respuestas. Marca la correcta. Cualquiera en Amigos puede hacerlo, así que respeta las normas de la comunidad.</string>

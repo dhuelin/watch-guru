@@ -81,8 +81,8 @@ internal fun initial(name: String): String {
 fun PersonRow(
     user: SocialUserResponse,
     onClick: (() -> Unit)?,
-    trailing: (@Composable () -> Unit)? = null,
     modifier: Modifier = Modifier,
+    trailing: (@Composable () -> Unit)? = null,
 ) {
     ListItem(
         supportingContent = {

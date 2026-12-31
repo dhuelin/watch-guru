@@ -159,10 +159,9 @@
                 <action android:name="android.intent.action.VIEW" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
-                <data
-                    android:scheme="https"
-                    android:host="watchguru.moonwiselabs.com"
-                    android:pathPrefix="/l/" />
+                <data android:scheme="https" />
+                <data android:host="watchguru.moonwiselabs.com" />
+                <data android:pathPrefix="/l/" />
                 <data android:pathPrefix="/t/movie/" />
                 <data android:pathPrefix="/t/tv/" />
             </intent-filter>

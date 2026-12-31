@@ -135,6 +135,39 @@ android {
         }
     }
 
+    // Android's own checks (#442), run by CI on the debug variant. Every
+    // finding fails the build, so a new one is fixed or named here with its
+    // reason, and none is lost in a list nobody reads.
+    lint {
+        warningsAsErrors = true
+        disable += setOf(
+            // Newer versions are Dependabot's work, and the target API level
+            // is a change of its own (Play's deadline is each August).
+            "GradleDependency",
+            "NewerVersionAvailable",
+            "AndroidGradlePluginVersion",
+            "OldTargetApi",
+            // Attributes older Android versions ignore, which is the intent.
+            "UnusedAttribute",
+            // The one onNewToken() stands for is onRegistered() by now.
+            "MissingFirebaseInstanceTokenRefresh",
+            // Play brings the languages of the phone and of the app's setting;
+            // the diagnostics report is in English, which is always there.
+            "AppBundleLocaleChanges",
+            // EncryptedTokenStore waits for the write on purpose.
+            "ApplySharedPref",
+            // "%1$d of %2$d watched" and the like, read one by one: what needs
+            // a plural has one.
+            "PluralsCandidate",
+            // Calls "in Folge" and "Prime Video" misspelt.
+            "Typos",
+            // The widgets' previews are pictures, not icons.
+            "VectorRaster",
+            // A matter of taste: prefs.edit().putX().apply() or edit { }.
+            "UseKtx",
+        )
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true
@@ -197,7 +230,7 @@ dependencies {
     ksp(libs.hilt.compiler)
     implementation(libs.hilt.viewmodel.compose)
 
-    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
+    coreLibraryDesugaring(libs.desugar.jdk.libs)
 
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
