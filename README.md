@@ -41,7 +41,8 @@ same for App Store Connect, and the screenshots for both stores are in
 [`docs/store/screenshots/`](docs/store/screenshots/README.md).
 [`docs/PRIVACY.md`](docs/PRIVACY.md) is the privacy policy; the
 website shows it at `/privacy`.
-The banner ad and its consent form are in [`docs/ADS.md`](docs/ADS.md), and
+What App Review gets (notes, reply, recording) is in
+[`docs/APP-REVIEW.md`](docs/APP-REVIEW.md). The banner ad and its consent form are in [`docs/ADS.md`](docs/ADS.md), and
 usage statistics (Google Analytics for Firebase, behind the same consent) in
 [`docs/ANALYTICS.md`](docs/ANALYTICS.md).
 
