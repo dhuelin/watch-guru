@@ -1,8 +1,8 @@
 # Authentication
 
-Sign in with Apple and Google, validated by the backend as an OIDC resource
-server. The apps obtain an ID token from the platform and send it as a bearer
-token; the backend verifies it and resolves it to an account.
+Sign in with Apple and Google. The apps obtain an ID token from the platform and
+exchange it for a session; the backend verifies the token, resolves it to an
+account, and answers with tokens of its own, which open the API.
 
 ## The flow
 
@@ -38,9 +38,9 @@ app can renew one without putting a sheet in front of the user. They are also
 unrevocable by us — nobody can revoke Google's token but Google. Exchanging one
 for a token of our own fixes both.
 
-A provider token presented directly as a bearer token still works. Both apps
-shipped that way, and breaking them from the server side is not an upgrade
-path; but it inherits the one-hour limit, so clients should exchange.
+The exchange is the only place a provider token is good for. Presented as a
+bearer token it is refused with a 401, like any token this service did not
+issue.
 
 ## What the backend checks
 
@@ -435,12 +435,9 @@ that window is the only lever. Making access tokens revocable would mean a
 database lookup on every request, which is the cost this design deliberately
 avoids.
 
-### Nonces are still not used
+### Nonces
 
-Neither app sets a nonce. With the exchange in place a nonce finally *could* be
-meaningful — the backend would issue a challenge, the app would pass it to the
-provider, and the backend would reject any token whose `nonce` claim is not the
-challenge it issued. That is not built yet; #26 carries the design. Until then,
-replay protection is TLS plus the provider token's own short expiry, and the
-exchange narrows the window in which a captured provider token is useful,
-because the app stops sending it on every request.
+The app makes up a random nonce for each sign-in, hands its SHA-256 to Apple or
+Google, and presents the nonce itself with the token at the exchange. The
+backend refuses a token whose `nonce` claim is not that hash, and records the
+hash, so a token is exchanged once (`SessionService.claimNonce`).

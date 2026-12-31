@@ -24,11 +24,10 @@ import java.util.Map;
  * The identity providers whose tokens this service accepts, and the decoders
  * that check them.
  *
- * <p>Extracted so that exactly one construction of these decoders exists.
- * Provider tokens now arrive by two routes -- the resource-server filter chain
- * and the token-exchange endpoint -- and two independently built validators
- * would eventually disagree about what a valid token is. The one that is weaker
- * becomes the way in.
+ * <p>Only for the exchange ({@code POST /api/v1/auth/session}). The API itself
+ * takes no provider token, see {@link SecurityConfig}. Exactly one construction
+ * of these decoders exists: two independently built validators would eventually
+ * disagree about what a valid token is, and the weaker one becomes the way in.
  */
 @Component
 public class TrustedIssuers {
