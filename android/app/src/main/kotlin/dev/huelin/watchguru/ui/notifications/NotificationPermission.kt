@@ -81,7 +81,9 @@ class NotificationPermission internal constructor(private val context: Context) 
  * @param snackbar where a "no" is explained, with the way to Android's
  *   settings; null for a screen that says so itself
  */
-@SuppressLint("InlinedApi") // Only asked for where Android has it, see NotificationPermission.
+// Before Android 13 the name means nothing to the system, which answers "no":
+// the way to Android's settings, where notifications are switched there.
+@SuppressLint("InlinedApi")
 @Composable
 fun rememberNotificationPermission(
     snackbar: SnackbarHostState? = null,

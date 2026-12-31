@@ -156,7 +156,8 @@ android {
             "AppBundleLocaleChanges",
             // EncryptedTokenStore waits for the write on purpose.
             "ApplySharedPref",
-            // "%1$d of %2$d watched" and the like; what needs a plural has one.
+            // "%1$d of %2$d watched" and the like, read one by one: what needs
+            // a plural has one.
             "PluralsCandidate",
             // Calls "in Folge" and "Prime Video" misspelt.
             "Typos",

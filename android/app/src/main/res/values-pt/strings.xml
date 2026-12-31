@@ -393,7 +393,11 @@
     <string name="import_committing">Importando…</string>
     <string name="import_done_title">Importado</string>
     <string name="import_done_body">%1$d adicionados, %2$d já estavam lá.</string>
-    <string name="import_done_failed">%1$d não puderam ser salvos.</string>
+    <plurals name="import_done_failed">
+        <item quantity="one">%1$d não pôde ser salvo.</item>
+        <item quantity="many">%1$d não puderam ser salvos.</item>
+        <item quantity="other">%1$d não puderam ser salvos.</item>
+    </plurals>
     <string name="action_see_library">Ver sua biblioteca</string>
     <string name="action_import_another">Importar outro arquivo</string>
     <string name="error_import_unreadable">Não foi possível ler esse arquivo.</string>

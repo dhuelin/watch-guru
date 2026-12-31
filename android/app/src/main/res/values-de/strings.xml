@@ -339,7 +339,10 @@
     <string name="import_committing">Wird importiert…</string>
     <string name="import_done_title">Importiert</string>
     <string name="import_done_body">%1$d hinzugefügt, %2$d schon vorhanden.</string>
-    <string name="import_done_failed">%1$d konnten nicht geschrieben werden.</string>
+    <plurals name="import_done_failed">
+        <item quantity="one">%1$d konnte nicht geschrieben werden.</item>
+        <item quantity="other">%1$d konnten nicht geschrieben werden.</item>
+    </plurals>
     <string name="action_see_library">Deine Bibliothek ansehen</string>
     <string name="action_import_another">Weitere Datei importieren</string>
     <string name="error_import_unreadable">Diese Datei konnte nicht gelesen werden.</string>
