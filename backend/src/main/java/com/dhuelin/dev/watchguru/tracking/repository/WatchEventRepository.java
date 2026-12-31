@@ -103,6 +103,10 @@ public interface WatchEventRepository extends JpaRepository<WatchEvent, Long> {
     /** The first time somebody saw an episode, of those on record. */
     Optional<WatchEvent> findFirstByUserIdAndEpisodeIdOrderByWatchedAtAscIdAsc(Long userId, Long episodeId);
 
+    /** The latest viewing of an episode from one kind of source, between two moments. */
+    Optional<WatchEvent> findFirstByUserIdAndEpisodeIdAndOriginAndWatchedAtBetweenOrderByWatchedAtDescIdDesc(
+            Long userId, Long episodeId, WatchOrigin origin, Instant from, Instant to);
+
     /** The same for a film. */
     Optional<WatchEvent> findFirstByUserIdAndTitleIdAndEpisodeIsNullOrderByWatchedAtAscIdAsc(
             Long userId, Long titleId);
