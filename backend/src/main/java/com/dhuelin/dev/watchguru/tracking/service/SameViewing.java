@@ -54,7 +54,10 @@ import java.util.regex.Pattern;
  * twice under different dates, and doubled statistics are the worse mistake.
  *
  * <p>Only for what a sync or an import brings. What a person logs by hand is
- * always recorded: that is their word, not a report to be weighed.
+ * their word, not a report to be weighed. The one exception is an episode
+ * ticked within {@link #WINDOW} of a linked service's viewing of it, which
+ * {@link WatchlistService} takes for that viewing (#693): the apps offer a tick
+ * only while the episode shows as unwatched.
  */
 @Component
 public class SameViewing {
