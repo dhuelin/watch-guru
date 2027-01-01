@@ -1,8 +1,10 @@
 package com.dhuelin.dev.watchguru.api;
 
 import com.dhuelin.dev.watchguru.support.TestIds;
+import com.dhuelin.dev.watchguru.catalog.domain.Genre;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
+import com.dhuelin.dev.watchguru.catalog.repository.GenreRepository;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
 import com.dhuelin.dev.watchguru.provider.MetadataProvider;
 import com.dhuelin.dev.watchguru.provider.model.ProviderOffer;
@@ -14,6 +16,9 @@ import com.dhuelin.dev.watchguru.tracking.domain.WatchStatus;
 import com.dhuelin.dev.watchguru.tracking.domain.WatchlistItem;
 import com.dhuelin.dev.watchguru.tracking.repository.AppUserRepository;
 import com.dhuelin.dev.watchguru.tracking.repository.WatchlistItemRepository;
+import jakarta.persistence.EntityManagerFactory;
+import org.hibernate.SessionFactory;
+import org.hibernate.stat.Statistics;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -29,6 +34,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import java.time.Instant;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.when;
@@ -67,13 +73,19 @@ class LazyAssociationsOverHttpTest {
     @MockitoBean
     private MetadataProvider provider;
 
+    @Autowired
+    private GenreRepository genres;
+    @Autowired
+    private EntityManagerFactory entityManagers;
+
+    private AppUser user;
     private String bearer;
     private Title film;
 
     @BeforeEach
     void setUp() {
         long seed = System.nanoTime();
-        AppUser user = users.save(new AppUser("lazy-" + seed + "@example.com", "Lazy"));
+        user = users.save(new AppUser("lazy-" + seed + "@example.com", "Lazy"));
         film = titles.save(new Title(TestIds.next(), TitleType.MOVIE, "Arrival " + seed));
         items.save(new WatchlistItem(user, film, WatchStatus.WATCHLIST));
         bearer = "Bearer " + tokens.issue(user, Instant.now()).token();
@@ -107,5 +119,39 @@ class LazyAssociationsOverHttpTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.primaryTitle").value(film.getPrimaryTitle()))
                 .andExpect(jsonPath("$.availabilityCheckedAt").doesNotExist());
+    }
+
+    @Test
+    @DisplayName("a longer library costs no more queries, and every title keeps its own genres (#712)")
+    void genresTogether() throws Exception {
+        long one = queriesOfTheLibrary(1);
+        for (int i = 0; i < 9; i++) {
+            Genre genre = genres.save(new Genre(TestIds.next(), "Genre " + i));
+            Title title = new Title(TestIds.next(), TitleType.MOVIE, "With genre " + i);
+            title.getGenres().add(genre);
+            items.save(new WatchlistItem(user, titles.save(title), WatchStatus.WATCHLIST));
+        }
+
+        assertThat(queriesOfTheLibrary(10)).isEqualTo(one);
+        for (int i = 0; i < 9; i++) {
+            mvc.perform(get("/api/v1/me/watchlist").header(HttpHeaders.AUTHORIZATION, bearer))
+                    .andExpect(jsonPath("$[?(@.title.primaryTitle == 'With genre " + i + "')].title.genres[*].name")
+                            .value("Genre " + i));
+        }
+    }
+
+    private long queriesOfTheLibrary(int titles) throws Exception {
+        Statistics statistics = entityManagers.unwrap(SessionFactory.class).getStatistics();
+        boolean before = statistics.isStatisticsEnabled();
+        statistics.setStatisticsEnabled(true);
+        try {
+            long start = statistics.getPrepareStatementCount();
+            mvc.perform(get("/api/v1/me/watchlist").header(HttpHeaders.AUTHORIZATION, bearer))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$.length()").value(titles));
+            return statistics.getPrepareStatementCount() - start;
+        } finally {
+            statistics.setStatisticsEnabled(before);
+        }
     }
 }

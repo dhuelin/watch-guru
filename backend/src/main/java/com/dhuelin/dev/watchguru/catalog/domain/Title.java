@@ -17,6 +17,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.PreUpdate;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
+import org.hibernate.annotations.BatchSize;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -142,6 +143,9 @@ public class Title {
     @Column(name = "version", nullable = false)
     private long version;
 
+    // Read for the other titles on the page as well: every list shows genres,
+    // and asked one title at a time a full page was a hundred queries (#712).
+    @BatchSize(size = 100)
     @ManyToMany(fetch = FetchType.LAZY)
     @JoinTable(name = "title_genre",
             joinColumns = @JoinColumn(name = "title_id"),
