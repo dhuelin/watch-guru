@@ -74,7 +74,14 @@ public class ResilientCaller {
                 if (!retryPolicy.isRetryable(e)) {
                     // A 404 or a refused token comes from an upstream that is
                     // up; recording it as a circuit failure would open the
-                    // breaker on entirely healthy upstream behaviour.
+                    // breaker on entirely healthy upstream behaviour. It is an
+                    // answer, so it also ends an outage. A body that could not
+                    // be read says neither.
+                    if (e instanceof RestClientResponseException) {
+                        circuitBreaker.recordSuccess();
+                    } else {
+                        circuitBreaker.recordNothing();
+                    }
                     sample.stop(timer(operation, "error"));
                     count(operation, "not_retryable");
                     throw wrap(operation, e, !isAboutTheRequest(e));
@@ -91,6 +98,7 @@ public class ResilientCaller {
                     sleeper.sleep(backoff);
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
+                    circuitBreaker.recordNothing();
                     throw new MetadataProviderException("TMDB " + operation + " interrupted", interrupted, true);
                 }
             }

@@ -36,6 +36,13 @@ sealed interface PendingMutation {
     val target: String
 
     /**
+     * Whether this marks several episodes at once. Such a mark only takes
+     * what is still unwatched, so a second one adds to the first instead of
+     * replacing it (#696).
+     */
+    val marksRange: Boolean get() = this is MarkWatchedUpTo || this is MarkSeasonWatched
+
+    /**
      * This change, with whatever an earlier one on the same target said that
      * this one leaves alone.
      *
@@ -172,6 +179,9 @@ sealed interface PendingMutation {
      * @param titleId the series, so Up Next can leave it out while this waits
      *   (#412). Nullable only so that a catch-up queued by an older build
      *   still deserializes.
+     * @param watchedAtEpochSecond when the user marked it, as for a single
+     *   episode. Null only for one queued by an older build, which goes out
+     *   as it used to: dated when it arrives.
      */
     @Serializable
     @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.MarkWatchedUpTo")
@@ -179,6 +189,7 @@ sealed interface PendingMutation {
         override val id: Long,
         val episodeId: Long,
         val titleId: Long? = null,
+        val watchedAtEpochSecond: Long? = null,
     ) : PendingMutation {
         // Not collapsible against single-episode marks: it covers a range, and
         // treating it as the same target would drop marks it does not include.
@@ -187,12 +198,14 @@ sealed interface PendingMutation {
         override val missedWhenGone: Boolean get() = true
     }
 
+    /** @param watchedAtEpochSecond as for [MarkWatchedUpTo] */
     @Serializable
     @SerialName("dev.huelin.watchguru.data.offline.PendingMutation.MarkSeasonWatched")
     data class MarkSeasonWatched(
         override val id: Long,
         val titleId: Long,
         val seasonNumber: Int,
+        val watchedAtEpochSecond: Long? = null,
     ) : PendingMutation {
         // Its own target for the same reason as MarkWatchedUpTo: it covers a
         // range, so it must never swallow or be swallowed by a single mark.

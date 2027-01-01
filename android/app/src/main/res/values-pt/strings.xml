@@ -115,7 +115,6 @@
     <string name="region_label">Região</string>
     <string name="region_picker_title">Escolha sua região</string>
     <string name="region_search_hint">Buscar países</string>
-    <string name="region_explainer">As ofertas de streaming são mostradas para este país.</string>
     <string name="error_account_delete">Não foi possível apagar sua conta. Tente novamente.</string>
     <string name="error_region_update">Não foi possível mudar sua região. Tente novamente.</string>
 
@@ -393,8 +392,12 @@
     <string name="import_not_found_count">Não encontrados (%1$d)</string>
     <string name="import_committing">Importando…</string>
     <string name="import_done_title">Importado</string>
-    <string name="import_done_body">%1$d adicionados, %2$d já estavam lá.</string>
-    <string name="import_done_failed">%1$d não puderam ser salvos.</string>
+    <string name="import_done_body">Adicionados: %1$d. Já estavam lá: %2$d.</string>
+    <plurals name="import_done_failed">
+        <item quantity="one">%1$d não pôde ser salvo.</item>
+        <item quantity="many">%1$d não puderam ser salvos.</item>
+        <item quantity="other">%1$d não puderam ser salvos.</item>
+    </plurals>
     <string name="action_see_library">Ver sua biblioteca</string>
     <string name="action_import_another">Importar outro arquivo</string>
     <string name="error_import_unreadable">Não foi possível ler esse arquivo.</string>
@@ -729,7 +732,6 @@
     <string name="social_quiz_delete">Apagar quiz</string>
     <string name="social_quiz_delete_title">Apagar este quiz?</string>
     <string name="social_quiz_delete_message">Ele some para todos, com a pontuação de todos.</string>
-    <string name="social_quiz_report_name">o quiz de %1$s</string>
     <string name="social_quiz_write">Escrever um quiz</string>
     <string name="social_quiz_write_about">Quiz: %1$s</string>
     <string name="social_quiz_write_hint">De 3 a 15 perguntas, cada uma com 2 a 4 respostas. Marque a certa. Todos em Amigos podem jogar, então siga as diretrizes da comunidade.</string>
@@ -846,7 +848,7 @@
     <string name="connection_not_connected">Não conectado.</string>
     <string name="connection_working">Conectado e registrando.</string>
     <string name="connection_needs_attention">Conectado, mas a última tentativa não pôde ser concluída.</string>
-    <string name="connection_run_recorded">%1$d registradas</string>
+    <string name="connection_run_recorded">Registradas: %1$d</string>
     <string name="connection_run_nothing_new">Nada de novo</string>
     <string name="connection_run_in_progress">Em andamento</string>
     <string name="connection_run_nothing_to_record">Nada a registrar</string>

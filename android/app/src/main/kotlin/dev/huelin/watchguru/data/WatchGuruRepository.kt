@@ -53,8 +53,10 @@ import dev.huelin.watchguru.api.models.UserResponse
 import dev.huelin.watchguru.api.models.WatchEventResponse
 import dev.huelin.watchguru.api.models.WatchStats
 import dev.huelin.watchguru.api.models.WatchlistItemResponse
+import java.time.Instant
 import java.time.LocalDate
 import java.time.OffsetDateTime
+import java.time.ZoneOffset
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -194,18 +196,33 @@ class WatchGuruRepository(
      *
      * One request rather than one per episode, and idempotent on the server:
      * a double tap cannot turn a season into rewatches.
+     *
+     * @param watchedAt when it was marked; when it arrives, if null
      */
-    suspend fun markWatchedUpTo(episodeId: Long): ApiResult<BulkMarkResponse> =
-        call { history.markWatchedUpTo(MarkWatchedUpTo(episodeId = episodeId)) }
+    suspend fun markWatchedUpTo(episodeId: Long, watchedAt: Instant? = null): ApiResult<BulkMarkResponse> =
+        call { history.markWatchedUpTo(MarkWatchedUpTo(episodeId, watchedAt?.atOffset(ZoneOffset.UTC))) }
 
     /**
      * Marks every aired episode of one season, and no other season.
      *
      * Idempotent on the server like [markWatchedUpTo], so finishing a
      * half-watched season adds no rewatches.
+     *
+     * @param watchedAt as for [markWatchedUpTo]
      */
-    suspend fun markSeasonWatched(titleId: Long, seasonNumber: Int): ApiResult<BulkMarkResponse> =
-        call { history.markSeasonWatched(MarkSeasonWatched(seasonNumber = seasonNumber, titleId = titleId)) }
+    suspend fun markSeasonWatched(
+        titleId: Long,
+        seasonNumber: Int,
+        watchedAt: Instant? = null,
+    ): ApiResult<BulkMarkResponse> = call {
+        history.markSeasonWatched(
+            MarkSeasonWatched(
+                seasonNumber = seasonNumber,
+                titleId = titleId,
+                watchedAt = watchedAt?.atOffset(ZoneOffset.UTC),
+            )
+        )
+    }
 
     /**
      * Removes an episode from the watched history entirely.

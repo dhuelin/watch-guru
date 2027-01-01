@@ -519,10 +519,11 @@ actor OfflineClient {
     ///   this waits.
     func markWatchedUpTo(episodeId: Int64, titleId: Int64) async -> Written {
         let client = client
+        let markedAt = Date.now
         let written = await write {
-            _ = try await client.markWatchedUpTo(episodeId: episodeId)
+            _ = try await client.markWatchedUpTo(episodeId: episodeId, watchedAt: markedAt)
         } queueing: { id in
-            .markWatchedUpTo(id: id, episodeId: episodeId, titleId: titleId)
+            .markWatchedUpTo(id: id, episodeId: episodeId, titleId: titleId, watchedAt: markedAt)
         }
         leaveOutOfWidget(titleId, after: written)
         return viewing(written, .episodesCaughtUp)
@@ -530,10 +531,12 @@ actor OfflineClient {
 
     func markSeasonWatched(titleId: Int64, seasonNumber: Int) async -> Written {
         let client = client
+        let markedAt = Date.now
         let written = await write {
-            _ = try await client.markSeasonWatched(titleId: titleId, seasonNumber: seasonNumber)
+            _ = try await client.markSeasonWatched(
+                titleId: titleId, seasonNumber: seasonNumber, watchedAt: markedAt)
         } queueing: { id in
-            .markSeasonWatched(id: id, titleId: titleId, seasonNumber: seasonNumber)
+            .markSeasonWatched(id: id, titleId: titleId, seasonNumber: seasonNumber, watchedAt: markedAt)
         }
         leaveOutOfWidget(titleId, after: written)
         return viewing(written, .seasonWatched)
@@ -1235,10 +1238,11 @@ actor OfflineClient {
                 _ = try await client.reviewEpisodeWatch(
                     episodeId: episodeId,
                     ReviewWatch(mood: mood.flatMap(ReviewWatch.Mood.init(rawValue:)), note: note, rating: rating))
-            case .markWatchedUpTo(_, let episodeId, _):
-                _ = try await client.markWatchedUpTo(episodeId: episodeId)
-            case .markSeasonWatched(_, let titleId, let seasonNumber):
-                _ = try await client.markSeasonWatched(titleId: titleId, seasonNumber: seasonNumber)
+            case .markWatchedUpTo(_, let episodeId, _, let watchedAt):
+                _ = try await client.markWatchedUpTo(episodeId: episodeId, watchedAt: watchedAt)
+            case .markSeasonWatched(_, let titleId, let seasonNumber, let watchedAt):
+                _ = try await client.markSeasonWatched(
+                    titleId: titleId, seasonNumber: seasonNumber, watchedAt: watchedAt)
             case .addToLibrary(_, let providerId, let titleType, let status, let forceStatus):
                 guard let type = AddToWatchlist.TitleType(rawValue: titleType) else {
                     // Written by a version that knew a type this one does not.

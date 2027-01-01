@@ -423,9 +423,11 @@ def copy_without_entry(bundle: Bundle, keys: set[str]) -> list[str]:
 # in Info.plist the system ends the app at that moment rather than asking, and
 # no build says so: "Save Image" on a share card crashed for this reason (#420).
 USAGE_TEXTS = {
-    "NSUserTrackingUsageDescription": "Apple's tracking prompt before personalised ads",
     "NSPhotoLibraryAddUsageDescription": "Save Image in the share sheet of a share card",
 }
+# Left out on purpose while ads are off (docs/ADS.md, #402). Half of one, in
+# only one of the two files, is always a mistake.
+OPTIONAL_USAGE_TEXTS = ("NSUserTrackingUsageDescription",)
 PROJECT = ROOT / "ios" / "project.yml"
 INFO_PLIST_CATALOGUE = ROOT / "ios" / "WatchGuru" / "Resources" / "InfoPlist.xcstrings"
 
@@ -440,6 +442,10 @@ def missing_usage_texts() -> list[str]:
             problems.append(f"ios/project.yml: no {key} under info.properties ({why}); iOS ends the app without it")
         if key not in translated:
             problems.append(f"{INFO_PLIST_CATALOGUE.relative_to(ROOT)}: no entry for {key} ({why})")
+    for key in OPTIONAL_USAGE_TEXTS:
+        in_project = bool(re.search(rf"^\s+{key}:\s*\S", project, re.M))
+        if in_project != (key in translated):
+            problems.append(f"{key} is in only one of ios/project.yml and {INFO_PLIST_CATALOGUE.relative_to(ROOT)}")
     return problems
 
 

@@ -5,6 +5,7 @@ import com.dhuelin.dev.watchguru.config.CatalogProperties;
 import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import com.dhuelin.dev.watchguru.streaming.domain.AvailabilityCheck;
 import com.dhuelin.dev.watchguru.provider.MetadataProvider;
+import com.dhuelin.dev.watchguru.provider.model.ProviderOffer;
 import com.dhuelin.dev.watchguru.provider.model.ProviderWatchService;
 import com.dhuelin.dev.watchguru.streaming.domain.StreamingService;
 import com.dhuelin.dev.watchguru.streaming.domain.TitleAvailability;
@@ -14,13 +15,15 @@ import com.dhuelin.dev.watchguru.streaming.repository.TitleAvailabilityRepositor
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Keeps "where can I watch this" data current, and reconciles the local
@@ -70,20 +73,24 @@ public class AvailabilityService {
      * freshness read from rows would send every visit to that screen back to
      * the provider forever.
      *
+     * <p>Not one transaction: it would keep a database connection while the
+     * provider is asked (#708).
+     *
      * @return the offers, and when they were confirmed -- null when nobody has
      *         been able to ask. An empty list with a timestamp means "on no
      *         service here", which is worth saying; an empty list without one
      *         means nothing at all, which the apps must not present as the
      *         first
      */
-    @Transactional(readOnly = true)
     public Offers offersFor(Title title, String region) {
         AvailabilityCheck lastCheck = checks.findByTitleIdAndRegion(title.getId(), region).orElse(null);
         Instant cutoff = Instant.now().minus(catalogProperties.availabilityTtl());
 
         if (lastCheck == null || lastCheck.getCheckedAt().isBefore(cutoff)) {
             try {
-                refresher.refresh(title, region);
+                List<ProviderOffer> offers =
+                        provider.fetchOffers(title.getTitleType(), title.getTmdbId(), region);
+                storeApart(title, region, offers);
                 return new Offers(
                         availability.findByTitleIdAndRegion(title.getId(), region), Instant.now());
             } catch (RuntimeException e) {
@@ -96,6 +103,21 @@ public class AvailabilityService {
         }
         return new Offers(
                 availability.findByTitleIdAndRegion(title.getId(), region), lastCheck.getCheckedAt());
+    }
+
+    /**
+     * Stores the offers on a thread of their own, and waits for it.
+     *
+     * <p>A request keeps one persistence context from beginning to end
+     * (open-in-view), and a transaction that fails in it detaches everything
+     * the request has read: the title page would be an error because two
+     * people opened it at once. A nested transaction would have a context of
+     * its own, but holds one database connection while it waits for a second.
+     */
+    private void storeApart(Title title, String region, List<ProviderOffer> offers) {
+        try (ExecutorService apart = Executors.newVirtualThreadPerTaskExecutor()) {
+            CompletableFuture.runAsync(() -> refresher.store(title, region, offers), apart).join();
+        }
     }
 
     /**

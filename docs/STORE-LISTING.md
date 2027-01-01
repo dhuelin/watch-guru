@@ -455,7 +455,7 @@ that file: `PSL_HAS_OUTSIDE_APP_ACCOUNTS` must stay blank or the import fails.
 - Data is encrypted in transit: **yes** (HTTPS; cleartext is permitted only for
   `10.0.2.2`, the emulator's host loopback, in debug builds — see
   `network_security_config.xml`).
-- Users can request that data be deleted: **yes** — in-app, Profile → Delete
+- Users can request that data be deleted: **yes** — in-app, Settings → Delete
   account, which is immediate and irreversible.
 - Committed to the Play Families Policy: not applicable; the app is not
   directed at children.
@@ -551,8 +551,8 @@ verifications, in Google's order, each gating the next:
 
 ### 4. Publish the privacy policy
 
-[`PRIVACY.md`](PRIVACY.md) names the operator as `Huelin.dev`, which must
-match the developer name Google verified, and is published by `website/` at
+[`PRIVACY.md`](PRIVACY.md) names the operator as Moonwise Labs, also known as
+`Huelin.dev`, which must match the developer name Google verified, and is published by `website/` at
 <https://watchguru.moonwiselabs.com/privacy> (#99). Both the Play listing and the
 OAuth consent screen want it, so it has to exist before either.
 

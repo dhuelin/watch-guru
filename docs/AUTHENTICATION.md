@@ -1,8 +1,8 @@
 # Authentication
 
-Sign in with Apple and Google, validated by the backend as an OIDC resource
-server. The apps obtain an ID token from the platform and send it as a bearer
-token; the backend verifies it and resolves it to an account.
+Sign in with Apple and Google. The apps obtain an ID token from the platform and
+exchange it for a session; the backend verifies the token, resolves it to an
+account, and answers with tokens of its own, which open the API.
 
 ## The flow
 
@@ -38,9 +38,9 @@ app can renew one without putting a sheet in front of the user. They are also
 unrevocable by us — nobody can revoke Google's token but Google. Exchanging one
 for a token of our own fixes both.
 
-A provider token presented directly as a bearer token still works. Both apps
-shipped that way, and breaking them from the server side is not an upgrade
-path; but it inherits the one-hour limit, so clients should exchange.
+The exchange is the only place a provider token is good for. Presented as a
+bearer token it is refused with a 401, like any token this service did not
+issue.
 
 ## What the backend checks
 
@@ -51,6 +51,7 @@ Every one of these must pass, and each exists for a reason worth stating:
 | Signature, against the issuer's JWKS | The obvious one |
 | `iss` is a configured trusted issuer | Otherwise a token could name a JWK set the attacker controls |
 | `exp` | |
+| `nonce`, at the exchange | See [Nonces](#nonces): a token somebody else got hold of is of no use |
 | **`aud` is one of ours** | Apple and Google issue tokens to *any* registered client. "Signed by Google" says nothing about who the token was for; without this, a token obtained by an unrelated app whose users also sign in with Google validates here perfectly |
 
 The subject is stored as `<issuer>|<sub>`, not the bare `sub`. Provider subjects
@@ -67,7 +68,7 @@ one user reading another's history.
 
 There is deliberately no bypass profile. Each of those fails startup rather
 than degrading quietly. For local development,
-point `watch-guru.auth.issuers[0].uri` at a mock OIDC issuer.
+`tools/dev-backend.sh` starts the backend with a mock OIDC issuer.
 
 ## Account linking, and why it is restrictive
 
@@ -330,15 +331,9 @@ The backend half is done and tested: 401 without a token on every route, and
 expired, wrong-key and wrong-audience tokens all rejected, verified against a
 mock issuer with a controlled signing key.
 
-The client half is **written but never compiled or run**. iOS signs in with
-Apple (`SignInWithAppleButton` plus the entitlement in `project.yml`); Android
-signs in with Google through Credential Manager. Both gate the whole app on
-having a token, and both offer sign-out and account deletion.
-
-It is unverified for a concrete reason rather than a vague one: Sign in with
-Apple needs an Apple Developer account and a Mac, and Credential Manager needs
-AndroidX, which lives on Google's Maven — none of which was reachable where
-this was written.
+Both apps sign in with Apple, with Google and by email, gate the app on having a
+session, and offer sign-out and account deletion. On Android, Sign in with Apple
+is still switched off in release builds (#208).
 
 ### What you must set up before it can work
 
@@ -435,12 +430,9 @@ that window is the only lever. Making access tokens revocable would mean a
 database lookup on every request, which is the cost this design deliberately
 avoids.
 
-### Nonces are still not used
+### Nonces
 
-Neither app sets a nonce. With the exchange in place a nonce finally *could* be
-meaningful — the backend would issue a challenge, the app would pass it to the
-provider, and the backend would reject any token whose `nonce` claim is not the
-challenge it issued. That is not built yet; #26 carries the design. Until then,
-replay protection is TLS plus the provider token's own short expiry, and the
-exchange narrows the window in which a captured provider token is useful,
-because the app stops sending it on every request.
+The app makes up a random nonce for each sign-in, hands its SHA-256 to Apple or
+Google, and presents the nonce itself with the token at the exchange. The
+backend refuses a token whose `nonce` claim is not that hash, and records the
+hash, so a token is exchanged once (`SessionService.claimNonce`).

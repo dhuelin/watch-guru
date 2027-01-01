@@ -186,8 +186,10 @@ goes on reporting:
 where no other source has one, whatever its date. See
 [What is already here](IMPORT.md#what-is-already-here).
 
-What you log by hand is always recorded. And one source's own history keeps
-its rewatches: two viewings of an episode a year apart in Trakt are two
+What you log by hand is recorded, with one exception: an episode you tick
+within half a day of a linked service recording it is that viewing, since the
+apps offer a tick only while the episode shows as unwatched. And one source's
+own history keeps its rewatches: two viewings of an episode a year apart in Trakt are two
 viewings here, and so are two entries in a Letterboxd diary.
 
 So history from a second source fills gaps, as *Full sync* does. What that
@@ -203,8 +205,11 @@ gives up, and what else to know:
   statistics are the worse mistake. A viewing you miss can be logged by hand.
 - **The first source in decides the date.** An episode ticked by hand today
   keeps today's date when Trakt later reports the real evening.
-- **A tick by hand after a service recorded the evening counts twice**, because
-  what you log is never weighed. The other way round is one viewing (#509).
+- **A film logged by hand after a service recorded the evening counts twice**,
+  because a film is logged with a date of your choosing. The other way round is
+  one viewing.
+- **Undo after such a tick takes back the service's viewing**, since there is
+  no other. The episode is unwatched again, which is what Undo says.
 - **Viewings doubled before this rule existed** stay until they are deleted
   (#508).
 

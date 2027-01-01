@@ -99,6 +99,16 @@ public class CircuitBreaker {
         }
     }
 
+    /**
+     * For a request that ended without saying whether the upstream is well,
+     * such as one that was interrupted. If it was the probe, the next caller
+     * may be it: a probe nobody reported on kept every later request out
+     * until a restart (#710).
+     */
+    public void recordNothing() {
+        probeInFlight.set(false);
+    }
+
     private void trip() {
         openedAt.set(clock.instant());
         if (state.getAndSet(State.OPEN) != State.OPEN) {

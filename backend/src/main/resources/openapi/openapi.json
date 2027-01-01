@@ -1,13 +1,13 @@
 {
   "openapi" : "3.1.0",
   "info" : {
-    "description" : "Tracking what you have watched and where you left off, for films and TV series.\n\nEvery endpoint under /api/v1 requires an OIDC bearer token from a trusted issuer (Sign in with Apple or Google). The account is created on the first valid token, so there is no registration call. Endpoints act on the user the token identifies -- there is no way to name a different one.\n\nCatalog metadata comes from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.",
+    "description" : "Tracking what you have watched and where you left off, for films and TV series.\n\nEvery endpoint under /api/v1 requires the access token of a session as a bearer token, except those that start or renew one (/api/v1/auth). Endpoints act on the user the token identifies -- there is no way to name a different one.\n\nCatalog metadata comes from TMDB. This product uses the TMDB API but is not endorsed or certified by TMDB.",
     "title" : "Watch Guru API",
     "version" : "v1"
   },
   "servers" : [ {
-    "url" : "http://localhost",
-    "description" : "Generated server url"
+    "description" : "Generated server url",
+    "url" : "http://localhost"
   } ],
   "security" : [ {
     "bearerAuth" : [ ]
@@ -8182,7 +8182,7 @@
     "securitySchemes" : {
       "bearerAuth" : {
         "bearerFormat" : "JWT",
-        "description" : "OIDC ID token from Sign in with Apple or Google.",
+        "description" : "Access token of a session, from /api/v1/auth.",
         "scheme" : "bearer",
         "type" : "http"
       }

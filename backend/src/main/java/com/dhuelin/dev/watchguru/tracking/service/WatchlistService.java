@@ -296,9 +296,41 @@ public class WatchlistService {
     public WatchEvent logEpisodeWatched(Long userId, Long episodeId, Instant watchedAt, Long serviceId,
                                         String clientRef) {
         WatchEvent alreadyFiled = alreadyFiled(userId, clientRef);
-        return alreadyFiled != null
-                ? alreadyFiled
-                : logEpisodeWatched(userId, episodeId, watchedAt, serviceId, WatchOrigin.MANUAL, clientRef);
+        if (alreadyFiled != null) {
+            return alreadyFiled;
+        }
+        Instant when = watchedAt == null ? Instant.now() : watchedAt;
+        WatchEvent reported = reportedAlready(userId, episodeId, when);
+        return reported != null
+                ? reported
+                : logEpisodeWatched(userId, episodeId, when, serviceId, WatchOrigin.MANUAL, clientRef);
+    }
+
+    /**
+     * The viewing a linked service has already recorded for this tick, or null
+     * (#693).
+     *
+     * <p>The apps offer a tick only on an episode they show as unwatched. So
+     * one that arrives within {@link SameViewing#WINDOW} of a service's
+     * viewing comes from a screen that has not reloaded, or was made offline:
+     * it means that viewing, not a rewatch. The service's stays, with its
+     * time. The tick still counts as something the person did, so it adds the
+     * series to the library and takes it off hold like any other.
+     */
+    private WatchEvent reportedAlready(Long userId, Long episodeId, Instant when) {
+        Title title = episodes.findById(episodeId)
+                .orElseThrow(() -> NotFoundException.of("Episode", episodeId)).getTitle();
+        // Before looking: a report of the same moment is written under this lock.
+        items.lockPlace(userId, title.getId());
+        WatchEvent reported = watchEvents
+                .findFirstByUserIdAndEpisodeIdAndOriginAndWatchedAtBetweenOrderByWatchedAtDescIdDesc(
+                        userId, episodeId, WatchOrigin.STREAMING_SYNC,
+                        when.minus(SameViewing.WINDOW), when.plus(SameViewing.WINDOW))
+                .orElse(null);
+        if (reported != null) {
+            advanceSeriesStatus(userId, title, WatchOrigin.MANUAL, reported.getEpisode(), when);
+        }
+        return reported;
     }
 
     /**

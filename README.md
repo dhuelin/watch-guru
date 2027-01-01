@@ -41,7 +41,8 @@ same for App Store Connect, and the screenshots for both stores are in
 [`docs/store/screenshots/`](docs/store/screenshots/README.md).
 [`docs/PRIVACY.md`](docs/PRIVACY.md) is the privacy policy; the
 website shows it at `/privacy`.
-The banner ad and its consent form are in [`docs/ADS.md`](docs/ADS.md), and
+What App Review gets (notes, reply, recording) is in
+[`docs/APP-REVIEW.md`](docs/APP-REVIEW.md). The banner ad and its consent form are in [`docs/ADS.md`](docs/ADS.md), and
 usage statistics (Google Analytics for Firebase, behind the same consent) in
 [`docs/ANALYTICS.md`](docs/ANALYTICS.md).
 
@@ -76,7 +77,7 @@ this page and not in a store listing. The wordmark sets the name as
                        │  iOS app     │   │  Android app     │
                        │  SwiftUI     │   │  Compose / M3    │
                        └──────┬───────┘   └────────┬─────────┘
-                              │  HTTPS + OIDC JWT  │
+                              │  HTTPS + session   │
                               └─────────┬──────────┘
                                         │
                               ┌─────────▼──────────┐
@@ -154,7 +155,7 @@ backend/src/main/java/com/dhuelin/dev/watchguru/
 ├── provider/    MetadataProvider abstraction, TMDB implementation, and the
 │                retry / circuit-breaker layer every provider call runs through
 ├── imdb/        Ratings enrichment from IMDb's published bulk datasets
-├── security/    OIDC resource server, token-to-user resolution
+├── security/    sign-in, sessions, token-to-user resolution
 ├── api/         REST controllers and DTOs
 └── config/      Typed configuration properties
 ```
@@ -179,7 +180,7 @@ never be lost, and streaming availability goes stale within a day.
 
 ### API surface
 
-All endpoints require an OIDC bearer token. `/api/v1/me/*` acts on the user the
+All endpoints require the access token of a session. `/api/v1/me/*` acts on the user the
 token identifies; there is no way to name a different one.
 
 | Method | Path | Purpose |
@@ -237,7 +238,7 @@ before the server sends it.
 
 ### Authentication
 
-Sign in with Apple and Google, validated as an OIDC resource server. Four
+Sign in with Apple, Google or email, exchanged for a session of our own. Four
 things worth knowing before changing any of it:
 
 - **Subjects are namespaced** as `<issuer>|<sub>`. Provider subjects are only

@@ -94,9 +94,8 @@ public class SessionService {
     /**
      * Turns a provider ID token into a session.
      *
-     * <p>The provider token is verified by the same decoders the resource
-     * server uses -- signature, issuer, expiry and audience -- and then never
-     * stored. Provisioning a first-time user is the same code path as before,
+     * <p>The provider token is verified by {@link TrustedIssuers} --
+     * signature, issuer, expiry and audience -- and then never stored. Provisioning a first-time user is the same code path as before,
      * so nothing about account creation or linking changes here.
      */
     @Transactional

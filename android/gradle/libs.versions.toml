@@ -71,6 +71,7 @@ googleServices = "4.6.0"
 # Crash reports (#326): uploads R8 mapping files of release builds so stack
 # traces read as source. 3.x needs AGP 8.1+.
 firebaseCrashlyticsPlugin = "3.0.8"
+desugar = "2.1.5"
 junit = "4.13.2"
 turbine = "1.2.1"
 
@@ -136,6 +137,7 @@ firebase-crashlytics = { module = "com.google.firebase:firebase-crashlytics" }
 firebase-installations = { module = "com.google.firebase:firebase-installations" }
 firebase-messaging = { module = "com.google.firebase:firebase-messaging" }
 
+desugar-jdk-libs = { module = "com.android.tools:desugar_jdk_libs", version.ref = "desugar" }
 junit = { module = "junit:junit", version.ref = "junit" }
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "coroutines" }
 turbine = { module = "app.cash.turbine:turbine", version.ref = "turbine" }

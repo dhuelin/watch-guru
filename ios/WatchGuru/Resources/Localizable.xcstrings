@@ -1246,19 +1246,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld añadidos, %lld ya estaban."
+            "value" : "Añadidos: %lld. Ya estaban: %lld."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld ajoutés, %lld déjà présents."
+            "value" : "Ajoutés : %lld. Déjà présents : %lld."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld adicionados, %lld já estavam lá."
+            "value" : "Adicionados: %lld. Já estavam lá: %lld."
           }
         }
       }
@@ -25894,19 +25894,19 @@
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld registrados"
+            "value" : "Registrados: %lld"
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld enregistrés"
+            "value" : "Enregistrés : %lld"
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "%lld registradas"
+            "value" : "Registradas: %lld"
           }
         }
       }

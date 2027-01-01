@@ -81,12 +81,19 @@ final class MutationQueue: @unchecked Sendable {
         if built.episodeMark != nil, let same = earlier.last(where: { $0.episodeMark != nil }) {
             return same
         }
-        // A later change replaces an earlier one on the same target. Two
+        // The same season, or the same "up to here", marked twice in a row is
+        // one mark. With something in between (an episode unmarked again) the
+        // later one goes behind: replacing the first, it would give every
+        // episode its own later time (#696).
+        if built.marksRange, let last = current.max(by: { $0.id < $1.id }), last.target == built.target {
+            return last
+        }
+        // A later change replaces an earlier one on the same target. Two more
         // exceptions. An unmark that waits stays, and the mark goes behind it
         // (#567): the server may still hold a viewing from before, and a mark
         // on its own would be filed as a second one. An unmark takes back
         // everything, so it does replace whatever waits for its episode.
-        let superseded = built.episodeMark == nil ? earlier : []
+        let superseded = built.episodeMark == nil && !built.marksRange ? earlier : []
         // The other (#412): a change to a library entry says only what it
         // changes, so a rating that waits is carried into the status change
         // that replaces it instead of being lost with it. Newest first, so

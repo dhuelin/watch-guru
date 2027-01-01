@@ -15,7 +15,6 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.security.oauth2.server.resource.authentication.JwtIssuerAuthenticationManagerResolver;
 import org.springframework.security.web.SecurityFilterChain;
 
-import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
@@ -30,31 +29,19 @@ import java.util.Map;
 public class SecurityConfig {
 
     /**
-     * One authentication manager per trusted issuer, selected by the token's
-     * {@code iss} claim.
+     * The API is opened by this service's own session tokens and nothing else.
      *
-     * <p>Built from an explicit issuer-to-manager map rather than
-     * {@code JwtIssuerAuthenticationManagerResolver.fromTrustedIssuers(String...)}.
-     * That convenience method constructs its own decoders internally, which
-     * would quietly discard the audience validators and leave the API accepting
-     * tokens minted for other applications.
-     *
-     * <p>An issuer absent from the map resolves to null, and Spring Security
-     * rejects the request. That is what stops a token carrying an attacker's
-     * own {@code iss} from pointing this server at a JWK set they control.
-     *
-     * <p>The providers' issuers are still here alongside this service's own.
-     * Apps are expected to exchange a provider token for a session token at
-     * {@code POST /api/v1/auth/session} and use that thereafter, but a provider
-     * token presented directly is still honoured -- both apps shipped that way,
-     * and breaking them from the server side is not an upgrade path.
+     * <p>An issuer other than ours resolves to null, and Spring Security
+     * rejects the request, whoever signed the token. That includes Apple and
+     * Google: their tokens are for {@code POST /api/v1/auth/session}, which
+     * checks what a filter cannot (the nonce, that a token is used once) and
+     * answers with a session that can be ended. Every released app exchanges
+     * them there.
      */
     @Bean
-    JwtIssuerAuthenticationManagerResolver issuerResolver(TrustedIssuers trustedIssuers,
-                                                          AccessTokenIssuer accessTokens) {
-        Map<String, AuthenticationManager> managers = new LinkedHashMap<>();
-        trustedIssuers.decoders().forEach((issuer, decoder) -> managers.put(issuer, managerFor(decoder)));
-        managers.put(accessTokens.issuerUri(), managerFor(accessTokens.decoder()));
+    JwtIssuerAuthenticationManagerResolver issuerResolver(AccessTokenIssuer accessTokens) {
+        Map<String, AuthenticationManager> managers =
+                Map.of(accessTokens.issuerUri(), managerFor(accessTokens.decoder()));
 
         AuthenticationManagerResolver<String> byIssuer = managers::get;
         return new JwtIssuerAuthenticationManagerResolver(byIssuer);

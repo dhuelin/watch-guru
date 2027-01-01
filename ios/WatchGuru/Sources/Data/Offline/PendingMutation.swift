@@ -40,8 +40,12 @@ enum PendingMutation: Codable, Equatable, Sendable {
     /// - Parameter titleId: the series, so Up Next can leave it out while
     ///   this waits (#412). Optional only so that a catch-up queued by an
     ///   older build still decodes.
-    case markWatchedUpTo(id: Int64, episodeId: Int64, titleId: Int64?)
-    case markSeasonWatched(id: Int64, titleId: Int64, seasonNumber: Int)
+    /// - Parameter watchedAt: when the user marked it, as for a single
+    ///   episode. Nil only for one queued by an older build, which goes out
+    ///   as it used to: dated when it arrives.
+    case markWatchedUpTo(id: Int64, episodeId: Int64, titleId: Int64?, watchedAt: Date? = nil)
+    /// - Parameter watchedAt: as for `markWatchedUpTo`.
+    case markSeasonWatched(id: Int64, titleId: Int64, seasonNumber: Int, watchedAt: Date? = nil)
     /// - Parameter forceStatus: true for a quick status (#159), which must
     ///   win over an entry already in the library. Optional so that anything
     ///   queued by an older build still decodes; those keep the server's
@@ -71,8 +75,8 @@ enum PendingMutation: Codable, Equatable, Sendable {
         case .markEpisodeWatched(let id, _, _, _, _),
              .logFilmWatched(let id, _, _, _),
              .unmarkEpisode(let id, _, _),
-             .markWatchedUpTo(let id, _, _),
-             .markSeasonWatched(let id, _, _),
+             .markWatchedUpTo(let id, _, _, _),
+             .markSeasonWatched(let id, _, _, _),
              .addToLibrary(let id, _, _, _, _),
              .updateLibraryItem(let id, _, _, _, _),
              .removeFromLibrary(let id, _),
@@ -87,6 +91,16 @@ enum PendingMutation: Codable, Equatable, Sendable {
             (episodeId, watchedAt, clientRef)
         } else {
             nil
+        }
+    }
+
+    /// Whether this marks several episodes at once. Such a mark only takes
+    /// what is still unwatched, so a second one adds to the first instead of
+    /// replacing it (#696).
+    var marksRange: Bool {
+        switch self {
+        case .markWatchedUpTo, .markSeasonWatched: true
+        default: false
         }
     }
 
@@ -120,9 +134,9 @@ enum PendingMutation: Codable, Equatable, Sendable {
         switch self {
         case .markEpisodeWatched(_, let episodeId, let titleId, _, _):
             Watched(titleId: titleId, episodeId: episodeId)
-        case .markWatchedUpTo(_, let episodeId, let titleId):
+        case .markWatchedUpTo(_, let episodeId, let titleId, _):
             Watched(titleId: titleId, upTo: episodeId)
-        case .markSeasonWatched(_, let titleId, _):
+        case .markSeasonWatched(_, let titleId, _, _):
             Watched(titleId: titleId)
         default:
             nil
@@ -179,9 +193,9 @@ enum PendingMutation: Codable, Equatable, Sendable {
         case .unmarkEpisode(_, let episodeId, _): "episode:\(episodeId)"
         // Not collapsible against single-episode marks: it covers a range, and
         // sharing their target would drop marks it does not include.
-        case .markWatchedUpTo(_, let episodeId, _): "up-to:\(episodeId)"
+        case .markWatchedUpTo(_, let episodeId, _, _): "up-to:\(episodeId)"
         // A range too, so never collapsed with a single mark either way.
-        case .markSeasonWatched(_, let titleId, let seasonNumber): "season:\(titleId):\(seasonNumber)"
+        case .markSeasonWatched(_, let titleId, let seasonNumber, _): "season:\(titleId):\(seasonNumber)"
         case .addToLibrary(_, let providerId, let titleType, _, _): "library:\(titleType):\(providerId)"
         case .updateLibraryItem(_, let itemId, _, _, _): "item:\(itemId)"
         case .removeFromLibrary(_, let itemId): "item:\(itemId)"

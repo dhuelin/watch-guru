@@ -724,7 +724,7 @@ private fun Finished(
         )
         if (result.failed > 0) {
             Text(
-                text = stringResource(R.string.import_done_failed, result.failed),
+                text = pluralStringResource(R.plurals.import_done_failed, result.failed, result.failed),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.error,
                 modifier = Modifier.padding(top = 8.dp),

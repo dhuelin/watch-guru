@@ -55,16 +55,23 @@ class MutationQueue(
             earlier.filterIsInstance<PendingMutation.MarkEpisodeWatched>().lastOrNull()
                 ?.let { return@synchronized it }
         }
+        // The same season, or the same "up to here", marked twice in a row is
+        // one mark. With something in between (an episode unmarked again) the
+        // later one goes behind: replacing the first, it would give every
+        // episode its own later time (#696).
+        if (built.marksRange) {
+            current.maxByOrNull { it.id }?.takeIf { it.target == built.target }
+                ?.let { return@synchronized it }
+        }
         // An unmark that waits stays, and the mark goes behind it (#567): the
         // server may still hold a viewing from before, and a mark on its own
         // would be filed as a second one. An unmark takes back everything, so
         // it does replace whatever waits for its episode.
-        val superseded =
-            if (built is PendingMutation.MarkEpisodeWatched) {
-                earlier.filterNot { it is PendingMutation.UnmarkEpisode }
-            } else {
-                earlier
-            }
+        val superseded = when {
+            built.marksRange -> emptyList()
+            built is PendingMutation.MarkEpisodeWatched -> earlier.filterNot { it is PendingMutation.UnmarkEpisode }
+            else -> earlier
+        }
         // The other exception (#412): a change to a library entry says only
         // what it changes, so a rating waiting in the queue is carried into
         // the status change that replaces it instead of being lost with it.
