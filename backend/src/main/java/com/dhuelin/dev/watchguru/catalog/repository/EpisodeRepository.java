@@ -15,6 +15,8 @@ import java.util.Optional;
 
 public interface EpisodeRepository extends JpaRepository<Episode, Long> {
 
+    List<Episode> findBySeasonId(Long seasonId);
+
     Optional<Episode> findBySeasonIdAndEpisodeNumber(Long seasonId, Integer episodeNumber);
 
     List<Episode> findByTitleIdOrderBySeasonNumberAscEpisodeNumberAsc(Long titleId);

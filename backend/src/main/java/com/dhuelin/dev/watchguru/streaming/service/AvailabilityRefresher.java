@@ -2,7 +2,6 @@ package com.dhuelin.dev.watchguru.streaming.service;
 
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
-import com.dhuelin.dev.watchguru.provider.MetadataProvider;
 import com.dhuelin.dev.watchguru.provider.model.ProviderOffer;
 import com.dhuelin.dev.watchguru.streaming.domain.AvailabilityCheck;
 import com.dhuelin.dev.watchguru.streaming.domain.StreamingService;
@@ -18,7 +17,7 @@ import java.time.Instant;
 import java.util.List;
 
 /**
- * Refetches one title's offers for one country.
+ * Stores one title's offers for one country, as the provider just gave them.
  *
  * <p>A bean of its own, and in a transaction of its own, for a reason a test
  * found rather than a reviewer: {@link AvailabilityService} catches a failed
@@ -36,24 +35,19 @@ public class AvailabilityRefresher {
     private final TitleAvailabilityRepository availability;
     private final StreamingServiceRepository services;
     private final AvailabilityCheckRepository checks;
-    private final MetadataProvider provider;
 
     public AvailabilityRefresher(TitleRepository titles,
                                  TitleAvailabilityRepository availability,
                                  StreamingServiceRepository services,
-                                 AvailabilityCheckRepository checks,
-                                 MetadataProvider provider) {
+                                 AvailabilityCheckRepository checks) {
         this.titles = titles;
         this.availability = availability;
         this.services = services;
         this.checks = checks;
-        this.provider = provider;
     }
 
     @Transactional(propagation = Propagation.REQUIRES_NEW)
-    public void refresh(Title title, String region) {
-        List<ProviderOffer> offers = provider.fetchOffers(title.getTitleType(), title.getTmdbId(), region);
-
+    public void store(Title title, String region, List<ProviderOffer> offers) {
         // Replace rather than merge: an offer disappearing from the provider
         // means the title left that service, which the local copy must reflect.
         availability.deleteByTitleIdAndRegion(title.getId(), region);
