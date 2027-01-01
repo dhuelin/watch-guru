@@ -8,6 +8,7 @@ import com.dhuelin.dev.watchguru.provider.MetadataProvider;
 import com.dhuelin.dev.watchguru.provider.model.ProviderOffer;
 import com.dhuelin.dev.watchguru.streaming.service.AvailabilityService;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -17,7 +18,9 @@ import org.springframework.context.annotation.Import;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import javax.sql.DataSource;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
@@ -46,6 +49,8 @@ class AvailabilityFreshnessTest {
     private AvailabilityService availability;
     @Autowired
     private TitleRepository titles;
+    @Autowired
+    private DataSource pool;
 
     @MockitoBean
     private MetadataProvider provider;
@@ -111,5 +116,19 @@ class AvailabilityFreshnessTest {
 
         assertThat(offers.offers()).hasSize(1);
         assertThat(offers.checkedAt()).isNotNull();
+    }
+
+    @Test
+    @DisplayName("no database connection is held while the provider is asked (#708)")
+    void holdsNoConnectionMeanwhile() {
+        AtomicInteger held = new AtomicInteger(-1);
+        when(provider.fetchOffers(any(), anyLong(), eq("FR"))).thenAnswer(call -> {
+            held.set(pool.unwrap(HikariDataSource.class).getHikariPoolMXBean().getActiveConnections());
+            return List.of();
+        });
+
+        availability.offersFor(title, "FR");
+
+        assertThat(held.get()).isZero();
     }
 }

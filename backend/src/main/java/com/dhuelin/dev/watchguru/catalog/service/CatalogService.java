@@ -14,6 +14,7 @@ import com.dhuelin.dev.watchguru.config.CatalogProperties;
 import com.dhuelin.dev.watchguru.config.TmdbProperties;
 import com.dhuelin.dev.watchguru.provider.MetadataProvider;
 import com.dhuelin.dev.watchguru.provider.MetadataProviderException;
+import com.dhuelin.dev.watchguru.provider.SeasonFetch;
 import com.dhuelin.dev.watchguru.provider.model.ProviderEpisode;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSearchPage;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSeasonDetail;
@@ -391,8 +392,10 @@ public class CatalogService {
         MetadataProviderException missed = null;
         boolean complete = true;
         java.util.Map<Season, java.util.Set<Integer>> listed = new java.util.LinkedHashMap<>();
+        java.util.Map<Integer, SeasonFetch.Answer> fetched = SeasonFetch.all(provider, title.getTmdbId(),
+                detail.seasons().stream().filter(refetchEpisodes).map(ProviderSeasonSummary::seasonNumber).toList(),
+                CANONICAL_LANGUAGE);
         for (ProviderSeasonSummary summary : detail.seasons()) {
-            boolean withEpisodes = refetchEpisodes.test(summary);
             Season season = seasons.findByTitleIdAndSeasonNumber(title.getId(), summary.seasonNumber())
                     .orElseGet(() -> new Season(title, summary.seasonNumber()));
             season.setTmdbId(summary.providerId());
@@ -402,12 +405,13 @@ public class CatalogService {
             season.setEpisodeCount(summary.episodeCount());
             season.setPosterPath(summary.posterPath());
             Season saved = seasons.save(season);
-            if (!withEpisodes) {
+            SeasonFetch.Answer answer = fetched.get(summary.seasonNumber());
+            if (answer == null) {
                 continue;
             }
 
             try {
-                listed.put(saved, syncEpisodes(title, saved));
+                listed.put(saved, syncEpisodes(saved, answer.get()));
             } catch (MetadataProviderException e) {
                 // One unavailable season should not abort the whole import.
                 // Only the provider's failures: after one of the database's
@@ -481,11 +485,17 @@ public class CatalogService {
     }
 
     /** @return the numbers of the episodes the provider lists */
-    private java.util.Set<Integer> syncEpisodes(Title title, Season season) {
-        ProviderSeasonDetail detail = provider.fetchSeason(title.getTmdbId(), season.getSeasonNumber(), CANONICAL_LANGUAGE);
+    private java.util.Set<Integer> syncEpisodes(Season season, ProviderSeasonDetail detail) {
+        // All at once: a query for each episode was most of what a long
+        // series cost the database (#708).
+        java.util.Set<Integer> listed = detail.episodes().stream()
+                .map(ProviderEpisode::episodeNumber).collect(java.util.stream.Collectors.toSet());
+        java.util.Map<Integer, Episode> held = new java.util.HashMap<>();
+        for (Episode episode : episodes.findBySeasonIdAndEpisodeNumberIn(season.getId(), listed)) {
+            held.put(episode.getEpisodeNumber(), episode);
+        }
         for (ProviderEpisode source : detail.episodes()) {
-            Episode episode = episodes.findBySeasonIdAndEpisodeNumber(season.getId(), source.episodeNumber())
-                    .orElseGet(() -> new Episode(season, source.episodeNumber()));
+            Episode episode = held.computeIfAbsent(source.episodeNumber(), number -> new Episode(season, number));
             episode.setTmdbId(source.providerId());
             episode.setName(source.name());
             episode.setOverview(source.overview());
@@ -500,7 +510,6 @@ public class CatalogService {
             episodes.save(episode);
         }
 
-        return detail.episodes().stream()
-                .map(ProviderEpisode::episodeNumber).collect(java.util.stream.Collectors.toSet());
+        return listed;
     }
 }

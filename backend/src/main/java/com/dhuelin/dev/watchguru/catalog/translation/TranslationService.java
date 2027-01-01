@@ -4,6 +4,7 @@ import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.config.CatalogProperties;
 import com.dhuelin.dev.watchguru.provider.MetadataProvider;
+import com.dhuelin.dev.watchguru.provider.SeasonFetch;
 import com.dhuelin.dev.watchguru.provider.model.ProviderEpisode;
 import com.dhuelin.dev.watchguru.provider.model.ProviderGenre;
 import com.dhuelin.dev.watchguru.provider.model.ProviderSeasonDetail;
@@ -127,9 +128,12 @@ public class TranslationService {
 
         Instant started = Instant.now();
         boolean complete = true;
-        for (Map.Entry<Integer, Long> season : store.seasonIds(title.getId()).entrySet()) {
+        Map<Integer, Long> seasons = store.seasonIds(title.getId());
+        Map<Integer, SeasonFetch.Answer> answers =
+                SeasonFetch.all(provider, title.getTmdbId(), seasons.keySet(), code);
+        for (Map.Entry<Integer, Long> season : seasons.entrySet()) {
             try {
-                translateSeason(title, season.getValue(), season.getKey(), code);
+                translateSeason(season.getValue(), answers.get(season.getKey()).get(), code);
             } catch (RuntimeException e) {
                 complete = false;
                 log.warn("Could not translate {} season {} into {}: {}",
@@ -168,8 +172,7 @@ public class TranslationService {
         return now.minus(catalog.detailTtl()).plus(RETRY_AFTER_FAILURE);
     }
 
-    private void translateSeason(Title title, long seasonId, int seasonNumber, String language) {
-        ProviderSeasonDetail detail = provider.fetchSeason(title.getTmdbId(), seasonNumber, language);
+    private void translateSeason(long seasonId, ProviderSeasonDetail detail, String language) {
         if (detail.season() != null) {
             store.saveSeason(seasonId, language,
                     blankToNull(detail.season().name()), blankToNull(detail.season().overview()));
