@@ -19,11 +19,15 @@ import java.util.concurrent.Semaphore;
 public final class SeasonFetch {
 
     /**
-     * How many requests one caller has open at a time. Enough to bring a long
-     * series down to a few rounds, and few enough that several people opening
-     * one at once stay below what TMDB allows per second.
+     * How many of these requests are open at a time, for everybody together:
+     * TMDB allows about 40 a second, and answers in a tenth of one. Fewer than
+     * the failures in a row that open the circuit
+     * ({@code watch-guru.tmdb.circuit-breaker}), so that a short outage is
+     * waited out by the retries, as it was one after the other.
      */
-    static final int AT_ONCE = 6;
+    static final int AT_ONCE = 4;
+
+    private static final Semaphore PLACES = new Semaphore(AT_ONCE, true);
 
     private SeasonFetch() {
     }
@@ -31,25 +35,31 @@ public final class SeasonFetch {
     /**
      * Returns once every season was answered or failed.
      *
+     * <p>The first one is asked for alone: after an outage the circuit lets a
+     * single request through, and turned the others away while it was out.
+     *
      * @return an answer for each number, in the order they were given
      */
     public static Map<Integer, Answer> all(MetadataProvider provider, long seriesProviderId,
                                            Collection<Integer> seasonNumbers, String language) {
         Map<Integer, Answer> answers = new LinkedHashMap<>();
-        Semaphore places = new Semaphore(AT_ONCE);
         try (ExecutorService threads = Executors.newVirtualThreadPerTaskExecutor()) {
             Map<Integer, Future<Answer>> asked = new LinkedHashMap<>();
             for (Integer number : seasonNumbers) {
-                asked.computeIfAbsent(number, n -> threads.submit(() -> {
-                    places.acquire();
+                boolean first = asked.isEmpty();
+                Future<Answer> answer = asked.computeIfAbsent(number, n -> threads.submit(() -> {
+                    PLACES.acquire();
                     try {
                         return new Answer(provider.fetchSeason(seriesProviderId, n, language), null);
                     } catch (RuntimeException e) {
                         return new Answer(null, e);
                     } finally {
-                        places.release();
+                        PLACES.release();
                     }
                 }));
+                if (first) {
+                    join(answer);
+                }
             }
             asked.forEach((number, answer) -> answers.put(number, join(answer)));
         }
@@ -61,7 +71,8 @@ public final class SeasonFetch {
             return answer.get();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            return new Answer(null, new IllegalStateException("Interrupted while asking for a season", e));
+            return new Answer(null,
+                    new MetadataProviderException("Interrupted while asking for a season", e, true));
         } catch (java.util.concurrent.ExecutionException e) {
             throw new IllegalStateException("Could not ask for a season", e.getCause());
         }

@@ -21,6 +21,9 @@ import org.springframework.transaction.support.TransactionTemplate;
 import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 /**
  * Keeps "where can I watch this" data current, and reconciles the local
@@ -71,9 +74,7 @@ public class AvailabilityService {
      * the provider forever.
      *
      * <p>Not one transaction: it would keep a database connection while the
-     * provider is asked, and the store below needs one of its own (#708). That
-     * one runs inside another so that it has its own persistence context too:
-     * a store that fails must not take the request's entities with it.
+     * provider is asked (#708).
      *
      * @return the offers, and when they were confirmed -- null when nobody has
      *         been able to ask. An empty list with a timestamp means "on no
@@ -89,7 +90,7 @@ public class AvailabilityService {
             try {
                 List<ProviderOffer> offers =
                         provider.fetchOffers(title.getTitleType(), title.getTmdbId(), region);
-                transactions.executeWithoutResult(status -> refresher.store(title, region, offers));
+                storeApart(title, region, offers);
                 return new Offers(
                         availability.findByTitleIdAndRegion(title.getId(), region), Instant.now());
             } catch (RuntimeException e) {
@@ -102,6 +103,21 @@ public class AvailabilityService {
         }
         return new Offers(
                 availability.findByTitleIdAndRegion(title.getId(), region), lastCheck.getCheckedAt());
+    }
+
+    /**
+     * Stores the offers on a thread of their own, and waits for it.
+     *
+     * <p>A request keeps one persistence context from beginning to end
+     * (open-in-view), and a transaction that fails in it detaches everything
+     * the request has read: the title page would be an error because two
+     * people opened it at once. A nested transaction would have a context of
+     * its own, but holds one database connection while it waits for a second.
+     */
+    private void storeApart(Title title, String region, List<ProviderOffer> offers) {
+        try (ExecutorService apart = Executors.newVirtualThreadPerTaskExecutor()) {
+            CompletableFuture.runAsync(() -> refresher.store(title, region, offers), apart).join();
+        }
     }
 
     /**

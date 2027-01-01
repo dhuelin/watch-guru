@@ -488,8 +488,10 @@ public class CatalogService {
     private java.util.Set<Integer> syncEpisodes(Season season, ProviderSeasonDetail detail) {
         // All at once: a query for each episode was most of what a long
         // series cost the database (#708).
+        java.util.Set<Integer> listed = detail.episodes().stream()
+                .map(ProviderEpisode::episodeNumber).collect(java.util.stream.Collectors.toSet());
         java.util.Map<Integer, Episode> held = new java.util.HashMap<>();
-        for (Episode episode : episodes.findBySeasonId(season.getId())) {
+        for (Episode episode : episodes.findBySeasonIdAndEpisodeNumberIn(season.getId(), listed)) {
             held.put(episode.getEpisodeNumber(), episode);
         }
         for (ProviderEpisode source : detail.episodes()) {
@@ -508,7 +510,6 @@ public class CatalogService {
             episodes.save(episode);
         }
 
-        return detail.episodes().stream()
-                .map(ProviderEpisode::episodeNumber).collect(java.util.stream.Collectors.toSet());
+        return listed;
     }
 }

@@ -4,6 +4,9 @@ import com.dhuelin.dev.watchguru.support.TestIds;
 import com.dhuelin.dev.watchguru.catalog.domain.Title;
 import com.dhuelin.dev.watchguru.catalog.domain.TitleType;
 import com.dhuelin.dev.watchguru.catalog.repository.TitleRepository;
+import com.dhuelin.dev.watchguru.provider.MetadataProvider;
+import com.dhuelin.dev.watchguru.provider.model.ProviderOffer;
+import com.dhuelin.dev.watchguru.streaming.domain.OfferType;
 import com.dhuelin.dev.watchguru.security.session.AccessTokenIssuer;
 import com.dhuelin.dev.watchguru.support.PostgresTestConfig;
 import com.dhuelin.dev.watchguru.tracking.domain.AppUser;
@@ -19,11 +22,16 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.context.annotation.Import;
 import org.springframework.http.HttpHeaders;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.time.Instant;
+import java.util.List;
 
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -56,6 +64,9 @@ class LazyAssociationsOverHttpTest {
     @Autowired
     private WatchlistItemRepository items;
 
+    @MockitoBean
+    private MetadataProvider provider;
+
     private String bearer;
     private Title film;
 
@@ -81,5 +92,20 @@ class LazyAssociationsOverHttpTest {
     void upNextRenders() throws Exception {
         mvc.perform(get("/api/v1/me/up-next").header(HttpHeaders.AUTHORIZATION, bearer))
                 .andExpect(status().isOk());
+    }
+
+    @Test
+    @DisplayName("the title page renders when its streaming offers could not be stored (#708)")
+    void titleRendersWithoutItsOffers() throws Exception {
+        // The same offer twice breaks a unique key, as two people do who open
+        // the same title at once.
+        ProviderOffer offer = new ProviderOffer(TestIds.next(), "Service " + film.getId(), null,
+                OfferType.FLATRATE, "https://example.test/watch");
+        when(provider.fetchOffers(any(), anyLong(), any())).thenReturn(List.of(offer, offer));
+
+        mvc.perform(get("/api/v1/titles/" + film.getId()).header(HttpHeaders.AUTHORIZATION, bearer))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.primaryTitle").value(film.getPrimaryTitle()))
+                .andExpect(jsonPath("$.availabilityCheckedAt").doesNotExist());
     }
 }
