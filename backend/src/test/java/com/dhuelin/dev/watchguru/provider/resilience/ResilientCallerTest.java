@@ -231,4 +231,61 @@ class ResilientCallerTest {
                 .isNotNull()
                 .satisfies(timer -> assertThat(timer.count()).isEqualTo(1));
     }
+
+    /** A breaker that has been open for its whole interval: the next call is the probe. */
+    private ResilientCaller afterAnOutage(ResilientCaller.Sleeper sleeper) {
+        java.time.Instant start = java.time.Instant.parse("2026-01-01T00:00:00Z");
+        java.util.concurrent.atomic.AtomicReference<java.time.Instant> now =
+                new java.util.concurrent.atomic.AtomicReference<>(start);
+        Clock clock = org.mockito.Mockito.mock(Clock.class);
+        org.mockito.Mockito.when(clock.instant()).thenAnswer(call -> now.get());
+        breaker = new CircuitBreaker("tmdb", 1, Duration.ofSeconds(30), clock);
+        breaker.recordFailure();
+        now.set(start.plusSeconds(31));
+        return new ResilientCaller(
+                new RetryPolicy(3, Duration.ofMillis(250), Duration.ofSeconds(4), Duration.ofSeconds(10)),
+                breaker, meters, sleeper);
+    }
+
+    @Test
+    @DisplayName("a 404 as the first answer after an outage closes the circuit (#710)")
+    void refusedProbeCloses() {
+        ResilientCaller recovering = afterAnOutage(slept::add);
+
+        assertThatThrownBy(() -> recovering.call("title", () -> {
+            throw HttpClientErrorException.create(
+                    HttpStatus.NOT_FOUND, "Not Found", new HttpHeaders(), new byte[0], null);
+        })).isInstanceOf(MetadataProviderException.class);
+
+        assertThat(breaker.state()).isEqualTo(CircuitBreaker.State.CLOSED);
+        assertThat(recovering.call("search", () -> "results")).isEqualTo("results");
+    }
+
+    @Test
+    @DisplayName("a probe whose answer could not be read leaves the next caller to try (#710)")
+    void unreadableProbeGivesItsPlaceBack() {
+        ResilientCaller recovering = afterAnOutage(slept::add);
+
+        assertThatThrownBy(() -> recovering.call("title", () -> {
+            throw new RestClientException("body broke off");
+        })).isInstanceOf(MetadataProviderException.class);
+
+        assertThat(breaker.state()).isEqualTo(CircuitBreaker.State.HALF_OPEN);
+        assertThat(recovering.call("search", () -> "results")).isEqualTo("results");
+    }
+
+    @Test
+    @DisplayName("an interrupted probe leaves the next caller to try (#710)")
+    void interruptedProbeGivesItsPlaceBack() {
+        ResilientCaller recovering = afterAnOutage(duration -> {
+            throw new InterruptedException();
+        });
+
+        assertThatThrownBy(() -> recovering.call("title", () -> {
+            throw serverError();
+        })).isInstanceOf(MetadataProviderException.class);
+        assertThat(Thread.interrupted()).isTrue();
+
+        assertThat(recovering.call("search", () -> "results")).isEqualTo("results");
+    }
 }
