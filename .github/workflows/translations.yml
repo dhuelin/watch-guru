@@ -12,6 +12,8 @@ on:
       - 'android/app/src/main/res/xml/locales_config.xml'
       - 'ios/**/*.strings'
       - 'ios/**/*.xcstrings'
+      - 'docs/store/listing.*'
+      - 'tools/store-listing.py'
       - '.github/workflows/translations.yml'
   push:
     branches: [dev]
@@ -21,6 +23,8 @@ on:
       - 'android/app/src/main/res/xml/locales_config.xml'
       - 'ios/**/*.strings'
       - 'ios/**/*.xcstrings'
+      - 'docs/store/listing.*'
+      - 'tools/store-listing.py'
       - '.github/workflows/translations.yml'
 
 permissions:
@@ -29,3 +33,14 @@ permissions:
 jobs:
   translations:
     uses: dhuelin/app-ci/.github/workflows/translations.yml@v1
+
+  # The store texts: lengths, keywords, and the page they are pasted from.
+  store-texts:
+    name: Store texts
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/store-listing.py --check
