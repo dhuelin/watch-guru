@@ -43,7 +43,7 @@ What a search or a post can lead to. The text is Markdown in `content/`, one pag
 
 - Each page has a `source` of its own for `/get` (`src/get.js`), so what each brings can be told apart.
 - They say things about other products, each with a "last checked" date. Check those again before a page is linked anywhere, and at least twice a year: whether Trakt's Plex Scrobbler still needs VIP, whether Emby's webhooks still need Premiere, and the limits of lists here (`Requests.ListLimits`).
-- `public/shots/` are the App Store captures of `docs/store/screenshots/raw/iphone-6.9/`, 480 wide. Every title in them is invented.
+- `public/shots/` are App Store captures for the iPhone (`docs/store/screenshots/`), 480 wide. Every title in them is invented.
 - `content/trakt-alternative.md` waits: it is published by moving it from `WAITING` to `LANDING` in `src/landing.js`, once Trakt has granted Production access (docs/TRAKT.md) and everybody can connect. The German and Portuguese pages can then name Trakt too.
 - There is no page about TV Time yet: its export has not been tried with a real file (#517).
 

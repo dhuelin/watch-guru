@@ -22,13 +22,13 @@ the project itself:
 
 ## Screenshots
 
-In [`store/screenshots/`](store/screenshots/README.md). Upload the framed ones;
-the raw ones are valid too.
+In [`store/screenshots/`](store/screenshots/README.md). Upload the framed
+ones of each language.
 
 | Slot | Files | Size |
 |---|---|---|
-| iPhone 6.9" display | `framed/iphone-6.9/*.png` (6) | 1320×2868 |
-| iPad 13" display | `framed/ipad-13/*.png` (5) | 2064×2752 |
+| iPhone 6.9" display | `framed/iphone-6.9/<language>/*.png` (8) | 1320×2868 |
+| iPad 13" display | `framed/ipad-13/<language>/*.png` (8) | 2064×2752 |
 
 App Store Connect scales the 6.9" set down for every smaller iPhone and the
 13" set for every smaller iPad, so these are the only two slots required.

@@ -14,7 +14,7 @@ off the running app on an emulator. The App Store's equivalent of this page is
 |---|---|---|
 | App icon | `docs/brand/play-icon-512.png` | 512×512 PNG. Full-bleed, square corners — Play rounds it itself. |
 | Feature graphic | `docs/brand/play-feature-graphic.png` | 1024×500 PNG, no alpha. |
-| Phone screenshots | `docs/store/screenshots/framed/android-phone/*.png` | 2–8, 16:9 or 9:16, min 320px. Six at 1080×1920, captioned; uncaptioned in `raw/`. |
+| Phone screenshots | `docs/store/screenshots/framed/android-phone/<language>/*.png` | 2–8, 16:9 or 9:16, min 320px. Eight at 1080×1920, captioned, one set per listing language. |
 
 The icon and feature graphic are regenerated from the artwork by:
 
@@ -317,7 +317,7 @@ the `android-release` environment makes the workflow do it.
 ### 9. The console's own checklist
 
 Store listing from this document, the two graphics from `docs/brand/`, the
-six phone screenshots from `docs/store/screenshots/framed/android-phone/`, Data
+eight phone screenshots from `docs/store/screenshots/framed/android-phone/en/`, Data
 safety from the table above, content rating, target audience, ads declaration
 (**contains ads: yes**) and advertising ID declaration (see Data safety), and
 the privacy policy URL.

@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 """Frame the raw store screenshots with a caption, at the sizes each store wants.
 
-    python3 tools/make-store-screenshots.py
+    python3 tools/make-store-screenshots.py [language ...]
 
-Reads docs/store/screenshots/raw/<set>/*.png and writes
-docs/store/screenshots/framed/<set>/*.png. The raw captures are already valid
-uploads on their own; the framed ones put a one-line caption from
-CAPTIONS above a scaled-down screen on the brand gradient, which is what most
-listings do and what reads at the size the stores show a thumbnail.
+Reads docs/store/screenshots/raw/<set>/<language>/*.png and writes
+docs/store/screenshots/framed/<set>/<language>/*.png: the caption from CAPTIONS
+above a scaled-down screen on the brand gradient, which is what most listings
+do and what reads at the size the stores show a thumbnail. Only the English
+framed set is kept in the repository.
 
 | Set           | Canvas      | Store slot                          |
 |---------------|-------------|-------------------------------------|
@@ -16,8 +16,8 @@ listings do and what reads at the size the stores show a thumbnail.
 | android-phone | 1080 x 1920 | Play, phone screenshots (9:16)      |
 
 How the raw captures were made, and why the titles in them are invented, is in
-docs/store/screenshots/README.md. Needs Pillow. The caption font is looked up
-from a short list of macOS and Linux paths; the first one present wins.
+docs/store/screenshots/README.md. Needs Pillow. The caption font is in
+tools/fonts/, so every machine draws the same picture.
 """
 import sys
 from pathlib import Path
@@ -34,36 +34,76 @@ CANVAS = {
     "android-phone": (1080, 1920),
 }
 
-# Keyed on the part of the file name after the number, so a set can leave a
-# screen out without the captions shifting.
+# Keyed on the part of the file name after the number. What the person gets,
+# not what the screen is called; in the words the app itself uses.
 CAPTIONS = {
-    "up-next": "Always know what to watch next",
-    "title": "One tap marks it watched",
-    "episodes": "Every episode, every season",
-    "where-to-watch": "See where it's streaming",
-    "library": "Your whole library, by status",
-    "search": "Find any film or series",
-    "statistics": "Streaks and stats",
+    "up-next": {
+        "en": "Always know which episode you're on",
+        "de": "Immer wissen, bei welcher Folge du bist",
+        "es": "Sabe siempre en qué episodio vas",
+        "fr": "Sachez toujours où vous en êtes",
+        "pt-BR": "Saiba sempre em qual episódio você está",
+    },
+    "title": {
+        "en": "One tap, and it's watched",
+        "de": "Ein Tippen, und sie ist gesehen",
+        "es": "Un toque y queda visto",
+        "fr": "Un geste, et c'est vu",
+        "pt-BR": "Um toque e está assistido",
+    },
+    "where-to-watch": {
+        "en": "See where it's streaming",
+        "de": "Sieh, wo es läuft",
+        "es": "Mira dónde verlo",
+        "fr": "Voyez où le regarder",
+        "pt-BR": "Veja onde assistir",
+    },
+    "coming-up": {
+        "en": "Never miss a new episode",
+        "de": "Keine neue Folge verpassen",
+        "es": "No te pierdas ningún episodio",
+        "fr": "Ne manquez aucun épisode",
+        "pt-BR": "Não perca nenhum episódio",
+    },
+    "statistics": {
+        "en": "Your year in shows and movies",
+        "de": "Dein Jahr in Serien und Filmen",
+        "es": "Tu año en series y películas",
+        "fr": "Votre année en séries et films",
+        "pt-BR": "Seu ano em séries e filmes",
+    },
+    "library": {
+        "en": "Everything you watch, in one place",
+        "de": "Alles, was du schaust, an einem Ort",
+        "es": "Todo lo que ves, en un solo lugar",
+        "fr": "Vos séries et films au même endroit",
+        "pt-BR": "Tudo o que você assiste em um só lugar",
+    },
+    "lists": {
+        "en": "Lists for every mood",
+        "de": "Listen für jede Stimmung",
+        "es": "Listas para cada momento",
+        "fr": "Des listes pour chaque envie",
+        "pt-BR": "Listas para cada momento",
+    },
+    "friends": {
+        "en": "See what friends are watching",
+        "de": "Sieh, was Freunde schauen",
+        "es": "Mira lo que ven tus amigos",
+        "fr": "Voyez ce que regardent vos amis",
+        "pt-BR": "Veja o que seus amigos assistem",
+    },
 }
 
 # The feature graphic's backdrop, so the listing reads as one set.
 BACKDROP = ((0x24, 0x10, 0x55), (0x0C, 0x05, 0x1C))
 ACCENT = (0xC9, 0xB6, 0xFF)
 
-FONTS = [
-    ("/System/Library/Fonts/Avenir Next.ttc", 8),        # macOS: Avenir Next Heavy
-    ("/System/Library/Fonts/HelveticaNeue.ttc", 1),      # macOS: Helvetica Neue Bold
-    ("/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf", 0),
-]
+FONT = ROOT / "tools/fonts/Inter-ExtraBold.ttf"
 
 
 def font(size):
-    for path, index in FONTS:
-        try:
-            return ImageFont.truetype(path, size, index=index)
-        except OSError:
-            continue
-    sys.exit("No caption font found; add one to FONTS.")
+    return ImageFont.truetype(str(FONT), size)
 
 
 def gradient(size, top, bottom):
@@ -103,6 +143,8 @@ def frame(raw, size, caption):
     margin = round(w * 0.08)
     f = font(round(w * (0.072 if w < h * 0.8 else 0.056)))
     lines = wrap(draw, caption, f, w - 2 * margin)
+    if len(lines) > 2:
+        sys.exit(f"'{caption}' needs {len(lines)} lines; two fit.")
     line_h = round(f.size * 1.18)
     top = round(h * 0.045)
     # Room for two lines whether or not the caption needs them, so every
@@ -137,16 +179,24 @@ def frame(raw, size, caption):
 
 
 def main():
+    wanted = sys.argv[1:]
     made = 0
     for name, size in CANVAS.items():
-        out_dir = OUT / name
-        out_dir.mkdir(parents=True, exist_ok=True)
-        for raw_path in sorted((RAW / name).glob("*.png")):
-            key = raw_path.stem.split("-", 1)[1]
-            if key not in CAPTIONS:
-                sys.exit(f"No caption for {raw_path.relative_to(ROOT)}; add '{key}' to CAPTIONS.")
-            frame(Image.open(raw_path), size, CAPTIONS[key]).save(out_dir / raw_path.name, optimize=True)
-            made += 1
+        for raw_dir in sorted(d for d in (RAW / name).glob("*") if d.is_dir()):
+            language = raw_dir.name
+            if wanted and language not in wanted:
+                continue
+            out_dir = OUT / name / language
+            out_dir.mkdir(parents=True, exist_ok=True)
+            for old in out_dir.glob("*.png"):
+                old.unlink()
+            for raw_path in sorted(raw_dir.glob("*.png")):
+                raw = Image.open(raw_path)
+                if raw.size != size:
+                    sys.exit(f"{raw_path.relative_to(ROOT)} is {raw.size}, not {size}.")
+                caption = CAPTIONS[raw_path.stem.split("-", 1)[1]][language]
+                frame(raw, size, caption).save(out_dir / raw_path.name, optimize=True)
+                made += 1
     print(f"Framed {made} screenshots into {OUT.relative_to(ROOT)}")
 
 
