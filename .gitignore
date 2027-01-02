@@ -25,3 +25,6 @@ __pycache__/
 *.keystore
 *.jks.b64
 keystore.properties
+
+# Store screenshots as taken; only the framed ones are kept (docs/store/screenshots).
+/docs/store/screenshots/raw/

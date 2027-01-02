@@ -367,6 +367,25 @@ targets:
         # cannot express.
         GENERATE_INFOPLIST_FILE: YES
 
+  # Takes the App Store screenshots (tools/store-shots/capture-ios.sh). In its
+  # own scheme, so neither CI nor a release builds it.
+  WatchGuruStoreShots:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - StoreShots
+      # The app's texts, to find its buttons in every language.
+      - path: WatchGuru/Resources/Localizable.xcstrings
+        buildPhase: resources
+    dependencies:
+      - target: WatchGuru
+    settings:
+      base:
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+        SWIFT_EMIT_LOC_STRINGS: NO
+
 schemes:
   WatchGuru:
     build:
@@ -377,3 +396,11 @@ schemes:
     test:
       targets:
         - WatchGuruTests
+  WatchGuruStoreShots:
+    build:
+      targets:
+        WatchGuru: [test]
+        WatchGuruStoreShots: [test]
+    test:
+      targets:
+        - WatchGuruStoreShots
