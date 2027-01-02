@@ -49,7 +49,7 @@ androidxHilt = "1.4.0"
 # KSP 2.3+ is no longer versioned per Kotlin release (no "2.x.y-" prefix) and
 # works with AGP 9's built-in Kotlin.
 ksp = "2.3.16"
-security = "1.1.0-alpha06"
+security = "1.1.0"
 credentials = "1.3.0"
 googleid = "1.2.1"
 # Google's Next-Gen Mobile Ads SDK, not play-services-ads: Google made it the
