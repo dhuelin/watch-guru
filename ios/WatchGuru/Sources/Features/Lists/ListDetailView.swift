@@ -29,9 +29,6 @@ struct ListDetailView: View {
         }
         .navigationTitle(model?.list?.name ?? route.name)
         .navigationBarTitleDisplayMode(.large)
-        .navigationDestination(for: ListTitleRoute.self) { route in
-            TitleDetailView(titleId: route.titleId)
-        }
         // Again on every return, so a change made from a title opened here
         // (Add to list on its page) shows when coming back.
         .task {
@@ -176,7 +173,9 @@ struct ListDetailView: View {
                         .listRowSeparator(.hidden)
                 }
                 ForEach(list.items, id: \.titleId) { item in
-                    NavigationLink(value: ListTitleRoute(titleId: item.titleId)) {
+                    NavigationLink {
+                        TitleDetailView(titleId: item.titleId)
+                    } label: {
                         ListItemRow(item: item)
                     }
                     // Trailing only: the leading edge belongs to going back.

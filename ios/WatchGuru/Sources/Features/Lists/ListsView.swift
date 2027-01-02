@@ -34,9 +34,6 @@ struct ListsView: View {
                 Task { await model?.load() }
             }
         }
-        .navigationDestination(for: ListRoute.self) { route in
-            ListDetailView(route: route)
-        }
         .navigationDestination(item: $opened) { route in
             ListDetailView(route: route)
         }
@@ -72,7 +69,11 @@ struct ListsView: View {
                 }
             case .content(let lists), .refreshing(let lists):
                 List(lists, id: \.id) { list in
-                    NavigationLink(value: ListRoute(id: list.id, name: list.name)) {
+                    // Library pushes this screen with a link that names its
+                    // screen; from there, links by value do nothing (#717).
+                    NavigationLink {
+                        ListDetailView(route: ListRoute(id: list.id, name: list.name))
+                    } label: {
                         ListSummaryRow(list: list)
                     }
                     .contextMenu {

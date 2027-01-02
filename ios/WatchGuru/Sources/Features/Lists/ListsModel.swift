@@ -9,13 +9,6 @@ struct ListRoute: Hashable {
     let name: String
 }
 
-/// A title opened from a list. A type of its own, so a list's screen can
-/// open titles wherever it is pushed without a second destination for the
-/// library's `Int64`.
-struct ListTitleRoute: Hashable {
-    let titleId: Int64
-}
-
 /// The user's custom lists (#256), most recently changed first.
 @Observable
 @MainActor
