@@ -44,12 +44,17 @@ final class StoreShots: XCTestCase {
         XCTAssert(button("Library").waitForExistence(timeout: 30), "not signed in")
         let wrap = button("Hide")
         if wrap.waitForExistence(timeout: 6) { wrap.tap() }
+        // Home opens on the page it was left on, the calendar after a run.
+        let first = button("Up Next")
+        if first.waitForExistence(timeout: 5), first.isHittable { first.tap() }
+        // An iPad shows a title beside the list. Not the one picture 2 shows.
+        if wide { row("Moth Hour,") }
         shoot("1-up-next")
 
         // 2 and 3: a series, then where it streams.
         open("watchguru://titles/\(Self.environment("SHOTS_TITLE"))")
         shoot("2-title")
-        reach(app.staticTexts[word("Where to watch")])
+        reach(app.staticTexts[word("Where to watch")], top: 0.18)
         shoot("3-where-to-watch")
 
         // 4: the calendar.
@@ -60,21 +65,29 @@ final class StoreShots: XCTestCase {
             let month = button("Month")
             if month.waitForExistence(timeout: 5) { month.tap() }
         }
+        // The first day with something on it: today may have nothing.
+        let day = app.buttons.matching(NSPredicate(format: "value == %@", word("New episodes"))).firstMatch
+        if day.waitForExistence(timeout: 5) { day.tap() }
+        if wide { row("The Ninth Meridian,") }
         shoot("4-coming-up")
 
         // 5: statistics.
-        button("Profile").tap()
-        press("Statistics")
+        tab("Profile")
+        // The strip of figures opens them: one button, read as one text.
+        let strip = app.buttons.matching(NSPredicate(format: "label CONTAINS %@", word("Day streak"))).firstMatch
+        XCTAssert(strip.waitForExistence(timeout: 10), "no figures on the profile")
+        strip.tap()
         shoot("5-statistics")
 
-        // 6 and 7: the library and its lists.
-        button("Library").tap()
+        // 6 and 7: the library, and one of its lists.
+        tab("Library")
         shoot("6-library")
         press("Lists")
+        row("Rainy Sundays")
         shoot("7-lists")
 
         // 8: what friends have been watching.
-        button("Friends").tap()
+        tab("Friends")
         reach(app.staticTexts[word("From people you follow")])
         shoot("8-friends")
     }
@@ -110,10 +123,37 @@ final class StoreShots: XCTestCase {
         app.buttons[word(key)].firstMatch
     }
 
+    /// Changes tab. iOS keeps a second, empty copy of the tab bar that comes
+    /// first and cannot be tapped, and a scrolled page folds the bar away.
+    @MainActor
+    private func tab(_ key: String) {
+        let all = app.buttons.matching(NSPredicate(format: "label == %@", word(key)))
+        for _ in 0..<6 {
+            if let shown = all.allElementsBoundByIndex.last(where: { $0.frame.height > 1 && $0.isHittable }) {
+                shown.tap()
+                return
+            }
+            app.swipeDown()
+        }
+        XCTFail("no tab \(key)")
+    }
+
     @MainActor
     private func open(_ link: String) {
         app.open(URL(string: link)!)
         settle()
+    }
+
+    private var wide: Bool { UIDevice.current.userInterfaceIdiom == .pad }
+
+    /// Taps the row of something from the demo account, whose names are the
+    /// same in every language.
+    @MainActor
+    private func row(_ name: String) {
+        let row = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", name)).firstMatch
+        XCTAssert(row.waitForExistence(timeout: 10), "no row \(name)")
+        settle() // a tap while the page still slides in only marks the row
+        row.tap()
     }
 
     /// Taps a row that may be further down.
@@ -127,10 +167,10 @@ final class StoreShots: XCTestCase {
 
     /// Scrolls until something stands in the upper part of the screen.
     @MainActor
-    private func reach(_ element: XCUIElement) {
+    private func reach(_ element: XCUIElement, top: CGFloat = 0.3) {
         let height = app.frame.height
         for _ in 0..<12 {
-            guard !element.exists || element.frame.minY > height * 0.3 else { return }
+            guard !element.exists || element.frame.minY > height * top else { return }
             let from = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.7))
             let to = app.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
             from.press(forDuration: 0.05, thenDragTo: to, withVelocity: .slow, thenHoldForDuration: 0.2)

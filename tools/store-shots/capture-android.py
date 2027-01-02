@@ -69,9 +69,10 @@ class Screen:
             x1, y1, x2, y2 = map(int, re.findall(r"-?\d+", node.get("bounds")))
             yield node, ((x1 + x2) // 2, (y1 + y2) // 2, y1)
 
-    def find(self, name, lowest=False):
-        text = self.words[name]
-        hits = [at for n, at in self.nodes() if text in (n.get("text"), n.get("content-desc"))]
+    def find(self, name, lowest=False, part=False):
+        text = self.words.get(name, name)  # a name from the demo account is its own word
+        hits = [at for n, at in self.nodes() for said in [(n.get("text"), n.get("content-desc"))]
+                if text in said or part and any(text in (s or "") for s in said)]
         return (max(hits, key=lambda at: at[2]) if lowest else hits[0]) if hits else None
 
     def wait(self, name, seconds=20, **kw):
@@ -86,7 +87,7 @@ class Screen:
         at = self.wait(name, **kw)
         if not at:
             self.shoot("failed")
-            raise SystemExit(f"no '{self.words[name]}' on screen; see {self.out}/failed.png")
+            raise SystemExit(f"no '{self.words.get(name, name)}' on screen; see {self.out}/failed.png")
         shell(f"input tap {at[0]} {at[1]}")
         time.sleep(1)
 
@@ -99,6 +100,11 @@ class Screen:
             # Slow, so the list stops with the finger.
             shell(f"input swipe {WIDTH - 60} 1300 {WIDTH - 60} {max(1300 - (at[2] - 380 if at else 600), 500)} 900")
             time.sleep(0.6)
+
+    def nudge(self, pixels):
+        """Scroll on a little, so that what comes next is not cut off."""
+        shell(f"input swipe {WIDTH - 60} 1400 {WIDTH - 60} {1400 - pixels} 900")
+        time.sleep(0.6)
 
     def fill(self, which, value):
         fields = [at for n, at in self.nodes() if n.get("class") == "android.widget.EditText"]
@@ -134,6 +140,8 @@ def take(language, title):
     if not screen.wait("tab_library", seconds=40):
         screen.shoot("failed")
         raise SystemExit(f"not signed in; see {screen.out}/failed.png")
+    # Home opens on the page it was left on, the calendar after a run.
+    screen.tap("title_up_next")
     # Last month's card covers Up Next in the first week of a month.
     if at := screen.wait("wrap_hide", seconds=4):
         shell(f"input tap {at[0]} {at[1]}")
@@ -145,16 +153,22 @@ def take(language, title):
     screen.link("watchguru://coming-up")
     screen.tap("coming_up_show_as")
     screen.tap("coming_up_layout_month")
+    # The first day with something on it: today may have nothing.
+    screen.tap("cd_new_episodes", part=True)
+    screen.nudge(180)
     screen.shoot("4-coming-up")
     screen.tap("tab_profile", lowest=True)
-    screen.tap("action_view_stats")
+    # The strip of figures opens the statistics, and is read as one text.
+    screen.tap("profile_strip_streak", part=True)
     screen.shoot("5-statistics")
     screen.tap("tab_library", lowest=True)
     screen.shoot("6-library")
     screen.tap("lists_title")
+    screen.tap("Rainy Sundays", part=True)
     screen.shoot("7-lists")
     screen.tap("tab_friends", lowest=True)
     screen.reach("social_feed_title")
+    screen.nudge(330)
     screen.shoot("8-friends")
     print(f"{language}: {len(list(screen.out.glob('*.png')))} pictures in {screen.out}")
 
@@ -176,7 +190,6 @@ def main():
         adb("install", "-g", apk)
         for command in ("enter", "clock -e hhmm 0941", "battery -e level 100 -e plugged false",
                         "network -e wifi show -e level 4 -e fully true",
-                        "network -e mobile show -e level 4 -e datatype none -e fully true",
                         "notifications -e visible false"):
             shell(f"{demo} {command}")
         for language in languages:

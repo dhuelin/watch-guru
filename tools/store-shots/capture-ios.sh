@@ -27,17 +27,26 @@ locale() {
 (cd "$repo/ios" && xcodegen generate --quiet)
 failed=0
 for set in ${SETS:-iphone-6.9 ipad-13}; do
+  # simctl lists the newest model first; the oldest have smaller screens.
   # The type's id ends in the chip on an iPad, which changes every year.
   if [[ "$set" == ipad-13 ]]; then name="Store shots iPad"; want="iPad Pro 13-inch|iPad Air 13-inch"; size="2064x2752"
-  else name="Store shots iPhone"; want="iPhone [0-9]+ Pro Max"; size="1320x2868"; fi
+  else name="Store shots iPhone"; want="iPhone 1[67] Pro Max"; size="1320x2868"; fi
   udid="$(xcrun simctl list devices available | sed -nE "s/^ *$name \(([0-9A-F-]{36})\).*/\1/p" | head -1)"
   if [[ -z "$udid" ]]; then
-    type="$(xcrun simctl list devicetypes | grep -E "^($want)" | tail -1 | sed -E 's/.*\((com[^)]*)\)$/\1/')"
+    type="$(xcrun simctl list devicetypes | grep -E "^($want)" | head -1 | sed -E 's/.*\((com[^)]*)\)$/\1/')"
     udid="$(xcrun simctl create "$name" "$type")"
+  fi
+  if [[ "$set" == ipad-13 ]]; then
+    # Full-screen apps: a window has a handle in its corner.
+    xcrun simctl bootstatus "$udid" -b >/dev/null
+    for key in SBChamoisWindowingEnabled SBMedusaMultitaskingEnabled; do
+      xcrun simctl spawn "$udid" defaults write com.apple.springboard "$key" -bool false
+    done
+    xcrun simctl shutdown "$udid"
   fi
   xcrun simctl bootstatus "$udid" -b >/dev/null
   xcrun simctl ui "$udid" appearance dark
-  xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100 \
+  xcrun simctl status_bar "$udid" override --time 9:41 --batteryState discharging --batteryLevel 100 \
     --wifiBars 3 --cellularMode active --cellularBars 4 --operatorName ""
   for language in "${languages[@]}"; do
     out="$repo/docs/store/screenshots/raw/$set/$language"
