@@ -34,9 +34,6 @@ struct SharedListView: View {
         }
         .navigationTitle(state.value.map { Text(verbatim: $0.name) } ?? Text("Shared list"))
         .navigationBarTitleDisplayMode(.large)
-        .navigationDestination(for: ListTitleRoute.self) { route in
-            TitleDetailView(titleId: route.titleId)
-        }
         .toolbar {
             if let list = state.value, !list.own {
                 ToolbarItem(placement: .primaryAction) {
@@ -94,7 +91,9 @@ struct SharedListView: View {
                     .listRowSeparator(.hidden)
             } else {
                 ForEach(list.items, id: \.titleId) { item in
-                    NavigationLink(value: ListTitleRoute(titleId: item.titleId)) {
+                    NavigationLink {
+                        TitleDetailView(titleId: item.titleId)
+                    } label: {
                         ListItemRow(item: item)
                     }
                 }

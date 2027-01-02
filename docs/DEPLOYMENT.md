@@ -204,9 +204,12 @@ missing managed backups.
 ```bash
 flyctl apps create watch-guru-api
 flyctl postgres create --name watch-guru-db --region fra \
-  --vm-size shared-cpu-1x --volume-size 10 --initial-cluster-size 1
+  --vm-size shared-cpu-1x --vm-memory 1024 --volume-size 10 --initial-cluster-size 1
 flyctl postgres attach watch-guru-db --app watch-guru-api
 ```
+
+The memory matters: with Fly's default of 256 MB the database froze for a
+minute at a time on 1 January 2027, and the apps said "Offline" (#714).
 
 `attach` sets `DATABASE_URL` on the app in libpq's URL form. Spring does not
 read that variable — it wants `spring.datasource.url` in JDBC form with the
@@ -534,6 +537,21 @@ their machines and their logs.
     nothing can be saved. `flyctl volumes extend <volume id> -s <GB> -a
     watch-guru-db`, and do what it says about a restart. A volume cannot be
     made smaller again, and a bigger one costs more.
+  - *It runs, but the apps are slow or say "Offline" at times:* it may be
+    short of memory. Its `vm` check then fails with "hit resource limits" and a
+    line "waiting on memory", often "waiting on io" too ("waiting on cpu" alone
+    is not memory), and the API's log says "Connection is not available". The
+    uptime check asks every five minutes and can miss it. Read the logs at
+    once, they do not reach back far. Then take a snapshot, and wait until the
+    list shows it:
+
+    ```bash
+    flyctl volumes snapshots create <volume id> -a watch-guru-db
+    flyctl volumes snapshots list <volume id> -a watch-guru-db
+    flyctl machine update <id> -a watch-guru-db --vm-memory 1024
+    ```
+
+    The database restarts, and more memory costs more.
   - *The data is gone:* "Real restore" in
     [ops/backup/README.md](../ops/backup/README.md). Destroy neither the old
     machine nor its volume before the restore is confirmed.
@@ -817,6 +835,13 @@ the same way the Schuessele app keeps it in `package.json`.
    version (a `feature/…` pull request). App Store Connect refuses new builds
    for a version once it is approved, so until then nightly `dev` builds stop
    reaching TestFlight.
+
+A fix for iPhone found after the tag, while the version is not yet approved,
+can go out under the same version: merge it to `main` by release pull request,
+then start **Release iOS** by hand from `main`. Such a build may be sent to
+review, like the tag's own. In App Store Connect choose the build that run
+made, not simply the newest (that may be a nightly from `dev`); its number is
+in the run's summary.
 
 | Number | Comes from |
 |---|---|

@@ -45,8 +45,8 @@ version. To turn ads on for iOS, in this order:
    answers [with ads](APP-STORE-LISTING.md#with-ads-on), and answer
    Advertising in the age rating with Yes.
 3. Rewrite the review notes: they say that there are no ads. Say it in the
-   store description again (the last point, five languages, as on Google Play),
-   and take "no ads at the moment" out of [PRIVACY.md](PRIVACY.md) in two places.
+   descriptions of both stores ([`listing.json`](store/listing.json), the last
+   point, five languages), and take "no ads at the moment" out of [PRIVACY.md](PRIVACY.md) in two places.
 4. Set the switch, so that the reviewer sees the prompt, and submit.
 5. Only then publish the IDFA explainer (step 6 of
    [Setting up AdMob](#setting-up-admob-by-hand-once)).
@@ -157,6 +157,8 @@ the existing `https://huelin.dev/app-ads.txt` already covers Watch Guru.
 
 ## Store forms
 
+- **Before the switch goes on for Android alone**: say in the Play description
+  that the app shows a small banner (the last point, five languages).
 - **Play Console**: App content → **Ads: Yes**; **Advertising ID: Yes**
   (advertising, analytics, fraud prevention); Data safety per
   [STORE-LISTING.md](STORE-LISTING.md#data-safety--answers-for-the-form).

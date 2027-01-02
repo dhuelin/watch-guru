@@ -30,8 +30,10 @@ In this order. The first three are needed once.
    that it has to be followed first). It is what the reviewer reports and
    blocks, and what the recording shows.
 4. **The release**: `dev` into `main`, which also publishes the privacy policy
-   the notes rely on, then the version tag. The build comes from the tag;
-   builds from `dev` are for internal testing only and cannot be submitted.
+   the notes rely on, then the version tag. The build comes from the tag, or
+   from a later run of **Release iOS** on `main` (1.0.2: not build 158, its
+   lists do not open, #717); builds from `dev` are for internal testing only
+   and cannot be submitted.
 5. In App Store Connect, open the rejected version and change its number to the
    one of the build (1.0.0 to 1.0.2). **Choose the new build first**.
    Then change **App Privacy** ([answers](APP-STORE-LISTING.md#app-privacy--answers-for-the-form)):
