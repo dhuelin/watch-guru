@@ -69,9 +69,8 @@ struct ListsView: View {
                 }
             case .content(let lists), .refreshing(let lists):
                 List(lists, id: \.id) { list in
-                    // Every link on the lists' screens names its screen: a
-                    // link by value did nothing here (#717), where Library
-                    // pushed this screen the same way.
+                    // Library pushes this screen with a link that names its
+                    // screen; from there, links by value do nothing (#717).
                     NavigationLink {
                         ListDetailView(route: ListRoute(id: list.id, name: list.name))
                     } label: {
