@@ -66,11 +66,11 @@ CAPTIONS = {
         "pt-BR": "Não perca nenhum episódio",
     },
     "statistics": {
-        "en": "Your year in shows and movies",
-        "de": "Dein Jahr in Serien und Filmen",
-        "es": "Tu año en series y películas",
-        "fr": "Votre année en séries et films",
-        "pt-BR": "Seu ano em séries e filmes",
+        "en": "Your shows and movies in numbers",
+        "de": "Deine Serien und Filme in Zahlen",
+        "es": "Tus series y películas en cifras",
+        "fr": "Vos séries et films en chiffres",
+        "pt-BR": "Suas séries e filmes em números",
     },
     "library": {
         "en": "Everything you watch, in one place",

@@ -61,8 +61,11 @@ class Account:
                 if error.code == 429:  # the backend's own rate limit
                     time.sleep(min(int(error.headers.get("Retry-After") or 10), 60) + 1)
                     continue
+                if error.code in (502, 503, 504):  # just started, and still slow to reach the stand-in
+                    time.sleep(5)
+                    continue
                 sys.exit(f"{method} {path}: {error.code} {error.read().decode()[:400]}")
-        sys.exit(f"{method} {path}: still rate limited")
+        sys.exit(f"{method} {path}: still refused")
 
     def get(self, path):
         return self.call("GET", path)
