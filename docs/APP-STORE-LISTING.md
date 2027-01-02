@@ -38,140 +38,22 @@ layout at regular width: a sidebar, poster grids for Library and Search, and Up
 Next beside the chosen series. App Store Connect requires an iPad 13" set for
 that, and scales it down for smaller iPads.
 
-## Listing — English
+## The texts
 
-**Name** (30 max)
+Name, subtitle, promotional text, keywords and description, in five languages,
+are in [`store/listing.md`](store/listing.md), one block per field, ready to
+paste; the source and the check are described in
+[STORE-LISTING.md](STORE-LISTING.md#the-texts). The locales are `en-US`,
+`de-DE`, `es-ES`, `fr-FR` and `pt-BR`.
 
-```
-Watch Guru
-```
-
-**Subtitle** (30 max)
-
-```
-Track films and TV episodes
-```
-
-**Promotional text** (170 max, can change without a new build)
-
-```
-Always know which episode you are on. Mark films and episodes watched in one tap, see where to stream them, and keep your whole viewing history in one place.
-```
-
-**Keywords** (100 max, comma-separated, no spaces)
-
-```
-tv,tracker,episodes,series,movies,films,watchlist,shows,progress,binge,history,widget,streaming,log
-```
-
-Trakt, Plex, Jellyfin and Emby are deliberately absent: other products' names
-in the keyword field are a common rejection under guideline 2.3.7, even for an
-app that integrates with them. They are fine in the description.
-
-**Description** (4000 max)
-
-The Play description from [`STORE-LISTING.md`](STORE-LISTING.md), with two
-changes, because the rest describes the iOS app equally well: under **BUILT
-PROPERLY**, replace the Material 3 line with
-`• Built for iOS, with a home-screen widget and Sign in with Apple.`, and in the
-last point leave out the banner ad ("Free. Basic usage statistics …"), in every
-language: the iOS app shows no ads for now ([ADS.md](ADS.md)). The finished
-texts are in [`store/listing.json`](store/listing.json) under `appStore`.
-
-## Listing — German
-
-**Subtitle**
-
-```
-Filme und Serien im Blick
-```
-
-**Promotional text**
-
-```
-Immer wissen, bei welcher Folge du bist. Filme und Folgen mit einem Tippen markieren, sehen, wo sie laufen, und den ganzen Verlauf an einem Ort.
-```
-
-**Keywords**
-
-```
-serien,filme,tracker,folgen,merkliste,staffel,fortschritt,streaming,verlauf,widget,tv,kino
-```
-
-**Description:** the German Play description, with the Material 3 line replaced
-by `• Für iOS gebaut, mit Widget und „Mit Apple anmelden“.`
-
-## Listing — Spanish
-
-App Store locale `es-ES`.
-
-**Subtitle**
-
-```
-Sigue tus películas y series
-```
-
-**Promotional text**
-
-```
-Sabe siempre en qué episodio vas. Marca películas y episodios como vistos con un toque, mira dónde verlos y guarda todo tu historial en un solo lugar.
-```
-
-**Keywords**
-
-```
-seguimiento,capítulos,episodios,pendientes,temporadas,pelis,cine,tv,historial,widget,streaming
-```
-
-**Description:** the Spanish Play description, with the line starting `Material 3 en toda la app` replaced by `• Hecha para iOS, con widget en la pantalla de inicio e «Iniciar sesión con Apple».`
-
-## Listing — French
-
-App Store locale `fr-FR`.
-
-**Subtitle**
-
-```
-Suivez vos films et séries
-```
-
-**Promotional text**
-
-```
-Sachez toujours à quel épisode vous en êtes. Marquez films et épisodes comme vus d'un geste, voyez où les regarder et gardez tout votre historique au même endroit.
-```
-
-**Keywords**
-
-```
-suivi,épisodes,saisons,tv,regarder,progression,streaming,historique,widget,cinéma,tracker,liste
-```
-
-**Description:** the French Play description, with the line starting `Material 3 partout` replaced by `• Conçue pour iOS, avec un widget sur l'écran d'accueil et « Se connecter avec Apple ».`
-
-## Listing — Portuguese (Brazil)
-
-App Store locale `pt-BR`.
-
-**Subtitle**
-
-```
-Acompanhe filmes e séries
-```
-
-**Promotional text**
-
-```
-Saiba sempre em qual episódio você está. Marque filmes e episódios como assistidos com um toque, veja onde assistir e guarde todo o seu histórico em um só lugar.
-```
-
-**Keywords**
-
-```
-tracker,episódios,temporadas,assistir,progresso,streaming,histórico,widget,tv,cinema,lista
-```
-
-**Description:** the Portuguese (Brazil) Play description, with the line starting `Material 3 em todo o app` replaced by `• Feito para iOS, com widget na tela de início e “Iniciar sessão com a Apple”.`
+- The promotional text can change without a new build; every other field needs
+  a new version.
+- Apple searches name, subtitle and keywords together, so no keyword repeats a
+  word of the other two.
+- Trakt, Plex, Jellyfin and Emby are deliberately absent from the keywords:
+  other products' names there are a common rejection under guideline 2.3.7,
+  even for an app that integrates with them. They are fine in the description.
+- The description is the Play one with its own line about the platform.
 
 ## App information
 
