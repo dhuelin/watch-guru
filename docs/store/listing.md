@@ -1,7 +1,8 @@
 # Store texts, ready to paste
 
 Written by `python3 tools/store-listing.py` from [`listing.json`](listing.json).
-Change that file, not this one. In brackets: characters used and the store's limit.
+Change that file, not this one. In brackets: characters used (keywords: bytes)
+and the store's limit.
 
 ## Google Play: English (US)
 
@@ -17,7 +18,7 @@ Watch Guru: TV & Movie Tracker
 Track TV shows and movies. Always know which episode you're on and what's next.
 ```
 
-**Full description** (2364 of 4000)
+**Full description** (2419 of 4000)
 
 ```
 Watch Guru is a free TV show and movie tracker that always knows which episode you're on.
@@ -33,11 +34,11 @@ SWITCHING FROM ANOTHER TRACKER?
 TRACK EVERYTHING YOU WATCH
 
 • Up Next: the exact episode you're on, for every show you've started.
-• One tap marks an episode or a movie watched, in the app or on the home screen widget.
+• One tap marks an episode or a movie watched. The home screen widget marks your next episode without opening the app.
 • Your library by status: Watching, Watchlist, Watched, On hold, Dropped.
 • Coming Up: a calendar of new episodes.
 • Rate what you watch, add a note, and keep a history you can search and edit.
-• Make lists for anything and share them with a link.
+• Make lists for anything and share them with other Watch Guru users by link.
 
 WHERE TO WATCH
 
@@ -80,7 +81,7 @@ Watch Guru: Serien & Filme
 Serien und Filme tracken: immer wissen, bei welcher Folge du bist und was kommt.
 ```
 
-**Full description** (2720 of 4000)
+**Full description** (2766 of 4000)
 
 ```
 Watch Guru ist ein kostenloser Serien- und Film-Tracker, der immer weiß, bei welcher Folge du bist.
@@ -96,11 +97,11 @@ DU KOMMST VON EINEM ANDEREN TRACKER?
 ALLES, WAS DU SCHAUST
 
 • Als Nächstes: genau die Folge, bei der du stehen geblieben bist, für jede begonnene Serie.
-• Folge oder Film mit einem Tippen als gesehen markieren, in der App oder im Widget auf dem Startbildschirm.
+• Folge oder Film mit einem Tippen als gesehen markieren. Das Widget hakt deine nächste Folge ab, ohne dass du die App öffnest.
 • Deine Bibliothek nach Status: Am Schauen, Merkliste, Gesehen, Pausiert, Abgebrochen.
 • Kalender: neue Folgen auf einen Blick.
 • Bewerte, was du schaust, schreib eine Notiz dazu und führe einen Verlauf, den du durchsuchen und bearbeiten kannst.
-• Lege Listen für alles Mögliche an und teile sie per Link.
+• Lege Listen für alles Mögliche an und teile sie per Link mit anderen bei Watch Guru.
 
 WO ES LÄUFT
 
@@ -137,13 +138,13 @@ Katalogdaten und Bilder von TMDB, Streaming-Verfügbarkeit von JustWatch. Watch 
 Watch Guru: Series y Películas
 ```
 
-**Short description** (73 of 80)
+**Short description** (68 of 80)
 
 ```
-Sigue tus series y películas: sabe en qué episodio vas y qué ver después.
+Sigue tus series y películas. Ten siempre claro en qué episodio vas.
 ```
 
-**Full description** (2538 of 4000)
+**Full description** (2615 of 4000)
 
 ```
 Watch Guru es un tracker gratuito de series y películas que siempre sabe en qué episodio vas.
@@ -159,11 +160,11 @@ Marca un episodio como visto con un toque, guarda tus pendientes, mira dónde ve
 TODO LO QUE VES
 
 • A continuación: el episodio exacto por el que vas en cada serie que has empezado.
-• Un toque marca un episodio o una película como vistos, en la app o en el widget de la pantalla de inicio.
+• Un toque marca un episodio o una película como vistos. El widget de la pantalla de inicio marca tu próximo episodio sin abrir la app.
 • Tu biblioteca por estado: Viendo, Pendientes, Visto, En pausa, Abandonado.
 • Próximamente: un calendario con los nuevos episodios.
-• Puntúa lo que ves, añade una nota y lleva un historial que puedes buscar y editar.
-• Crea listas para lo que quieras y compártelas con un enlace.
+• Valora lo que ves, añade una nota y lleva un historial en el que puedes buscar y que puedes editar.
+• Crea listas para lo que quieras y compártelas por enlace con otros usuarios de Watch Guru.
 
 DÓNDE VERLO
 
@@ -186,7 +187,7 @@ BUENO SABERLO
 • Funciona sin conexión: tus cambios se guardan y se envían cuando vuelves a tener conexión.
 • Diseño Material 3, con colores dinámicos desde Android 12.
 • En español, inglés, alemán, francés y portugués.
-• Exporta tus datos cuando quieras. Borra tu cuenta, y todo lo que contiene, desde la app.
+• Exporta tus datos cuando quieras. Elimina tu cuenta, y todo lo que contiene, desde la app.
 • Gratis. Unas estadísticas básicas de uso ayudan a mejorar la app, sin títulos ni búsquedas. Lo que ves nunca se usa para publicidad.
 
 Datos e imágenes del catálogo de TMDB; disponibilidad en streaming de JustWatch. Watch Guru usa la API de TMDB, pero no está respaldada ni certificada por TMDB.
@@ -197,40 +198,40 @@ Datos e imágenes del catálogo de TMDB; disponibilidad en streaming de JustWatc
 **App name** (28 of 30)
 
 ```
-Watch Guru : Séries et Films
+Watch Guru : Séries et Films
 ```
 
 **Short description** (77 of 80)
 
 ```
-Suivez vos séries et films : sachez où vous en êtes et quoi regarder ensuite.
+Suivez vos séries et films : sachez où vous en êtes et quoi regarder ensuite.
 ```
 
-**Full description** (2796 of 4000)
+**Full description** (2866 of 4000)
 
 ```
 Watch Guru est un tracker gratuit de séries et de films qui sait toujours à quel épisode vous en êtes.
 
-Marquez un épisode comme vu d'un seul geste, gardez votre liste « À voir », voyez où un titre est disponible en streaming et retrouvez votre prochain épisode dans « À suivre ». Quels que soient vos services, votre progression vous appartient, et non à l'app qui a lu l'épisode.
+Marquez un épisode comme vu d'un seul geste, gardez votre liste « À voir », voyez où un titre est disponible en streaming et retrouvez votre prochain épisode dans « À suivre ». Quels que soient vos services, votre progression vous appartient, et non à l'app qui a lu l'épisode.
 
-VOUS VENEZ D'UN AUTRE TRACKER ?
+VOUS VENEZ D'UN AUTRE TRACKER ?
 
 • Importez votre historique depuis Letterboxd, IMDb, Netflix ou un fichier CSV. Vous voyez ce qu'un fichier ajoute avant tout enregistrement.
-• Connectez Trakt : votre historique vous suit et votre liste « À voir » peut se synchroniser dans les deux sens.
-• Connectez Plex, Jellyfin ou Emby : ce que vous y terminez est marqué comme vu ici.
+• Connectez Trakt : votre historique vous suit et votre liste « À voir » peut se synchroniser dans les deux sens.
+• Connectez Plex, Jellyfin ou Emby : ce que vous y terminez est marqué comme vu ici.
 
 TOUT CE QUE VOUS REGARDEZ
 
-• À suivre : l'épisode exact où vous en êtes, pour chaque série commencée.
-• Un seul geste marque un épisode ou un film comme vu, dans l'app ou sur le widget de l'écran d'accueil.
-• Votre bibliothèque par statut : En cours, À voir, Vu, En pause, Abandonné.
-• À venir : un calendrier des nouveaux épisodes.
-• Évaluez ce que vous regardez, ajoutez une note et gardez un historique que vous pouvez rechercher et modifier.
-• Créez des listes pour tout et partagez-les par lien.
+• À suivre : l'épisode exact où vous en êtes, pour chaque série commencée.
+• Un seul geste marque un épisode ou un film comme vu. Le widget de l'écran d'accueil marque votre prochain épisode sans ouvrir l'app.
+• Votre bibliothèque par statut : En cours, À voir, Vu, En pause, Abandonné.
+• À venir : un calendrier des nouveaux épisodes.
+• Évaluez ce que vous regardez, ajoutez une note et gardez un historique que vous pouvez parcourir et modifier.
+• Créez des listes pour tout et partagez-les par lien avec d'autres utilisateurs de Watch Guru.
 
 OÙ REGARDER
 
-Voyez quelles plateformes de streaming proposent un titre dans votre pays : abonnement, location, achat, gratuit ou avec publicité. Indiquez à Watch Guru les services que vous payez, et ils s'affichent en premier. Rien n'est masqué.
+Voyez quelles plateformes de streaming proposent un titre dans votre pays : abonnement, location, achat, gratuit ou avec publicité. Indiquez à Watch Guru les services que vous payez, et ils s'affichent en premier. Rien n'est masqué.
 
 DES STATISTIQUES À PARTAGER
 
@@ -246,7 +247,7 @@ DES AMIS, SI VOUS VOULEZ
 
 BON À SAVOIR
 
-• Fonctionne hors connexion : vos modifications sont enregistrées et envoyées dès votre retour en ligne.
+• Fonctionne hors connexion : vos modifications sont enregistrées et envoyées dès votre retour en ligne.
 • Design Material 3, avec les couleurs dynamiques à partir d'Android 12.
 • En français, anglais, allemand, espagnol et portugais.
 • Exportez vos données quand vous voulez. Supprimez votre compte, et tout son contenu, depuis l'app.
@@ -269,7 +270,7 @@ Watch Guru: Séries e Filmes
 Acompanhe séries e filmes: saiba em qual episódio você está e o que ver depois.
 ```
 
-**Full description** (2633 of 4000)
+**Full description** (2699 of 4000)
 
 ```
 O Watch Guru é um tracker gratuito de séries e filmes que sempre sabe em qual episódio você está.
@@ -285,11 +286,11 @@ VINDO DE OUTRO TRACKER?
 TUDO O QUE VOCÊ ASSISTE
 
 • A seguir: o episódio exato em que você está, em cada série que começou.
-• Um toque marca um episódio ou filme como assistido, no app ou no widget da tela de início.
+• Um toque marca um episódio ou filme como assistido. O widget da tela de início marca seu próximo episódio sem abrir o app.
 • Sua biblioteca por status: Assistindo, Quero ver, Assistido, Pausado, Abandonado.
 • Em breve: um calendário de novos episódios.
 • Avalie o que você assiste, adicione uma nota e mantenha um histórico que você pode pesquisar e editar.
-• Crie listas para o que quiser e compartilhe por link.
+• Crie listas para o que quiser e compartilhe por link com outros usuários do Watch Guru.
 
 ONDE ASSISTIR
 
@@ -312,7 +313,7 @@ BOM SABER
 • Funciona offline: suas alterações ficam guardadas e são enviadas quando você volta a ficar online.
 • Design Material 3, com cores dinâmicas a partir do Android 12.
 • Em português, inglês, alemão, espanhol e francês.
-• Exporte seus dados quando quiser. Exclua sua conta, e tudo o que há nela, dentro do app.
+• Exporte seus dados quando quiser. Apague sua conta, e tudo o que há nela, dentro do app.
 • Grátis. Estatísticas básicas de uso ajudam a melhorar o app, sem títulos nem pesquisas. O que você assiste nunca é usado para anúncios.
 
 Dados e imagens do catálogo do TMDB; disponibilidade no streaming do JustWatch. O Watch Guru usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.
@@ -344,7 +345,7 @@ Always know which episode you're on. Mark it watched in one tap, see where to st
 show,series,film,watchlist,anime,season,binge,streaming,calendar,history,list,seen,next,stats,track
 ```
 
-**Description** (2393 of 4000)
+**Description** (2448 of 4000)
 
 ```
 Watch Guru is a free TV show and movie tracker that always knows which episode you're on.
@@ -360,11 +361,11 @@ SWITCHING FROM ANOTHER TRACKER?
 TRACK EVERYTHING YOU WATCH
 
 • Up Next: the exact episode you're on, for every show you've started.
-• One tap marks an episode or a movie watched, in the app or on the Home Screen widget.
+• One tap marks an episode or a movie watched. The home screen widget marks your next episode without opening the app.
 • Your library by status: Watching, Watchlist, Watched, On hold, Dropped.
 • Coming Up: a calendar of new episodes.
 • Rate what you watch, add a note, and keep a history you can search and edit.
-• Make lists for anything and share them with a link.
+• Make lists for anything and share them with other Watch Guru users by link.
 
 WHERE TO WATCH
 
@@ -413,13 +414,13 @@ Tracker: jede Folge im Blick
 Immer wissen, bei welcher Folge du bist. Filme und Folgen mit einem Tippen markieren, sehen, wo sie laufen, und den ganzen Verlauf an einem Ort.
 ```
 
-**Keywords** (100 of 100)
+**Keywords** (97 of 100)
 
 ```
-serie,film,staffel,episode,folgen,merkliste,watchlist,streaming,kino,tv,anime,kalender,verlauf,liste
+serie,film,staffel,episode,folgen,merkliste,watchlist,streaming,kino,anime,kalender,verlauf,liste
 ```
 
-**Description** (2759 of 4000)
+**Description** (2815 of 4000)
 
 ```
 Watch Guru ist ein kostenloser Serien- und Film-Tracker, der immer weiß, bei welcher Folge du bist.
@@ -435,11 +436,11 @@ DU KOMMST VON EINEM ANDEREN TRACKER?
 ALLES, WAS DU SCHAUST
 
 • Als Nächstes: genau die Folge, bei der du stehen geblieben bist, für jede begonnene Serie.
-• Folge oder Film mit einem Tippen als gesehen markieren, in der App oder im Widget auf dem Startbildschirm.
+• Folge oder Film mit einem Tippen als gesehen markieren. Das Widget hakt deine nächste Folge ab, ohne dass du die App öffnest.
 • Deine Bibliothek nach Status: Am Schauen, Merkliste, Gesehen, Pausiert, Abgebrochen.
 • Kalender: neue Folgen auf einen Blick.
 • Bewerte, was du schaust, schreib eine Notiz dazu und führe einen Verlauf, den du durchsuchen und bearbeiten kannst.
-• Lege Listen für alles Mögliche an und teile sie per Link.
+• Lege Listen für alles Mögliche an und teile sie per Link mit anderen bei Watch Guru.
 
 WO ES LÄUFT
 
@@ -460,7 +461,7 @@ FREUNDE, WENN DU MAGST
 GUT ZU WISSEN
 
 • Funktioniert offline: Änderungen werden gespeichert und gesendet, sobald du wieder online bist.
-• Für iPhone und iPad gebaut, mit Widgets für Home- und Sperrbildschirm und „Mit Apple anmelden“.
+• Für iPhone und iPad gebaut, mit Widgets für Home-Bildschirm und Sperrbildschirm und „Mit Apple anmelden“.
 • Deutsch, Englisch, Spanisch, Französisch und Portugiesisch.
 • Exportiere deine Daten, wann du willst. Dein Konto und alles darin löschst du in der App.
 • Kostenlos. Einfache Nutzungsstatistiken helfen, die App zu verbessern, ohne Titel oder Suchbegriffe. Was du schaust, wird nie für Werbung genutzt.
@@ -482,19 +483,19 @@ Watch Guru: Series y Películas
 Sigue cada episodio que ves
 ```
 
-**Promotional text** (150 of 170)
+**Promotional text** (133 of 170)
 
 ```
-Sabe siempre en qué episodio vas. Marca películas y episodios como vistos con un toque, mira dónde verlos y guarda todo tu historial en un solo lugar.
+Ten siempre claro en qué episodio vas. Márcalo como visto con un toque, mira dónde verlo y guarda todo tu historial en un solo lugar.
 ```
 
-**Keywords** (100 of 100)
+**Keywords** (99 of 100)
 
 ```
-serie,película,capítulo,temporada,seguimiento,tracker,pendientes,lista,cine,tv,anime,streaming,pelis
+serie,película,capítulo,temporada,seguimiento,tracker,pendientes,lista,cine,anime,streaming,pelis
 ```
 
-**Description** (2585 of 4000)
+**Description** (2662 of 4000)
 
 ```
 Watch Guru es un tracker gratuito de series y películas que siempre sabe en qué episodio vas.
@@ -510,11 +511,11 @@ Marca un episodio como visto con un toque, guarda tus pendientes, mira dónde ve
 TODO LO QUE VES
 
 • A continuación: el episodio exacto por el que vas en cada serie que has empezado.
-• Un toque marca un episodio o una película como vistos, en la app o en el widget de la pantalla de inicio.
+• Un toque marca un episodio o una película como vistos. El widget de la pantalla de inicio marca tu próximo episodio sin abrir la app.
 • Tu biblioteca por estado: Viendo, Pendientes, Visto, En pausa, Abandonado.
 • Próximamente: un calendario con los nuevos episodios.
-• Puntúa lo que ves, añade una nota y lleva un historial que puedes buscar y editar.
-• Crea listas para lo que quieras y compártelas con un enlace.
+• Valora lo que ves, añade una nota y lleva un historial en el que puedes buscar y que puedes editar.
+• Crea listas para lo que quieras y compártelas por enlace con otros usuarios de Watch Guru.
 
 DÓNDE VERLO
 
@@ -537,7 +538,7 @@ BUENO SABERLO
 • Funciona sin conexión: tus cambios se guardan y se envían cuando vuelves a tener conexión.
 • Hecha para iPhone y iPad, con widgets en la pantalla de inicio y de bloqueo e «Iniciar sesión con Apple».
 • En español, inglés, alemán, francés y portugués.
-• Exporta tus datos cuando quieras. Borra tu cuenta, y todo lo que contiene, desde la app.
+• Exporta tus datos cuando quieras. Elimina tu cuenta, y todo lo que contiene, desde la app.
 • Gratis. Unas estadísticas básicas de uso ayudan a mejorar la app, sin títulos ni búsquedas. Lo que ves nunca se usa para publicidad.
 
 Datos e imágenes del catálogo de TMDB; disponibilidad en streaming de JustWatch. Watch Guru usa la API de TMDB, pero no está respaldada ni certificada por TMDB.
@@ -548,13 +549,13 @@ Datos e imágenes del catálogo de TMDB; disponibilidad en streaming de JustWatc
 **Name** (28 of 30)
 
 ```
-Watch Guru : Séries et Films
+Watch Guru : Séries et Films
 ```
 
-**Subtitle** (24 of 30)
+**Subtitle** (23 of 30)
 
 ```
-Suivez chaque épisode vu
+Toujours au bon épisode
 ```
 
 **Promotional text** (163 of 170)
@@ -563,37 +564,37 @@ Suivez chaque épisode vu
 Sachez toujours à quel épisode vous en êtes. Marquez films et épisodes comme vus d'un geste, voyez où les regarder et gardez tout votre historique au même endroit.
 ```
 
-**Keywords** (99 of 100)
+**Keywords** (98 of 100)
 
 ```
-série,film,saison,suivi,tracker,watchlist,liste,cinéma,tv,anime,calendrier,streaming,historique,vus
+série,film,saison,suivi,tracker,watchlist,liste,cinéma,anime,calendrier,streaming,historique,vus
 ```
 
-**Description** (2848 of 4000)
+**Description** (2918 of 4000)
 
 ```
 Watch Guru est un tracker gratuit de séries et de films qui sait toujours à quel épisode vous en êtes.
 
-Marquez un épisode comme vu d'un seul geste, gardez votre liste « À voir », voyez où un titre est disponible en streaming et retrouvez votre prochain épisode dans « À suivre ». Quels que soient vos services, votre progression vous appartient, et non à l'app qui a lu l'épisode.
+Marquez un épisode comme vu d'un seul geste, gardez votre liste « À voir », voyez où un titre est disponible en streaming et retrouvez votre prochain épisode dans « À suivre ». Quels que soient vos services, votre progression vous appartient, et non à l'app qui a lu l'épisode.
 
-VOUS VENEZ D'UN AUTRE TRACKER ?
+VOUS VENEZ D'UN AUTRE TRACKER ?
 
 • Importez votre historique depuis Letterboxd, IMDb, Netflix ou un fichier CSV. Vous voyez ce qu'un fichier ajoute avant tout enregistrement.
-• Connectez Trakt : votre historique vous suit et votre liste « À voir » peut se synchroniser dans les deux sens.
-• Connectez Plex, Jellyfin ou Emby : ce que vous y terminez est marqué comme vu ici.
+• Connectez Trakt : votre historique vous suit et votre liste « À voir » peut se synchroniser dans les deux sens.
+• Connectez Plex, Jellyfin ou Emby : ce que vous y terminez est marqué comme vu ici.
 
 TOUT CE QUE VOUS REGARDEZ
 
-• À suivre : l'épisode exact où vous en êtes, pour chaque série commencée.
-• Un seul geste marque un épisode ou un film comme vu, dans l'app ou sur le widget de l'écran d'accueil.
-• Votre bibliothèque par statut : En cours, À voir, Vu, En pause, Abandonné.
-• À venir : un calendrier des nouveaux épisodes.
-• Évaluez ce que vous regardez, ajoutez une note et gardez un historique que vous pouvez rechercher et modifier.
-• Créez des listes pour tout et partagez-les par lien.
+• À suivre : l'épisode exact où vous en êtes, pour chaque série commencée.
+• Un seul geste marque un épisode ou un film comme vu. Le widget de l'écran d'accueil marque votre prochain épisode sans ouvrir l'app.
+• Votre bibliothèque par statut : En cours, À voir, Vu, En pause, Abandonné.
+• À venir : un calendrier des nouveaux épisodes.
+• Évaluez ce que vous regardez, ajoutez une note et gardez un historique que vous pouvez parcourir et modifier.
+• Créez des listes pour tout et partagez-les par lien avec d'autres utilisateurs de Watch Guru.
 
 OÙ REGARDER
 
-Voyez quelles plateformes de streaming proposent un titre dans votre pays : abonnement, location, achat, gratuit ou avec publicité. Indiquez à Watch Guru les services que vous payez, et ils s'affichent en premier. Rien n'est masqué.
+Voyez quelles plateformes de streaming proposent un titre dans votre pays : abonnement, location, achat, gratuit ou avec publicité. Indiquez à Watch Guru les services que vous payez, et ils s'affichent en premier. Rien n'est masqué.
 
 DES STATISTIQUES À PARTAGER
 
@@ -609,8 +610,8 @@ DES AMIS, SI VOUS VOULEZ
 
 BON À SAVOIR
 
-• Fonctionne hors connexion : vos modifications sont enregistrées et envoyées dès votre retour en ligne.
-• Conçue pour iPhone et iPad, avec des widgets pour l'écran d'accueil et l'écran verrouillé, et « Se connecter avec Apple ».
+• Fonctionne hors connexion : vos modifications sont enregistrées et envoyées dès votre retour en ligne.
+• Conçue pour iPhone et iPad, avec des widgets pour l'écran d'accueil et l'écran verrouillé, et « Se connecter avec Apple ».
 • En français, anglais, allemand, espagnol et portugais.
 • Exportez vos données quand vous voulez. Supprimez votre compte, et tout son contenu, depuis l'app.
 • Gratuite. Des statistiques d'utilisation de base aident à améliorer l'app, sans titres ni recherches. Ce que vous regardez n'est jamais utilisé pour la publicité.
@@ -641,10 +642,10 @@ Saiba sempre em qual episódio você está. Marque filmes e episódios como assi
 **Keywords** (100 of 100)
 
 ```
-série,filme,temporada,tracker,assistir,lista,maratona,cinema,tv,anime,calendário,streaming,histórico
+série,filme,temporada,tracker,assistir,lista,maratona,cinema,anime,calendário,streaming,histórico
 ```
 
-**Description** (2670 of 4000)
+**Description** (2736 of 4000)
 
 ```
 O Watch Guru é um tracker gratuito de séries e filmes que sempre sabe em qual episódio você está.
@@ -660,11 +661,11 @@ VINDO DE OUTRO TRACKER?
 TUDO O QUE VOCÊ ASSISTE
 
 • A seguir: o episódio exato em que você está, em cada série que começou.
-• Um toque marca um episódio ou filme como assistido, no app ou no widget da tela de início.
+• Um toque marca um episódio ou filme como assistido. O widget da tela de início marca seu próximo episódio sem abrir o app.
 • Sua biblioteca por status: Assistindo, Quero ver, Assistido, Pausado, Abandonado.
 • Em breve: um calendário de novos episódios.
 • Avalie o que você assiste, adicione uma nota e mantenha um histórico que você pode pesquisar e editar.
-• Crie listas para o que quiser e compartilhe por link.
+• Crie listas para o que quiser e compartilhe por link com outros usuários do Watch Guru.
 
 ONDE ASSISTIR
 
@@ -687,7 +688,7 @@ BOM SABER
 • Funciona offline: suas alterações ficam guardadas e são enviadas quando você volta a ficar online.
 • Feito para iPhone e iPad, com widgets na Tela de Início e na Tela Bloqueada e “Entrar com a Apple”.
 • Em português, inglês, alemão, espanhol e francês.
-• Exporte seus dados quando quiser. Exclua sua conta, e tudo o que há nela, dentro do app.
+• Exporte seus dados quando quiser. Apague sua conta, e tudo o que há nela, dentro do app.
 • Grátis. Estatísticas básicas de uso ajudam a melhorar o app, sem títulos nem pesquisas. O que você assiste nunca é usado para anúncios.
 
 Dados e imagens do catálogo do TMDB; disponibilidade no streaming do JustWatch. O Watch Guru usa a API do TMDB, mas não é endossado nem certificado pelo TMDB.

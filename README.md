@@ -33,8 +33,9 @@ in either store.
 See [`docs/ROADMAP.md`](docs/ROADMAP.md) for the phased plan and the GitHub
 issues tracking each piece.
 
-For shipping: [`docs/STORE-LISTING.md`](docs/STORE-LISTING.md) holds the Play
-listing copy, the Data safety answers derived from what the
+For shipping: [`docs/store/listing.md`](docs/store/listing.md) holds the texts of both
+store pages. [`docs/STORE-LISTING.md`](docs/STORE-LISTING.md) has the graphics for
+Play, the Data safety answers derived from what the
 backend actually stores, and the list of things that must be set before a
 first upload. [`docs/APP-STORE-LISTING.md`](docs/APP-STORE-LISTING.md) is the
 same for App Store Connect, and the screenshots for both stores are in

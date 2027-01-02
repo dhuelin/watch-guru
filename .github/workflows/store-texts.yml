@@ -1,0 +1,24 @@
+name: Store texts
+
+# The texts on both store pages: lengths, keywords, and the page they are
+# pasted from. Apart from translations.yml, so that neither runs for the other.
+on:
+  pull_request:
+    paths:
+      - 'docs/store/listing.*'
+      - 'tools/store-listing.py'
+      - '.github/workflows/store-texts.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: python3 tools/store-listing.py --check
