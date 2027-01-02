@@ -30,10 +30,12 @@ In this order. The first three are needed once.
    that it has to be followed first). It is what the reviewer reports and
    blocks, and what the recording shows.
 4. **The release**: `dev` into `main`, which also publishes the privacy policy
-   the notes rely on, then the version tag. The build comes from the tag;
-   builds from `dev` are for internal testing only and cannot be submitted.
+   the notes rely on, then the version tag. The build comes from the tag, or
+   from a later run of **Release iOS** on `main` (1.0.2: not build 158, its
+   lists do not open, #717); builds from `dev` are for internal testing only
+   and cannot be submitted.
 5. In App Store Connect, open the rejected version and change its number to the
-   one of the build (1.0.0 to 1.0.3). **Choose the new build first**.
+   one of the build (1.0.0 to 1.0.2). **Choose the new build first**.
    Then change **App Privacy** ([answers](APP-STORE-LISTING.md#app-privacy--answers-for-the-form)):
    the "no tracking" answers are refused while a build that has the tracking
    text is attached.
@@ -138,7 +140,7 @@ model and iOS version into the first answer.
 ```
 Hello,
 
-Thank you for the review. Here is the information you asked for. It refers to the new build of version 1.0.3.
+Thank you for the review. Here is the information you asked for. It refers to the new build of version 1.0.2.
 
 1. Screen recording
 Attached. It was made on a physical device (iPhone <MODEL>, iOS <VERSION>) and starts with the launch of the app. It shows creating an account with email, searching and adding a series, marking episodes watched, Up Next, agreeing to the community guidelines and creating a Friends profile, following, reporting and blocking another user, the flag for a quiz, deleting the account, and signing in with the demo account.

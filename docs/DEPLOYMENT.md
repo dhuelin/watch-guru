@@ -836,6 +836,13 @@ the same way the Schuessele app keeps it in `package.json`.
    for a version once it is approved, so until then nightly `dev` builds stop
    reaching TestFlight.
 
+A fix for iPhone found after the tag, while the version is not yet approved,
+can go out under the same version: merge it to `main` by release pull request,
+then start **Release iOS** by hand from `main`. Such a build may be sent to
+review, like the tag's own. In App Store Connect choose the build that run
+made, not simply the newest (that may be a nightly from `dev`); its number is
+in the run's summary.
+
 | Number | Comes from |
 |---|---|
 | Android `versionName`, iOS `MARKETING_VERSION` | `VERSION` (and its copy in `ios/project.yml`) |
